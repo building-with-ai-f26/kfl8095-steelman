@@ -201,11 +201,11 @@ describe("a space's settings", () => {
     expect(await spaceChanges(db.client, space)).toBe(0);
   });
 
-  test("G-03: only the Owner changes the visibility, and only private is accepted: an Admin can't, nor a Member", async () => {
+  test("G-03: only the Owner changes the visibility, and only private or public is accepted: an Admin can't, nor a Member", async () => {
     expect((await visibility(space, olu, "private")).body).toEqual({ status: "already_done" });
     expect(await visibility(space, ada, "private")).toEqual({ status: 403, body: { status: "refused", reason: "not_allowed" } });
     expect(await visibility(space, mel, "private")).toEqual({ status: 403, body: { status: "refused", reason: "not_allowed" } });
-    expect((await visibility(space, olu, "public")).status).toBe(400);
+    expect((await visibility(space, olu, "secret")).status).toBe(400);
     expect((await db.client.query("select visibility from space where id = $1", [space])).rows[0].visibility).toBe("private");
   });
 });

@@ -680,12 +680,11 @@ export const PUBLIC_SPACES_MOST = "You already own 3 public spaces. Make one of 
 /**
  * The space action that reads a space's member list (G-04, G-07, M3d-20; security review F6): any member's in a
  * private space, and only its Admins' and its Owner's in a public one, as the builder decided on Nov 28. A word the
- * service doesn't know counts as public, so it grants nothing more. The policy has no action of its own for this yet,
- * so a public space asks space_invite, which is the Admins' and the Owner's; a `space_people` action in policy.ts
- * needs the builder's approval.
+ * service doesn't know counts as public, so it grants nothing more. A public space asks space_people, which is the
+ * Admins' and the Owner's.
  */
 export function peopleIn(visibility: string): SpaceAction {
-  return visibility === "private" ? "space_read" : "space_invite";
+  return visibility === "private" ? "space_read" : "space_people";
 }
 
 export type WriteAnswer =
