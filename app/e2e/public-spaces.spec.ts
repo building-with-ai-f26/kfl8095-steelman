@@ -193,6 +193,8 @@ test("G-07, G-04: by keyboard, the arrow keys only move between Private and Publ
   // After Make public, focus is on Public, which shows as chosen at once.
   await privateRadio.press("ArrowDown");
   await maya.keyboard.press("Space");
+  // Make public is disabled until the counts arrive, and press() doesn't wait for a button to be enabled.
+  await expect(question(maya).getByRole("status")).toContainText(`which has 2 members`);
   await question(maya).getByRole("button", { name: "Make public" }).press("Enter");
   await expect(publicRadio).toBeFocused();
   await expect(publicRadio).toHaveAttribute("aria-checked", "true");
