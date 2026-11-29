@@ -29,6 +29,7 @@ const LEAST: Record<SpaceAction, SpaceRole> = {
   space_invite: "admin",
   space_remove: "admin",
   space_role: "admin",
+  space_post: "admin",
   space_visibility: "owner",
 };
 
