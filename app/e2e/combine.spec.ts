@@ -132,6 +132,8 @@ test("M3a-7, A-10: a wording is separated from its ⋯ menu, and by dropping it 
 
   // The other way: drag it to the column's Add an argument. The row is still unfolded, as it was.
   await expect(cardOf(page, SHIFT)).toBeVisible();
+  // Undo moves the wording back with a layout animation; drag only once it has settled.
+  await expect.poll(() => page.locator(".sm-board").evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running" && Number.isFinite(Number(a.effect?.getComputedTiming().endTime))).length)).toBe(0);
   await handle(page, SHIFT).dragTo(column(page, "Yes").getByRole("button", { name: "Add an argument for Yes" }));
   await expect(dialog(page)).toHaveAccessibleName("Make this wording its own argument?");
 });
