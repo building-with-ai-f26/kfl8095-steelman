@@ -52,6 +52,15 @@ export function App({ path: first = typeof window === "undefined" ? "/" : window
   const [boardShown, setBoardShown] = useState(false);
   /** The board's space, for the top bar's breadcrumb, when the reader is in it (M3d-19). */
   const [boardSpace, setBoardSpace] = useState<{ id: string; name: string } | null>(null);
+  /** Whether the reader may put a board in the space whose Home is open, as Home last said (M3d-44), with its ID. */
+  const [homePosting, setHomePosting] = useState<{ space: string; posts: boolean } | null>(null);
+  const onPosting = useCallback((space: string, posts: boolean) => setHomePosting({ space, posts }), []);
+  /**
+   * On a space's page, the top bar's New steelman starts in that space, as the prototype's draft does, unless Home has
+   * said the reader can't post there (a public space's Member), when it starts outside it. Until Home says, it keeps the
+   * space, which New steelman leaves out for anyone who can't post in it (M3d-34).
+   */
+  const startsIn = link.kind === "home" && link.space && !(homePosting?.space === link.space && !homePosting.posts) ? link.space : null;
   /** Whether the sidebar, folded behind its button under 900 px, is open (M3d-19). */
   const [navOpen, setNavOpen] = useState(false);
   const nav = useMemo(() => ({ open: navOpen, setOpen: setNavOpen }), [navOpen]);
@@ -167,8 +176,7 @@ export function App({ path: first = typeof window === "undefined" ? "/" : window
               <div className="sm-site-tools">
                 {signedIn && boardShown ? <ViewSwitch zoom={zoom} onZoom={zoomTo} /> : null}
                 {signedIn && (board || link.kind === "home") ? (
-                  // On a space's page, the new steelman starts in that space, as the prototype's draft does.
-                  <a className="sm-share-button cursor-interaction" href={link.kind === "home" && link.space ? `${NEW_PATH}?space=${link.space}` : NEW_PATH} aria-label="New steelman">
+                  <a className="sm-share-button cursor-interaction" href={startsIn ? `${NEW_PATH}?space=${startsIn}` : NEW_PATH} aria-label="New steelman">
                     <Icon name="plus" size={14} />
                     <span>New steelman</span>
                   </a>
@@ -204,7 +212,7 @@ export function App({ path: first = typeof window === "undefined" ? "/" : window
             </NavContext.Provider>
           ) : (
             <NavContext.Provider value={nav}>
-              <Home key={link.space ?? ""} space={link.space ?? null} onOpen={open} />
+              <Home key={link.space ?? ""} space={link.space ?? null} onOpen={open} onPosting={onPosting} />
             </NavContext.Provider>
           )}
         </SignedIn>
