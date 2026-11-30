@@ -59,7 +59,7 @@ test("L-02: on a first board, the tour frames each vote on the real cards: impor
 
   await expect(note(page)).toHaveAccessibleName("Importance");
   await expect(note(page)).toContainText("Step 1 of 3");
-  await expect(note(page)).toContainText("Vote on how much this argument matters, assuming it's true.");
+  await expect(note(page)).toContainText("Vote on how much this argument matters to the decision.");
   await expect(status(page)).toHaveText("The tour has started.");
   await expectFramed(page, page.getByRole("group", { name: `Importance: ${TOP.slice(0, 40)}` }));
   await expectNotFramed(page, card(page, TOP).locator(".sm-claim"));
@@ -75,7 +75,7 @@ test("L-02: on a first board, the tour frames each vote on the real cards: impor
 
   await note(page).getByRole("button", { name: "Next" }).click();
   await expect(note(page)).toHaveAccessibleName("Evidence");
-  await expect(note(page)).toContainText("Vote on whether the linked sources support this specific wording.");
+  await expect(note(page)).toContainText("Vote on whether the linked sources are credible and support this wording.");
   await expect(page.locator(".sm-idea.sm-open")).toHaveCount(0);
   await expectFramed(page, card(page, TOP).locator(".sm-cred-group"));
   await expectNotFramed(page, card(page, TOP).locator(".sm-claim"));
