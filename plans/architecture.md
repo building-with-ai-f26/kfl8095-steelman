@@ -108,7 +108,7 @@ Names follow the product, not the prototype: the prototype's `idea` is an **argu
 
 | Entity | What it is | Key fields | Prototype origin |
 |---|---|---|---|
-| **account** | A person | `id`, `username` (unique, case-insensitive), `email` (unique; null once deleted), `email_confirmed_at`, `analytics_choice`, `tour_seen_at`, `email_replies`, `email_closing`, `digest_sent_at` (the two email choices and when the daily email last went; (M3b, proposed Nov 24)), `deleted_at` | `state.me`, `state.myEmail` |
+| **account** | A person | `id`, `username` (unique, case-insensitive), `email` (unique; null once deleted), `email_confirmed_at`, `analytics_choice`, `tour_seen_at`, `email_replies`, `email_closing`, `digest_sent_at` (the two email choices and when the daily email last went; (M3b, proposed Nov 24)), `suspended_at` (when the builder suspended the account with the operator job, or null; while it is set, every route treats the account as signed out and no sign-in makes a session; (M3d, proposed Nov 28; approved Nov 29)), `deleted_at` | `state.me`, `state.myEmail` |
 | **sign_in_method** | Google or email code, linked to an account | `account_id`, `provider`, `provider_subject` | `state.google` |
 | **board** | One steelman: a question | `id` (unguessable; see Links), `question`, `created_by`, `general_access` (invited / link), `link_role`, `rules` (mode, which votes are on, AI switches), `closed_at` (closed by hand), `closes_at` (the time it closes by itself; (M3b, proposed Nov 24)), `decision`, `last_seq`, `space_id` (the space the board belongs to, or null; (M3d, approved Nov 24)) | `doc.question` |
 | **board_member** | A person's role on a board | `board_id`, `account_id`, `role` (viewer … owner), `joined_via` (link / invite) | `question.people` |
@@ -201,6 +201,7 @@ One sentinel account, **`deleted_account`**, is added by the first deletion (its
 | Importance votes (and those a combine set aside, in `combine_vote`), articulation votes, assessments, reports filed | **Deleted** (counts change accordingly; each affected row is stamped with its board's next change number, so open boards pick up the new counts, and nothing names anyone) |
 | Comments | Their text and author are erased and each row stays, marked deleted, as a deleted wording's does ((M3b, proposed Nov 24); before, the row was to be deleted). A comment with replies shows "This comment was deleted." in place so the thread still reads (the prototype's behavior) |
 | Invitations they sent, and their two email choices ((M3b, proposed Nov 24)) | Deleted. An invitation sent to their address by someone else is deleted too |
+| A suspension ((M3d, proposed Nov 28; approved Nov 29)) | `suspended_at` is kept on the deleted account's row, as the privacy page says. Lifting a suspension clears it, and nothing keeps a history of suspensions |
 | Arguments, versions, revisions, sources | **Kept**, with the author changed to `deleted_account` |
 | Change log rows they made | Actor changed to `deleted_account`; any `before` / `after` fields that hold their account ID are scrubbed |
 | Username | Held for 30 days, so nobody can take it straight away, then released by the daily scheduled call (Q6). An old name held after a username change keeps its hold until it ends, with no redirect |
@@ -208,6 +209,8 @@ One sentinel account, **`deleted_account`**, is added by the first deletion (its
 | Board ownership | A board must keep an owner. If they own a board, ownership passes to its longest-standing editor, else contributor (for a board in a space, the space's Owner or an Admin first; (M3d, approved Nov 24)). That Owner or Admin must have held the role before the deletion, so a Member whom the same deletion makes the space's Owner never takes the board ((M3d, proposed Nov 28)). With neither (only voters, or nobody else), the board is deleted with the account (Q11; the builder, Nov 15). A deleted board keeps its rows with every text erased, like a deleted wording, so the change log stays append-only; its link answers that it doesn't exist |
 
 Because all of their credited content points to the one sentinel, nobody can link two of a deleted person's contributions together afterwards.
+
+A second stand-in account, **`steelman`**, is credited with the builder's operator changes, such as making a public space private (J-06) ((M3d, proposed Nov 28; approved Nov 29)). The first such change adds it, as the first deletion adds `deleted_account`, and its name is reserved from the start. It is added already deleted and with no email, so no one can sign in as it, find it, or invite it.
 
 Data export reads the same tables for one account and writes the JSON the prototype already produces (`steelman-data.json`).
 
