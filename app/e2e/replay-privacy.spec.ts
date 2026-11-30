@@ -13,7 +13,8 @@ import { expect, signInByCode, test } from "./support/sign-in.ts";
 async function shownToReplays(page: Page, email: string): Promise<string[]> {
   return page.evaluate((email) => {
     const found: string[] = [];
-    const hidden = (element: Element | null) => !!element?.closest(".ph-no-capture");
+    // "Acting as" lists the test accounts in development and tests only, so it never reaches a replay.
+    const hidden = (element: Element | null) => !!element?.closest(".ph-no-capture, .sm-test-user");
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (node.textContent?.toLowerCase().includes(email) && !hidden(node.parentElement)) found.push(`text in <${node.parentElement?.tagName.toLowerCase()}>: ${node.textContent.trim()}`);
@@ -42,6 +43,7 @@ test("M-08, L-01: on Check your email, a replay shows neither the email nor the 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your email");
   await page.getByLabel("Code").fill("123456");
   await expect(page.locator(".sm-code-box").last()).toHaveText("6");
+  await expect(page.locator(".ph-no-capture", { hasText: SAM })).toBeVisible();
   expect(await shownToReplays(page, SAM)).toEqual([]);
 
   // A wrong code keeps the digits in the boxes, with an error.
@@ -52,6 +54,7 @@ test("M-08, L-01: on Check your email, a replay shows neither the email nor the 
   // Send a new code says the email again.
   await page.getByRole("button", { name: "Send a new code" }).click();
   await expect(page.getByText(/^We sent a new code to/)).toBeVisible();
+  await expect(page.locator(".ph-no-capture", { hasText: SAM })).toBeVisible();
   expect(await shownToReplays(page, SAM)).toEqual([]);
 });
 
@@ -62,6 +65,7 @@ test("M-08, L-04: confirming a new email, a replay shows neither address nor the
   await signInByCode(site, page, OLD, "ana_lu");
   await page.goto("/account");
   const card = page.getByRole("region", { name: "Your account" });
+  await expect(card.locator(".ph-no-capture", { hasText: OLD })).toBeVisible();
   expect(await shownToReplays(page, OLD)).toEqual([]);
   await card.locator(".sm-rrow", { hasText: "Email" }).first().getByRole("button", { name: "Change" }).click();
   await card.getByLabel("New email").fill(NEW);
@@ -70,6 +74,23 @@ test("M-08, L-04: confirming a new email, a replay shows neither address nor the
   await expect(confirm).toBeVisible();
   await confirm.getByLabel("Code").fill("123456");
   await expect(confirm.locator(".sm-code-box").last()).toHaveText("6");
+  await expect(confirm.locator(".ph-no-capture", { hasText: NEW })).toBeVisible();
   expect(await shownToReplays(page, NEW)).toEqual([]);
   expect(await shownToReplays(page, OLD)).toEqual([]);
+});
+
+test("M-08, L-01: when the username suggested from your email is taken, a replay doesn't show it", async ({ site }) => {
+  await signInByCode(site, await site.browse(), "sam.reyes@home.example.org", "sam_reyes");
+  const page = await site.browse();
+  await page.goto(site.boardPath);
+  await page.getByLabel("Email").fill(SAM);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your email");
+  await page.getByLabel("Code").fill(site.codeFor(SAM));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  // The suggestion is the part of the email before @, and someone already has it.
+  await expect(page.getByLabel("Username")).toHaveValue("sam_reyes");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("alert")).toHaveText("sam_reyes is taken.");
+  expect(await shownToReplays(page, "sam_reyes")).toEqual([]);
 });
