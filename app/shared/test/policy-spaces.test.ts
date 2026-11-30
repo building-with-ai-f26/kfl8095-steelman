@@ -17,13 +17,14 @@ import type { SpaceAction, SpaceRole } from "../src/index.ts";
 // three roles, Member, Admin, and Owner, beside a board's, and the shapes a
 // space's name, about text, canvas, and visibility may take. An Admin or the
 // Owner changes the space and its members; only the Owner changes who can
-// find it, and this item accepts only "private".
+// find it, by making the space private or public (M3d-20).
 
 const ID = "a".repeat(20);
 
 /** The least role each action needs, as the row says. */
 const LEAST: Record<SpaceAction, SpaceRole> = {
   space_read: "member",
+  space_people: "admin",
   space_leave: "member",
   space_edit: "admin",
   space_invite: "admin",
@@ -83,9 +84,10 @@ test("G-03: a space's canvas is one of the prototype's six", () => {
   expect(newSpaceInput.safeParse({ id: ID, name: "Pod", canvas: "plaid" }).success).toBe(false);
 });
 
-test("G-03: only \"private\" is accepted as a space's visibility until public spaces come (M3d-20)", () => {
+test("G-03, G-07: a space's visibility is private or public, and a new space starts private", () => {
   expect(spaceVisibilityInput.safeParse({ visibility: "private" }).success).toBe(true);
-  for (const visibility of ["public", "PRIVATE", "", null]) expect(spaceVisibilityInput.safeParse({ visibility }).success, String(visibility)).toBe(false);
+  expect(spaceVisibilityInput.safeParse({ visibility: "public" }).success).toBe(true);
+  for (const visibility of ["PRIVATE", "PUBLIC", "", null]) expect(spaceVisibilityInput.safeParse({ visibility }).success, String(visibility)).toBe(false);
   expect(newSpaceInput.safeParse({ id: ID, name: "Pod", visibility: "private" }).success).toBe(true);
   expect(newSpaceInput.safeParse({ id: ID, name: "Pod", visibility: "public" }).success).toBe(false);
 });

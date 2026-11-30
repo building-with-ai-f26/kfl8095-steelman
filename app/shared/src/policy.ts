@@ -106,12 +106,14 @@ export function can(person: string | null, role: Role | null, action: Action, bo
   return null;
 }
 
-// Spaces (G-03, G-04, M3d-17; plans/architecture.md §7, point 4). A space has
-// its own three roles, apart from a board's: Member (reads the space and its
-// members, and may leave), Admin (also renames it, edits its about text and
-// canvas, invites by username, removes a member, switches a role between
-// Admin and Member, and puts a board in a public space, M3d-34), and Owner (also changes its visibility, as only a
-// board's Owner changes General access). The Owner is the one who made the
+// Spaces (G-03, G-04, G-07, M3d-17, M3d-20; plans/architecture.md §7, point 4).
+// A space has its own three roles, apart from a board's: Member (reads the
+// space, reads its member list when the space is private, and may leave),
+// Admin (also reads the member list of a public space, renames the space,
+// edits its about text and canvas, invites by username, removes a member,
+// switches a role between Admin and Member, and puts a board in a public
+// space, M3d-34), and Owner (also makes the space private or public, as only
+// a board's Owner changes General access). The Owner is the one who made the
 // space; no one demotes or removes the Owner, and the Owner can't leave,
 // which the service refuses as "owner_keeps_role". There is no Moderator.
 // A board role gives nothing in a space.
@@ -121,11 +123,13 @@ export type SpaceRole = "member" | "admin" | "owner";
 /** Each space role, least to most. A role may do everything the ones before it may. */
 export const SPACE_ROLES: readonly SpaceRole[] = ["member", "admin", "owner"];
 
-export type SpaceAction = "space_read" | "space_leave" | "space_edit" | "space_invite" | "space_remove" | "space_role" | "space_visibility" | "space_post";
+export type SpaceAction = "space_read" | "space_people" | "space_leave" | "space_edit" | "space_invite" | "space_remove" | "space_role" | "space_visibility" | "space_post";
 
 export const SPACE_POLICY: Record<SpaceAction, { least: SpaceRole }> = {
-  /** Reading the space, how many members it has, and its member list: its members only. */
+  /** Reading the space and how many members it has: its members only. In a private space, this also reads its member list (peopleIn in api.ts). */
   space_read: { least: "member" },
+  /** Reading a public space's member list: its Admins and its Owner only, not its other Members (the builder, Nov 28; security review F6). */
+  space_people: { least: "admin" },
   /** Leaving: any member but the Owner, whom the service refuses. */
   space_leave: { least: "member" },
   /** Renaming the space, and changing its about text and canvas. */
@@ -136,7 +140,7 @@ export const SPACE_POLICY: Record<SpaceAction, { least: SpaceRole }> = {
   space_remove: { least: "admin" },
   /** Switching a member's role between Admin and Member, never the Owner's. */
   space_role: { least: "admin" },
-  /** Changing who can find the space: only "private" until M3d-20. */
+  /** Making the space private or public, which changes who can find it (M3d-20). */
   space_visibility: { least: "owner" },
   /** Putting a board in a public space, when it is made or later (M3d-34). In a private space, any member may (space_read). */
   space_post: { least: "admin" },
