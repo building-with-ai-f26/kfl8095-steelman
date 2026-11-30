@@ -3038,6 +3038,16 @@ The builder asked on Nov 29 for this as a quick tweak, in these words: "When you
 | The builder's approval | The builder approved the three proposed edits to `app/e2e/draw-in.spec.ts` on Nov 29, and each edit is made as proposed. The test at line 226 now waits for the page to settle, checks that nothing is drawn, and says in its title that the board grows without drawing itself. The test at line 245 now waits for the page to settle in place of both waits for the drawing, checks that nothing is drawn when the board opens from the list again, and says so in its title and its comment. The test at line 380 now expects the question and the first column at full opacity while the board grows, and its title and comment say that the board's parts are drawn while the zoom plays. The Motion row in `docs/design/README.md` and the M3d-23 row in `plans/build-plan.md` now say that a board opened from the list grows out of its miniature drawn in full and that nothing plays after the growth. `draw-in.spec.ts` (22 tests) and `opening-motion.spec.ts` (7 tests) now pass, 29 of 29, and the type checks for web and e2e and eslint on the changed test pass. `app/web/test/draw-in.test.ts` is unchanged, and no saved screenshot changes. |
 | Not checked | Staging (rule 14) is checked after the merge. The full browser suite wasn't run here. Nobody has watched the new opening on staging yet. |
 
+### November 29 — Sign-in emails come from steelman-argument.com, so Resend sends them (L-01)
+
+| Check | Observed result |
+|---|---|
+| What was built | The deployed sender, `email_from` in `infra/modules/steelman/variables.tf`, is now `Steelman <sign-in@steelman-argument.com>`, and `app/.env.example` and `infra/README.md` say the same. It was `sign-in@send.steelman-argument.com`. |
+| Why | The builder found on Nov 29 that no sign-in code arrived on staging or production. Resend's dashboard showed no email sent in 15 days, and its API log showed each attempt refused with 403 "API key not authorized for this domain" for `send.steelman-argument.com`. Resend has verified `steelman-argument.com`, and `send.` is the subdomain it uses for bounces. The service logs the refusal below error level, so a search for errors found nothing. |
+| Checked by machine | The new file `app/test/email-sender.test.ts` has 2 tests (L-01). The Terraform default sends from an address at `steelman-argument.com`, and no deployed setting or example sends from the `send.` subdomain. Both failed before the change and pass after it, with `cost-ceilings.test.ts` unchanged, 4 of 4. ESLint passes. |
+| Needs the builder | The running services keep the old sender until they're updated. The builder runs `gcloud run services update steelman --project steelman-production --region us-central1 --update-env-vars 'EMAIL_FROM=Steelman <sign-in@steelman-argument.com>'`, and the same with `steelman-staging`. The next Terraform apply then keeps that value. |
+| Not checked | A code arriving in an inbox is checked by the builder after the update, because an agent can't receive one. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
