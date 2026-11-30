@@ -8,7 +8,9 @@
 // names the group, and the role follows the link's. On a board in a public
 // space (M3d-20, security review F5), the hint says that anyone with an
 // account can join the space and then get in, so its Owner knows how far it
-// reaches.
+// reaches. When the board's Owner isn't in its space (M3d-40), the hint
+// tells them that no one can open it through the space, under General access,
+// where Google Drive says who can open a file (checked live on Nov 29).
 
 import type { Access } from "@steelman/shared";
 
@@ -34,9 +36,17 @@ export function generalLabel(general: Access["general"], spaceName: string | nul
 /** The General access choice on a board that isn't in a space, which can't be chosen until it is. */
 export const NO_SPACE_LABEL = "Everyone in a space";
 
-/** The first sentence under General access. `visibility` is the space's, when the reader is told it's public. */
-export function accessHint(access: Access, spaceName: string | null, visibility?: "public"): string {
+/** What the Owner reads when the board is shared with a space they aren't in (M3d-40), so no one gets in through it. */
+const SPACE_CLOSED = "You aren’t in this steelman’s space, so no one can open it through the space. Only invited people can open it now.";
+
+/**
+ * The first sentence under General access. `visibility` is the space's, when the reader is told it's public.
+ * `spaceClosed` is true when the service says the Owner isn't in the board's space (M3d-40): then the saved setting
+ * reaches no one, and the hint says so, unless the Owner has just chosen the link.
+ */
+export function accessHint(access: Access, spaceName: string | null, visibility?: "public", spaceClosed = false): string {
   if (access.general === "link") return `Anyone with the link can ${MAY[access.linkRole]}.`;
+  if (spaceClosed) return SPACE_CLOSED;
   if (access.general === "space" && visibility === "public") return `Anyone with a Steelman account can join ${called(spaceName)} and then ${SPACE_MAY[access.linkRole]}.`;
   if (access.general === "space") return `Everyone in ${called(spaceName)} can ${SPACE_MAY[access.linkRole]}.`;
   return "Only invited people can open it.";

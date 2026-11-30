@@ -49,9 +49,18 @@
 // takes the space's canvas. Space names come from the reader's own spaces,
 // and sit in ph-no-capture. Leave on the space's card (M3d-20, G-07) takes
 // you out at once, and the page then says you left, with no list.
+//
+// A public space's Home (M3d-44; G-05, G-07) offers New steelman only to the
+// people who can post there, its Admins and its Owner, as GitHub hides New on
+// an organization's repositories page from members who can't create
+// repositories (from memory). A Member's empty list says that no steelmen are
+// in the space yet and that only its admins add them, in the service's own
+// sentence, with no button. The prototype offers every joined space to
+// everyone in it; the app departs from it on purpose, as M3d-34 did.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
+import { SPACE_ADMINS_POST } from "@steelman/shared";
 import type { BoardList, BoardListing, SpaceCanvas } from "@steelman/shared";
 import type { SpaceAnswer } from "./api.ts";
 import { listBoards, listSpaces } from "./api.ts";
@@ -68,7 +77,7 @@ import { SORTS, matches, readSort, saveSort, searchSentence, sortBoards, sortSen
 import type { ListSort } from "./listSearch.ts";
 import { HelpCard, Sidebar, SpaceCard, spaceOf } from "./Spaces.tsx";
 import type { Spaces } from "./Spaces.tsx";
-import { boardsIn, countsBySpace, leftSentence } from "./spaces.ts";
+import { boardsIn, countsBySpace, leftSentence, postsIn } from "./spaces.ts";
 
 /** The posts flip() moves when a search or a sort changes the list. */
 const POSTS = ".sm-feed-list > .sm-post";
@@ -85,8 +94,19 @@ interface Dropped {
   y: number;
 }
 
-/** `space` is the ID of the space whose boards the list shows (M3d-19); left out, every board. */
-export function Home({ onOpen, space: spaceId = null }: { onOpen?(path: string): void; space?: string | null }) {
+/**
+ * `space` is the ID of the space whose boards the list shows (M3d-19); left out, every board. `onPosting` hears, once
+ * the space is known, whether the reader may put a board in it (M3d-44), so the top bar's New steelman can say so too.
+ */
+export function Home({
+  onOpen,
+  onPosting,
+  space: spaceId = null,
+}: {
+  onOpen?(path: string): void;
+  onPosting?(space: string, posts: boolean): void;
+  space?: string | null;
+}) {
   const [list, setList] = useState<BoardList | "signed_out" | "failed" | null>(() => heldList());
   const [spaces, setSpaces] = useState<Spaces>(() => heldSpaces);
   const [query, setQuery] = useState(() => heldQuery);
@@ -182,6 +202,10 @@ export function Home({ onOpen, space: spaceId = null }: { onOpen?(path: string):
   // so the way back never names it where screen replays record it.
   useEffect(() => rememberPlace(() => (spaceId ? { path: spacePath(spaceId), name: "the space" } : HOME_PLACE)), [spaceId]);
   const space = spaceOf(spaces, spaceId);
+  const posting = space ? postsIn(space) : null;
+  useEffect(() => {
+    if (spaceId && posting !== null) onPosting?.(spaceId, posting);
+  }, [spaceId, posting, onPosting]);
   const onLeft = (answer: SpaceAnswer) => {
     // Not found: they were out of it already.
     if (answer.status === "done" || answer.status === "already_done" || answer.status === "not_found") {
@@ -248,10 +272,15 @@ export function Home({ onOpen, space: spaceId = null }: { onOpen?(path: string):
         ) : boards.length === 0 ? (
           <div className="sm-feed-empty">
             <p>{space ? "No steelmen are in this space yet." : "You have no steelmen yet."}</p>
-            <a className="sm-button sm-solid cursor-interaction" href={space ? `${NEW_PATH}?space=${space.id}` : NEW_PATH}>
-              <Icon name="plus" size={14} />
-              New steelman
-            </a>
+            {posting === false ? (
+              // A public space's Member (M3d-44): the service's own sentence, and no button.
+              <p>{SPACE_ADMINS_POST}</p>
+            ) : (
+              <a className="sm-button sm-solid cursor-interaction" href={space ? `${NEW_PATH}?space=${space.id}` : NEW_PATH}>
+                <Icon name="plus" size={14} />
+                New steelman
+              </a>
+            )}
           </div>
         ) : (
           <>
@@ -415,8 +444,9 @@ function copyOfPost(post: HTMLElement): HTMLElement {
 
 /**
  * The Sort button and its menu (M3d-13, E-04), as GitHub's repository list's Sort and Google Drive's Sort by have
- * them: the button shows the chosen sort after the word Sort, the choices are radio items, the chosen one has a
- * check, and choosing one closes the menu. It opens on the
+ * them: the button draws the arrows icon and the chosen sort, without the word Sort, and is named "Sort" and the
+ * chosen sort, as GitHub's and Gmail's icon-led sort menus are named (from memory, Nov 29). The choices are radio
+ * items with their names alone, the chosen one has a check, and choosing one closes the menu. It opens on the
  * chosen sort, and it moves and closes as an option's ⋯ menu does (OptionMenu.tsx): the arrow keys, Home, and End move
  * between items, Escape closes it and puts the cursor back on Sort, and Tab or a click elsewhere closes it. The down
  * and up arrows open it from the button, as the ARIA menu button pattern has it.
@@ -425,12 +455,14 @@ function SortMenu({ sort, onSort }: { sort: ListSort; onSort(next: ListSort): vo
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  const label = SORTS.find((each) => each.value === sort)?.label;
   return (
     <div className="sm-feed-sort">
       <button
         ref={button}
         type="button"
         className="sm-button sm-feed-sort-button cursor-interaction"
+        aria-label={`Sort ${label}`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
@@ -444,9 +476,8 @@ function SortMenu({ sort, onSort }: { sort: ListSort; onSort(next: ListSort): vo
         }}
       >
         <Icon name="arrow-up-down" size={14} />
-        {/* The chosen sort follows the word, as GitHub's Sort button shows its value, so a reader who comes back sees why the order changed. On a phone the word is said but not drawn, so the field keeps room for its placeholder. */}
-        <span className="sm-feed-sort-word">Sort</span>
-        <span className="sm-feed-sort-value">{SORTS.find((each) => each.value === sort)?.label}</span>
+        {/* The button draws the arrows and the chosen sort, so a reader who comes back sees why the order changed, and its name says it sorts (Nov 29). */}
+        <span className="sm-feed-sort-value">{label}</span>
         <Icon name="chevron-down" size={14} />
       </button>
       {open ? (
@@ -507,10 +538,7 @@ function SortItems({ sort, trigger, onClose, onChoose }: { sort: ListSort; trigg
     <div ref={menu} className="sm-menu sm-feed-sort-menu" role="menu" aria-label="Sort steelmen">
       {SORTS.map((each) => (
         <button key={each.value} type="button" role="menuitemradio" aria-checked={each.value === sort} className="sm-menu-item cursor-interaction" onClick={() => onChoose(each.value)}>
-          <span>
-            {each.label}
-            <small>{each.hint}</small>
-          </span>
+          <span>{each.label}</span>
           {each.value === sort ? <Icon name="check" /> : null}
         </button>
       ))}

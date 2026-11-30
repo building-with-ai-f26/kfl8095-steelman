@@ -28,10 +28,10 @@ const NEW_SENTENCES = [
   "If you sign in with Google, we also keep the ID that Google gives your account, but not your name or picture.",
   "One email address has one Steelman account, so signing in with Google opens the account that already uses your Google email.",
   "We keep when you made your account and whether you have seen the tour.",
-  "We keep the boards you are on, your role on each, and whether you were invited or came by the board’s link.",
+  "We keep the steelmen you are on, your role on each, and whether you were invited or came by the steelman’s link.",
   "We keep the spaces you make, the spaces you join and leave, and when.",
   "When an admin removes you from a space, we keep a record of who removed you and when, and you can’t rejoin that space by yourself until an admin invites you back.",
-  "If we suspend your account, you are signed out everywhere and can’t sign in again until we lift the suspension. What you wrote stays on its boards. We keep when we suspended your account, even after the account is deleted.",
+  "If we suspend your account, you are signed out everywhere and can’t sign in again until we lift the suspension. What you wrote stays on its steelmen. We keep when we suspended your account, even after the account is deleted.",
   "Each time Steelman emails a code, or tells an address that another account already uses it, it records a hash of that email address and the time, so that it can limit how many emails one address gets.",
   "To limit how many codes are sent, Steelman counts the code requests from each network address for an hour, in memory only, and never saves that address.",
   "We don’t record your IP address or your browser with your sign-in.",
@@ -43,22 +43,22 @@ const NEW_SENTENCES = [
   "In a private space, every member sees the usernames of the other members and how many members it has.",
   "Anyone can make a Steelman account, so anyone can find a public space and join it.",
   "Every signed-in account sees a public space’s name, about text, canvas, and how many members it has.",
-  "In a public space, only its admins and owner see its member list. Other members see your username only where you write and on the boards you are on.",
+  "In a public space, only its admins and owner see its member list. Other members see your username only where you write and on the steelmen you are on.",
   "Everyone in a space opens the steelmen shared with the space, with their history, comments, and the names of the people on them.",
   "When the owner makes a private space public, everything above opens to anyone who joins, including what members wrote before.",
   "Your profile shows anyone who joins a public space what you wrote on that space’s steelmen.",
   "Leaving a space doesn’t remove what you wrote on its steelmen.",
   "An admin of a space can add you to it by your username without asking you first. You can leave any space you don’t own at any time.",
-  "Everyone who can open a board sees the usernames of everyone on it, whether they were invited or came by its link.",
+  "Everyone who can open a steelman sees the usernames of everyone on it, whether they were invited or came by its link.",
   // Who processes it for us
   "Google tells us your email and the ID of your Google account if you sign in with Google.",
   "When your email changes, Resend also sends your old address a note that names your new one.",
   "Cloudflare manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.",
   // Cookies and analytics
-  "Replays also hide usernames where boards, spaces, profiles, and Your account show them, and they hide space names, comments, sources, and the wordings on cards.",
-  "They show a board’s question and the context of a card you open.",
+  "Replays also hide usernames where steelmen, spaces, profiles, and Your account show them, and they hide space names, comments, sources, and the wordings on cards.",
+  "They show a steelman’s question and the context of a card you open.",
   "A replay can still show your username where a message repeats it, such as the request to type it before you delete your account.",
-  "The address of each page you visit goes to PostHog, and it includes the IDs of the boards, wordings, comments, and spaces you open. A profile’s address goes without its username.",
+  "The address of each page you visit goes to PostHog, and it includes the IDs of the steelmen, wordings, comments, and spaces you open. A profile’s address goes without its username.",
   "While your analytics are on, our service also tells PostHog each time you vote, assess, or save an argument, a wording, or a source, because the browser’s own analytics are sometimes blocked.",
   "Each of these events says only what was saved and whether it came from the real site, our test site, or a developer’s computer.",
   // How long we keep it
@@ -69,10 +69,10 @@ const NEW_SENTENCES = [
   "The block that keeps you out of a space ends when an admin invites you back or when you delete your account. The space’s record of changes keeps the removal, even after the space is deleted. After you delete your account, that record shows deleted_account instead of you.",
   // Your choices
   "It also signs you out everywhere and deletes your reports.",
-  "A board you own in a space passes to the space’s owner, or else to its longest-standing admin. Otherwise the board passes to its longest-standing editor, or else to its longest-standing contributor. If no one can take it, the board is deleted with everything on it.",
+  "A steelman you own in a space passes to the space’s owner, or else to its longest-standing admin. Otherwise the steelman passes to its longest-standing editor, or else to its longest-standing contributor. If no one can take it, the steelman is deleted with everything on it.",
   "A space you own passes to its longest-standing admin, or else to the longest-standing member the space invited. A space with no one left to take it is deleted.",
   // Changes to this page
-  "This version, from November 28, 2026, adds what happens in public spaces, when an admin removes you from a space, and when we suspend an account. It also says that one email address has one account, names Cloudflare as a service we use, and says what our logs and analytics hold. It corrects what happens to your boards and spaces when you delete your account.",
+  "This version uses the word steelman throughout, as the rest of Steelman does, and it no longer says what happens to deletions when we restore a backup.",
 ];
 
 /** The sentences the re-review found false (F6, F10, F14), and the review of this version (Nov 28). */
@@ -91,7 +91,7 @@ for (const width of SIZES) {
     const page = await signedOut(browser, origin, "/privacy", width);
     const main = page.locator("main");
 
-    await expect(page.locator(".sm-privacy-date")).toHaveText("Updated November 28, 2026");
+    await expect(page.locator(".sm-privacy-date")).toHaveText(/^Updated \w+ \d{1,2}, \d{4}$/);
     for (const sentence of NEW_SENTENCES) await expect(main).toContainText(sentence);
     // In the order this list has them, which is the page's order.
     const text = (await main.innerText()).replace(/\s+/g, " ");

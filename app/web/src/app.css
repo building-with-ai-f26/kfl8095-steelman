@@ -421,9 +421,10 @@ body { margin:0; }
 #steelman-study .sm-tint-layer[data-tint-layer="lilac"] { background-color:var(--sm-canvas-lilac); }
 #steelman-study .sm-tint-texture { position:absolute; inset:-24px; background-image:var(--sm-canvas-texture); background-size:var(--sm-canvas-texture-size); background-position:24px 24px; }
 #steelman-study .sm-tint-light { position:absolute; inset:0; background-image:var(--sm-canvas-light); background-size:100% 100%; }
-/* M3d-23, M-15, E-07: while a board opened from the list grows out of its miniature, the parts that then draw
-   themselves in are hidden (drawInAfter() in draw-in.ts), so the board doesn't show in full and then blink out as the
-   drawing starts. Only the canvas grows. The drawing's own starting keyframes take over in the same frame. */
+/* M3d-23, M-15: until a board opened by its link or on a reload starts to draw itself in, the parts it brings in are
+   hidden (drawInAfter() in draw-in.ts), so the board doesn't show in full and then blink out as the drawing starts. The
+   drawing's own starting keyframes take over in the same frame. A board opened from the list grows out of its
+   miniature drawn in full, and draws nothing in after (the builder, Nov 29). */
 #steelman-study .sm-surface[data-drawing] :is(.sm-head, svg.sm-links, .sm-board > .sm-column, .sm-board > .sm-col-hidden, .sm-board > .sm-add-option-col) { opacity:0; }
 
 /* M3d-10, A-01: skeleton cards while the board's first read is on its way (Skeleton.tsx). Blocks in the board's own
@@ -579,21 +580,13 @@ body { margin:0; }
 #steelman-study .sm-feed-sort { position:relative; display:flex; }
 #steelman-study .sm-feed-tools .sm-feed-sort-button { height:auto; min-height:0; padding:0 10px 0 12px; font-size:13px; white-space:nowrap; }
 #steelman-study .sm-feed-sort .sm-menu { top:calc(100% + 4px); right:0; }
-/* The chosen sort follows the word Sort in the button, as GitHub's Sort button shows its value, in the muted ink. */
+/* The chosen sort follows the arrows in the button, as GitHub's Sort button shows its value, in the muted ink. */
 #steelman-study .sm-feed-sort-value { color:var(--sm-muted); font-weight:500; }
-/* On a phone the word Sort is said to a screen reader but not drawn, beside its arrows, so the field keeps room for
-   its placeholder. */
-@media(max-width:480px) {
-  #steelman-study .sm-feed-sort-word { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-}
 #steelman-study .sm-feed-skeleton-tools { animation:sm-skeleton-in var(--sm-medium) var(--sm-ease) calc(var(--sm-slow) * 2) both; }
 #steelman-study .sm-feed-skeleton-search, #steelman-study .sm-feed-skeleton-sort { box-sizing:border-box; border:1px solid var(--sm-line); border-radius:6px; background:var(--sm-panel); }
 #steelman-study .sm-feed-skeleton-search { flex:1; min-width:0; }
-/* As wide as Sort with its default, Recently updated, which drops the word Sort on a phone. */
-#steelman-study .sm-feed-skeleton-sort { width:200px; }
-@media(max-width:480px) {
-  #steelman-study .sm-feed-skeleton-sort { width:168px; }
-}
+/* As wide as Sort with its default, Recently updated, which the button draws without the word Sort. */
+#steelman-study .sm-feed-skeleton-sort { width:168px; }
 #steelman-study .sm-feed-skeleton-foot { width:36px; margin-top:13px; }
 
 /* Each post's open comment count, in the prototype's post foot. It stays above the post's covering link, as the date
@@ -650,6 +643,11 @@ body { margin:0; }
 #steelman-study .sm-find-list .sm-space-card { margin:0; }
 #steelman-study .sm-space-ask { display:grid; gap:10px; margin-top:10px; padding:12px; border:1px solid var(--sm-line); border-radius:8px; background:var(--sm-soft); color:var(--sm-ink); font:400 13px/1.45 var(--sm-sans); }
 #steelman-study .sm-space-ask p { margin:0; }
+/* Remove's question in Space settings (M3d-41) drops under the person's name, across the whole row, with the
+   question's buttons at their usual size rather than the row's smaller one. */
+#steelman-study .sm-space-edit .sm-person.sm-asking { flex-wrap:wrap; padding-bottom:10px; }
+#steelman-study .sm-space-edit .sm-person.sm-asking > .sm-space-ask { flex-basis:100%; margin-top:0; }
+#steelman-study .sm-space-edit .sm-person .sm-space-actions .sm-button { height:32px; min-height:32px; padding:0 12px; font-size:13px; }
 #steelman-study .sm-visibility .sm-mode { align-items:flex-start; text-align:left; padding:12px; }
 #steelman-study .sm-visibility .sm-mode small { font-weight:400; color:var(--sm-muted); white-space:normal; line-height:1.35; }
 /* M3d-27, B-06 and B-07: the hex keys, as the approved specimen draws them (docs/design/index.html, "Hex keys").

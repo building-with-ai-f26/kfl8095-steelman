@@ -21,7 +21,7 @@ import type { BoardListing } from "@steelman/shared";
 
 export type ListSort = "updated" | "newest" | "help";
 
-/** The Sort menu's choices, in order, each with the sentence that says what it does. */
+/** The Sort menu's choices, in order, each with the sentence a screen reader hears when it is chosen. */
 export const SORTS: readonly { value: ListSort; label: string; hint: string }[] = [
   { value: "updated", label: "Recently updated", hint: "The steelmen that changed last come first." },
   { value: "newest", label: "Newest", hint: "The newest steelmen come first." },

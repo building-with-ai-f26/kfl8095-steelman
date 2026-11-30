@@ -16,6 +16,15 @@
 // states are checked against shared/src/periods.ts and the database's backup
 // settings in infra/ (web/test/privacy-periods.test.ts).
 //
+// The November 29, 2026 version (M3d-45) follows the builder's answers 16 and
+// 17 (plans/build-plan.md, Nov 29). It says "steelmen" in place of "boards" in
+// every sentence, as the app's New steelman and Your steelmen do, and drops
+// "If we restore a backup, every deletion made since the backup was made is
+// applied again." until a runbook for restoring a backup exists. No claim
+// changes its meaning, so the audit isn't repeated. Changes to this page says
+// what this version changed, in one sentence that names no date, so the date
+// at the top is the only one to set when it merges.
+//
 // What it says is the builder's call: it is a draft until they approve it.
 
 import { useEffect, useState } from "react";
@@ -41,7 +50,7 @@ export function Privacy() {
       <TitleBar here="/privacy">
         <h1>Privacy</h1>
       </TitleBar>
-      <p className="sm-privacy-date">Updated November 28, 2026</p>
+      <p className="sm-privacy-date">Updated November 29, 2026</p>
       <p className="sm-privacy-lede">This page says what Steelman keeps about you, who can see it, how long Steelman keeps it, and what you can do about it.</p>
 
       <h2>What we collect</h2>
@@ -50,14 +59,14 @@ export function Privacy() {
         <li>If you sign in with Google, we also keep the ID that Google gives your account, but not your name or picture.</li>
         <li>One email address has one Steelman account, so signing in with Google opens the account that already uses your Google email.</li>
         <li>We keep when you made your account and whether you have seen the tour.</li>
-        <li>We keep the arguments, wordings, context, and sources that you write on the boards you join.</li>
+        <li>We keep the arguments, wordings, context, and sources that you write on the steelmen you join.</li>
         <li>We keep your importance votes, your wording votes, your assessments of whether a wording’s evidence holds up, and your reports.</li>
-        <li>We keep the comments you write on boards, until you delete them.</li>
-        <li>We keep the boards you are on, your role on each, and whether you were invited or came by the board’s link.</li>
+        <li>We keep the comments you write on steelmen, until you delete them.</li>
+        <li>We keep the steelmen you are on, your role on each, and whether you were invited or came by the steelman’s link.</li>
         <li>We keep the spaces you make, the spaces you join and leave, and when.</li>
         <li>When an admin removes you from a space, we keep a record of who removed you and when, and you can’t rejoin that space by yourself until an admin invites you back.</li>
         <li>
-          If we suspend your account, you are signed out everywhere and can’t sign in again until we lift the suspension. What you wrote stays on its boards. We keep when we suspended your
+          If we suspend your account, you are signed out everywhere and can’t sign in again until we lift the suspension. What you wrote stays on its steelmen. We keep when we suspended your
           account, even after the account is deleted.
         </li>
         <li>
@@ -76,23 +85,23 @@ export function Privacy() {
       <h2>Who sees what</h2>
       <ul>
         <li>
-          Everyone who can open a board sees what you write there, with your username beside it. Your username links to your profile, which shows each signed-in person the arguments, wordings, and sources you added on the boards where they have a role.
+          Everyone who can open a steelman sees what you write there, with your username beside it. Your username links to your profile, which shows each signed-in person the arguments, wordings, and sources you added on the steelmen where they have a role.
         </li>
         <li>In a private space, every member sees the usernames of the other members and how many members it has.</li>
         <li>Anyone can make a Steelman account, so anyone can find a public space and join it.</li>
         <li>Every signed-in account sees a public space’s name, about text, canvas, and how many members it has.</li>
         {/* The builder's rule for F6. It holds from M3d-20, which makes public spaces possible and limits the list. */}
-        <li>In a public space, only its admins and owner see its member list. Other members see your username only where you write and on the boards you are on.</li>
+        <li>In a public space, only its admins and owner see its member list. Other members see your username only where you write and on the steelmen you are on.</li>
         <li>Everyone in a space opens the steelmen shared with the space, with their history, comments, and the names of the people on them.</li>
         <li>When the owner makes a private space public, everything above opens to anyone who joins, including what members wrote before.</li>
         <li>Your profile shows anyone who joins a public space what you wrote on that space’s steelmen.</li>
         <li>Leaving a space doesn’t remove what you wrote on its steelmen.</li>
         <li>An admin of a space can add you to it by your username without asking you first. You can leave any space you don’t own at any time.</li>
         <li>Your votes and assessments count toward the totals everyone sees, but no one is shown which ones are yours.</li>
-        {/* F17: the Share panel lists everyone recorded on the board, link joiners included. */}
-        <li>Everyone who can open a board sees the usernames of everyone on it, whether they were invited or came by its link.</li>
-        <li>Everyone who can open a board sees its history. The history shows who did what there and when, including when you added each argument and wording. It never shows your votes.</li>
-        <li>When you report that a source can’t be opened, everyone who can open that board sees that you reported it. The board’s history keeps a record of your report even after the report is cleared.</li>
+        {/* F17: the Share panel lists everyone recorded on the steelman, link joiners included. */}
+        <li>Everyone who can open a steelman sees the usernames of everyone on it, whether they were invited or came by its link.</li>
+        <li>Everyone who can open a steelman sees its history. The history shows who did what there and when, including when you added each argument and wording. It never shows your votes.</li>
+        <li>When you report that a source can’t be opened, everyone who can open that steelman sees that you reported it. The steelman’s history keeps a record of your report even after the report is cleared.</li>
         <li>No one but you sees your email.</li>
         <li>Steelman shows you counts of what you wrote, worked out from what it already keeps, and no one else sees them.</li>
       </ul>
@@ -125,16 +134,16 @@ export function Privacy() {
         A cookie keeps you signed in. Signing in with Google uses a second cookie for a few minutes while the sign-in runs. These cookies are essential, so there is no switch for them. Deleting your account ends them.
       </p>
       <p>
-        Usage analytics send PostHog the pages you view, what you click, your IP address, and screen replays of your visits. A replay shows what was on your screen, such as the boards you read, but it
-        hides what you type and your email. Replays also hide usernames where boards, spaces, profiles, and Your account show them, and they hide space names, comments, sources, and the
-        wordings on cards. They show a board’s question and the context of a card you open. A replay can still show your username where a message repeats it, such as the request to type it
-        before you delete your account. The address of each page you visit goes to PostHog, and it includes the IDs of the boards, wordings, comments, and spaces you open. A profile’s address goes without its username.
+        Usage analytics send PostHog the pages you view, what you click, your IP address, and screen replays of your visits. A replay shows what was on your screen, such as the steelmen you read, but it
+        hides what you type and your email. Replays also hide usernames where steelmen, spaces, profiles, and Your account show them, and they hide space names, comments, sources, and the
+        wordings on cards. They show a steelman’s question and the context of a card you open. A replay can still show your username where a message repeats it, such as the request to type it
+        before you delete your account. The address of each page you visit goes to PostHog, and it includes the IDs of the steelmen, wordings, comments, and spaces you open. A profile’s address goes without its username.
         PostHog isn’t told who you are. Instead, a random ID groups your visits. The ID is kept in a cookie and in your browser’s storage until you clear this
         site’s data, and it isn’t tied to your account. Your choice to turn analytics off or on is kept in your browser too. We use analytics only to see where people get stuck.
       </p>
       <p>
         While your analytics are on, our service also tells PostHog each time you vote, assess, or save an argument, a wording, or a source, because the browser’s own analytics are sometimes
-        blocked. Each of these events says only what was saved and whether it came from the real site, our test site, or a developer’s computer. An event doesn’t say who you are, which board it was on, or what you wrote. Each event has its own random
+        blocked. Each of these events says only what was saved and whether it came from the real site, our test site, or a developer’s computer. An event doesn’t say who you are, which steelman it was on, or what you wrote. Each event has its own random
         ID instead of your browser’s ID, so these events can’t be joined to your visits.
       </p>
       <AnalyticsSwitch />
@@ -149,11 +158,11 @@ export function Privacy() {
           On our test site, the daily clean-up runs only when the site is updated, so codes, sessions, records of emails, and held usernames can stay there longer than this list says.
         </li>
         <li>Google Cloud keeps request logs, which hold your IP address, your browser, and the address of each page you visit, for 30 days. It keeps Steelman’s own log for 30 days too.</li>
-        <li>We keep what you write, and the record of changes to a board, for as long as the board exists.</li>
-        <li>When two arguments are combined, we keep your earlier importance votes on them for as long as the board exists, so the combine can be undone.</li>
+        <li>We keep what you write, and the record of changes to a steelman, for as long as the steelman exists.</li>
+        <li>When two arguments are combined, we keep your earlier importance votes on them for as long as the steelman exists, so the combine can be undone.</li>
         <li>
-          We keep daily backups of the database for 14 days and weekly backups for 8 weeks. Something deleted stays in a backup until it expires. If we restore a backup, every deletion made since the
-          backup was made is applied again. The database can also be restored to any moment in the last 7 days.
+          We keep daily backups of the database for 14 days and weekly backups for 8 weeks. Something deleted stays in a backup until it expires. The
+          database can also be restored to any moment in the last 7 days.
         </li>
         <li>We hold a deleted account’s username for 30 days so that no one can take it straight away. After that, anyone can choose it.</li>
         <li>When you change your username, Steelman keeps your old one for 30 days so that no one else takes it and links to it still work.</li>
@@ -169,9 +178,9 @@ export function Privacy() {
       <ul>
         <li>
           <b>Download your data</b> and <b>Delete account</b> are in <a href="/account">Your account</a>. Deleting your account removes your email, your ways of signing in, your votes, your
-          assessments, and the text of your comments. It also signs you out everywhere and deletes your reports. What you wrote stays on its boards and is credited to deleted_account, so
-          other people’s work keeps its context. A board you own in a space passes to the space’s owner, or else to its longest-standing admin. Otherwise the board passes to its
-          longest-standing editor, or else to its longest-standing contributor. If no one can take it, the board is deleted with everything on it. A space you own passes to its
+          assessments, and the text of your comments. It also signs you out everywhere and deletes your reports. What you wrote stays on its steelmen and is credited to deleted_account, so
+          other people’s work keeps its context. A steelman you own in a space passes to the space’s owner, or else to its longest-standing admin. Otherwise the steelman passes to its
+          longest-standing editor, or else to its longest-standing contributor. If no one can take it, the steelman is deleted with everything on it. A space you own passes to its
           longest-standing admin, or else to the longest-standing member the space invited. A space with no one left to take it is deleted.
         </li>
         <li>You can turn analytics off or on in Cookies and analytics above.</li>
@@ -183,8 +192,7 @@ export function Privacy() {
       <h2>Changes to this page</h2>
       <p>We date each change at the top of this page, so the date shows when what we keep about you last changed.</p>
       <p>
-        This version, from November 28, 2026, adds what happens in public spaces, when an admin removes you from a space, and when we suspend an account. It also says that one email address has one
-        account, names Cloudflare as a service we use, and says what our logs and analytics hold. It corrects what happens to your boards and spaces when you delete your account.
+        This version uses the word steelman throughout, as the rest of Steelman does, and it no longer says what happens to deletions when we restore a backup.
       </p>
 
       {/* Account suspended links here (J-06). */}

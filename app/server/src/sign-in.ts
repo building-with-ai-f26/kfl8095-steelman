@@ -63,6 +63,20 @@ export const SIGN_IN_ROUTES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The routes in SIGN_IN_ROUTES that read a session: asking who is signed in, picking a username, asking for a code
+ * to a new email, and changing the email. The service ends a suspended account's session before passing one of these
+ * on, so Better Auth answers it as signed out (J-06, M3d-42, the builder's answer 12 of Nov 29). Sign-out is left out
+ * and answers as it does today. The code and Google sign-in routes are left out too, because they make a session
+ * rather than read one, and M3d-36 already refuses that session for a suspended account (SUSPENDED).
+ */
+export const SESSION_ROUTES: ReadonlySet<string> = new Set([
+  "GET /get-session",
+  "POST /update-user",
+  "POST /email-otp/request-email-change",
+  "POST /email-otp/change-email",
+]);
+
+/**
  * The routes that store a code: asking for one, and using a wrong one, which
  * puts the code back with one more try counted. For signing in, and for
  * changing your email.

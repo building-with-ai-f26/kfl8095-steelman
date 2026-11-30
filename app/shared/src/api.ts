@@ -579,6 +579,12 @@ export interface Standing {
   space?: BoardSpace;
   /** Only when the board is closed or has a closing time (M3b-3), so an open board's answers keep their shape. */
   closing?: Closing;
+  /**
+   * Only for the board's Owner, and only while the board is shared with its space and the Owner isn't a member of it
+   * (M3d-40, H-02, G-05): then no one can open it through the space, and Share says so. An ordinary answer keeps its
+   * shape.
+   */
+  spaceClosed?: true;
 }
 
 /**

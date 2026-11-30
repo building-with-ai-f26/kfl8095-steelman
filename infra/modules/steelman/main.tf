@@ -14,6 +14,8 @@
 #                  the daily job
 #   schedules      Cloud Scheduler: the daily job, the weekly export, and on
 #                  staging the nightly stop
+#   logs           Cloud Logging: request logs and Steelman's own log kept
+#                  30 days, as the privacy page says
 #   monitoring     an uptime check and the budget, alerting by email
 #
 # The service and jobs start on Google's sample container; the deploy workflow
@@ -700,6 +702,24 @@ resource "google_cloud_scheduler_job" "export" {
     }
   }
   depends_on = [google_project_iam_member.scheduler_sql, google_storage_bucket_iam_member.exports_writer]
+}
+
+# ── Logs ──
+
+# The privacy page says: "Google Cloud keeps request logs, which hold your IP
+# address, your browser, and the address of each page you visit, for 30 days.
+# It keeps Steelman's own log for 30 days too." Cloud Run writes both into the
+# project's _Default bucket, whose retention is 30 days only by default, so
+# Terraform sets it and a change in the console or in Google's default can't
+# make the page false (M3d-46; answer 18 of Nov 29; architecture §7 Retention).
+# This adopts the bucket Google already made; removing it from Terraform leaves
+# the bucket in place. The retention stays unlocked, because a locked one can
+# never be changed. The _Required bucket holds audit logs and can't be changed.
+resource "google_logging_project_bucket_config" "default" {
+  project        = var.project_id
+  location       = "global"
+  bucket_id      = "_Default"
+  retention_days = 30
 }
 
 # ── Monitoring ──

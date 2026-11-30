@@ -23,6 +23,12 @@
 // members at once, and leaves their lists, profiles, and statistics, with
 // nothing written to the board. The Owner is the board_member row with the
 // role owner, which account deletion hands on, not the board's created_by.
+//
+// The board's Owner alone is then told so (M3d-40; the builder's Nov 29
+// answers 6 and 8): while the board is shared with a space that isn't
+// deleted and its Owner isn't a member of it, spaceClosedFor says so, from
+// the same clause, so Share can say that no one can open it through the
+// space. An invite that brings the Owner back ends it, with nothing written.
 
 import { sql } from "kysely";
 import type { Kysely } from "kysely";
@@ -155,6 +161,20 @@ export function spaceBoards(person: string) {
       and exists (select 1 from space_member sm where sm.space_id = b.space_id and sm.account_id = ${person} and sm.role = any(${[...SPACE_ROLES]}))
       and not exists (select 1 from board_member own where own.board_id = b.id and own.account_id = ${person})
       and ${OWNER_IN_SPACE}`;
+}
+
+/**
+ * Whether the reader is the board's Owner, the board is shared with its space, and the Owner isn't a member of that
+ * space (M3d-40), so no one can open it through the space. Anyone else is never told, and a deleted space tells no one,
+ * since Share reads a board in one as open only to invited people (asAccess). Only the Owner's reads ask the database.
+ */
+export async function spaceClosedFor(db: Reader, boardId: string, role: Role): Promise<boolean> {
+  if (role !== "owner") return false;
+  const closed = await sql<{ one: number }>`
+    select 1 as one from board b
+    join space s on s.id = b.space_id and s.deleted_at is null
+    where b.id = ${boardId} and b.general_access = 'space' and not ${OWNER_IN_SPACE}`.execute(db);
+  return closed.rows.length > 0;
 }
 
 /**

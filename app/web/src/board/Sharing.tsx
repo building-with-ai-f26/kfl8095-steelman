@@ -14,6 +14,13 @@
 // role menu shows beside it too. On a board in no space it can't be chosen,
 // as the prototype greys it. The space's name is sent only to its members;
 // anyone else reads "the space" (spaceAccess.ts).
+//
+// When the board is shared with a space its Owner isn't in (M3d-40), no one
+// can open it through the space. The service tells the Owner alone, and
+// General access keeps "Everyone in the space" selected, because that is the
+// saved setting, with the hint saying that only invited people can open it
+// now. The space role's menu is left out, since it gives no one anything, and
+// the pill says who can get in now: Invited only.
 
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
@@ -53,9 +60,11 @@ interface SharingProps {
   onSettings?: () => void;
   /** Whether Settings is open, which the Owner's closing pill says, as the Settings button does. */
   settingsOpen?: boolean;
+  /** True when the service told the Owner that the board is shared with a space they aren't in (M3d-40). */
+  spaceClosed?: boolean;
 }
 
-export function Sharing({ access, role, space = null, me, session, asked = 0, closing = null, onSettings, settingsOpen = false }: SharingProps) {
+export function Sharing({ access, role, space = null, me, session, asked = 0, closing = null, onSettings, settingsOpen = false, spaceClosed = false }: SharingProps) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (asked > 0) setOpen(true);
@@ -154,13 +163,17 @@ export function Sharing({ access, role, space = null, me, session, asked = 0, cl
     }
   }
 
+  // What General access shows: the saved setting, which is the space's even while the space lets no one in (M3d-40).
+  const saved: Access = spaceClosed && access.general === "invited" ? { ...access, general: "space" } : access;
+  // The space lets no one in only while the space is the setting shown; the link still gives its role.
+  const closed = spaceClosed && saved.general === "space";
   const change = (next: Partial<Access>) => {
-    if (!lockedBy) void session.share({ ...access, ...next });
+    if (!lockedBy) void session.share({ ...saved, ...next });
   };
   const spaceName = space?.name ?? null;
-  const hint = accessHint(access, spaceName, space?.visibility);
+  const hint = accessHint(saved, spaceName, space?.visibility, closed);
   // Everyone in a space can be chosen once the board is in one: the reader is in it, or it's shared with it already.
-  const inSpace = space !== null || access.general === "space";
+  const inSpace = space !== null || saved.general === "space";
   // The space's name stays out of analytics and screen replays, as usernames do (M-08).
   const named = spaceName !== null && access.general === "space";
   const label = (general: Access["general"]) =>
@@ -222,13 +235,13 @@ export function Sharing({ access, role, space = null, me, session, asked = 0, cl
                 <h3 id="sm-general-title">General access</h3>
                 <div className="sm-person">
                   <span className="sm-avatar sm-access" aria-hidden="true">
-                    <Icon name={GENERAL_ICON[access.general]} />
+                    <Icon name={GENERAL_ICON[saved.general]} />
                   </span>
                   <span>
                     <select
                       aria-label="General access"
                       className={spaceName !== null ? "ph-no-capture" : undefined}
-                      value={access.general}
+                      value={saved.general}
                       disabled={refusal === "not_allowed"}
                       {...locked}
                       onChange={(event) => change({ general: event.target.value as Access["general"] })}
@@ -240,9 +253,9 @@ export function Sharing({ access, role, space = null, me, session, asked = 0, cl
                       <option value="link">{generalLabel("link", spaceName)}</option>
                     </select>
                   </span>
-                  {access.general !== "invited" ? (
+                  {saved.general !== "invited" && !closed ? (
                     <select
-                      aria-label={access.general === "space" ? "Space role" : "Link role"}
+                      aria-label={saved.general === "space" ? "Space role" : "Link role"}
                       value={access.linkRole}
                       disabled={refusal === "not_allowed"}
                       {...locked}

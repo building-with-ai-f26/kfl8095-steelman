@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { KEY_ART_R, KEY_PIN, KEY_X, articulationKey, articulationShares, articulationTone, importanceKey, importanceLevel, keyRadius, textureCells } from "../src/board/texture.ts";
+import { KEY_ART_R, KEY_PIN, KEY_TAIL, KEY_X, articulationKey, articulationShares, articulationTone, importanceKey, importanceLevel, keyRadius, textureCells } from "../src/board/texture.ts";
 import type { HexTokens } from "../src/board/texture.ts";
 
 // The hex keys (M3d-27) that replace the axis captions at widths above
@@ -27,11 +27,11 @@ describe("B-06: the importance key", () => {
     expect(key.hexes.map((hex) => [hex.x, hex.y])).toEqual([[KEY_X, 100], [KEY_X, 200], [KEY_X, 300]]);
   });
 
-  test("B-06: a board whose only argument is this one gives one full hexagon with its caption, and no arguments give no key", () => {
+  test("B-06: a board whose only argument is this one gives two hexagons, its own full one and a pinpoint, with its caption, and no arguments give no key", () => {
     const level = importanceLevel([2], TOKENS.curve);
     const key = importanceKey([{ y: 120, imp: level(2) }], TOKENS, 90)!;
-    expect(key.hexes).toEqual([{ x: KEY_X, y: 120, r: FULL }]);
-    expect(key.lines).toEqual([]);
+    expect(key.hexes).toEqual([{ x: KEY_X, y: 120, r: FULL }, { x: KEY_X, y: 120 + KEY_TAIL, r: FULL * KEY_PIN }]);
+    expect(key.lines).toEqual([{ y1: 120 + FULL + 3, y2: 120 + KEY_TAIL - FULL * KEY_PIN - 3 }]);
     expect(key.caption).not.toBeNull();
     expect(importanceKey([], TOKENS, 90)).toBeNull();
   });

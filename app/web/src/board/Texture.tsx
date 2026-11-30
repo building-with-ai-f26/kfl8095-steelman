@@ -131,7 +131,7 @@ function paintKeys(scene: HTMLElement, votes: TextureVotes, tokens: HexTokens, l
       const b = vote.getBoundingClientRect();
       return [{ y: round((b.top + b.bottom) / 2 - box.top), imp: level(votes.importance(node.dataset.node!) ?? 0) }];
     });
-    const drawn = importanceKey(marks, tokens, round(caption.getBoundingClientRect().height));
+    const drawn = importanceKey(marks, tokens, round(caption.getBoundingClientRect().height), round(box.height));
     const state = JSON.stringify([tokens, drawn]);
     if (keyed.get(key) === state) continue;
     keyed.set(key, state);
