@@ -3162,6 +3162,18 @@ Batch PR 189 failed `e2e/combine.spec.ts:117` in both CI jobs four runs in a row
 | Tests first | `app/e2e/card-menu.spec.ts` gains two tests (A-12). In the first, the row's cards scroll and ⋯ is pressed in the same task. The test waits until the browser has reported the scroll, and the menu must still be open then. It failed 3 of 3 runs before the fix. The second scrolls the cards while the menu is open, and the menu must close. It passed before the fix and still passes, so the menu still closes when ⋯ really moves. No existing test changed. The option menu's change matches the card menu's line for line, and no test covers it on its own. |
 | Checked by machine | With the fix, the two new tests pass 6 of 6. `card-menu.spec.ts`, `combine.spec.ts`, `m3a-feedback.spec.ts` and `options.spec.ts` pass, apart from the first new test before the fix. CI's Linux run is the check for the original failure. |
 
+## November 30 — Email addresses and sign-in codes stay out of screen replays (M-08, L-01, L-04)
+
+On Nov 30, the builder's screenshot of PostHog showed a tester's replay on Check your email, with the tester's email address and all six digits of the sign-in code readable. The privacy page says replays hide what you type and your email. The builder asked for both to be hidden.
+
+| Check | Observed result |
+|---|---|
+| Cause | PostHog masks what is typed into a field (`maskAllInputs`), but the code boxes repeat each digit of the hidden code field as text, so a replay shows the code. Check your email names the address in plain text. On Your account, the spoken status line says "We sent a code to" with the new address, and it sat outside `ph-no-capture`, as the address shown on the screen already sat inside it. |
+| Fix | The email on Check your email, the whole code field in `CodeBoxes.tsx` (used for signing in and for changing your email), and Your account's status line now carry `ph-no-capture`, which PostHog leaves out of replays and click events. The board's status line already did. Nothing changes on screen, and the saved screenshots still match. |
+| Tests first | `app/e2e/replay-privacy.spec.ts` has two tests (M-08, L-01, L-04). Each lists every text, attribute, and code box on the page that shows the email or a typed digit outside `ph-no-capture`, and expects none. The first covers Check your email with a code typed, after a wrong code, and after Send a new code. The second covers Your account and confirming a new email with a code typed. Before the fix, both failed: the first found the email and six digits, and the second found the status line and six digits. |
+| Checked by machine | With the fix, `replay-privacy.spec.ts`, `sign-in.spec.ts`, `change-email.spec.ts`, `privacy.spec.ts`, `sign-in-canvas.spec.ts` and `account.spec.ts` pass, 46 of 46. |
+| Not checked | A new replay from staging hasn't been watched yet. Usernames that an error repeats were not part of this change. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

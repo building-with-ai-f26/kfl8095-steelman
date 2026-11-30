@@ -200,7 +200,8 @@ export function Account() {
           </div>
         </section>
       </div>
-      <div id="sm-status" className="sm-live" role="status" aria-live="polite">
+      {/* ph-no-capture: it can announce your new email, which screen replays leave out (M-08). */}
+      <div id="sm-status" className="sm-live ph-no-capture" role="status" aria-live="polite">
         {status}
       </div>
     </main>
