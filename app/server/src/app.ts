@@ -40,7 +40,7 @@ import {
 import type { Clock, IdSource, PublicConfig, RefusalReason, Role } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
-import { accessOf, entryTo, joinByLink, spaceShownTo } from "./access.ts";
+import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
 import { accountSummary, deleteAccount, exportData, markTourSeen, tourSeen } from "./account.ts";
 import { changeUsername } from "./username.ts";
 import { serveWebApp } from "./web.ts";
@@ -561,7 +561,11 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const closing = await closingFor(db, now, request.params.board);
     // The board's space, named only to its members (M3d-18).
     const space = await spaceShownTo(db, request.params.board, request.person);
-    return snapshot && access ? { ...snapshot, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}) } : reply.code(404).send({ reason: "not_found" });
+    // Told to the Owner alone, while no one can open the board through its space (M3d-40).
+    const spaceClosed = await spaceClosedFor(db, request.params.board, role);
+    return snapshot && access
+      ? { ...snapshot, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}) }
+      : reply.code(404).send({ reason: "not_found" });
   });
 
   app.get<{ Params: { board: string } }>("/api/boards/:board/changes", async (request, reply) => {
@@ -576,7 +580,10 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     // although nothing was written when it did (M3b-3).
     const closing = await closingFor(db, clock.now(), request.params.board);
     const space = await spaceShownTo(db, request.params.board, request.person);
-    return changes && access ? { ...changes, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}) } : reply.code(404).send({ reason: "not_found" });
+    const spaceClosed = await spaceClosedFor(db, request.params.board, role);
+    return changes && access
+      ? { ...changes, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}) }
+      : reply.code(404).send({ reason: "not_found" });
   });
 
   app.put<{ Params: { board: string } }>("/api/boards/:board/access", async (request, reply) => {

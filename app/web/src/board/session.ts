@@ -72,6 +72,11 @@ export interface SessionState {
   /** Whether the board is closed and when, as the service last said (M3b-5); null when it's open with no closing time. */
   closing: Closing | null;
   /**
+   * Whether the service told the Owner that the board is shared with a space they aren't in (M3d-40), so no one can
+   * open it through the space; false for anyone else.
+   */
+  spaceClosed: boolean;
+  /**
    * What the service said of the comment the board's link points to (M3b-13), asked once, as the board opens, and only
    * when the board didn't send that comment; null otherwise.
    */
@@ -118,6 +123,7 @@ export class BoardSession {
     role: null,
     space: null,
     closing: null,
+    spaceClosed: false,
     commentLink: null,
     stale: [],
     leftOut: [],
@@ -157,6 +163,8 @@ export class BoardSession {
   private closingOwn = false;
   private wanted: Access | null = null;
   private accepted: Access | null = null;
+  /** Whether the service said the space was closed to the board (M3d-40) when it last accepted the access. */
+  private acceptedSpaceClosed = false;
   /** Counts the owner's changes, so a poll that started before one doesn't put the old access back. */
   private shareCount = 0;
 
@@ -244,7 +252,7 @@ export class BoardSession {
       this.set({ phase: snapshot, view: null });
       return false;
     }
-    this.set({ phase: "ready", view: openView(snapshot), question: snapshot.board.question, access: snapshot.access, role: snapshot.role, space: snapshot.space ?? null, closing: snapshot.closing ?? null });
+    this.set({ phase: "ready", view: openView(snapshot), question: snapshot.board.question, access: snapshot.access, role: snapshot.role, space: snapshot.space ?? null, closing: snapshot.closing ?? null, spaceClosed: snapshot.spaceClosed === true });
     return true;
   }
 
@@ -367,9 +375,13 @@ export class BoardSession {
    */
   async share(access: Access): Promise<void> {
     this.shareCount++;
-    if (!this.sharing) this.accepted = this.state.access;
+    if (!this.sharing) {
+      this.accepted = this.state.access;
+      this.acceptedSpaceClosed = this.state.spaceClosed;
+    }
     this.wanted = access;
-    this.set({ access });
+    // The Owner's own choice is Invited only or the link (M3d-40), so the space is no longer the setting.
+    this.set({ access, spaceClosed: false });
     if (this.sharing) return;
     this.sharing = true;
     try {
@@ -385,6 +397,8 @@ export class BoardSession {
         }
         if (answer.status !== "done" && answer.status !== "already_done") return this.stopSharing(refusalNote(answer));
         this.accepted = next;
+        // What the service accepted from the Owner is Invited only or the link, so the space is no longer the setting.
+        this.acceptedSpaceClosed = false;
       }
     } finally {
       this.sharing = false;
@@ -925,7 +939,7 @@ export class BoardSession {
 
   private stopSharing(why: string): void {
     this.wanted = null;
-    this.set({ access: this.accepted });
+    this.set({ access: this.accepted, spaceClosed: this.acceptedSpaceClosed });
     this.fail(why);
   }
 
@@ -1023,7 +1037,7 @@ export class BoardSession {
         }
         const wasClosed = this.state.closing?.closed ?? false;
         const closing = changes.closing ?? null;
-        this.set({ view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ...(accessSettled ? { access: changes.access } : {}), ...(changes.question === undefined ? {} : { question: changes.question }) });
+        this.set({ view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ...(accessSettled ? { access: changes.access, spaceClosed: changes.spaceClosed === true } : {}), ...(changes.question === undefined ? {} : { question: changes.question }) });
         // Said once, when it changes: the board closed, by hand or by its time, or opened again (M3b-5).
         if ((closing?.closed ?? false) !== wasClosed && !this.closingOwn) this.announce(closing?.closed ? "This board is closed." : "This board is open again.");
         // Reports are sent only to an Editor or the owner (M2-3): becoming one, or no longer being one, needs every wording again.
