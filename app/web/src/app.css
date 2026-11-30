@@ -667,3 +667,16 @@ body { margin:0; }
 @media(max-width:640px) {
   #steelman-study .sm-col-vaxis.sm-hex-vkey, #steelman-study .sm-hex-hkey { display:none; }
 }
+/* Which way an unfolded row's wordings run, on a phone only (the builder, Nov 29): a line of its own at the top of
+   the strip, set as the column's "Most important first" caption is, above the pager's 40 px line. */
+#steelman-study .sm-art-direction { display:none; }
+@media(max-width:640px) {
+  #steelman-study .sm-open > .sm-track-axis:not(.sm-track-note) { flex-wrap:wrap; height:auto; row-gap:0; }
+  #steelman-study .sm-art-direction { display:flex; flex:0 0 100%; align-items:center; gap:5px; height:22px; padding-top:4px; color:var(--sm-muted); font:400 12px/1 var(--sm-sans); }
+  #steelman-study .sm-art-direction > .lucide { width:13px; height:13px; }
+  #steelman-study .sm-art-direction > svg:last-child { margin-left:3px; fill:var(--sm-ink); }
+  #steelman-study .sm-open > .sm-track-axis:not(.sm-track-note) > .sm-pager { align-self:stretch; min-height:40px; }
+}
+/* The tour's opening sentence (L-02, the builder, Nov 29): above the first step's heading, in ink rather than the
+   steps' muted grey, so it reads as what the board is for before the three votes. */
+#steelman-study .sm-tour-tip .sm-tour-intro { color:var(--sm-ink); font:500 14px/1.45 var(--sm-sans); }
