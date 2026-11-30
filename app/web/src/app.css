@@ -134,6 +134,16 @@ body { margin:0; }
    The muted grey alone is dark enough to read as changeable, and the menu's arrow keeps its colour. */
 #steelman-study .sm-share select:disabled { opacity:.45; cursor:not-allowed; }
 
+/* The QR code under Copy link (ShareQr.tsx, M3d-47): on the footer's ground, which now ends under it, centred with
+   Download below it, as Chrome's "Create QR code" dialog lays them out. Its own white is its quiet zone; a thin rule
+   shows its edge on the panel. */
+#steelman-study .sm-share > footer:has(+ .sm-share-qr) { border-radius:0; }
+#steelman-study .sm-share-qr { display:flex; flex-direction:column; align-items:center; gap:10px; padding:4px 18px 14px; background:var(--sm-panel); border-radius:0 0 10px 10px; }
+/* The question's facts draw their icons 13 px and faded (the prototype's .sm-question-meta svg), and the panel hangs
+   inside that list, so the code takes back its own size, set by ShareQr.tsx, and full black. */
+#steelman-study .sm-share .sm-share-qr > svg { display:block; width:var(--sm-qr-px); height:var(--sm-qr-px); max-width:100%; box-sizing:content-box; opacity:1; border:1px solid var(--sm-line); border-radius:4px; }
+#steelman-study .sm-share-qr .sm-button { height:32px; min-height:32px; }
+
 /* The hint box (Hints.tsx), as the prototype's page draws it: a small dark box above its control.
    It sits on <body>, outside #steelman-study, so it uses the page-wide tokens directly. */
 .sm-hint { position:fixed; z-index:1000; top:0; left:0; width:max-content; max-width:min(20rem, calc(100vw - 10px)); padding:5px 10px; border-radius:8px; background:var(--sm-ink); color:#fff; box-shadow:0 8px 18px rgb(15 23 42 / 20%); font:600 13px/18px var(--sm-sans); text-align:center; overflow-wrap:break-word; pointer-events:none; user-select:none; }
