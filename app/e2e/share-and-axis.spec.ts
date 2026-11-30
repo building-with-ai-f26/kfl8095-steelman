@@ -44,10 +44,10 @@ test("A-01: the importance key shows once the first column has an argument", asy
   await boardWith(board, page, 0, 0);
   await expect(axis(page)).toHaveCount(0);
 
-  // One argument shows one hexagon (the builder, Nov 27).
+  // One argument shows two hexagons: its own and one at the other end of the scale (the builder, Nov 29).
   await boardWith(board, page, 1, 1);
   await expect(axis(page)).toHaveCount(1);
-  await expect(axis(page).locator("polygon")).toHaveCount(1);
+  await expect(axis(page).locator("polygon")).toHaveCount(2);
 
   await boardWith(board, page, 2, 0);
   await expect(axis(page)).toBeVisible();
