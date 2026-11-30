@@ -6,8 +6,8 @@
 // wording first", and three hexagons that fade from dark at the left, as
 // GitHub's contribution legend grades its squares from one end to the
 // other. Wider screens keep the hex key (M3d-27) and show no such line. The
-// tour's articulation step says the best wording sits on the left, and that
-// the left arrow is the one that says a wording is better.
+// tour's articulation step says the best wording sits on the left, and asks
+// people to press a wording's left arrow if they think it's better.
 
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
@@ -16,7 +16,7 @@ import { row } from "./support/screen.ts";
 
 const SUNDAY = "Sunday is the only free day for many people who work weekdays.";
 const SECOND = "Shift workers can only come on Sundays.";
-const LEFT = "The best wording sits on the left, and the left arrow says a wording is better.";
+const LEFT = "The best wording sits on the left, so press a wording's left arrow if you think it's better.";
 
 const direction = (page: Page) => row(page, SUNDAY).locator(".sm-art-direction");
 

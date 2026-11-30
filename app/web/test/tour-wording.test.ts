@@ -23,9 +23,9 @@ test("L-02: the importance step asks how much this argument matters to the decis
   expect(line).not.toMatch(/\btrue\b|assum/i);
 });
 
-test("L-02, B-06: the articulation step says the best wording sits on the left, and that the left arrow says a wording is better", () => {
+test("L-02, B-06: the articulation step says the best wording sits on the left, and to press a wording's left arrow if it is better", () => {
   const { title, line } = tourNote(step("articulation"));
 
   expect(title).toBe("Articulation");
-  expect(line).toBe("Vote on which wording states this argument best. The best wording sits on the left, and the left arrow says a wording is better.");
+  expect(line).toBe("Vote on which wording states this argument best. The best wording sits on the left, so press a wording's left arrow if you think it's better.");
 });
