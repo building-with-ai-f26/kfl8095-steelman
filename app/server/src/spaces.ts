@@ -25,7 +25,8 @@
 // Join (joinSpace) is the one write by someone who isn't a member yet, so it
 // has its own transaction, with the same lock and the same 404 a private
 // space gives. Making a space and inviting someone both record them as added
-// by name (joined_via "invite", migration 0019); Join records "join".
+// by name (joined_via "invite", migration 0019); Join records "join", and a
+// later invite turns "join" into "invite" (M3d-38).
 //
 // A removal sticks (M3d-35, migration 0020; finding F3 of the public-spaces
 // security review): when an Admin or the Owner removes someone, a block is
@@ -379,7 +380,9 @@ export async function makeSpacePrivate(db: Db, clock: Clock, spaceId: string): P
 /**
  * An Admin or the Owner adds a classmate by username, as Admin or Member (G-04), by a board invite's rules: they are
  * in at once, with no Accept step; someone already in at another role gets the new one; an unknown or deleted
- * username isn't found; the Owner keeps their role.
+ * username isn't found; the Owner keeps their role. Someone who joined by themselves and is then invited counts as
+ * invited, at whichever role the invite names (M3d-38, answer 4 of Nov 29), so they can inherit the space; their
+ * joined_at stays, so they keep their place among the heirs. The same invite sent again is already done.
  */
 export async function inviteToSpace({ db, clock }: Services, spaceId: string, person: string | null, username: string, role: "admin" | "member"): Promise<SpaceWriteResult> {
   return writeToSpace(db, spaceId, person, {
@@ -388,20 +391,30 @@ export async function inviteToSpace({ db, clock }: Services, spaceId: string, pe
       // Capitals don't count, as they don't when a username is picked.
       const account = await trx.selectFrom("account").select("id").where(sql<string>`lower(username)`, "=", username).where("deleted_at", "is", null).executeTakeFirst();
       if (!account) return null;
-      const member = await trx.selectFrom("space_member").select("role").where("space_id", "=", spaceId).where("account_id", "=", account.id).executeTakeFirst();
-      if (member) return { account: account.id, member: member.role };
+      const member = await trx.selectFrom("space_member").select(["role", "joined_via"]).where("space_id", "=", spaceId).where("account_id", "=", account.id).executeTakeFirst();
+      if (member) return { account: account.id, member: { role: member.role, joinedVia: member.joined_via } };
       // Someone new: hold their account while they're added, so a deletion of it running now waits, then finds the
       // membership to end, or finishes first and they aren't found here.
       const still = await trx.selectFrom("account").select("id").where("id", "=", account.id).where("deleted_at", "is", null).forKeyShare().executeTakeFirst();
       return still ? { account: account.id, member: null } : null;
     },
     async change(trx, { account, member }) {
-      if (member === "owner") return { refused: "owner_keeps_role" };
-      if (member === role) return "already_done";
+      if (member?.role === "owner") return { refused: "owner_keeps_role" };
+      if (member?.role === role && member.joinedVia === "invite") return "already_done";
       const now = clock.now();
       if (member) {
-        await trx.updateTable("space_member").set({ role }).where("space_id", "=", spaceId).where("account_id", "=", account).execute();
-        await logChange(trx, { space: spaceId, at: now, actor: person!, kind: "role_changed", before: { account, role: member }, after: { account, role } });
+        // An invite records them as invited, and leaves joined_at as it was. The change row names joinedVia only when
+        // it changes, so a role change for someone already invited keeps its shape.
+        await trx.updateTable("space_member").set({ role, joined_via: "invite" }).where("space_id", "=", spaceId).where("account_id", "=", account).execute();
+        const joined = member.joinedVia !== "invite";
+        await logChange(trx, {
+          space: spaceId,
+          at: now,
+          actor: person!,
+          kind: "role_changed",
+          before: joined ? { account, role: member.role, joinedVia: member.joinedVia } : { account, role: member.role },
+          after: joined ? { account, role, joinedVia: "invite" } : { account, role },
+        });
       } else {
         // Someone who was removed is invited back: the invite lifts the block (M3d-35), and the change row says so.
         const lifted = await trx.deleteFrom("space_block").where("space_id", "=", spaceId).where("account_id", "=", account).executeTakeFirst();
