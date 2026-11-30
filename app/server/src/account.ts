@@ -14,8 +14,11 @@
 // longest-standing Admin, as they were before the deletion (M3d-18, M3d-33;
 // architecture §2's deletion table). A space its Owner leaves passes to the
 // longest-standing Admin, else the longest-standing Member who was invited;
-// someone who joined by themselves never inherits it (M3d-33). Their blocks
-// are deleted, and the blocks they wrote are credited to the stand-in (M3d-35).
+// someone who joined by themselves never inherits it (M3d-33). A space with no
+// such heir is deleted, and so are the rows of the members who joined it by
+// themselves; its change rows and blocks stay (M3d-39). The deleted person's
+// own blocks are deleted, and the blocks they wrote are credited to the
+// stand-in (M3d-35).
 // The username is held for 30 days. Analytics are anonymous, so PostHog
 // isn't asked to delete anything.
 
@@ -357,11 +360,13 @@ const SPACE_HEIRS = ["admin", "member"];
 /**
  * Their spaces (G-03, G-04, M3d-17, M3d-33; architecture §2, the deletion table): each membership ends. A space they
  * own passes to the longest-standing Admin, else the longest-standing Member who was invited. With no such heir, it is
- * deleted, as a space with no one else in it is: its name and about text are erased and its row is kept, as a deleted
- * board's is, and the members who joined by themselves no longer find it. A space they made is credited to the
- * stand-in, and their ID is scrubbed from its change rows. Locked in ID order, so two deletions can't wait on each other.
- * Their blocks are deleted in every space, and a block they wrote is credited to the stand-in, as their change rows are
- * (M3d-35), so it keeps the person out after the remover's account is gone.
+ * deleted, as a space with no one else in it is: its name and about text are erased, and its row is kept, as a deleted
+ * board's is. The rows of the members who joined it by themselves are deleted with it (M3d-39; the builder's answer 5
+ * of Nov 29). Its change rows stay, and so do the blocks it holds against other people, which Download your data
+ * already leaves out (answer 11). A space they made is credited to the stand-in, and their ID is scrubbed from its
+ * change rows. Locked in ID order, so two deletions can't wait on each other.
+ * Their own blocks are deleted in every space, and a block they wrote is credited to the stand-in, as their change
+ * rows are (M3d-35), so it keeps the person out after the remover's account is gone.
  */
 async function handOverSpaces(trx: Trx, person: string, now: Date): Promise<void> {
   const touched = await sql<{ id: string }>`
@@ -383,7 +388,11 @@ async function handOverSpaces(trx: Trx, person: string, now: Date): Promise<void
         .orderBy("account_id")
         .executeTakeFirst();
       if (heir) await trx.updateTable("space_member").set({ role: "owner" }).where("space_id", "=", id).where("account_id", "=", heir.account_id).execute();
-      else await trx.updateTable("space").set({ name: "", about: "", deleted_at: now }).where("id", "=", id).execute();
+      else {
+        await trx.updateTable("space").set({ name: "", about: "", deleted_at: now }).where("id", "=", id).execute();
+        // Everyone still in it joined by themselves, and their rows go with it (M3d-39).
+        await trx.deleteFrom("space_member").where("space_id", "=", id).execute();
+      }
     }
     await trx.updateTable("space").set({ created_by: DELETED_ACCOUNT }).where("id", "=", id).where("created_by", "=", person).execute();
   }
