@@ -29,6 +29,8 @@ h1 { margin-top: 16px; font: 700 clamp(38px, 4.6vw, 58px)/1.06 var(--sm-serif); 
 .lede { margin-top: 18px; max-width: 34em; font-size: 18px; line-height: 1.6; color: #3a3a3a; }
 .try-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 26px; padding: 11px 18px; border-radius: 8px; background: var(--sm-selected); color: var(--sm-on-selected); font-size: 14px; font-weight: 600; text-decoration: none; box-shadow: var(--sm-shadow-sm); }
 .try-link:hover { text-decoration: none; background: #000; }
+.try-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.try-links .try-link { margin-top: 0; }
 
 /* Screenshot, framed like a card */
 .prototype { padding-bottom: 56px; }
@@ -122,6 +124,18 @@ dt { font-size: 12px; font-weight: 600; }
 dd { font-size: 14px; line-height: 1.6; color: #3a3a3a; }
 dd strong { font-weight: 600; color: var(--sm-ink); }
 
+.struggles p + p { margin-top: 10px; }
+.block-note { margin: -4px 0 12px; font-size: 13px; color: var(--sm-muted); }
+.shots + .shots { margin-top: 24px; }
+.friction th { width: auto; }
+.friction thead th { padding-right: 16px; color: var(--sm-muted); }
+.friction tbody th { width: 150px; padding-right: 16px; }
+.friction th .tag { display: table; margin-bottom: 4px; vertical-align: baseline; }
+.friction td { padding-right: 16px; }
+.friction td:last-child { width: 140px; padding-right: 0; }
+.friction .note { margin: 0 0 14px; font-size: 13px; color: var(--sm-muted); }
+mark { padding: 0 2px; border-radius: 2px; background: #fff1a8; color: var(--sm-ink); }
+
 footer { display: flex; justify-content: space-between; gap: 20px; padding: 20px 0 36px; border-top: 1px solid #00000026; color: #4a4a4a; font-size: 12px; }
 footer > div { display: flex; gap: 22px; }
 
@@ -154,8 +168,21 @@ footer > div { display: flex; gap: 22px; }
   .detail td:nth-child(2) { white-space: normal; text-align: right; }
   .detail td:last-child { grid-column: 1 / -1; margin-top: 2px; }
   .detail .total { border-top: 1px solid var(--sm-ink); }
+  .friction thead { display: none; }
+  .friction tr { display: block; padding: 12px 0; border-top: 1px solid var(--sm-line); }
+  .friction tbody tr:first-child { border-top: 0; }
+  .friction th, .friction td { display: block; width: auto !important; padding: 0 !important; border: 0 !important; }
+  .friction td { margin-top: 8px; }
+  .friction td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 600; color: var(--sm-ink); }
   footer { flex-wrap: wrap; gap: 12px; }
   footer > div { gap: 16px; flex-wrap: wrap; }
+}
+@media (max-width: 430px) {
+  .site-inner { gap: 12px; }
+  .wordmark { font-size: 20px; }
+  .wordmark .logo { height: 20px; }
+  nav { gap: 10px; }
+  nav a { white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

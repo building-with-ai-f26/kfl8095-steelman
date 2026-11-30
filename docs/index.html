@@ -19,7 +19,7 @@
   <header class="site">
     <div class="site-inner">
       <a class="wordmark" href="#" aria-label="Steelman home"><svg class="logo" viewBox="0 0 55.95 44.65" aria-hidden="true" focusable="false"><polygon points="10.96,1.00 20.92,6.75 20.92,18.25 10.96,24.00 1.00,18.25 1.00,6.75" fill="currentColor"/><polygon points="33.65,1.85 42.87,7.18 42.87,17.82 33.65,23.15 24.43,17.82 24.43,7.17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"/><polygon points="22.30,21.50 31.53,26.82 31.53,37.47 22.30,42.80 13.08,37.47 13.08,26.82" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"/><polygon points="44.99,21.50 54.22,26.82 54.22,37.47 44.99,42.80 35.77,37.47 35.77,26.82" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter" stroke-linecap="butt" pathLength="18" stroke-dasharray=".5 .5" stroke-dashoffset=".25"/></svg>steelman.</a>
-      <nav aria-label="Main navigation"><a href="#prd">PRD</a><a href="#build-log">Build log</a><a href="https://github.com/building-with-ai-f26/kfl8095-steelman">GitHub ↗</a></nav>
+      <nav aria-label="Main navigation"><a href="#prd">PRD</a><a href="#testing">Testing</a><a href="#build-log">Build log</a><a href="https://github.com/building-with-ai-f26/kfl8095-steelman">GitHub ↗</a></nav>
     </div>
   </header>
   <div class="page">
@@ -28,7 +28,10 @@
         <p class="edition">Kieran LaMee · POD 6 · Building with AI</p>
         <h1 id="title">Build the strongest case for every side.</h1>
         <p class="lede">Separate votes for importance, credibility, and wording bring the best version of every argument to the top, so no one argues against a strawman.</p>
-        <a class="try-link" href="prototype/">Try the prototype <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+        <div class="try-links">
+          <a class="try-link" href="https://steelman-argument.com">Try the live app <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+          <a class="try-link" href="prototype/">Try the prototype <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+        </div>
       </section>
 
       <figure class="prototype" id="prototype">
@@ -37,14 +40,23 @@
       </figure>
 
       <section class="block" id="prd" aria-labelledby="prd-title">
-        <div class="block-head"><h2 id="prd-title">The idea</h2><span>PRD v3</span></div>
+        <div class="block-head"><h2 id="prd-title">The idea</h2><span>PRD v4 · November 29, 2026</span></div>
+
+        <h3 class="label">What changed in v4, from testing</h3>
+        <dl class="card log">
+          <div><dt>Evidence</dt><dd>The evidence vote asks whether the linked sources are credible and support the wording. The importance vote asks how much the argument matters to the decision, so no vote asks anyone to assume the argument is true.</dd></div>
+          <div><dt>First visit</dt><dd>A first-time reader gets one sentence about what the board is for before the tour shows the three votes.</dd></div>
+          <div><dt>Direction</dt><dd>On a small screen, an unfolded row shows which way its wordings run, with the best wording on the left.</dd></div>
+          <div><dt>Sign-in</dt><dd>Email sign-in is a reliability requirement. After each deploy, someone checks that a sign-in code arrives by email.</dd></div>
+          <div><dt>Sources</dt><dd>A card is saved first, and its sources come after. The card form says so in small, quiet text.</dd></div>
+        </dl>
 
         <h3 class="label">First users</h3>
         <article class="card workflow">
           <p class="statement">Pod 6 classmates, deciding something real together, such as which class project to build.</p>
           <ol class="steps">
             <li><span>1</span>Asked in class this week: people I can reach in person.</li>
-            <li><span>2</span>Each signs in on the test site, staging.steelman-argument.com.</li>
+            <li><span>2</span>Each signs in on the live app, steelman-argument.com.</li>
             <li><span>3</span>Together, steelman one pod decision: add arguments, compare wordings, vote.</li>
           </ol>
         </article>
@@ -99,7 +111,7 @@
             <li><span>2</span>A simulation checks 9 rules across 300 random sequences of readers and writers.</li>
             <li><span>3</span>30 scripted voters for 5 minutes; stored counts match a recount.</li>
           </ol>
-          <p class="note">Not yet tested: real people on real networks.</p>
+          <p class="note">Testing in Build 4 checked sign-in and reading on real phones, but not many people voting at once.</p>
         </article>
 
         <h3 class="label">Other risks</h3>
@@ -131,11 +143,11 @@
         <div class="card costs">
           <table>
             <tbody>
-              <tr><th scope="row">Hosting</th><td>One service on Google Cloud Run serves the web app and the API at <a href="https://app.steelman-argument.com">app.steelman-argument.com</a>. I chose Google Cloud over Render or Vercel to learn it.</td></tr>
+              <tr><th scope="row">Hosting</th><td>One service on Google Cloud Run serves the web app and the API at <a href="https://steelman-argument.com">steelman-argument.com</a>. I chose Google Cloud over Render or Vercel to learn it.</td></tr>
               <tr><th scope="row">Environments</th><td>Staging and production are separate Google Cloud projects. Every merge to <code>main</code> deploys to staging. I release the same image to production myself, and I can send traffic back to the previous version with one command.</td></tr>
               <tr><th scope="row">No previews</th><td>Pull requests get no preview deployment. A preview would run unreviewed migrations on a shared database, so each pull request is tested against a database it creates and throws away.</td></tr>
               <tr><th scope="row">Database</th><td>Each environment has its own Postgres 17 on Cloud SQL. Schema changes are numbered SQL migrations in git. Backups run daily and are kept for 14 days.</td></tr>
-              <tr><th scope="row">Sign-in</th><td>People sign in with Google or a 6-digit code by email. There are no passwords.</td></tr>
+              <tr><th scope="row">Sign-in</th><td>People sign in with Google or a 6-digit code by email. There are no passwords. The tests never send a real email, so after each deploy I check that a code arrives.</td></tr>
               <tr><th scope="row">Access</th><td>The browser never reaches the database. The service checks every request against one table of roles and actions, and a test covers every role and action on each pull request.</td></tr>
               <tr><th scope="row">Secrets</th><td>Secrets live in Google Secret Manager. GitHub deploys without a stored key, and a scan checks every pull request for committed secrets.</td></tr>
               <tr><th scope="row">Limits</th><td>Writes and sign-in emails are rate limited. Each environment runs at most three servers and has a budget alert.</td></tr>
@@ -198,8 +210,73 @@
         </details>
       </section>
 
+      <section class="block" id="testing" aria-labelledby="testing-title">
+        <div class="block-head"><h2 id="testing-title">Build 4: testing with people</h2><span>Track B · User experience</span></div>
+
+        <h3 class="label">How the test ran</h3>
+        <article class="card workflow">
+          <p class="statement">Four people outside class tried Steelman on their own, without coaching.</p>
+          <ol class="steps">
+            <li><span>1</span><div>Each got this page, the live app at <a href="https://steelman-argument.com">steelman-argument.com</a>, and one goal: “Help collaborate on this argument on steelman-argument.com.”</div></li>
+            <li><span>2</span><div>I told them that PostHog was recording, and then I stayed quiet while they worked.</div></li>
+            <li><span>3</span><div>PostHog recorded each session as a replay. I watched each replay and noted where people hesitated or got stuck. Afterward, I asked each person for their feedback.</div></li>
+          </ol>
+        </article>
+
+        <h3 class="label">Where they struggled</h3>
+        <article class="card struggles">
+          <p>From the replays, the testers’ feedback, and my own run-through, I found six problems. Three of them matter most. No sign-in code was sent by email. On a phone, nothing showed that the articulation row starts with the best wording on the left. The tour’s Importance step asked people to vote “assuming it’s true”, and its Evidence step didn’t mention whether the sources are credible.</p>
+          <p>The other three problems are smaller. The tour went straight to the three votes without saying what the board is for. Nothing said that sources can be added to a card after it is saved. The controls that expand and collapse a row looked different and sat in different places.</p>
+        </article>
+
+        <h3 class="label">Friction points and fixes</h3>
+        <div class="card costs friction">
+          <table>
+            <thead>
+              <tr><th scope="col">Problem</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Status</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row"><span class="tag">Top 3</span> Email sign-in</th><td data-label="Before">No sign-in code ever arrived by email. Resend refused the sender, send.steelman-argument.com, with an error. Google sign-in worked throughout.</td><td data-label="After">Codes come from sign-in@steelman-argument.com, which Resend accepts.</td><td data-label="Status">It is fixed on steelman-argument.com.</td></tr>
+              <tr><th scope="row"><span class="tag">Top 3</span> Articulation on a phone</th><td data-label="Before">On a phone, the articulation row didn’t show which end is better, and the tour didn’t say.</td><td data-label="After">On a phone, an unfolded row shows a left arrow and “Best wording first” above its wordings. The tour’s Articulation step says the best wording sits on the left.</td><td data-label="Status">It is fixed on steelman-argument.com.</td></tr>
+              <tr><th scope="row"><span class="tag">Top 3</span> Vote wording</th><td data-label="Before">The Importance step asked people to vote “assuming it’s true”, and the Evidence step didn’t mention whether sources are credible.</td><td data-label="After">The Importance step reads “Vote on how much this argument matters to the decision.” The Evidence step reads “Vote on whether the linked sources are credible and support this wording.”</td><td data-label="Status">It is fixed on steelman-argument.com.</td></tr>
+              <tr><th scope="row">The tour’s first sentence</th><td data-label="Before">The tour opened with the three votes.</td><td data-label="After">The tour opens with “Work with others to find the strongest version of each argument.”</td><td data-label="Status">It is fixed on steelman-argument.com.</td></tr>
+              <tr><th scope="row">Sources after saving</th><td data-label="Before">Nothing said that evidence links can be added after a card is saved.</td><td data-label="After">A new card says, in small muted text, “You can add source links after you save.”</td><td data-label="Status">It is fixed on steelman-argument.com.</td></tr>
+              <tr><th scope="row">Expand and collapse</th><td data-label="Before">The controls that expand and collapse a row looked different and sat in different places.</td><td data-label="After">Both controls look alike and sit in the same place.</td><td data-label="Status">It is fixed on steelman-argument.com.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="label">Before and after</h3>
+        <div class="shots">
+          <figure class="shot"><a href="assets/build-4-articulation-phone-before.jpg"><img src="assets/build-4-articulation-phone-before.jpg" width="702" height="552" loading="lazy" alt="Before: an unfolded row on a phone, with nothing to show which end of the articulation row is better."></a><figcaption><span>Before: a phone shows no direction.</span></figcaption></figure>
+          <figure class="shot"><a href="assets/build-4-articulation-phone-after.jpg"><img src="assets/build-4-articulation-phone-after.jpg" width="702" height="644" loading="lazy" alt="After: an unfolded row on a phone, with a left arrow, “Best wording first”, and three fading hexagons above its wordings."></a><figcaption><span>After: the row says the best wording comes first.</span></figcaption></figure>
+        </div>
+        <div class="shots">
+          <figure class="shot"><a href="assets/build-4-vote-wording-before.jpg"><img src="assets/build-4-vote-wording-before.jpg" width="728" height="362" loading="lazy" alt="Before: the tour’s Importance step asks people to vote on how much the argument matters, assuming it’s true."></a><figcaption><span>Before: the Importance step says to assume it’s true.</span></figcaption></figure>
+          <figure class="shot"><a href="assets/build-4-vote-wording-after.jpg"><img src="assets/build-4-vote-wording-after.jpg" width="728" height="462" loading="lazy" alt="After: the tour’s Importance step asks people to vote on how much the argument matters to the decision."></a><figcaption><span>After: the Importance step asks how much it matters to the decision.</span></figcaption></figure>
+        </div>
+        <div class="shots">
+          <figure class="shot"><a href="assets/build-4-tour-opening-before.jpg"><img src="assets/build-4-tour-opening-before.jpg" width="728" height="614" loading="lazy" alt="Before: the tour’s first note goes straight to Importance."></a><figcaption><span>Before: the tour starts with a vote.</span></figcaption></figure>
+          <figure class="shot"><a href="assets/build-4-tour-opening-after.jpg"><img src="assets/build-4-tour-opening-after.jpg" width="728" height="714" loading="lazy" alt="After: the tour opens with one sentence about finding the strongest version of each argument."></a><figcaption><span>After: the tour starts with what the board is for.</span></figcaption></figure>
+        </div>
+        <div class="shots">
+          <figure class="shot"><a href="assets/build-4-sources-hint-before.jpg"><img src="assets/build-4-sources-hint-before.jpg" width="574" height="404" loading="lazy" alt="Before: the new card form, with nothing about adding sources later."></a><figcaption><span>Before: the form says nothing about sources.</span></figcaption></figure>
+          <figure class="shot"><a href="assets/build-4-sources-hint-after.jpg"><img src="assets/build-4-sources-hint-after.jpg" width="574" height="486" loading="lazy" alt="After: the new card form, with small muted text saying sources can be added after saving."></a><figcaption><span>After: the form says sources come after saving.</span></figcaption></figure>
+        </div>
+        <div class="shots">
+          <figure class="shot"><a href="assets/build-4-row-controls-before.jpg"><img src="assets/build-4-row-controls-before.jpg" width="1664" height="1047" loading="lazy" alt="Before: a folded row above the same row unfolded. Its unfold control is a round count at the right, and its fold control is an icon at the end of the Best articulation bar."></a><figcaption><span>Before: the two controls look different.</span></figcaption></figure>
+          <figure class="shot"><a href="assets/build-4-row-controls-after.jpg"><img src="assets/build-4-row-controls-after.jpg" width="1664" height="1095" loading="lazy" alt="After: a folded row above the same row unfolded. Both controls are the same black count badge at the row’s right edge, with the chevron pointing out to unfold and back to fold."></a><figcaption><span>After: the controls match and share one place.</span></figcaption></figure>
+        </div>
+
+        <h3 class="label">Session replays</h3>
+        <figure class="shot">
+          <a href="assets/build-4-posthog-replays.jpg"><img src="assets/build-4-posthog-replays.jpg" width="2000" height="917" loading="lazy" alt="PostHog’s list of session replays from the Build 4 tests, with one tester’s phone session open on Steelman’s Check your email screen. The tester’s email address and sign-in code are blurred."></a>
+          <figcaption><span>The testers’ sessions in PostHog</span><span>The email address and code are blurred.</span></figcaption>
+        </figure>
+      </section>
+
       <section class="block" id="build-log" aria-labelledby="log-title">
-        <div class="block-head"><h2 id="log-title">Build log</h2><span>November 5–22, 2026</span></div>
+        <div class="block-head"><h2 id="log-title">Build log</h2><span>November 5–29, 2026</span></div>
 
         <h3 class="label">Build 1 · November 5–6</h3>
         <dl class="card log">
@@ -237,6 +314,20 @@
           <div><dt>Size</dt><dd>116 commits on eight days, 61 merged pull requests.</dd></div>
           <div><dt>Time</dt><dd>About 16 hours, from the timestamps of my messages to the coding agent.</dd></div>
           <div><dt>Cost</dt><dd>$12.50 for Claude, which is half of one week of the $100-a-month plan. Google Cloud hosting was about $3.</dd></div>
+        </dl>
+
+        <h3 class="label">Build 4 · November 23–29</h3>
+        <dl class="card log">
+          <div><dt>Features</dt><dd>I added closing a steelman, inviting people by username, and comments with replies. I added motion, search and sort, statistics, profiles, and spaces, which are groups with their own boards that can be public. The board got its new look, with contour lines on the canvas.</dd></div>
+          <div><dt>Security</dt><dd>A second security review ran before public spaces. Its fixes include HSTS, one account for each email address, suspending an account, handing a deleted account’s spaces to someone else, and a new privacy page in the app.</dd></div>
+          <div><dt>Production</dt><dd>Production moved to <a href="https://steelman-argument.com">steelman-argument.com</a> on November 29. The old app subdomain now redirects there.</dd></div>
+          <div><dt>Testing fixes</dt><dd>All six friction points are fixed on steelman-argument.com, including the sign-in sender. The fixes merged in one batch on November 30. A steelman now opens with one motion instead of two, the importance key shows at least two hexagons, and the Sort menu is plainer.</dd></div>
+          <div><dt>Learned</dt><dd>An agent-run queue that merged one pull request per item cost hours, so approved items now merge in batches, and CI and the staging deploy run once for each batch. Checking the deployed site caught what the tests missed. The tests never send a real email, so no test noticed that Resend refused the sender.</dd></div>
+          <div><dt>Problems</dt><dd>Sign-in codes by email weren’t sent for at least 15 days, because Resend refused the sender address. The first production apply for the new address stopped at the uptime check, because an alert policy still used the old check, so the alert policy had to be deleted and made again. A few browser tests failed at random until their timing was fixed.</dd></div>
+          <div><dt>Next</dt><dd>The remaining testing fixes go live on steelman-argument.com.</dd></div>
+          <div><dt>Size</dt><dd>310 commits on seven days, and about 72 merged pull requests. One of those pull requests carried eight more items in a batch.</dd></div>
+          <div><dt>Time</dt><dd>About 7–14 hours of my own time went to checking in on the coding agent. That is about 1–2 hours on each of the seven days, November 23–29, estimated from my approval labels and the timestamps of my messages to the agent.</dd></div>
+          <div><dt>Cost</dt><dd>About $25 for Claude, which is one week of the $100-a-month plan. Google Cloud hosting cost about the same as in Build 3.</dd></div>
         </dl>
       </section>
     </main>
