@@ -3151,6 +3151,17 @@ Build plan M3d-47, from the builder's request on Nov 29 for the class demo: when
 | Screenshots | The Mac copies of `tour-375`, `tour-desktop`, `row-open-375`, `share-375`, `share-desktop`, `share-people-375` and `share-people-desktop` are redrawn. Their Linux copies are removed so that CI's Docker run draws them, and they are added after that run. |
 | Checked by machine | One run of `tour.spec.ts`, `phone.spec.ts`, `sharing.spec.ts` and `people-list.spec.ts` passes, 32 of 32. |
 
+## November 30 — A ⋯ menu stays open when its cards scrolled just before the press (A-12)
+
+Batch PR 189 failed `e2e/combine.spec.ts:117` in both CI jobs four runs in a row, and `e2e/m3a-feedback.spec.ts:41` once. Both pass on the Mac. In CI's trace, the click lands on the second card's ⋯ in an unfolded row, and its tooltip shows, but no menu appears.
+
+| Check | Observed result |
+|---|---|
+| Cause | The card menu and the option menu close when anything that holds ⋯ scrolls, other than the page, because the scroll moves ⋯ out from under the menu (M1-7). On Linux, the batch's narrower open row (A-04) leaves the second card's ⋯ partly hidden, so Playwright scrolls the row's cards before it clicks. Chrome reports that scroll on the next frame, after the click has opened the menu, and the menu closed at once. A person can meet the same thing by pressing ⋯ just as a sideways scroll of the cards ends. |
+| Fix | `Card.tsx` and `OptionMenu.tsx` note where ⋯ is when they place the menu under it. A later scroll of something holding ⋯ closes the menu only if ⋯ has moved at least a pixel from there. |
+| Tests first | `app/e2e/card-menu.spec.ts` gains two tests (A-12). In the first, the row's cards scroll and ⋯ is pressed in the same task. The test waits until the browser has reported the scroll, and the menu must still be open then. It failed 3 of 3 runs before the fix. The second scrolls the cards while the menu is open, and the menu must close. It passed before the fix and still passes, so the menu still closes when ⋯ really moves. No existing test changed. The option menu's change matches the card menu's line for line, and no test covers it on its own. |
+| Checked by machine | With the fix, the two new tests pass 6 of 6. `card-menu.spec.ts`, `combine.spec.ts`, `m3a-feedback.spec.ts` and `options.spec.ts` pass, apart from the first new test before the fix. CI's Linux run is the check for the original failure. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

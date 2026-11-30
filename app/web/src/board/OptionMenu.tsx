@@ -45,6 +45,8 @@ interface OptionMenuProps {
 
 export function OptionMenu({ trigger, structure, columnView, onClose }: OptionMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
+  /** Where ⋯ was when the menu was placed under it. */
+  const placed = useRef<DOMRect | null>(null);
   // It fades out as it closes, as every panel and menu does (M3d-10).
   useExit(menu);
   const root = document.getElementById("sm-content");
@@ -55,6 +57,7 @@ export function OptionMenu({ trigger, structure, columnView, onClose }: OptionMe
     if (!element || !button) return;
     const rootBox = (element.offsetParent ?? document.body).getBoundingClientRect();
     const box = button.getBoundingClientRect();
+    placed.current = box;
     element.style.left = `${Math.max(8, Math.round(box.right - rootBox.left - element.offsetWidth))}px`;
     element.style.top = `${Math.round(box.bottom - rootBox.top + 4)}px`;
     element.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
@@ -81,10 +84,14 @@ export function OptionMenu({ trigger, structure, columnView, onClose }: OptionMe
       const target = event.target as Node;
       if (!menu.current?.contains(target) && !trigger.current?.contains(target)) onClose();
     };
-    // A scroll of anything holding ⋯, other than the page itself, moves ⋯ out from under the menu.
+    // A scroll of anything holding ⋯, other than the page itself, closes the menu once it has moved ⋯ out from under it.
+    // The browser reports a scroll on the next frame, so a scroll that ended before ⋯ was pressed has moved nothing.
     const onScroll = (event: Event) => {
       const scrolled = event.target;
-      if (scrolled instanceof Element && scrolled.contains(trigger.current)) onClose();
+      if (!(scrolled instanceof Element) || !scrolled.contains(trigger.current)) return;
+      const now = trigger.current?.getBoundingClientRect();
+      const at = placed.current;
+      if (!now || !at || Math.abs(now.left - at.left) >= 1 || Math.abs(now.top - at.top) >= 1) onClose();
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
