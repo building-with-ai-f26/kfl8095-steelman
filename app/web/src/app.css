@@ -731,6 +731,11 @@ body { margin:0; }
   #steelman-study .sm-open > .sm-track-axis { --sm-fold-axis:48px; --sm-fold-hvote:42px; }
   #steelman-study .sm-fold-count::before { inset:-11px -6px; }
 }
+/* On a phone, a row with two or more wordings has the line that says which way they run above its pager (22 px and
+   its 4 px top padding), so the fold control starts that much lower and stays level with the lead card's middle. */
+@media(max-width:640px) {
+  #steelman-study .sm-open:not(.sm-single) > .sm-track-axis:not(.sm-track-note) { --sm-fold-axis:74px; }
+}
 
 /* A new argument's or version's draft says, in one small light line under its fields, that sources come after saving
    (the builder, Nov 29), as GOV.UK's hint text does. */
