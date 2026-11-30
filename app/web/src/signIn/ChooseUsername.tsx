@@ -66,7 +66,8 @@ export function ChooseUsername({ email, onChosen }: { email: string; onChosen: (
           />
         </label>
         {error ? (
-          <p className="sm-field-error" id="sm-auth-error" role="alert">
+          // ph-no-capture: a refusal repeats the name, which starts as the part of your email before @ (M-08).
+          <p className="sm-field-error ph-no-capture" id="sm-auth-error" role="alert">
             {error}
           </p>
         ) : null}

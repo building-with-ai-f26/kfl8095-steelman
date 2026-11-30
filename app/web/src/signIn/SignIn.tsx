@@ -157,7 +157,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
         <form className="sm-auth-form" onSubmit={(event) => void submitCode(event)} noValidate>
           <h1 className="sm-auth-title sm-auth-signin">Check your email</h1>
           <p className="sm-auth-text" id="sm-auth-sent">
-            {resent ? "We sent a new code to" : "We sent a code to"} <strong>{email.toLowerCase()}</strong>.
+            {resent ? "We sent a new code to" : "We sent a code to"} <strong className="ph-no-capture">{email.toLowerCase()}</strong>.
           </p>
           <label className="sm-field">
             <span>Code</span>
