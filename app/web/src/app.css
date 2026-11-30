@@ -667,3 +667,7 @@ body { margin:0; }
 @media(max-width:640px) {
   #steelman-study .sm-col-vaxis.sm-hex-vkey, #steelman-study .sm-hex-hkey { display:none; }
 }
+
+/* A new argument's or version's draft says, in one small light line under its fields, that sources come after saving
+   (the builder, Nov 29), as GOV.UK's hint text does. */
+#steelman-study .sm-compose-card .sm-draft-hint { margin:0; padding:2px 18px 10px; font:300 12px/1.45 var(--sm-sans); color:var(--sm-quiet); }

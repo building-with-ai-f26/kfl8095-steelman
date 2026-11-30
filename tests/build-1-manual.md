@@ -3038,6 +3038,19 @@ The builder asked on Nov 29 for this as a quick tweak, in these words: "When you
 | The builder's approval | The builder approved the three proposed edits to `app/e2e/draw-in.spec.ts` on Nov 29, and each edit is made as proposed. The test at line 226 now waits for the page to settle, checks that nothing is drawn, and says in its title that the board grows without drawing itself. The test at line 245 now waits for the page to settle in place of both waits for the drawing, checks that nothing is drawn when the board opens from the list again, and says so in its title and its comment. The test at line 380 now expects the question and the first column at full opacity while the board grows, and its title and comment say that the board's parts are drawn while the zoom plays. The Motion row in `docs/design/README.md` and the M3d-23 row in `plans/build-plan.md` now say that a board opened from the list grows out of its miniature drawn in full and that nothing plays after the growth. `draw-in.spec.ts` (22 tests) and `opening-motion.spec.ts` (7 tests) now pass, 29 of 29, and the type checks for web and e2e and eslint on the changed test pass. `app/web/test/draw-in.test.ts` is unchanged, and no saved screenshot changes. |
 | Not checked | Staging (rule 14) is checked after the merge. The full browser suite wasn't run here. Nobody has watched the new opening on staging yet. |
 
+## November 29 — New drafts say that sources come after saving (A-03, A-05)
+
+The builder asked for this on Nov 29: "Should clarify to the user that they can add evidence links to the card after saving. Small, low weight text." A card takes its sources only once it exists, and nothing in a draft said so.
+
+| Check | Observed result |
+|---|---|
+| What was built | `app/web/src/board/Forms.tsx`: the draft for a new argument (Add an argument) and the draft for a new version (Suggest a better version) show one line under their fields, "You can add source links after you save." It uses the board's word for evidence, a source. It goes in the draft card's existing note slot, so the Add button's accessible description reads it out. `app/web/src/app.css` draws it in 12 px light (300) text in `--sm-quiet`, with the fields' 18 px side padding. The draft for editing your own version is unchanged, since its card already has its sources. |
+| Checked by machine | `app/e2e/draft-source-hint.spec.ts`, 1 test (A-03, A-05): both drafts show the line, in text no larger than 12 px, no heavier than 400, and in `--sm-quiet`, and Add your argument and Add your version each have it as their accessible description. It passes. Also run: `cards-arrive-leave.spec.ts` and `board-polish.spec.ts`, which tab through both drafts and scan the board for accessibility (32 tests with the new spec, all pass). `tsc -p web` and `tsc -p e2e` pass, and eslint passes on every changed file. |
+| Tests first | The new spec was written before the change, and it failed because neither draft had the line. |
+| Products compared (rule 12) | From memory: GOV.UK's hint text sits under a field in small grey type and is tied to its control with `aria-describedby`. The line here follows it. |
+| Needs the builder | Nothing protected changes, and no saved screenshot shows a new draft. |
+| Not checked | Staging (rule 14) is checked after the merge. The full browser suite wasn't run here. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
