@@ -120,6 +120,15 @@ export const peopleHiddenSentence = "Only the space’s Admins and its Owner can
 export const joinedSentence = (name: string): string => `You joined ${name}.`;
 export const leftSentence = (name: string): string => `You left ${name}.`;
 
+/**
+ * Remove's question in Space settings (G-04, M3d-41), as Discord's Kick asks whether to kick someone and says how they
+ * can come back. The username starts it as it is written, as every sentence on the page does, and someone with no
+ * username yet starts it with a capital.
+ */
+export function removeQuestion(name: string | null, space: string): string {
+  return `${name ?? "Someone without a username"} can’t come back to ${space} until an Admin or the Owner invites them again.`;
+}
+
 /** What is read out once the visibility is saved. */
 export function visibilitySaved(name: string, visibility: "private" | "public"): string {
   return visibility === "public" ? `${name} is now public.` : `${name} is now private, and everyone who joined stays in it.`;

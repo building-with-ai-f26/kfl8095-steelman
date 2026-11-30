@@ -650,6 +650,11 @@ body { margin:0; }
 #steelman-study .sm-find-list .sm-space-card { margin:0; }
 #steelman-study .sm-space-ask { display:grid; gap:10px; margin-top:10px; padding:12px; border:1px solid var(--sm-line); border-radius:8px; background:var(--sm-soft); color:var(--sm-ink); font:400 13px/1.45 var(--sm-sans); }
 #steelman-study .sm-space-ask p { margin:0; }
+/* Remove's question in Space settings (M3d-41) drops under the person's name, across the whole row, with the
+   question's buttons at their usual size rather than the row's smaller one. */
+#steelman-study .sm-space-edit .sm-person.sm-asking { flex-wrap:wrap; padding-bottom:10px; }
+#steelman-study .sm-space-edit .sm-person.sm-asking > .sm-space-ask { flex-basis:100%; margin-top:0; }
+#steelman-study .sm-space-edit .sm-person .sm-space-actions .sm-button { height:32px; min-height:32px; padding:0 12px; font-size:13px; }
 #steelman-study .sm-visibility .sm-mode { align-items:flex-start; text-align:left; padding:12px; }
 #steelman-study .sm-visibility .sm-mode small { font-weight:400; color:var(--sm-muted); white-space:normal; line-height:1.35; }
 /* M3d-27, B-06 and B-07: the hex keys, as the approved specimen draws them (docs/design/index.html, "Hex keys").

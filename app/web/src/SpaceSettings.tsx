@@ -37,6 +37,15 @@
 // everyone who joined, as Slack keeps a channel's members. In a public space,
 // only its Admins and its Owner see the member list (the builder, Nov 28), so
 // a Member's Members card says so and doesn't ask for it.
+//
+// Remove beside a person asks first, in place (M3d-41, G-04; the builder's
+// answer 10 of Nov 29), since a removal sticks until an invite: the question
+// names the person and the space and offers Cancel, then Remove, as Leave's
+// question in Spaces.tsx does. GitHub's People page reviews who is removed
+// before "Remove members" (its docs checked live on Nov 29); Discord's Kick
+// asks whether to kick the member and says they can rejoin with a new
+// invite, with Cancel and Kick; and Slack asks before "Remove from
+// channel" takes someone out (both from memory).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PUBLIC_SPACES_MOST, SPACE_CANVASES, SPACE_LIMITS, canInSpace, cleanText, peopleIn, tooManyMessage } from "@steelman/shared";
@@ -50,7 +59,7 @@ import { initials } from "./board/Sharing.tsx";
 import { useReader } from "./reader.ts";
 import { Sidebar, SpaceFacts, spaceOf } from "./Spaces.tsx";
 import type { Spaces } from "./Spaces.tsx";
-import { VISIBILITY_SENTENCE, canvasLabel, countsBySpace, makePublicQuestion, peopleHiddenSentence, visibilitySaved } from "./spaces.ts";
+import { VISIBILITY_SENTENCE, canvasLabel, countsBySpace, makePublicQuestion, peopleHiddenSentence, removeQuestion, visibilitySaved } from "./spaces.ts";
 import { browserIds } from "./system.ts";
 import { UserLink } from "./UserLink.tsx";
 
@@ -511,6 +520,23 @@ function Members({ space, onSaid, onChanged }: { space: SpaceSummary; onSaid(sen
   useEffect(load, [load]);
   const mayRole = canInSpace("reader", space.role, "space_role") === null;
   const mayRemove = canInSpace("reader", space.role, "space_remove") === null;
+  // Remove asks first, in place of the person's Remove (M3d-41), one person at a time. Focus moves with the question,
+  // as Leave's does: to its Cancel when it opens, and back to that person's Remove when it's cancelled. While a removal
+  // is on its way, its Cancel and every other Remove wait too, so nothing can be cancelled or asked mid-request.
+  const [asking, setAsking] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const cancel = useRef<HTMLButtonElement>(null);
+  const asked = useRef<string | null>(null);
+  useEffect(() => {
+    if (asking) cancel.current?.focus();
+    else if (asked.current) removeButtons.current.get(asked.current)?.focus();
+  }, [asking]);
+  const ask = (person: string | null) => {
+    if (removing) return;
+    if (person) asked.current = person;
+    setAsking(person);
+  };
   const after = (answer: SpaceAnswer, sentence: string, fallback: string) => {
     load();
     if (answer.status === "done" || answer.status === "already_done") {
@@ -544,7 +570,7 @@ function Members({ space, onSaid, onChanged }: { space: SpaceSummary; onSaid(sen
             const name = person.name ?? "someone without a username";
             const you = person.id === me;
             return (
-              <li key={person.id} className="sm-person">
+              <li key={person.id} className={`sm-person${asking === person.id ? " sm-asking" : ""}`}>
                 <span className={`sm-avatar${you ? " sm-you" : ""}`} aria-hidden="true">
                   {person.name ? initials(person.name) : "?"}
                 </span>
@@ -570,15 +596,52 @@ function Members({ space, onSaid, onChanged }: { space: SpaceSummary; onSaid(sen
                   <span className="sm-person-role">{ROLE_WORD[person.role]}</span>
                 )}
                 {person.role !== "owner" && mayRemove && !you ? (
-                  <button
-                    type="button"
-                    className="sm-person-remove cursor-interaction"
-                    aria-label={`Remove ${name}`}
-                    data-tooltip="Remove"
-                    onClick={() => void removeFromSpace(space.id, person.id).then((answer) => after(answer, `${name} is no longer in the space.`, "Steelman couldn’t remove them. Try again."))}
-                  >
-                    <Icon name="x" />
-                  </button>
+                  asking === person.id ? (
+                    <div className="sm-space-ask" role="group" aria-label={`Remove ${name}`} aria-describedby={`sm-remove-${space.id}-${person.id}`}>
+                      <p id={`sm-remove-${space.id}-${person.id}`}>{removeQuestion(person.name, space.name)}</p>
+                      <div className="sm-space-actions">
+                        <button ref={cancel} type="button" className="sm-button cursor-interaction" disabled={removing} onClick={() => ask(null)}>
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="sm-button sm-solid cursor-interaction"
+                          {...busyButton(removing)}
+                          onClick={() => {
+                            if (removing) return;
+                            setRemoving(true);
+                            void removeFromSpace(space.id, person.id).then((answer) => {
+                              setRemoving(false);
+                              // Only this person's question closes. Once they're gone their Remove goes too, so focus
+                              // stays where it falls, as before.
+                              const gone = answer.status === "done" || answer.status === "already_done";
+                              if (gone && asked.current === person.id) asked.current = null;
+                              setAsking((open) => (open === person.id ? null : open));
+                              // The sentence starts with a capital for someone with no username, as the question does.
+                              after(answer, `${person.name ?? "Someone without a username"} is no longer in the space.`, "Steelman couldn’t remove them. Try again.");
+                            });
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      ref={(button) => {
+                        if (button) removeButtons.current.set(person.id, button);
+                        else removeButtons.current.delete(person.id);
+                      }}
+                      type="button"
+                      className="sm-person-remove cursor-interaction"
+                      aria-label={`Remove ${name}`}
+                      data-tooltip="Remove"
+                      disabled={removing}
+                      onClick={() => ask(person.id)}
+                    >
+                      <Icon name="x" />
+                    </button>
+                  )
                 ) : null}
               </li>
             );
