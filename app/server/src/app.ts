@@ -48,7 +48,7 @@ import { NoSpace, SpaceAdminsPost, createBoard } from "./boards.ts";
 import { LIMITS, createLimiter } from "./limits.ts";
 import type { LimitName, Limits } from "./limits.ts";
 import type { Db } from "./db/database.ts";
-import { SIGN_IN_ROUTES, createSignIn } from "./sign-in.ts";
+import { SESSION_ROUTES, SIGN_IN_ROUTES, createSignIn } from "./sign-in.ts";
 import type { SignInDependencies } from "./sign-in.ts";
 import { publishOrderIfDue } from "./order.ts";
 import { listBoards } from "./list.ts";
@@ -326,9 +326,10 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
             return reply.code(429).header("retry-after", String(wait)).send({ code: "TOO_MANY_REQUESTS", message: tooManyMessage(wait), retryAfter: wait });
           }
         }
-        // A session that outlived a suspension ends here before the web asks who is signed in, so the person is
-        // shown as signed out rather than signed in with every request refused (J-06).
-        if (route === "GET /get-session") await signIn.personFor(headersOf(request.headers));
+        // A session that outlived a suspension ends here before any route that reads a session, so Better Auth
+        // answers as signed out: the web shows the person as signed out, and no username, code, or new email goes
+        // through (J-06, M3d-42).
+        if (SESSION_ROUTES.has(route)) await signIn.personFor(headersOf(request.headers));
         const response = await signIn.handle(
           new Request(url, {
             method: request.method,
