@@ -15,6 +15,14 @@ test("L-02, B-03: the evidence step asks whether the linked sources are credible
   expect(line).not.toMatch(/\btrue\b|assum/i);
 });
 
+test("L-02: the importance step asks how much this argument matters to the decision, and assumes nothing is true", () => {
+  const { title, line } = tourNote(step("importance"));
+
+  expect(title).toBe("Importance");
+  expect(line).toBe("Vote on how much this argument matters to the decision.");
+  expect(line).not.toMatch(/\btrue\b|assum/i);
+});
+
 test("L-02, B-06: the articulation step says the best wording sits on the left, and that the left arrow says a wording is better", () => {
   const { title, line } = tourNote(step("articulation"));
 

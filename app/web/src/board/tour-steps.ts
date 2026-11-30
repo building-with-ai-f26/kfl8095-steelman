@@ -52,7 +52,7 @@ export const TOUR_INTRO = "Work with others to find the strongest version of eac
 
 /** The note's heading, and what the vote it points at asks. */
 export function tourNote(step: TourStep): { icon: "arrow-up-down" | "arrow-left-right" | "file-check"; title: string; line: string } {
-  if (step.kind === "importance") return { icon: "arrow-up-down", title: "Importance", line: "Vote on how much this argument matters, assuming it's true." };
+  if (step.kind === "importance") return { icon: "arrow-up-down", title: "Importance", line: "Vote on how much this argument matters to the decision." };
   if (step.kind === "articulation") return { icon: "arrow-left-right", title: "Articulation", line: "Vote on which wording states this argument best. The best wording sits on the left, and the left arrow says a wording is better." };
   return { icon: "file-check", title: "Evidence", line: "Vote on whether the linked sources are credible and support this wording." };
 }
