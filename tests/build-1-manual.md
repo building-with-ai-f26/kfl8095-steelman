@@ -2996,6 +2996,19 @@ Build plan M3d-46, from the builder's answer 18 of Nov 29. It reads the sentence
 | The builder's approval | On Nov 29 the builder approved the proposed §7 line ("Approve and label both"), and it is made as proposed: the Server logs row says Terraform sets the `_Default` log bucket's retention. The staging and production Terraform applies are still the builder's. |
 | Not checked | No Terraform plan or apply was run against staging or production, so the live buckets' settings weren't read. That Cloud Logging keeps 30 days at no extra charge is still *unverified* against Google's pricing page. The `_Required` bucket, which holds audit logs for 400 days and can't be changed, isn't touched. Staging (rule 14) is checked after the builder's apply rather than after the merge, because the merge doesn't apply Terraform. |
 
+## November 29 — A plainer Sort menu (E-04)
+
+The builder asked on Nov 29 for a plainer Sort control on Home's list: no word "Sort" on the button, and no description under each choice in its menu.
+
+| Check | Observed result |
+|---|---|
+| What was built | `app/web/src/Home.tsx`: the Sort button draws the arrows icon, the chosen sort, and the chevron, without the word Sort, at every width. Its `aria-label` is "Sort" and the chosen sort, as "Sort Recently updated", so a screen reader still hears what it does. The menu's choices show their names alone (Recently updated, Newest, Needs help), and the chosen one keeps its check and `aria-checked`. `app/web/src/listSearch.ts` keeps each choice's sentence, which is still announced when a choice is made. `app/web/src/app.css` drops the phone-only rule that hid the word, and the loading placeholder for Sort is 168 px wide at every width. |
+| Checked by machine | `app/e2e/sort-menu-plain.spec.ts`, 4 tests (E-04) at 1280 and 375 px: the button draws only the chosen sort as text, shows the arrows and the chevron, and is named "Sort Recently updated"; the menu's three choices have their names alone as text and as names, the menu holds no description, the chosen one is checked, and choosing Newest closes the menu and names the button "Sort Newest". All pass. Also run: `list-search.spec.ts`, `list-canvas.spec.ts`, and `spaces.spec.ts` (57 tests with the new spec, all pass), and `list.spec.ts` (13 tests, all pass, including the saved `list-desktop` and `list-375` screenshots on the Mac). `tsc -p web` and `tsc -p e2e` pass, and eslint passes on every changed file. |
+| Tests first | The new spec was written before the change, and all 4 tests failed: the button drew "Sort" before the chosen sort, and each choice's name included its description. |
+| Products compared (rule 12) | From memory: GitHub's repository list and Gmail's icon-led sort and filter menus draw an icon and the current value, and a screen reader hears the control's purpose from its name. GitHub's Sort menu lists its choices by name alone, with a check on the chosen one, and Google Drive's Sort by does the same. |
+| Needs the builder | Nothing protected changes. The saved `list-desktop` screenshot loses the word Sort, and it still matches within the 1% tolerance on the Mac; if CI's Linux copy fails, it needs a redraw. |
+| Not checked | Staging (rule 14) is checked after the merge. The full browser suite and CI's Linux screenshots weren't run here. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

@@ -579,21 +579,13 @@ body { margin:0; }
 #steelman-study .sm-feed-sort { position:relative; display:flex; }
 #steelman-study .sm-feed-tools .sm-feed-sort-button { height:auto; min-height:0; padding:0 10px 0 12px; font-size:13px; white-space:nowrap; }
 #steelman-study .sm-feed-sort .sm-menu { top:calc(100% + 4px); right:0; }
-/* The chosen sort follows the word Sort in the button, as GitHub's Sort button shows its value, in the muted ink. */
+/* The chosen sort follows the arrows in the button, as GitHub's Sort button shows its value, in the muted ink. */
 #steelman-study .sm-feed-sort-value { color:var(--sm-muted); font-weight:500; }
-/* On a phone the word Sort is said to a screen reader but not drawn, beside its arrows, so the field keeps room for
-   its placeholder. */
-@media(max-width:480px) {
-  #steelman-study .sm-feed-sort-word { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-}
 #steelman-study .sm-feed-skeleton-tools { animation:sm-skeleton-in var(--sm-medium) var(--sm-ease) calc(var(--sm-slow) * 2) both; }
 #steelman-study .sm-feed-skeleton-search, #steelman-study .sm-feed-skeleton-sort { box-sizing:border-box; border:1px solid var(--sm-line); border-radius:6px; background:var(--sm-panel); }
 #steelman-study .sm-feed-skeleton-search { flex:1; min-width:0; }
-/* As wide as Sort with its default, Recently updated, which drops the word Sort on a phone. */
-#steelman-study .sm-feed-skeleton-sort { width:200px; }
-@media(max-width:480px) {
-  #steelman-study .sm-feed-skeleton-sort { width:168px; }
-}
+/* As wide as Sort with its default, Recently updated, which the button draws without the word Sort. */
+#steelman-study .sm-feed-skeleton-sort { width:168px; }
 #steelman-study .sm-feed-skeleton-foot { width:36px; margin-top:13px; }
 
 /* Each post's open comment count, in the prototype's post foot. It stays above the post's covering link, as the date

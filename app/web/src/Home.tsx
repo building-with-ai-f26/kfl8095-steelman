@@ -444,8 +444,9 @@ function copyOfPost(post: HTMLElement): HTMLElement {
 
 /**
  * The Sort button and its menu (M3d-13, E-04), as GitHub's repository list's Sort and Google Drive's Sort by have
- * them: the button shows the chosen sort after the word Sort, the choices are radio items, the chosen one has a
- * check, and choosing one closes the menu. It opens on the
+ * them: the button draws the arrows icon and the chosen sort, without the word Sort, and is named "Sort" and the
+ * chosen sort, as GitHub's and Gmail's icon-led sort menus are named (from memory, Nov 29). The choices are radio
+ * items with their names alone, the chosen one has a check, and choosing one closes the menu. It opens on the
  * chosen sort, and it moves and closes as an option's ⋯ menu does (OptionMenu.tsx): the arrow keys, Home, and End move
  * between items, Escape closes it and puts the cursor back on Sort, and Tab or a click elsewhere closes it. The down
  * and up arrows open it from the button, as the ARIA menu button pattern has it.
@@ -454,12 +455,14 @@ function SortMenu({ sort, onSort }: { sort: ListSort; onSort(next: ListSort): vo
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  const label = SORTS.find((each) => each.value === sort)?.label;
   return (
     <div className="sm-feed-sort">
       <button
         ref={button}
         type="button"
         className="sm-button sm-feed-sort-button cursor-interaction"
+        aria-label={`Sort ${label}`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
@@ -473,9 +476,8 @@ function SortMenu({ sort, onSort }: { sort: ListSort; onSort(next: ListSort): vo
         }}
       >
         <Icon name="arrow-up-down" size={14} />
-        {/* The chosen sort follows the word, as GitHub's Sort button shows its value, so a reader who comes back sees why the order changed. On a phone the word is said but not drawn, so the field keeps room for its placeholder. */}
-        <span className="sm-feed-sort-word">Sort</span>
-        <span className="sm-feed-sort-value">{SORTS.find((each) => each.value === sort)?.label}</span>
+        {/* The button draws the arrows and the chosen sort, so a reader who comes back sees why the order changed, and its name says it sorts (Nov 29). */}
+        <span className="sm-feed-sort-value">{label}</span>
         <Icon name="chevron-down" size={14} />
       </button>
       {open ? (
@@ -536,10 +538,7 @@ function SortItems({ sort, trigger, onClose, onChoose }: { sort: ListSort; trigg
     <div ref={menu} className="sm-menu sm-feed-sort-menu" role="menu" aria-label="Sort steelmen">
       {SORTS.map((each) => (
         <button key={each.value} type="button" role="menuitemradio" aria-checked={each.value === sort} className="sm-menu-item cursor-interaction" onClick={() => onChoose(each.value)}>
-          <span>
-            {each.label}
-            <small>{each.hint}</small>
-          </span>
+          <span>{each.label}</span>
           {each.value === sort ? <Icon name="check" /> : null}
         </button>
       ))}
