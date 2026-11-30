@@ -34,6 +34,8 @@ import type { Blocked } from "./display.ts";
 import type { BoardSession } from "./session.ts";
 import { UserLink } from "../UserLink.tsx";
 import { NO_SPACE_LABEL, accessHint, generalLabel } from "./spaceAccess.ts";
+import { shareLink } from "./qr.ts";
+import { ShareQr } from "./ShareQr.tsx";
 
 const LINK_ROLE = { viewer: "can view", voter: "can vote", contributor: "can contribute" } as const;
 const MEMBER_ROLE = { ...LINK_ROLE, editor: "can edit" } as const;
@@ -89,7 +91,8 @@ export function Sharing({ access, role, space = null, me, session, asked = 0, cl
   const refusal = can(me, role, "share", { closed: closing?.closed ?? false });
   const lockedBy = refusal === "board_closed" ? WHY.closed : null;
   const locked = lockedBy ? { ...blockedProps(lockedBy), onMouseDown: stopOpening, onKeyDown: stopChoosing } : {};
-  const link = `${window.location.origin}${window.location.pathname}`;
+  // Copy link and the QR code under it share this one link (M3d-47).
+  const link = shareLink(window.location.origin, window.location.pathname);
 
   const close = () => {
     setOpen(false);
@@ -272,18 +275,39 @@ export function Sharing({ access, role, space = null, me, session, asked = 0, cl
                 {owner ? null : <p className="sm-access-hint">Only the owner can change who can get in.</p>}
               </section>
             </div>
-            <footer>
-              <input type="text" readOnly value={link} aria-label="Link to this steelman" />
-              <button type="button" className="sm-button cursor-interaction" onClick={() => void copy()}>
-                <Icon name={copied ? "check" : "link"} size={14} />
-                {copied ? "Copied" : "Copy link"}
-              </button>
-            </footer>
+            {/* While the link lets people in, its QR code shows under Copy link, so a room can scan it (M3d-47). It
+                follows the setting shown, so it goes for invited-only and space access, and comes back with the link. */}
+            <ShareLink
+              link={link}
+              copied={copied}
+              onCopy={() => void copy()}
+              qr={saved.general === "link"}
+              announce={(status) => session.announce(status)}
+            />
           </section>
         ) : null}
       </li>
       {closing ? <ClosingPill closing={closing} onSettings={owner ? onSettings : undefined} settingsOpen={settingsOpen} /> : null}
     </ul>
+  );
+}
+
+/**
+ * The Share panel's foot: the link with Copy link, and, when qr is true, the QR code of that same link under it
+ * (M3d-47). Both read the one link given here, so the code always says what Copy link copies.
+ */
+export function ShareLink({ link, copied, onCopy, qr, announce }: { link: string; copied: boolean; onCopy(): void; qr: boolean; announce(status: string): void }) {
+  return (
+    <>
+      <footer>
+        <input type="text" readOnly value={link} aria-label="Link to this steelman" />
+        <button type="button" className="sm-button cursor-interaction" onClick={onCopy}>
+          <Icon name={copied ? "check" : "link"} size={14} />
+          {copied ? "Copied" : "Copy link"}
+        </button>
+      </footer>
+      {qr ? <ShareQr link={link} announce={announce} /> : null}
+    </>
   );
 }
 

@@ -31,7 +31,7 @@ variable "google_client_id" {
 variable "email_from" {
   description = "Who sign-in emails come from, on the domain Resend has verified."
   type        = string
-  default     = "Steelman <sign-in@send.steelman-argument.com>"
+  default     = "Steelman <sign-in@steelman-argument.com>"
 }
 
 variable "posthog_key" {

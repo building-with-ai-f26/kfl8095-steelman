@@ -105,6 +105,12 @@ interface SlotProps {
   onAdd(draft: DraftText): void;
 }
 
+/**
+ * A new card takes its sources only once it exists, so its draft says so in one quiet line, as GOV.UK's hint text
+ * sits small and grey and is read out with the control it explains (the builder, Nov 29).
+ */
+const AFTER_SAVE = <p className="sm-draft-hint">You can add source links after you save.</p>;
+
 /** The last place in an unfolded row: a better version of this argument. */
 export function WordingSlot({ open, draft, onOpen, onChange, onClose, onAdd }: SlotProps) {
   return (
@@ -119,6 +125,7 @@ export function WordingSlot({ open, draft, onOpen, onChange, onClose, onAdd }: S
           contextPlaceholder="What it improves"
           closeLabel="Close draft"
           addLabel="Add your version"
+          note={AFTER_SAVE}
           draft={draft}
           onChange={onChange}
           onClose={onClose}
@@ -148,6 +155,7 @@ export function ArgumentSlot({ optionName, open, draft, onOpen, onChange, onClos
           contextPlaceholder="Context: why it matters (optional)"
           closeLabel="Close draft"
           addLabel="Add your argument"
+          note={AFTER_SAVE}
           draft={draft}
           onChange={onChange}
           onClose={onClose}

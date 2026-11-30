@@ -89,7 +89,9 @@ for (const size of SIZES) {
 
     const results = await new AxeBuilder({ page: owner }).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-    await expect(owner).toHaveScreenshot(`share-${size.name}.png`);
+    await expect(owner).toHaveScreenshot(`share-${size.name}.png`, {
+      mask: [owner.getByRole("img", { name: "QR code for this steelman’s link" })],
+    });
   });
 }
 

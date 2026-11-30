@@ -7,7 +7,7 @@ import type { VersionRow } from "@steelman/shared";
 import { Icon } from "../icons.tsx";
 import type { Writer } from "./Board.tsx";
 import { Card } from "./Card.tsx";
-import { ArticulationKey } from "./Texture.tsx";
+import { ArticulationDirection, ArticulationKey } from "./Texture.tsx";
 import type { Opening } from "./Card.tsx";
 import { WordingSlot } from "./Forms.tsx";
 import { articulationShown, isLiveVersion, short, whyNot } from "./display.ts";
@@ -15,10 +15,17 @@ import { useReader } from "../reader.ts";
 import type { BoardSession, SessionState } from "./session.ts";
 import { VoteControl, pollRecount } from "./Vote.tsx";
 
+/**
+ * The axis over an unfolded row. Its fold control is drawn where the row's stack was, as the same badge with the same
+ * chevron turned back (the builder, Nov 29), as GOV.UK's details and GitHub's file tree turn one chevron in one place.
+ */
 export function TrackAxis({ count, at, onFold }: { count: number; at: number; onFold(): void }) {
   const fold = (
     <button type="button" className="sm-fold cursor-interaction" aria-label="Fold versions back into the stack" data-tooltip="Fold back" onClick={onFold}>
-      <Icon name="fold-horizontal" />
+      <b className="sm-fold-count" aria-hidden="true">
+        {count < 2 ? null : count}
+        <Icon name="chevron-right" />
+      </b>
     </button>
   );
   if (count < 2) {
@@ -29,9 +36,11 @@ export function TrackAxis({ count, at, onFold }: { count: number; at: number; on
       </div>
     );
   }
-  // Wider screens show the articulation key (M3d-27); phones show which wording you're on, and dots while they fit.
+  // Wider screens show the articulation key (M3d-27); phones show which way the wordings run on a line of its own
+  // (the builder, Nov 29), then which wording you're on, and dots while they fit.
   return (
     <div className="sm-track-axis">
+      <ArticulationDirection />
       <ArticulationKey />
       <div className="sm-pager" aria-live="polite">
         <span className="sm-pager-text">{`${at + 1} of ${count}${at === 0 ? " · best articulated" : ""}`}</span>

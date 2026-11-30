@@ -99,7 +99,7 @@ From the repository's root. Staging first; then the same for production, with `p
 
 6. Add the two secrets Terraform doesn't make. For each, copy the value first (it stays on the clipboard, not in
    your shell's history), then run the command, which hands it to Secret Manager without the newline a paste
-   would add. Resend's API key (Resend's dashboard, a sending key for `send.steelman-argument.com`):
+   would add. Resend's API key (Resend's dashboard, a sending key for `steelman-argument.com`):
 
    ```bash
    pbpaste | tr -d '\r\n' | gcloud secrets versions add resend-api-key --project=steelman-staging --data-file=-

@@ -427,3 +427,44 @@ for (const size of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
   });
 }
+
+// The ⋯ menu closes when its cards scroll under it, since ⋯ then moves out from under the menu (M1-7). A scroll that
+// ended before ⋯ was pressed moved nothing, though: the browser reports a scroll on the next frame, and the menu opened
+// by that press must stay open. CI's clicks scroll a card into view just before pressing its ⋯ (PR 189, Nov 30).
+test.describe("scrolling", () => {
+  const openRow = async (page: Page) => {
+    await row(page, LEAD).getByRole("button", { name: "Compare 2 wordings of this argument" }).click();
+    await page.clock.runFor(1000);
+    // The row unfolds with a layout animation; ⋯ stands still only once it has finished.
+    await expect.poll(() => page.locator(".sm-board").evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running" && Number.isFinite(Number(a.effect?.getComputedTiming().endTime))).length)).toBe(0);
+  };
+  const trackOf = (page: Page) => row(page, LEAD).locator(".sm-track");
+
+  test("A-12: ⋯ pressed just after its cards scrolled opens the menu, which stays open", async ({ board }) => {
+    const page = await board.open("maya.chen");
+    await openRow(page);
+    await expect.poll(() => trackOf(page).evaluate((track) => track.scrollWidth > track.clientWidth)).toBe(true);
+    // The scroll and the press come in one task, so the browser reports the scroll only after the menu has opened.
+    await card(page, SHIFT).evaluate((wording) => {
+      const track = wording.closest<HTMLElement>(".sm-track")!;
+      track.addEventListener("scroll", () => (track.dataset.scrolled = "yes"), { once: true });
+      track.scrollLeft = track.scrollLeft > 0 ? 0 : 8;
+      wording.querySelector<HTMLElement>(".sm-card-menu-button")!.click();
+    });
+    // The browser has reported the scroll, and a few real frames pass for a close to show (the board's clock is a test clock).
+    await expect.poll(() => trackOf(page).evaluate((track) => track.dataset.scrolled)).toBe("yes");
+    await page.waitForTimeout(200);
+    await expect(menu(page)).toBeVisible();
+  });
+
+  test("A-12: scrolling the cards while the menu is open closes it", async ({ board }) => {
+    const page = await board.open("maya.chen");
+    await openRow(page);
+    await expect.poll(() => trackOf(page).evaluate((track) => track.scrollWidth > track.clientWidth)).toBe(true);
+    await openMenu(page, SHIFT);
+    await trackOf(page).evaluate((track) => {
+      track.scrollLeft = track.scrollLeft > 0 ? 0 : 8;
+    });
+    await expect(menu(page)).toHaveCount(0);
+  });
+});

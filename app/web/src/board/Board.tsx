@@ -1946,7 +1946,10 @@ function UndoBar({ label, onUndo, above = false }: { label: string; onUndo(): vo
   return above ? <div className="sm-board-undo sm-option-undo">{bar}</div> : bar;
 }
 
-/** The stack beside a card: how many wordings it has, or ≫ when there's no other yet. */
+/**
+ * The stack beside a card: how many wordings it has, and a chevron pointing the way they unfold. An unfolded row's
+ * fold control (Track.tsx) is the same badge in the same place, with its chevron turned back (the builder, Nov 29).
+ */
 function Stack({ count, onUnfold }: { count: number; onUnfold(): void }) {
   const hidden = count - 1;
   const empty = hidden === 0;
@@ -1963,7 +1966,8 @@ function Stack({ count, onUnfold }: { count: number; onUnfold(): void }) {
         <span key={i} aria-hidden="true" style={{ right: `${24 - 7 * i}px`, top: `${3 * i}px`, bottom: `${3 * i}px` }} />
       ))}
       <b className="sm-stack-count" aria-hidden="true">
-        {empty ? <Icon name="chevrons-right" /> : count}
+        {empty ? null : count}
+        <Icon name="chevron-right" />
       </b>
     </button>
   );
