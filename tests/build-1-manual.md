@@ -3038,6 +3038,20 @@ The builder asked on Nov 29 for this as a quick tweak, in these words: "When you
 | The builder's approval | The builder approved the three proposed edits to `app/e2e/draw-in.spec.ts` on Nov 29, and each edit is made as proposed. The test at line 226 now waits for the page to settle, checks that nothing is drawn, and says in its title that the board grows without drawing itself. The test at line 245 now waits for the page to settle in place of both waits for the drawing, checks that nothing is drawn when the board opens from the list again, and says so in its title and its comment. The test at line 380 now expects the question and the first column at full opacity while the board grows, and its title and comment say that the board's parts are drawn while the zoom plays. The Motion row in `docs/design/README.md` and the M3d-23 row in `plans/build-plan.md` now say that a board opened from the list grows out of its miniature drawn in full and that nothing plays after the growth. `draw-in.spec.ts` (22 tests) and `opening-motion.spec.ts` (7 tests) now pass, 29 of 29, and the type checks for web and e2e and eslint on the changed test pass. `app/web/test/draw-in.test.ts` is unchanged, and no saved screenshot changes. |
 | Not checked | Staging (rule 14) is checked after the merge. The full browser suite wasn't run here. Nobody has watched the new opening on staging yet. |
 
+## November 29 — The tour's evidence step asks whether the sources are credible (B-03, L-02)
+
+The builder asked for this on Nov 29: "The phrasing around the 'assuming it's true' for the evidence doesn't make sense. That is, we shouldn't assume it's true. The person is voting on whether the evidence is credible and supports the wording."
+
+| Check | Observed result |
+|---|---|
+| What was built | `app/web/src/board/tour-steps.ts`: the tour's Evidence step now says "Vote on whether the linked sources are credible and support this wording." in place of "Vote on whether the linked sources support this specific wording." A search of `app/web/src` and `app/shared` for "true", "if true", and "assum" in text people read found no other place that ties the evidence vote to anything being true. The open card's own question, "Does the evidence back this wording?", stays as it is. |
+| What was kept | The phrase "assuming it's true" appears only in the Importance step ("Vote on how much this argument matters, assuming it's true."), and "if true" only in the importance arrows' names ("More important if true" and "Less important if true"). Importance is a separate vote on how much an argument would matter if it holds, and the evidence vote is where people judge whether it does, so these are kept. If the builder meant the Importance step, a proposed wording is "Vote on how much this argument matters. The evidence vote checks whether it holds up." |
+| Checked by machine | `app/web/test/tour-wording.test.ts`, 1 test (L-02, B-03): the Evidence step's sentence is the new one and has no "true" or "assum" in it. It passes, and `web/test/tour-steps.test.ts` (6 tests) still passes. `app/e2e/tour.spec.ts` was run (13 tests), and the test at line 57 fails as listed under "Needs the builder". |
+| Tests first | The new unit test was written before the change, and it failed on the old sentence. |
+| Products compared (rule 12) | This rewords one sentence and adds no component, so no product was compared. |
+| Needs the builder | `app/e2e/tour.spec.ts` line 78 expects the old sentence. It needs `"Vote on whether the linked sources support this specific wording."` changed to `"Vote on whether the linked sources are credible and support this wording."` The example sentence in rule 13 of `AGENTS.md` still quotes the old wording, and the builder may want it changed too. |
+| Not checked | Staging (rule 14) is checked after the merge. The full browser suite wasn't run here. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

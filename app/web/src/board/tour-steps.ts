@@ -51,5 +51,5 @@ export function tourSteps(view: ReaderView, hidden: ReadonlySet<string> = new Se
 export function tourNote(step: TourStep): { icon: "arrow-up-down" | "arrow-left-right" | "file-check"; title: string; line: string } {
   if (step.kind === "importance") return { icon: "arrow-up-down", title: "Importance", line: "Vote on how much this argument matters, assuming it's true." };
   if (step.kind === "articulation") return { icon: "arrow-left-right", title: "Articulation", line: "Vote on which wording states this argument best." };
-  return { icon: "file-check", title: "Evidence", line: "Vote on whether the linked sources support this specific wording." };
+  return { icon: "file-check", title: "Evidence", line: "Vote on whether the linked sources are credible and support this wording." };
 }
