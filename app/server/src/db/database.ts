@@ -25,6 +25,8 @@ export interface Database {
     deleted_at: Date | null;
     /** When the account was first shown the tour (L-02; migration 0011). Null until then. */
     tour_seen_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+    /** When the builder suspended the account (J-06; migration 0021). Null when it isn't suspended. */
+    suspended_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
   };
   /** A changed username's old name, kept from others until ends_at (L-04; migration 0015). */
   username_hold: { old_name: string; account_id: string; ends_at: Date };
@@ -56,6 +58,8 @@ export interface Database {
     before: ColumnType<unknown, string | undefined, never>;
     after: ColumnType<unknown, string | undefined, never>;
   };
+  /** A person an Admin or the Owner removed from a space, kept out until invited back (G-04, G-07; migration 0020). */
+  space_block: { space_id: string; account_id: string; blocked_by: string; at: Date };
   // Sign-in's own tables (migration 0007). Better Auth reads and writes
   // these; the service's own code uses only sent_email.
   "sign_in.session": { id: string; account_id: string; token: string; expires_at: Date; created_at: Date; updated_at: Date };

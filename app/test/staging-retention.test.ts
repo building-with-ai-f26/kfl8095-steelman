@@ -84,6 +84,7 @@ describe("staging runs the daily clean-up after each deploy", () => {
       "gcloud run services describe steelman",
       "gcloud run services update-traffic steelman",
       "gcloud run jobs update steelman-daily",
+      "gcloud run jobs update steelman-operator",
       "gcloud run jobs execute steelman-daily",
     ]);
   });

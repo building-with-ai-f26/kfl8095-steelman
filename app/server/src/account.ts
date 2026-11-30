@@ -14,12 +14,13 @@
 // longest-standing Admin, as they were before the deletion (M3d-18, M3d-33;
 // architecture §2's deletion table). A space its Owner leaves passes to the
 // longest-standing Admin, else the longest-standing Member who was invited;
-// someone who joined by themselves never inherits it (M3d-33).
+// someone who joined by themselves never inherits it (M3d-33). Their blocks
+// are deleted, and the blocks they wrote are credited to the stand-in (M3d-35).
 // The username is held for 30 days. Analytics are anonymous, so PostHog
 // isn't asked to delete anything.
 
 import { sql } from "kysely";
-import { emailAddress } from "@steelman/shared";
+import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
 import type { Clock } from "@steelman/shared";
 import type { Db } from "./db/database.ts";
 import type { Trx } from "./write-path.ts";
@@ -28,8 +29,15 @@ import { heldUsername } from "./username.ts";
 /** The stand-in that everything a deleted person wrote is credited to (migration 0009). */
 export const DELETED_ACCOUNT = "deleted_account";
 
-/** How long a deleted account's username stays unavailable to others (architecture §7, Retention). */
-export const USERNAME_HELD_DAYS = 30;
+/**
+ * The stand-in that the builder's operator changes are credited to, such as making a space private (J-06, M3d-36). The
+ * first such change makes it, as the first deletion makes DELETED_ACCOUNT, and the name is reserved
+ * (RESERVED_USERNAMES). It is made deleted, with no email, so it can't sign in and no one can find or invite it.
+ */
+export const OPERATOR_ACCOUNT = "steelman";
+
+// How long a deleted account's username stays unavailable to others is USERNAME_HELD_DAYS (architecture §7, Retention),
+// in shared so the privacy page's test can check the page says it (M3d-37).
 
 /** Who should take a board its owner leaves, best first. Voters never do (the builder's decision, Nov 15). */
 const HEIRS = ["owner", "editor", "contributor"];
@@ -73,7 +81,7 @@ export async function markTourSeen(db: Db, clock: Clock, person: string): Promis
 export async function exportData(db: Db, clock: Clock, person: string) {
   const summary = await accountSummary(db, person);
   if (!summary) return null;
-  const joined = (await db.selectFrom("account").select("created_at").where("id", "=", person).executeTakeFirstOrThrow()).created_at;
+  const { created_at: joined, suspended_at: suspended } = await db.selectFrom("account").select(["created_at", "suspended_at"]).where("id", "=", person).executeTakeFirstOrThrow();
 
   const importance = await db
     .selectFrom("importance_vote")
@@ -193,11 +201,24 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     .orderBy("m.joined_at")
     .orderBy("m.space_id")
     .execute();
+  // The spaces that removed them and haven't invited them back (G-07, M3d-35), with when. Never who removed them, and
+  // not a space that was deleted since, as their memberships aren't listed for one.
+  const removedFrom = await db
+    .selectFrom("space_block as b")
+    .innerJoin("space as s", "s.id", "b.space_id")
+    .select(["b.space_id", "b.at"])
+    .where("b.account_id", "=", person)
+    .where("s.deleted_at", "is", null)
+    .orderBy("b.at")
+    .orderBy("b.space_id")
+    .execute();
 
   return {
     exported: clock.now().toISOString(),
     account: { ...summary, joined: joined.toISOString() },
     heldUsername: held,
+    // When the builder suspended the account (J-06, M3d-36), or null.
+    suspended: suspended?.toISOString() ?? null,
     spaces: spaces.map((space) => ({
       space: space.space_id,
       role: space.role,
@@ -205,6 +226,7 @@ export async function exportData(db: Db, clock: Clock, person: string) {
       ...(space.joined_via !== "invite" ? { joinedVia: space.joined_via } : {}),
       ...(space.created_by === person ? { name: space.name, about: space.about } : {}),
     })),
+    removedFrom: removedFrom.map((block) => ({ space: block.space_id, at: block.at.toISOString() })),
     votes: {
       importance: importance.map((v) => ({ board: v.board_id, argument: v.argument_id, value: v.value, at: v.voted_at.toISOString() })),
       articulation: articulation.map((v) => ({ board: v.board_id, version: v.version_id, value: v.value, at: v.voted_at.toISOString() })),
@@ -338,6 +360,8 @@ const SPACE_HEIRS = ["admin", "member"];
  * deleted, as a space with no one else in it is: its name and about text are erased and its row is kept, as a deleted
  * board's is, and the members who joined by themselves no longer find it. A space they made is credited to the
  * stand-in, and their ID is scrubbed from its change rows. Locked in ID order, so two deletions can't wait on each other.
+ * Their blocks are deleted in every space, and a block they wrote is credited to the stand-in, as their change rows are
+ * (M3d-35), so it keeps the person out after the remover's account is gone.
  */
 async function handOverSpaces(trx: Trx, person: string, now: Date): Promise<void> {
   const touched = await sql<{ id: string }>`
@@ -363,6 +387,9 @@ async function handOverSpaces(trx: Trx, person: string, now: Date): Promise<void
     }
     await trx.updateTable("space").set({ created_by: DELETED_ACCOUNT }).where("id", "=", id).where("created_by", "=", person).execute();
   }
+  // In every space, not only theirs: a person removed from a space isn't in it any more.
+  await trx.deleteFrom("space_block").where("account_id", "=", person).execute();
+  await trx.updateTable("space_block").set({ blocked_by: DELETED_ACCOUNT }).where("blocked_by", "=", person).execute();
   const quoted = JSON.stringify(person);
   await trx
     .updateTable("space_change")
@@ -550,12 +577,12 @@ async function deleteBoard(trx: Trx, boardId: string, now: Date, seq: number): P
 
 /**
  * Releases the usernames of accounts deleted at least 30 days ago, so others
- * may take them. The daily scheduled call runs it (M1-14).
+ * may take them, but never the two stand-ins'. The daily scheduled call runs it (M1-14).
  *
  * @returns How many were released.
  */
 export async function releaseHeldUsernames(db: Db, clock: Pick<Clock, "now">): Promise<number> {
   const before = new Date(clock.now().getTime() - USERNAME_HELD_DAYS * 86_400_000);
-  const released = await db.updateTable("account").set({ username: null }).where("deleted_at", "<=", before).where("username", "is not", null).where("id", "!=", DELETED_ACCOUNT).executeTakeFirst();
+  const released = await db.updateTable("account").set({ username: null }).where("deleted_at", "<=", before).where("username", "is not", null).where("id", "not in", [DELETED_ACCOUNT, OPERATOR_ACCOUNT]).executeTakeFirst();
   return Number(released.numUpdatedRows);
 }
