@@ -15,10 +15,17 @@ import { useReader } from "../reader.ts";
 import type { BoardSession, SessionState } from "./session.ts";
 import { VoteControl, pollRecount } from "./Vote.tsx";
 
+/**
+ * The axis over an unfolded row. Its fold control is drawn where the row's stack was, as the same badge with the same
+ * chevron turned back (the builder, Nov 29), as GOV.UK's details and GitHub's file tree turn one chevron in one place.
+ */
 export function TrackAxis({ count, at, onFold }: { count: number; at: number; onFold(): void }) {
   const fold = (
     <button type="button" className="sm-fold cursor-interaction" aria-label="Fold versions back into the stack" data-tooltip="Fold back" onClick={onFold}>
-      <Icon name="fold-horizontal" />
+      <b className="sm-fold-count" aria-hidden="true">
+        {count < 2 ? null : count}
+        <Icon name="chevron-right" />
+      </b>
     </button>
   );
   if (count < 2) {

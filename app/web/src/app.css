@@ -680,3 +680,48 @@ body { margin:0; }
 /* The tour's opening sentence (L-02, the builder, Nov 29): above the first step's heading, in ink rather than the
    steps' muted grey, so it reads as what the board is for before the three votes. */
 #steelman-study .sm-tour-tip .sm-tour-intro { color:var(--sm-ink); font:500 14px/1.45 var(--sm-sans); }
+
+/* Unfolding a row and folding it back are one control that turns (the builder, Nov 29), as GOV.UK's details and
+   GitHub's file tree turn one chevron in one place. The stack's badge shows the count of wordings and a chevron
+   pointing the way they unfold. An unfolded row's fold control is the same badge where the stack's was, 6 px past the
+   row's right edge and halfway down the lead card, with its chevron turned back. Its button is a strip as wide as the
+   badge, from the lead card's top to the bottom of the track's cards, above the cards (theirs is z-index 2). It
+   lets clicks through to the track: only
+   the badge, and a margin around it as large as a fingertip on a touch screen, is pressed. The button stays in the
+   axis, so its name and its place in the keyboard order are unchanged. The strip's top is the axis (24 px and its
+   8 px margin, or 40 px on a phone) and, with two or more wordings, the articulation votes' row (--sm-hvote) and the
+   track's 10 px row gap. The track draws 4 px of its bottom padding inside the row. */
+#steelman-study .sm-stack-count, #steelman-study .sm-fold-count { display:flex; align-items:center; justify-content:center; gap:1px; padding:0 4px 0 7px; }
+#steelman-study .sm-stack-button.sm-empty .sm-stack-count, #steelman-study .sm-single .sm-fold-count { padding:0; }
+#steelman-study .sm-open > .sm-track-axis { --sm-fold-axis:32px; --sm-fold-hvote:31px; }
+#steelman-study .sm-open > .sm-track-axis > .sm-fold { position:absolute; z-index:3; right:-6px; top:calc(var(--sm-fold-axis) + var(--sm-fold-hvote) + 10px); bottom:4px; display:flex; align-items:center; width:auto; height:auto; padding:0; border:0; border-radius:999px; background:transparent; box-shadow:none; pointer-events:none; }
+#steelman-study .sm-single.sm-open > .sm-track-axis > .sm-fold { top:var(--sm-fold-axis); bottom:14px; }
+#steelman-study .sm-open > .sm-track-axis > .sm-fold:hover { background:transparent; }
+/* Keyboard focus rings the badge, as the stack's button rings itself, and not the tall strip that holds it. */
+#steelman-study .sm-open > .sm-track-axis > .sm-fold:focus-visible { outline:none; }
+#steelman-study .sm-open > .sm-track-axis > .sm-fold:focus-visible .sm-fold-count { outline:2px solid var(--sm-ink); outline-offset:3px; }
+/* The track's cards and an open draft scroll only up to the badge's press area, never under it (the second reader,
+   Nov 29): the badge reaches 30 px into the row with a count, and its press area 6 px more. The track keeps its
+   14 px right padding, so the last card still has room at the end of the scroll. */
+#steelman-study .sm-column .sm-idea.sm-open .sm-track { margin-right:36px; }
+#steelman-study .sm-fold-count { position:relative; min-width:22px; height:22px; border:2px solid var(--sm-card); border-radius:999px; background:var(--sm-ink); color:#fff; font:700 12px/1 var(--sm-sans); font-variant-numeric:tabular-nums; box-shadow:var(--sm-shadow-sm); pointer-events:auto; transition:transform var(--sm-fast) var(--sm-ease); }
+#steelman-study .sm-fold-count::before { content:""; position:absolute; inset:-6px; }
+#steelman-study .sm-fold-count svg { width:13px; height:13px; stroke-width:2.5; transform:rotate(180deg); }
+#steelman-study .sm-fold:hover .sm-fold-count { transform:scale(1.12); }
+/* A single-wording row's axis holds only the fold control, which is drawn on the row, so its pill shows nothing. */
+#steelman-study .sm-open > .sm-track-note { border-color:transparent; background:transparent; }
+@media(max-width:640px) {
+  #steelman-study .sm-open > .sm-track-axis { --sm-fold-axis:48px; }
+  /* This comes after the phone rule that runs the track to the screen's edge, so the badge keeps its own space. */
+  #steelman-study .sm-column .sm-idea.sm-open .sm-track { margin-right:36px; }
+}
+/* On a touch screen the press area is a fingertip tall (44 px or more) and 6 px wider on each side than the badge,
+   at least 48 px across, so it stays clear of the cards. */
+@media(pointer:coarse) {
+  #steelman-study .sm-open > .sm-track-axis { --sm-fold-axis:48px; --sm-fold-hvote:42px; }
+  #steelman-study .sm-fold-count::before { inset:-11px -6px; }
+}
+
+/* A new argument's or version's draft says, in one small light line under its fields, that sources come after saving
+   (the builder, Nov 29), as GOV.UK's hint text does. */
+#steelman-study .sm-compose-card .sm-draft-hint { margin:0; padding:2px 18px 10px; font:300 12px/1.45 var(--sm-sans); color:var(--sm-quiet); }
