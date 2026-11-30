@@ -29,6 +29,8 @@ h1 { margin-top: 16px; font: 700 clamp(38px, 4.6vw, 58px)/1.06 var(--sm-serif); 
 .lede { margin-top: 18px; max-width: 34em; font-size: 18px; line-height: 1.6; color: #3a3a3a; }
 .try-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 26px; padding: 11px 18px; border-radius: 8px; background: var(--sm-selected); color: var(--sm-on-selected); font-size: 14px; font-weight: 600; text-decoration: none; box-shadow: var(--sm-shadow-sm); }
 .try-link:hover { text-decoration: none; background: #000; }
+.try-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.try-links .try-link { margin-top: 0; }
 
 /* Screenshot, framed like a card */
 .prototype { padding-bottom: 56px; }
