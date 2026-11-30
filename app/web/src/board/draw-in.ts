@@ -7,13 +7,16 @@
 // 50 ms apart, and on a big board they start closer together, so the last one
 // starts by 600 ms and the whole opening ends within a second.
 //
-// It plays once for each opening: when a board opens by its link, on a
-// reload, and after the list's zoom (growFrom() in zoom.ts) has ended. Board.tsx
-// starts it from the board's first layout, so Update, going back from
-// Strongest case, a poll, and the reader's own changes never play it. A link
-// to a version or to a comment, and Back or Forward, skip it. While the zoom
-// plays, the parts the drawing brings in are hidden, so the board doesn't show
-// in full and then blink out as the drawing starts.
+// It plays once for each opening: when a board opens by its link or on a
+// reload. Board.tsx starts it from the board's first layout, so Update, going
+// back from Strongest case, a poll, and the reader's own changes never play
+// it. A link to a version or to a comment, and Back or Forward, skip it. A
+// board opened from the list skips it too, because its growth out of the
+// post's miniature (growFrom() in zoom.ts) is the opening's one motion, with
+// the board drawn in full in it (the builder, Nov 29). Before that, the
+// drawing started once the growth ended, and the two played one after the
+// other. drawInAfter() still waits for a promise, so that the parts stay
+// hidden until the page has drawn the board.
 //
 // Every part goes through play() in motion.ts, so nothing starts under reduced
 // motion, and each part moves only its transform and opacity, from one
@@ -31,8 +34,8 @@
 // stands. A pointer that goes down finishes every part except the one under
 // it, which finishes on the click, so the control being pressed doesn't move
 // out from under the pointer. Turning reduced motion on finishes it too, and
-// so does a tour that opens on the board. Any of these during the zoom means
-// the drawing never starts.
+// so does a tour that opens on the board. Any of these before the drawing
+// starts means it never starts.
 
 import { curve, duration, play, reducedMotion } from "./motion.ts";
 
@@ -54,7 +57,7 @@ export const LAST_CARD_BY_MS = 600;
 export const OPENING_MS = 1000;
 /** How far below its place a part starts as it rises in, as the cards' entrance in Leaving.tsx does. */
 const RISE = "translateY(8px)";
-/** The surface's attribute that hides the parts the drawing brings in, while the zoom before it plays (app.css). */
+/** The surface's attribute that hides the parts the drawing brings in, until it starts (app.css). */
 export const WAITING_ATTRIBUTE = "data-drawing";
 
 /** Where a card sits on the board: its column, its row in that column, and its place along an unfolded row. */
@@ -104,7 +107,7 @@ function round(ms: number): number {
 
 /** The drawing still playing, if any. */
 let drawing: Animation[] = [];
-/** The surface waiting for the zoom to end before it draws itself, if any. */
+/** The surface waiting to draw itself, if any. */
 let waiting: HTMLElement | null = null;
 /** Counts each drawing, waiting or playing, so that what an older one left to do does nothing. */
 let current = 0;
@@ -112,7 +115,7 @@ let current = 0;
 let stopListening = () => {};
 
 /**
- * Draws the board in once `before` has ended, as the list's zoom does, and hands what it starts to `started`, for
+ * Draws the board in once `before` has ended, and hands what it starts to `started`, for
  * Wires' redrawWhile(). Until then the parts it brings in are hidden. A press, reduced motion, a tour, or
  * finishDrawIn() before then means it never starts, and so does a `before` that's cancelled.
  */
@@ -195,7 +198,7 @@ function start(surface: HTMLElement): Animation[] {
 
 /**
  * Finishes the drawing at once, if it's still playing, so that the board stands at its own layout, and makes sure a
- * drawing still waiting for the zoom never starts. Given the element a pointer has just gone down on, it leaves that
+ * drawing still waiting to start never starts. Given the element a pointer has just gone down on, it leaves that
  * element's part, and the parts around it, to finish on the click, so the control doesn't move under the pointer.
  */
 export function finishDrawIn(pressed?: Node | null): void {

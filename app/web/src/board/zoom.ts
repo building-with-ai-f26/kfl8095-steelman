@@ -105,7 +105,8 @@ export function zoomInto(scene: HTMLElement, level: Zoom): Animation | null {
 
 /**
  * Grows the board's surface out of a rect seen in the window before it was drawn (its post's miniature), cut to that
- * rect's height and rounded as the miniature is, as the prototype's growFrom() does.
+ * rect's height and rounded as the miniature is, as the prototype's growFrom() does. The board is drawn in full as it
+ * grows, and nothing plays after it, so the growth is the opening's one motion (the builder, Nov 29).
  */
 export function growFrom(surface: HTMLElement, from: Rect): Animation | null {
   const to = surface.getBoundingClientRect();
