@@ -14,3 +14,10 @@ test("L-02, B-03: the evidence step asks whether the linked sources are credible
   expect(line).toBe("Vote on whether the linked sources are credible and support this wording.");
   expect(line).not.toMatch(/\btrue\b|assum/i);
 });
+
+test("L-02, B-06: the articulation step says the best wording sits on the left, and that the left arrow says a wording is better", () => {
+  const { title, line } = tourNote(step("articulation"));
+
+  expect(title).toBe("Articulation");
+  expect(line).toBe("Vote on which wording states this argument best. The best wording sits on the left, and the left arrow says a wording is better.");
+});
