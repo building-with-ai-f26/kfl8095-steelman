@@ -1,8 +1,9 @@
 // The importance key's two-hexagon minimum (B-06, asked for on Nov 29). A
 // first column with a single row used to show one hexagon on its key, which
 // didn't read as an axis. The key now always shows at least two: the row's
-// own hexagon, and a pinpoint below it that marks the least important end of
-// the scale, at the hairline's end.
+// own hexagon, and the end of the scale the row isn't at, joined by the
+// hairline. A row below the middle of the scale gets a full hexagon above it,
+// and any other row gets a pinpoint below it.
 
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/board.ts";
@@ -42,14 +43,17 @@ function full(page: Page): Promise<number> {
 }
 
 /** A new board of Maya's with the given arguments for Yes and No, opened in her browser. */
-async function openBoardWith(board: TestBoard, page: Page, yes: number, no: number): Promise<void> {
+async function openBoardWith(board: TestBoard, page: Page, yes: number, no: number, important: "none" | "No" = "none"): Promise<void> {
   const maya = board.api("maya.chen");
   const { board: id } = (await maya.post("/api/boards", { question: "Should the pod meet on Fridays?", options: ["Yes", "No"] })) as { board: string };
   const snapshot = (await maya.get(`/api/boards/${id}`)) as { options: { id: string; position: number }[] };
   const [yesOption, noOption] = [...snapshot.options].sort((a, b) => a.position - b.position);
   for (const [option, count] of [[yesOption!, yes], [noOption!, no]] as const) {
     for (let n = 0; n < count; n++) {
-      await maya.post(`/api/boards/${id}/arguments`, { id: board.ids.itemId(), optionId: option.id, versionId: board.ids.itemId(), wording: `Argument ${n + 1} for this side.`, context: "" });
+      const argument = board.ids.itemId();
+      await maya.post(`/api/boards/${id}/arguments`, { id: argument, optionId: option.id, versionId: board.ids.itemId(), wording: `Argument ${n + 1} for this side.`, context: "" });
+      // Maya marks the No column's argument important, so the Yes column's lone row is the board's least important.
+      if (important === "No" && option === noOption) await maya.put(`/api/boards/${id}/arguments/${argument}/importance`, { value: 1 });
     }
   }
   await page.goto(`/b/${id}`);
@@ -82,3 +86,21 @@ for (const [label, no] of [["alone on the board", 0], ["beside another column's"
     expect(key.pointer).toBe("none");
   });
 }
+
+test("B-06: a first column whose one card is the board's least important shows a full hexagon above its row's pinpoint, never two pinpoints", async ({ board }) => {
+  const page = await board.open("maya.chen");
+  const cell = await full(page);
+  await openBoardWith(board, page, 1, 1, "No");
+
+  await expect.poll(async () => (await importanceKeyOnScreen(page))?.hexes.map((hex) => Math.round(hex.r))).toEqual([Math.round(cell), Math.round(cell * KEY_PIN)]);
+  const key = (await importanceKeyOnScreen(page))!;
+  const [end, own] = key.hexes;
+  // The row's own hexagon is the pinpoint, level with its vote, and the full hexagon marks the most important end above it, inside the key.
+  expect(Math.abs(own!.y - key.rows[0]!)).toBeLessThanOrEqual(2);
+  expect(end!.y).toBeLessThan(own!.y - own!.r - end!.r);
+  expect(end!.y - end!.r).toBeGreaterThanOrEqual(key.top);
+  // One hairline joins them.
+  expect(key.lines).toHaveLength(1);
+  expect(key.lines[0]!.y1).toBeGreaterThan(end!.y + end!.r);
+  expect(key.lines[0]!.y2).toBeLessThan(own!.y - own!.r);
+});
