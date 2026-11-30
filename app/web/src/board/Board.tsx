@@ -1162,7 +1162,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
           <h1 ref={question} tabIndex={-1}>
             {state.question}
           </h1>
-          {state.access && state.role ? <Sharing access={state.access} role={state.role} space={state.space} me={reader} session={session} asked={shareAsked} closing={state.closing} onSettings={openSettings} settingsOpen={settingsOpen} /> : null}
+          {state.access && state.role ? <Sharing access={state.access} role={state.role} space={state.space} me={reader} session={session} asked={shareAsked} closing={state.closing} onSettings={openSettings} settingsOpen={settingsOpen} spaceClosed={state.spaceClosed} /> : null}
           {note ? (
             <p className="sm-link-note" role="status">
               <Icon name="info" />

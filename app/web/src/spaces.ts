@@ -17,12 +17,20 @@ import type { BoardListing, FoundSpace, MakePublicCounts, SpaceCanvas, SpaceSumm
 const CANVAS_LABELS: Record<SpaceCanvas, string> = { stone: "Warm stone", cool: "Cool gray", sand: "Sand", slate: "Slate", sage: "Sage", lilac: "Lilac" };
 
 /**
- * The spaces New steelman's Space menu offers (M3d-34): every private space you're in, and a public one only when you
- * are one of its Admins or its Owner, as the service allows. GitHub leaves an organization out of a member's Owner menu
- * on "Create a new repository" when only its owners may create them (from memory), so the menu leaves it out too.
+ * Whether you may put a board in a space (M3d-34, M3d-44): in any private space you're in, and in a public one only as
+ * one of its Admins or its Owner, as the service allows. A visibility the browser doesn't know counts as public.
+ */
+export function postsIn(space: SpaceSummary): boolean {
+  return canInSpace("reader", space.role, postingIn(space.visibility)) === null;
+}
+
+/**
+ * The spaces New steelman's Space menu offers (M3d-34), the ones you may post in. GitHub leaves an organization out
+ * of a member's Owner menu on "Create a new repository" when only its owners may create them (from memory), so the
+ * menu leaves it out too.
  */
 export function spacesToPostIn(spaces: readonly SpaceSummary[]): SpaceSummary[] {
-  return spaces.filter((each) => canInSpace("reader", each.role, postingIn(each.visibility)) === null);
+  return spaces.filter(postsIn);
 }
 
 export function canvasLabel(canvas: SpaceCanvas): string {
@@ -119,6 +127,15 @@ export const peopleHiddenSentence = "Only the space’s Admins and its Owner can
 
 export const joinedSentence = (name: string): string => `You joined ${name}.`;
 export const leftSentence = (name: string): string => `You left ${name}.`;
+
+/**
+ * Remove's question in Space settings (G-04, M3d-41), as Discord's Kick asks whether to kick someone and says how they
+ * can come back. The username starts it as it is written, as every sentence on the page does, and someone with no
+ * username yet starts it with a capital.
+ */
+export function removeQuestion(name: string | null, space: string): string {
+  return `${name ?? "Someone without a username"} can’t come back to ${space} until an Admin or the Owner invites them again.`;
+}
 
 /** What is read out once the visibility is saved. */
 export function visibilitySaved(name: string, visibility: "private" | "public"): string {

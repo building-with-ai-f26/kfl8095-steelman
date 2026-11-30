@@ -205,7 +205,7 @@ One sentinel account, **`deleted_account`**, is added by the first deletion (its
 | Arguments, versions, revisions, sources | **Kept**, with the author changed to `deleted_account` |
 | Change log rows they made | Actor changed to `deleted_account`; any `before` / `after` fields that hold their account ID are scrubbed |
 | Username | Held for 30 days, so nobody can take it straight away, then released by the daily scheduled call (Q6). An old name held after a username change keeps its hold until it ends, with no redirect |
-| Spaces they own ((M3d, approved Nov 24)) | Ownership passes to the longest-standing Admin, else the longest-standing Member who was invited. A Member who joined by themselves never inherits a space ((M3d, proposed Nov 28)). A space with no such heir is deleted with the account. Their memberships in other spaces are deleted. Their removals from spaces (`space_block`) are deleted, and a removal they made is credited to `deleted_account`, so it still keeps the person out ((M3d, proposed Nov 28)) |
+| Spaces they own ((M3d, approved Nov 24)) | Ownership passes to the longest-standing Admin, else the longest-standing Member who was invited. A Member who joined by themselves never inherits a space ((M3d, proposed Nov 28)). A space with no such heir is deleted with the account. The rows of the members who joined it by themselves are deleted with it ((M3d, approved Nov 29)). Their memberships in other spaces are deleted. Their removals from spaces (`space_block`) are deleted, and a removal they made is credited to `deleted_account`, so it still keeps the person out ((M3d, proposed Nov 28)) |
 | Board ownership | A board must keep an owner. If they own a board, ownership passes to its longest-standing editor, else contributor (for a board in a space, the space's Owner or an Admin first; (M3d, approved Nov 24)). That Owner or Admin must have held the role before the deletion, so a Member whom the same deletion makes the space's Owner never takes the board ((M3d, proposed Nov 28)). With neither (only voters, or nobody else), the board is deleted with the account (Q11; the builder, Nov 15). A deleted board keeps its rows with every text erased, like a deleted wording, so the change log stays append-only; its link answers that it doesn't exist |
 
 Because all of their credited content points to the one sentinel, nobody can link two of a deleted person's contributions together afterwards.
@@ -630,7 +630,7 @@ The prototype already has the rule book: a map from every action to the least ro
 |---|---|
 | Unused or expired sign-in codes | Deleted daily |
 | Sessions | 30 days, or until sign-out |
-| Server logs | 30 days (Cloud Logging's default retention, *unverified*) |
+| Server logs | 30 days (Terraform sets the `_Default` log bucket's retention, M3d-46) |
 | The change log (structural and moderation actions only; it holds no votes) | For the life of the board (it's the audit trail and the undo history) |
 | Database backups / weekly copies | 14 days / 8 weeks |
 | A deleted account's username | Unavailable to others for 30 days, then released |
