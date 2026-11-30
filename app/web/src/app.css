@@ -667,3 +667,6 @@ body { margin:0; }
 @media(max-width:640px) {
   #steelman-study .sm-col-vaxis.sm-hex-vkey, #steelman-study .sm-hex-hkey { display:none; }
 }
+/* The tour's opening sentence (L-02, the builder, Nov 29): above the first step's heading, in ink rather than the
+   steps' muted grey, so it reads as what the board is for before the three votes. */
+#steelman-study .sm-tour-tip .sm-tour-intro { color:var(--sm-ink); font:500 14px/1.45 var(--sm-sans); }

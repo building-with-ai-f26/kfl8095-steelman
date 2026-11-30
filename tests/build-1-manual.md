@@ -3052,6 +3052,19 @@ The builder asked for this on Nov 29: "The phrasing around the 'assuming it's tr
 | Needs the builder | `app/e2e/tour.spec.ts` line 78 expects the old sentence. It needs `"Vote on whether the linked sources support this specific wording."` changed to `"Vote on whether the linked sources are credible and support this wording."` The example sentence in rule 13 of `AGENTS.md` still quotes the old wording, and the builder may want it changed too. |
 | Not checked | Staging (rule 14) is checked after the merge. The full browser suite wasn't run here. |
 
+## November 29 — The tour opens with what the board is for (L-02)
+
+The builder asked for this on Nov 29: "In the tutorial instead of jumping right in to the three axis, there should be a concise clear sentence, something like 'Help collaborate on the strongest version of this argument.'"
+
+| Check | Observed result |
+|---|---|
+| What was built | `app/web/src/board/Tour.tsx` and `app/web/src/board/tour-steps.ts`: the tour's first note opens with "Work with others to find the strongest version of each argument." above its Importance heading. The sentence is in ink at 14 px, a little larger than the steps' muted 13 px sentences (`app/web/src/app.css`, `.sm-tour-intro`). A screen reader hears it first in the note's description, before the step's own sentence. The note keeps its name (Importance) and its three steps, and the steps after the first don't repeat the sentence. |
+| Checked by machine | `app/e2e/tour-opening.spec.ts`, 2 tests (L-02) at 1280 and 375 px: the first note shows the sentence above the Importance heading, its description starts with it, it stays within the screen, and the Articulation note doesn't show it. Both pass. `app/e2e/tour.spec.ts` was run (13 tests), and its two screenshot tests fail as listed under "Needs the builder", as does the evidence sentence at line 78 from the entry before. `tsc -p web`, `tsc -p e2e`, and eslint on the changed files pass. |
+| Tests first | The new spec was written before the change, and both tests failed because the note had no opening sentence. |
+| Products compared (rule 12) | From memory: Figma's and Google Docs' first-run tours open with one sentence on what the product is for before their first pointer, and GitHub's onboarding does the same in its first card. The sentence is kept to one line of purpose, and the three votes follow in the same note, so the tour keeps its three steps. |
+| Needs the builder | The saved screenshots `tour-375` and `tour-desktop` in `app/e2e/screenshots` (`tour-375-darwin.png`, `tour-375-linux.png`, `tour-desktop-darwin.png`, `tour-desktop-linux.png`) show the first note without the sentence and need a redraw. |
+| Not checked | Staging (rule 14) is checked after the merge. The full browser suite and CI's Linux screenshots weren't run here. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

@@ -47,6 +47,9 @@ export function tourSteps(view: ReaderView, hidden: ReadonlySet<string> = new Se
   return steps;
 }
 
+/** The sentence the tour opens with, above the first step's heading: what the board is for, before its three votes. */
+export const TOUR_INTRO = "Work with others to find the strongest version of each argument.";
+
 /** The note's heading, and what the vote it points at asks. */
 export function tourNote(step: TourStep): { icon: "arrow-up-down" | "arrow-left-right" | "file-check"; title: string; line: string } {
   if (step.kind === "importance") return { icon: "arrow-up-down", title: "Importance", line: "Vote on how much this argument matters, assuming it's true." };
