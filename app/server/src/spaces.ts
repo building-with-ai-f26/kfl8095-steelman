@@ -62,6 +62,21 @@ interface SpaceWriteSteps<Loaded> {
    * Step 1 takes the space's row FOR NO KEY UPDATE instead of FOR UPDATE. A board's foreign key to its space takes the
    * space's row FOR KEY SHARE, whenever a write updates the board twice (its change number, then the change), and only
    * FOR UPDATE makes that wait. A space write that then waits on boards takes this lock, so no board write waits on it.
+   *
+   * The order of the locks (M3d-43). A space write that takes boards takes its space first and then the boards in it,
+   * and a board write takes its board first and then, sometimes, a space, so the two orders are reversed. For Make
+   * public, which holds its space FOR NO KEY UPDATE, one rule keeps them from waiting on each other in a circle. A
+   * board write takes a space it isn't in yet only FOR SHARE (setBoardSpace and createBoard), and takes its own space
+   * only FOR KEY SHARE through the foreign key, which only FOR UPDATE makes wait. Make public takes only the boards
+   * already in its own space, and a move into the space a board is already in answers already done before it asks
+   * for the space's lock. So Make public never waits on a board that waits on Make public's own space.
+   *
+   * Two circles are left, and in each Postgres aborts one of the writes, which answers a 500 that can be retried, as
+   * the builder accepts for removals (answer 9 of Nov 29). Nothing retries a write itself. The first needs two
+   * spaces to go public at once while two boards cross between them, one each way. The second is account deletion,
+   * which holds each space FOR UPDATE (boardHeirsBySpace and handOverSpaces in account.ts) before it holds that
+   * space's boards. A board write in such a space that has already held its board, and then updates it twice, waits
+   * on the space for its key share while the deletion waits on that board.
    */
   boardsAfter?: true;
   /** Step 4. Null when the thing isn't there. */
@@ -215,10 +230,11 @@ export async function setSpaceVisibility({ db, clock }: Services, spaceId: strin
         return "done";
       }
       if ((await publicSpacesOwned(trx, person!)) >= PUBLIC_SPACES.perOwner) return { refused: "too_many_public_spaces" };
-      // Every board in the space, held in ID order, as every board write takes its board, before the list below is
-      // read. A share with the space that commits meanwhile is then waited for and seen, and stops too. The space is
-      // held FOR NO KEY UPDATE (boardsAfter), so a board write's key share on it doesn't wait; a new board or a move in
-      // waits for this one by FOR SHARE before it holds any board in the space, so no wait goes in a circle.
+      // Every board already in the space, held in ID order, as every board write takes its board, before the list
+      // below is read. A share with the space that commits meanwhile is then waited for and seen, and stops too. The
+      // space is held FOR NO KEY UPDATE (boardsAfter), so a board write's key share on it doesn't wait. A new board or
+      // a move in waits for this one by FOR SHARE, and the board it holds then isn't in the space yet, so this doesn't
+      // wait on it. The rule that keeps these waits from going in a circle is at boardsAfter.
       await trx.selectFrom("board").select("id").where("space_id", "=", spaceId).orderBy("id").forNoKeyUpdate().execute();
       const unshared = await othersSharedBoards(trx, spaceId, person!);
       for (const board of unshared) await stopSharing(trx, board, person!, at);
