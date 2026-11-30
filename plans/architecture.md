@@ -630,7 +630,7 @@ The prototype already has the rule book: a map from every action to the least ro
 |---|---|
 | Unused or expired sign-in codes | Deleted daily |
 | Sessions | 30 days, or until sign-out |
-| Server logs | 30 days (Cloud Logging's default retention, *unverified*) |
+| Server logs | 30 days (Terraform sets the `_Default` log bucket's retention, M3d-46) |
 | The change log (structural and moderation actions only; it holds no votes) | For the life of the board (it's the audit trail and the undo history) |
 | Database backups / weekly copies | 14 days / 8 weeks |
 | A deleted account's username | Unavailable to others for 30 days, then released |
