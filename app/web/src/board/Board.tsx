@@ -13,8 +13,9 @@
 // the columns ease to their new widths. Switching between Board and
 // Strongest case scales the scene from the centred card, and Escape on
 // Strongest case goes back to Board; a board opened from the list grows out
-// of its post's miniature (M3d-9, zoom.ts). A board opened from the list, by
-// its link, or on a reload then draws itself in, once (M3d-23, draw-in.ts).
+// of its post's miniature (M3d-9, zoom.ts), drawn in full, as its one
+// opening motion. A board opened by its link or on a reload draws itself in,
+// once (M3d-23, draw-in.ts).
 //
 // A version's ⋯ menu (A-12) edits in place, suggests a revised version in
 // the row's draft, and deletes with Undo: the deletion leaves the screen at
@@ -886,28 +887,26 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
   }, [onSpace, spaceId, spaceName]);
   useEffect(() => () => onSpace(null), [onSpace]);
   const canvas = useSpaceCanvas(spaceId);
-  // Opened from the list, the board grows out of its post's miniature (M3d-9) and says which board it is. Opened from
-  // the list, by its link, or on a reload, it then draws itself in (M3d-23), once the growth has ended. A link to a
-  // version or a comment skips the drawing, so its ring and its scroll aren't delayed, and so do Back and Forward.
+  // Opened from the list, the board grows out of its post's miniature (M3d-9), drawn in full, and says which board it
+  // is. The growth is the opening's one motion (the builder, Nov 29), so a board that grows doesn't draw itself in
+  // after it. Opened by its link or on a reload, it draws itself in (M3d-23). A link to a version or a comment skips the
+  // drawing, so its ring and its scroll aren't delayed, and so do Back and Forward.
   const surface = useRef<HTMLDivElement>(null);
   // What the opening takes once, kept for the whole mount, because React runs this effect twice in development
   // (StrictMode) and the second run would find nothing left to take.
-  const opened = useRef<{ skip: boolean; grown: Promise<unknown> } | null>(null);
+  const opened = useRef<{ skip: boolean } | null>(null);
   useLayoutEffect(() => {
     if (!opened.current) {
       const from = takeOpening(boardId);
-      const skip = takeTravelled() || Boolean(linked) || Boolean(linkedComment);
       const grow = from && surface.current ? growFrom(surface.current, from) : null;
+      const skip = takeTravelled() || Boolean(linked) || Boolean(linkedComment) || grow !== null;
       redrawWhile([grow]);
       if (from) session.announce(`Opened “${state.question}”.`);
-      // Without a growth, the drawing waits only until the page has drawn what marking the board as shown changes,
-      // which React does before this task ends.
-      opened.current = { skip, grown: grow ? grow.finished : Promise.resolve() };
+      opened.current = { skip };
     }
-    const { skip, grown } = opened.current;
-    // Each run waits for the same growth, and the cleanup between StrictMode's two runs cancels the first, so the
-    // board draws itself once. A growth that's cancelled draws nothing.
-    if (!skip && surface.current) drawInAfter(surface.current, grown, redrawWhile);
+    // The drawing waits only until the page has drawn what marking the board as shown changes, which React does before
+    // this task ends. The cleanup between StrictMode's two runs cancels the first, so the board draws itself once.
+    if (!opened.current.skip && surface.current) drawInAfter(surface.current, Promise.resolve(), redrawWhile);
     return finishDrawIn;
     // Once, when the board first shows.
   }, []);

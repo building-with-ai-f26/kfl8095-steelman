@@ -223,7 +223,7 @@ for (const width of WIDTHS) {
     await settled(page);
   });
 
-  test(`M-15 A-01 E-07: at ${width} px, a board opened from the list draws itself once its zoom ends`, async ({ board }) => {
+  test(`M-15 A-01 E-07: at ${width} px, a board opened from the list grows without drawing itself`, async ({ board }) => {
     const page = await board.open("jordan_w", { width, prepare: record });
     await page.goto("/");
     await expect(page.getByRole("list", { name: "Your steelmen" })).toBeVisible();
@@ -231,24 +231,19 @@ for (const width of WIDTHS) {
     await forget(page);
     await page.locator(`.sm-post h2 a[href="/b/${board.demo.board}"]`).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(QUESTION);
-    await page.waitForFunction(() => (window as unknown as { started: { id: string }[] }).started.some((animation) => animation.id === "sm-draw-in"));
-    const all = await started(page);
-    const grow = all.find((animation) => animation.on === "surface")!;
-    expect(grow).toBeDefined();
-    // The drawing starts only once the zoom has ended.
-    for (const animation of await drawing(page)) expect(animation.at).toBeGreaterThanOrEqual(grow.at + grow.duration - 1);
-    await expectDrawn(page);
+    await settled(page);
+    expect(await drawing(page)).toEqual([]);
     await settled(page);
     expect(near(await places(page), await places(await still(board, width)), 1)).toEqual([]);
   });
 
-  test(`M-15 E-07: at ${width} px, a board brought back by Forward doesn't draw itself again, and opening it from the list again draws it`, async ({ board }) => {
+  test(`M-15 E-07: at ${width} px, a board brought back by Forward doesn't draw itself again, and opening it from the list again draws nothing`, async ({ board }) => {
     const page = await board.open("jordan_w", { width, prepare: record });
     await page.goto("/");
     await expect(page.getByRole("list", { name: "Your steelmen" })).toBeVisible();
     await page.locator(`.sm-post h2 a[href="/b/${board.demo.board}"]`).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(QUESTION);
-    await page.waitForFunction(() => (window as unknown as { started: { id: string }[] }).started.some((animation) => animation.id === "sm-draw-in"));
+    await settled(page);
     await settled(page);
     await page.goBack();
     await expect(page.getByRole("list", { name: "Your steelmen" })).toBeVisible();
@@ -259,13 +254,14 @@ for (const width of WIDTHS) {
     await page.clock.runFor(200);
     await settled(page);
     expect(await drawing(page)).toEqual([]);
-    // Opened from the list again, it draws itself again.
+    // Opened from the list again, it grows and draws nothing.
     await page.goBack();
     await expect(page.getByRole("list", { name: "Your steelmen" })).toBeVisible();
     await settled(page);
     await forget(page);
     await page.locator(`.sm-post h2 a[href="/b/${board.demo.board}"]`).click();
-    await page.waitForFunction(() => (window as unknown as { started: { id: string }[] }).started.some((animation) => animation.id === "sm-draw-in"));
+    await settled(page);
+    expect(await drawing(page)).toEqual([]);
     await settled(page);
   });
 
@@ -377,7 +373,7 @@ for (const width of WIDTHS) {
     expect(await stillDrawing(page)).toBe(0);
   });
 
-  test(`M-15 E-07: at ${width} px, while the list's zoom plays the board's parts wait hidden, and a vote pressed then means the board never draws itself`, async ({ board }) => {
+  test(`M-15 E-07: at ${width} px, while the list's zoom plays the board's parts are drawn, and a vote pressed then means the board never draws itself`, async ({ board }) => {
     const page = await board.open("jordan_w", { width, prepare: holdZoom });
     await page.goto("/");
     await expect(page.getByRole("list", { name: "Your steelmen" })).toBeVisible();
@@ -386,9 +382,9 @@ for (const width of WIDTHS) {
     await page.locator(`.sm-post h2 a[href="/b/${board.demo.board}"]`).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(QUESTION);
     expect(await page.evaluate(() => (window as unknown as { grows: Animation[] }).grows.filter((animation) => animation.playState === "paused").length)).toBe(1);
-    // Only the canvas grows: the question and the cards wait unseen for the drawing.
-    expect(await page.locator(".sm-head").evaluate((head) => getComputedStyle(head).opacity)).toBe("0");
-    expect(await page.locator(".sm-board > .sm-column").first().evaluate((column) => getComputedStyle(column).opacity)).toBe("0");
+    // The board is drawn in full as it grows, so the question and the cards show inside the growing canvas.
+    expect(await page.locator(".sm-head").evaluate((head) => getComputedStyle(head).opacity)).toBe("1");
+    expect(await page.locator(".sm-board > .sm-column").first().evaluate((column) => getComputedStyle(column).opacity)).toBe("1");
     const answered = page.waitForResponse((response) => response.url().includes("/importance") && response.request().method() === "PUT");
     const up = importance(page, LEAD).getByRole("button", { name: "More important if true" });
     await up.click();

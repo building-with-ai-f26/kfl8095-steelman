@@ -421,9 +421,10 @@ body { margin:0; }
 #steelman-study .sm-tint-layer[data-tint-layer="lilac"] { background-color:var(--sm-canvas-lilac); }
 #steelman-study .sm-tint-texture { position:absolute; inset:-24px; background-image:var(--sm-canvas-texture); background-size:var(--sm-canvas-texture-size); background-position:24px 24px; }
 #steelman-study .sm-tint-light { position:absolute; inset:0; background-image:var(--sm-canvas-light); background-size:100% 100%; }
-/* M3d-23, M-15, E-07: while a board opened from the list grows out of its miniature, the parts that then draw
-   themselves in are hidden (drawInAfter() in draw-in.ts), so the board doesn't show in full and then blink out as the
-   drawing starts. Only the canvas grows. The drawing's own starting keyframes take over in the same frame. */
+/* M3d-23, M-15: until a board opened by its link or on a reload starts to draw itself in, the parts it brings in are
+   hidden (drawInAfter() in draw-in.ts), so the board doesn't show in full and then blink out as the drawing starts. The
+   drawing's own starting keyframes take over in the same frame. A board opened from the list grows out of its
+   miniature drawn in full, and draws nothing in after (the builder, Nov 29). */
 #steelman-study .sm-surface[data-drawing] :is(.sm-head, svg.sm-links, .sm-board > .sm-column, .sm-board > .sm-col-hidden, .sm-board > .sm-add-option-col) { opacity:0; }
 
 /* M3d-10, A-01: skeleton cards while the board's first read is on its way (Skeleton.tsx). Blocks in the board's own
