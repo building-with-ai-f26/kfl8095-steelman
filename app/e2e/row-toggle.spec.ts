@@ -95,3 +95,50 @@ for (const width of [1280, 375] as const) {
     });
   }
 }
+
+// The second reader's check (Nov 29): an open row's fold badge sits 6 px past the row's right edge, so the track's
+// cards and an open draft must stop before it. Otherwise the badge hides what is typed at the draft's right edge, and
+// a press there folds the row while the person is writing.
+for (const width of [1280, 375] as const) {
+  test(`A-04: at ${width} px, an open row's cards and its version draft end before the fold badge, which draws its focus ring on itself`, async ({ board }) => {
+    const page = await board.open("maya.chen", { width, ...(width < 640 ? { touch: true as const } : {}) });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const node = row(page, LEAD);
+    await node.getByRole("button", { name: "Compare 2 wordings of this argument" }).click();
+    await node.getByRole("button", { name: "Suggest a better version" }).click();
+    await expect(node.getByRole("form", { name: "Suggest a version" })).toBeVisible();
+    await page.clock.runFor(1000);
+    const foldButton = node.getByRole("button", { name: "Fold versions back into the stack" });
+
+    const layout = await foldButton.locator(".sm-fold-count").evaluate((badge) => {
+      const track = badge.closest(".sm-idea")!.querySelector(".sm-track")!;
+      // Scroll the cards to their end, so the last one is as far right as it goes.
+      track.scrollLeft = track.scrollWidth;
+      const b = badge.getBoundingClientRect();
+      const before = getComputedStyle(badge, "::before");
+      const press = { left: b.left + parseFloat(before.left), right: b.right - parseFloat(before.right), top: b.top + parseFloat(before.top), bottom: b.bottom - parseFloat(before.bottom) };
+      const hits: string[] = [];
+      for (const x of [press.left + 1, b.left + 1, b.left + b.width / 2]) {
+        for (const y of [press.top + 1, b.top + b.height / 2, press.bottom - 1]) {
+          for (const element of document.elementsFromPoint(x, y)) {
+            if (track.contains(element)) hits.push(`${element.tagName.toLowerCase()}.${[...element.classList].join(".")} at ${Math.round(x)},${Math.round(y)}`);
+          }
+        }
+      }
+      return { pressLeft: press.left, trackRight: track.getBoundingClientRect().right, hits };
+    });
+    // Nothing in the track, a card or the draft, lies under the badge or under the area that takes its press.
+    expect(layout.hits).toEqual([]);
+    expect(layout.pressLeft).toBeGreaterThanOrEqual(layout.trackRight);
+
+    // Keyboard focus draws its ring around the badge, as the stack's button draws its ring around itself, and not
+    // around the tall strip that holds the badge.
+    await page.keyboard.press("Shift");
+    await foldButton.focus();
+    const ring = await foldButton.evaluate((button) => {
+      const badge = button.querySelector(".sm-fold-count")!;
+      return { visible: button.matches(":focus-visible"), button: getComputedStyle(button).outlineStyle, badge: getComputedStyle(badge).outlineStyle, badgeWidth: getComputedStyle(badge).outlineWidth };
+    });
+    expect(ring).toEqual({ visible: true, button: "none", badge: "solid", badgeWidth: "2px" });
+  });
+}

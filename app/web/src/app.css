@@ -684,6 +684,13 @@ body { margin:0; }
 #steelman-study .sm-open > .sm-track-axis > .sm-fold { position:absolute; z-index:3; right:-6px; top:calc(var(--sm-fold-axis) + var(--sm-fold-hvote) + 10px); bottom:4px; display:flex; align-items:center; width:auto; height:auto; padding:0; border:0; border-radius:999px; background:transparent; box-shadow:none; pointer-events:none; }
 #steelman-study .sm-single.sm-open > .sm-track-axis > .sm-fold { top:var(--sm-fold-axis); bottom:14px; }
 #steelman-study .sm-open > .sm-track-axis > .sm-fold:hover { background:transparent; }
+/* Keyboard focus rings the badge, as the stack's button rings itself, and not the tall strip that holds it. */
+#steelman-study .sm-open > .sm-track-axis > .sm-fold:focus-visible { outline:none; }
+#steelman-study .sm-open > .sm-track-axis > .sm-fold:focus-visible .sm-fold-count { outline:2px solid var(--sm-ink); outline-offset:3px; }
+/* The track's cards and an open draft scroll only up to the badge's press area, never under it (the second reader,
+   Nov 29): the badge reaches 30 px into the row with a count, and its press area 6 px more. The track keeps its
+   14 px right padding, so the last card still has room at the end of the scroll. */
+#steelman-study .sm-column .sm-idea.sm-open .sm-track { margin-right:36px; }
 #steelman-study .sm-fold-count { position:relative; min-width:22px; height:22px; border:2px solid var(--sm-card); border-radius:999px; background:var(--sm-ink); color:#fff; font:700 12px/1 var(--sm-sans); font-variant-numeric:tabular-nums; box-shadow:var(--sm-shadow-sm); pointer-events:auto; transition:transform var(--sm-fast) var(--sm-ease); }
 #steelman-study .sm-fold-count::before { content:""; position:absolute; inset:-6px; }
 #steelman-study .sm-fold-count svg { width:13px; height:13px; stroke-width:2.5; transform:rotate(180deg); }
@@ -692,10 +699,14 @@ body { margin:0; }
 #steelman-study .sm-open > .sm-track-note { border-color:transparent; background:transparent; }
 @media(max-width:640px) {
   #steelman-study .sm-open > .sm-track-axis { --sm-fold-axis:48px; }
+  /* This comes after the phone rule that runs the track to the screen's edge, so the badge keeps its own space. */
+  #steelman-study .sm-column .sm-idea.sm-open .sm-track { margin-right:36px; }
 }
+/* On a touch screen the press area is a fingertip tall (44 px or more) and 6 px wider on each side than the badge,
+   at least 48 px across, so it stays clear of the cards. */
 @media(pointer:coarse) {
   #steelman-study .sm-open > .sm-track-axis { --sm-fold-axis:48px; --sm-fold-hvote:42px; }
-  #steelman-study .sm-fold-count::before { inset:-11px; }
+  #steelman-study .sm-fold-count::before { inset:-11px -6px; }
 }
 
 /* A new argument's or version's draft says, in one small light line under its fields, that sources come after saving
