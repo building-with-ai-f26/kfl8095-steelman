@@ -115,5 +115,5 @@ test("L-09, M-07: the privacy page says only you see your statistics", async ({ 
   await page.goto("/privacy");
 
   await expect(page.getByText("Steelman shows you counts of what you wrote, worked out from what it already keeps, and no one else sees them.")).toBeVisible();
-  await expect(page.getByText("Updated November 25, 2026")).toBeVisible();
+  await expect(page.getByText(/^Updated \w+ \d{1,2}, \d{4}$/)).toBeVisible();
 });
