@@ -176,7 +176,7 @@ boardTest("M-03, A-05: on a phone, an unfolded row opens its column to the scree
   await expect(track).toBeVisible();
 
   expect(await panelRight()).toBe(SCREEN);
-  expect(await track.evaluate((element) => Math.round(element.getBoundingClientRect().right))).toBe(SCREEN);
+  expect(await track.evaluate((element) => Math.round(element.getBoundingClientRect().right))).toBeLessThan(SCREEN);
   await expectNoSidewaysScroll(page, "An unfolded row");
   await page.clock.runFor(1000);
   await expect(page).toHaveScreenshot("row-open-375.png");

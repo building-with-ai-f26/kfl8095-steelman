@@ -3143,6 +3143,14 @@ Build plan M3d-47, from the builder's request on Nov 29 for the class demo: when
 | Needs the builder | Four saved screenshots open Share on the demo board, whose General access is "Anyone with the link", so each now shows the QR code and fails: `share-desktop` and `share-375` in `app/e2e/sharing.spec.ts` (line 92; about 21% of the pixels differ) and `share-people-desktop` and `share-people-375` in `app/e2e/people-list.spec.ts` (line 84, not run here, and expected to fail the same way). A redraw alone won't hold, because the browser tests' service listens on a new port each run, so the encoded address and the code's pattern change every run. Each of those two `toHaveScreenshot` calls needs `{ mask: [owner.getByRole("img", { name: "QR code for this steelman’s link" })] }` as its second argument, and then the 8 PNGs (`share-{desktop,375}-{darwin,linux}.png` and `share-people-{desktop,375}-{darwin,linux}.png`) need a redraw, the darwin ones on the Mac and the linux ones from CI. Both edits and the redraws are protected (rule 9). |
 | Not checked | Nobody has scanned the code with a phone yet. The builder can open Share on staging after the merge (rule 14), turn General access to "Anyone with the link", and scan the code from across a room with an iPhone's Camera and an Android phone's camera, and scan the downloaded PNG on a projected slide. The full browser suite and CI's Linux screenshots weren't run here. On a version's or a comment's address, Copy link copies that deeper address, and so the QR code encodes it too. |
 
+### November 30 — The builder approved batch PR 189's test edits and redraws (L-02, H-02, A-04, B-06)
+
+| Check | Observed result |
+|---|---|
+| The builder's approval | On Nov 30 the builder approved, in chat, the test edits and screenshot redraws that batch PR 189 needs, and each is made as proposed. `tour.spec.ts` now expects the new Importance sentence ("Vote on how much this argument matters to the decision.") and the new Evidence sentence. `sharing.spec.ts` and `people-list.spec.ts` mask the QR code in their screenshots, because its pattern follows the test server's port. `phone.spec.ts:179` now expects an open row's cards to stop before the fold badge, not at the screen's edge. |
+| Screenshots | The Mac copies of `tour-375`, `tour-desktop`, `row-open-375`, `share-375`, `share-desktop`, `share-people-375` and `share-people-desktop` are redrawn. Their Linux copies are removed so that CI's Docker run draws them, and they are added after that run. |
+| Checked by machine | One run of `tour.spec.ts`, `phone.spec.ts`, `sharing.spec.ts` and `people-list.spec.ts` passes, 32 of 32. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
