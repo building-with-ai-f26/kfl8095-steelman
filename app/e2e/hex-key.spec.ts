@@ -152,16 +152,16 @@ test("B-06: a ranked column shows one hexagon per row, each within 2 px of its r
   await expect.poll(placed).toBe("in place");
 });
 
-test("B-06: a board whose only argument is in the first column shows one full hexagon and its caption, a first column with one argument beside another column shows one hexagon, and one with none shows no key", async ({ board }) => {
+test("B-06: a board whose only argument is in the first column shows two hexagons, a full one and a pinpoint, and its caption, a first column with one argument beside another column shows two hexagons, and one with none shows no key", async ({ board }) => {
   const page = await board.open("maya.chen");
   const { full } = await tokens(page);
 
   await openBoard(page, (await boardWith(board, page, 1, 0)).board);
-  await expect.poll(async () => (await importanceKeyOnScreen(page))?.hexes.map((hex) => Math.round(hex.r * 10) / 10)).toEqual([Math.round(full * 10) / 10]);
+  await expect.poll(async () => (await importanceKeyOnScreen(page))?.hexes.map((hex) => Math.round(hex.r * 10) / 10)).toEqual([full, full * KEY_PIN].map((r) => Math.round(r * 10) / 10));
   expect((await importanceKeyOnScreen(page))!.caption).toBe("More important");
 
   await openBoard(page, (await boardWith(board, page, 1, 1)).board);
-  await expect.poll(async () => (await importanceKeyOnScreen(page))?.hexes.length).toBe(1);
+  await expect.poll(async () => (await importanceKeyOnScreen(page))?.hexes.length).toBe(2);
   await expect(page.locator(".sm-hex-vkey")).toHaveCount(1);
 
   await openBoard(page, (await boardWith(board, page, 0, 1)).board);

@@ -148,6 +148,8 @@ export const KEY_PIN = 0.12;
 export const KEY_ART_R = 6;
 /** Where the importance key runs down the first column's 28 px gutter, in px from its left. */
 export const KEY_X = 10;
+/** How far from a column's only row the importance key's second hexagon sits, in px, when the key is tall enough. */
+export const KEY_TAIL = 96;
 
 /** A row's hexagon on the importance key, from its importance level: a pinpoint at 0, a full cell at 1. */
 export function keyRadius(tokens: HexTokens, imp: number): number {
@@ -165,11 +167,26 @@ export interface ImportanceKey {
 /**
  * The importance key for a column's rows, top to bottom: each row's vote's middle and its importance level, from
  * importanceLevel. The hairline joins each pair of hexagons 3 px clear of each and stays at full strength. A column
- * with no rows has no key; a column with one row has one hexagon.
+ * with no rows has no key. A column with one row keeps its hexagon and adds the end of the scale it isn't at, so the
+ * key always reads as an axis. A row below the middle of the scale gets a full hexagon, the most important end,
+ * KEY_TAIL px above it or 2 px inside the key's top. Any other row gets a pinpoint, the least important end, KEY_TAIL
+ * px below it or 2 px inside the key's height. The added hexagon never comes closer than an 8 px hairline to the row's.
  */
-export function importanceKey(rows: readonly { y: number; imp: number }[], tokens: HexTokens, captionHeight: number): ImportanceKey | null {
+export function importanceKey(rows: readonly { y: number; imp: number }[], tokens: HexTokens, captionHeight: number, height = Infinity): ImportanceKey | null {
   if (rows.length === 0) return null;
   const hexes = rows.map((row) => ({ x: KEY_X, y: row.y, r: keyRadius(tokens, row.imp) }));
+  if (hexes.length === 1) {
+    const only = hexes[0]!;
+    if (rows[0]!.imp < 0.5) {
+      const r = keyRadius(tokens, 1);
+      const farthest = only.y - only.r - 3 - 8 - 3 - r;
+      hexes.unshift({ x: KEY_X, y: Math.min(farthest, Math.max(only.y - KEY_TAIL, r + 2)), r });
+    } else {
+      const r = keyRadius(tokens, 0);
+      const nearest = only.y + only.r + 3 + 8 + 3 + r;
+      hexes.push({ x: KEY_X, y: Math.max(nearest, Math.min(only.y + KEY_TAIL, height - r - 2)), r });
+    }
+  }
   const lines = hexes.slice(1).flatMap((b, k) => {
     const a = hexes[k]!;
     const y1 = a.y + a.r + 3;
