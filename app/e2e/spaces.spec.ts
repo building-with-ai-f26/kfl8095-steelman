@@ -245,6 +245,7 @@ test("G-02, G-04: in Space settings, Maya makes jordan_w an Admin, saves the abo
   expect(((await board.api("maya.chen").get(`../../spaces/${space}`)) as { about: string }).about).toBe("Pod 6 meets here on Fridays.");
 
   await members.getByRole("button", { name: "Remove jordan_w" }).click();
+  await members.getByRole("group", { name: "Remove jordan_w" }).getByRole("button", { name: "Remove", exact: true }).click();
   await expect(announced(maya)).toHaveText("jordan_w is no longer in the space.");
   await expect(members.getByRole("list").last().getByRole("listitem")).toHaveCount(1);
   await expect(facts).toContainText("1 member");
