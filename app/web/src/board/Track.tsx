@@ -43,7 +43,8 @@ export function TrackAxis({ count, at, onFold }: { count: number; at: number; on
       <ArticulationDirection />
       <ArticulationKey />
       <div className="sm-pager" aria-live="polite">
-        <span className="sm-pager-text">{`${at + 1} of ${count}${at === 0 ? " · best articulated" : ""}`}</span>
+        <span className="sm-pager-text" aria-hidden="true">{`${at + 1} of ${count}`}</span>
+        <span className="sm-sr">{`Wording ${at + 1} of ${count} is showing.`}</span>
         {count <= 8 && (
           <span className="sm-pager-dots" aria-hidden="true">
             {Array.from({ length: count }, (_, index) => (
