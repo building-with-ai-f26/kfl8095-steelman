@@ -118,3 +118,37 @@ test("G-02: every gradient is lighter at its top than at its bottom", async ({ b
     expect(luminance(colours[0]!), `${name} runs ${value}`).toBeGreaterThan(luminance(colours.at(-1)!));
   }
 });
+
+/** A colour in OKLab: its lightness, and its chroma, how far it is from gray whatever its lightness. */
+const oklab = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const s = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  const [l, m, s] = [
+    0.4122214708 * r! + 0.5363325363 * g! + 0.0514459929 * b!,
+    0.2119034982 * r! + 0.6806995451 * g! + 0.1073969566 * b!,
+    0.0883024619 * r! + 0.2817188376 * g! + 0.6299787005 * b!,
+  ].map(Math.cbrt);
+  return {
+    lightness: 0.2104542553 * l! + 0.793617785 * m! - 0.0040720468 * s!,
+    chroma: Math.hypot(1.9779984951 * l! - 2.428592205 * m! + 0.4505937099 * s!, 0.0259040371 * l! + 0.7827717662 * m! - 0.808675766 * s!),
+  };
+};
+
+test("G-02: the gradients are muted and light, with no colour more saturated than 0.12 chroma or darker than 0.38 lightness in OKLab", async ({ board }) => {
+  const maya = await board.open("maya.chen", { width: 1280, at: "/spaces/new" });
+  const radios = maya.getByRole("radiogroup", { name: "Canvas" }).getByRole("radio");
+  await expect(radios).toHaveCount(26);
+  const stops = await radios.evaluateAll((each) => each.map((radio) => getComputedStyle(radio).getPropertyValue("--sm-canvas-stops").trim()).filter(Boolean));
+  expect(stops).toHaveLength(20);
+  // The pictures they came from reach 0.17 chroma (Kyoto dusk's orange) and fall to 0.15 lightness (near black). Every
+  // colour keeps 70 percent of its chroma, and its lightness is lifted so the darkest end is a deep slate.
+  for (const value of stops) {
+    for (const colour of value.split(",")) {
+      const { lightness, chroma } = oklab(colour.trim());
+      expect(chroma, `${colour} in ${value}`).toBeLessThanOrEqual(0.12);
+      expect(lightness, `${colour} in ${value}`).toBeGreaterThanOrEqual(0.38);
+    }
+  }
+});
