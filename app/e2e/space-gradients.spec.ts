@@ -92,6 +92,13 @@ async function captionContrast(page: Page): Promise<{ ratio: number; colour: num
   const paint = await caption(page).evaluate((element) => (element as HTMLElement).style.getPropertyValue("--sm-ink-text"));
   const bands = [...paint.matchAll(/(#[0-9a-f]{6}) ([\d.]+)% ([\d.]+)%/g)].map((m) => ({ colour: [1, 3, 5].map((i) => parseInt(m[1]!.slice(i, i + 2), 16)), from: Number(m[2]) / 100, to: Number(m[3]) / 100 }));
   expect(bands.length, `the caption's ink bands, ${paint}`).toBeGreaterThan(0);
+  // The letters are painted with those bands: the caption's own background is the banded gradient, clipped to its text.
+  const painted = await caption(page).evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { image: style.backgroundImage, clip: style.getPropertyValue("-webkit-background-clip") || style.backgroundClip };
+  });
+  expect(painted.image, "the caption's letters are painted with its ink bands").toMatch(/^linear-gradient\(/);
+  expect(painted.clip).toBe("text");
   const SLICES = 6;
   let worst = { ratio: Infinity, colour: [0, 0, 0], behind: [0, 0, 0] };
   for (let k = 0; k < SLICES; k++) {
@@ -291,4 +298,20 @@ test("G-02: arrowing through the canvases saves only the one the keys rest on, n
   expect(puts.map((body) => (JSON.parse(body) as { canvas: string }).canvas)).toEqual(["harbor-dawn"]);
   const saved = (await board.api("maya.chen").get(`../../spaces/${space}`)) as { canvas: string };
   expect(saved.canvas).toBe("harbor-dawn");
+
+  // A canvas the keys leave waiting is still saved when the page goes before the keys rest.
+  await canvases.getByRole("radio", { name: "Harbor dawn" }).focus();
+  await maya.keyboard.press("ArrowRight");
+  await expect(canvases.getByRole("radio", { name: "Moss light" })).toHaveAttribute("aria-checked", "true");
+  await maya.reload();
+  await expect.poll(async () => ((await board.api("maya.chen").get(`../../spaces/${space}`)) as { canvas: string }).canvas).toBe("moss-light");
+
+  // A click while a canvas the keys reached is waiting cancels it, and the canvas clicked is the one kept.
+  await expect(canvases.getByRole("radio", { name: "Moss light" })).toHaveAttribute("aria-checked", "true");
+  await canvases.getByRole("radio", { name: "Moss light" }).focus();
+  await maya.keyboard.press("ArrowRight");
+  await canvases.getByRole("radio", { name: "Moss light" }).click();
+  await maya.clock.runFor(1000);
+  await expect(canvases.getByRole("radio", { name: "Moss light" })).toHaveAttribute("aria-checked", "true");
+  await expect.poll(async () => ((await board.api("maya.chen").get(`../../spaces/${space}`)) as { canvas: string }).canvas).toBe("moss-light");
 });
