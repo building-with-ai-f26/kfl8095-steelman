@@ -1,7 +1,9 @@
 """Generate the twenty gradient canvases a space can choose (G-02).
 
 Each canvas is a vertical gradient through five colours, from the top of the
-board to its bottom, under a small repeating texture: hatching, halftone dots,
+board to its bottom, under a small repeating texture. Every one runs from its
+lighter end at the top to its darker end at the bottom (the builder, Dec 3), so
+a set of colours listed dark first is turned over: hatching, halftone dots,
 digits, scanlines, and so on. The builder chose them on Dec 3 from a set shared
 freely on Twitter. Only the colours were taken from the pictures: each texture
 is redrawn here as a small SVG or CSS tile, so no picture is copied.
@@ -109,7 +111,8 @@ def tiles():
 GRADIENTS = [
     ("indigo-hour", "Indigo hour", "#23284F #403D6E #826897 #DBA29E #F4C99E", "hatching"),
     ("cedar-smoke", "Cedar smoke", "#1E1A17 #3A312A #685B50 #A09487 #CFC6BA", "flow lines"),
-    ("moon-haze", "Moon haze", "#3A404E #A19D98 #E2D8C7 #747883 #232836", "film grain"),
+    # Moon haze's picture is dark, then light in the middle, then dark again; its colours run from the light one down here.
+    ("moon-haze", "Moon haze", "#E2D8C7 #A19D98 #747883 #3A404E #232836", "film grain"),
     ("kyoto-dusk", "Kyoto dusk", "#0A1633 #1E3D6E #8294A8 #EBAE7E #E66C27", "digits"),
     ("harbor-dawn", "Harbor dawn", "#0F1A30 #263953 #62687C #B28887 #D9AB9E", "ring halftone"),
     ("moss-light", "Moss light", "#DFE3D3 #A6B79C #5D765D #223225 #090D0A", "engraving"),
@@ -130,6 +133,20 @@ GRADIENTS = [
 ]
 
 
+def luminance(hex_colour):
+    """A colour's relative luminance, as WCAG works it out."""
+    channels = []
+    for i in (1, 3, 5):
+        c = int(hex_colour[i:i + 2], 16) / 255
+        channels.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+
+def light_first(colours):
+    """The colours from the lighter end to the darker one, so every canvas is lighter at its top (the builder, Dec 3)."""
+    return colours if luminance(colours[0]) > luminance(colours[-1]) else colours[::-1]
+
+
 def css():
     textures = tiles()
     lines = [
@@ -141,7 +158,7 @@ def css():
         "     fill (app.css). --sm-paper, the middle colour, is what a list mixes into its own gray. */",
     ]
     for key, label, stops, texture in GRADIENTS:
-        colours = stops.split()
+        colours = light_first(stops.split())
         layers, sizes, thumb = textures[texture]
         fill = f"linear-gradient(180deg,{','.join(colours)})"
         texture_layers = ",".join([*layers, fill])
