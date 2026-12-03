@@ -83,7 +83,7 @@ for (const width of WIDTHS) {
     await name.fill(SPACE_NAME);
     await expect(maya.getByRole("heading", { level: 1 })).toHaveText(SPACE_NAME);
     await maya.getByRole("textbox", { name: "About" }).fill(ABOUT);
-    const sage = maya.getByRole("radiogroup", { name: "Canvas" }).getByRole("radio", { name: "Sage" });
+    const sage = maya.getByRole("radiogroup", { name: "Canvas" }).getByRole("radio", { name: "Sage", exact: true });
     await sage.click();
     await expect(sage).toHaveAttribute("aria-checked", "true");
     await expect(maya.locator(".sm-space-hero .sm-space-banner")).toHaveAttribute("data-canvas", "sage");
@@ -268,10 +268,10 @@ test("G-02: a name left for a canvas at once keeps both, and after a space is ma
   await expect(canvases.getByRole("radio", { name: "Lilac" })).toBeFocused();
   // The arrow keys keep moving through the canvases after each save.
   await maya.keyboard.press("ArrowRight");
-  await expect(announced(maya)).toHaveText("The canvas is now Warm stone.");
-  await expect(canvases.getByRole("radio", { name: "Warm stone" })).toBeFocused();
+  await expect(announced(maya)).toHaveText("The canvas is now Indigo hour.");
+  await expect(canvases.getByRole("radio", { name: "Indigo hour" })).toBeFocused();
   const saved = (await board.api("maya.chen").get(`../../spaces/${space}`)) as { name: string; canvas: string };
-  expect({ name: saved.name, canvas: saved.canvas }).toEqual({ name: "Wombat pod", canvas: "stone" });
+  expect({ name: saved.name, canvas: saved.canvas }).toEqual({ name: "Wombat pod", canvas: "indigo-hour" });
   await expect(sidebar(maya).getByRole("link", { name: /^Wombat pod/ })).toBeVisible();
 });
 
