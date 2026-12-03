@@ -19,8 +19,8 @@ test("B-05 M-02 B-01 Votes: counts change in place, the order on screen holds st
   expect(await rows(reader, "Yes")).toEqual(YES);
 
   // "Families…" goes from 1 to 4: one vote in the other person's browser, two through the API.
-  await importance(other, YES[2]!).getByRole("button", { name: "More important if true" }).click();
-  await expect(importance(other, YES[2]!).getByRole("button", { name: "More important if true" })).toHaveAttribute("aria-pressed", "true");
+  await importance(other, YES[2]!).getByRole("button", { name: "More important" }).click();
+  await expect(importance(other, YES[2]!).getByRole("button", { name: "More important" })).toHaveAttribute("aria-pressed", "true");
   const families = await find(board, YES[2]!);
   await board.api("lin.zhao").put(`arguments/${families.argument}/importance`, { value: 1 });
   await board.api("maya.chen").put(`arguments/${families.argument}/importance`, { value: 1 });
@@ -130,7 +130,7 @@ test("B-05 M-02 Offline: a vote waits while offline, others' votes don't arrive,
   const few = await find(board, NO[2]!);
 
   await reader.context().setOffline(true);
-  const vote = importance(reader, NO[1]!).getByRole("button", { name: "More important if true" });
+  const vote = importance(reader, NO[1]!).getByRole("button", { name: "More important" });
   await vote.click();
   await expect(vote).toHaveAttribute("aria-pressed", "true");
   await expect(pill(reader)).toHaveText("Offline · 1 waiting to send");

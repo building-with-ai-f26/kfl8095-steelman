@@ -3174,6 +3174,17 @@ On Nov 30, the builder's screenshot of PostHog showed a tester's replay on Check
 | Checked by machine | With the fix, `replay-privacy.spec.ts`, `sign-in.spec.ts`, `change-email.spec.ts`, `privacy.spec.ts`, `sign-in-canvas.spec.ts` and `account.spec.ts` pass, 47 of 47, in each of two runs. |
 | Not checked | A new replay from staging hasn't been watched yet. Change username's refusals repeat a username the person typed, such as "jordan_w is taken.", and they are not hidden. That name isn't drawn from an email. |
 
+## December 1 — Plainer vote names: More important, Less important, and 1 of 2 (B-01, A-04, B-06)
+
+The builder decided on Dec 1 to drop "if true" from the importance arrows' names and "best articulated" from a phone's pager. The tour now asks how much an argument matters to the decision, and a phone's unfolded row already says "Best wording first".
+
+| Check | Observed result |
+|---|---|
+| What changed | The importance arrows are named "More important" and "Less important", in their accessible names and their tooltips (`Board.tsx`). A phone's pager shows "1 of 2" (`Track.tsx`). Its live region used to read "1 of 2 · best articulated" aloud, which is a fragment (rule 13), so the visible text is hidden from screen readers, and a hidden sentence says "Wording 1 of 2 is showing." instead. The region's name, "Versions, best articulated first", stays. |
+| Tests first | `app/e2e/plain-vote-names.spec.ts` has two tests. The first (B-01) finds both arrows by their exact new names and checks that no `aria-label`, tooltip, or `title` on the board says "if true". The second (A-04, B-06) checks the pager's "1 of 2" and its spoken sentence at 375 px. Both failed before the change and pass after it. |
+| Products compared (rule 12) | From memory: Reddit's vote arrows are named "Upvote" and "Downvote", and Stack Overflow's are "Up vote" and "Down vote". Neither adds a condition to the name, and a condition, where one applies, belongs in the help text. |
+| Approved by the builder | The builder approved the edit on Dec 3 ("Test approved."). 59 lines in 21 existing browser specs name the arrows "More important if true" or "Less important if true", and `hex-key.spec.ts:218` expects "1 of 2 · best articulated". These are protected (rule 9). The edit replaces the two names with "More important" and "Less important" and the pager text with "1 of 2", and changes nothing else. With the edit applied locally, those 21 specs and `tour`, `row-toggle`, `articulation-direction`, and the new spec ran 232 tests. 231 passed, and no saved screenshot changed. `rate-limits.spec.ts:24` failed once under load and passed 12 of 12 alone. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

@@ -316,7 +316,7 @@ async function finish(page: Page, name: string): Promise<void> {
 /** Votes on the Sunday argument and waits until the service has it and nothing is waiting to send. */
 async function vote(page: Page): Promise<void> {
   const answered = page.waitForResponse((response) => response.url().includes("/importance") && response.request().method() === "PUT");
-  await importance(page, LEAD).getByRole("button", { name: "More important if true" }).click();
+  await importance(page, LEAD).getByRole("button", { name: "More important" }).click();
   await answered;
   await page.waitForResponse((response) => response.url().includes("/changes?"));
   await settled(page);

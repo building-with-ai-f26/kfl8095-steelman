@@ -55,8 +55,8 @@ test("M-03, L-01, F-01, A-01, A-05, B-01, B-02, C-01, B-03, E-01: the core loop 
 
   // Importance, on someone else's argument.
   const importance = page.getByRole("group", { name: `Importance: ${short(FAMILIES)}` });
-  await importance.getByRole("button", { name: "More important if true" }).tap();
-  await expect(importance.getByRole("button", { name: "More important if true" })).toHaveAttribute("aria-pressed", "true");
+  await importance.getByRole("button", { name: "More important" }).tap();
+  await expect(importance.getByRole("button", { name: "More important" })).toHaveAttribute("aria-pressed", "true");
 
   // A wording of it, from its card's menu.
   const families = page.locator(".sm-card", { has: page.locator(".sm-claim", { hasText: FAMILIES }) }).first();

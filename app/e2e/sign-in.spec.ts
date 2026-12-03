@@ -55,11 +55,11 @@ test("L-01 By email: a code, then a username suggested from the email, then the 
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(heading(page)).toHaveText(QUESTION);
-  const more = importance(page, WORDING).getByRole("button", { name: "More important if true" });
+  const more = importance(page, WORDING).getByRole("button", { name: "More important" });
   await more.click();
   await expect(more).toHaveAttribute("aria-pressed", "true");
   await page.reload();
-  await expect(importance(page, WORDING).getByRole("button", { name: "More important if true" })).toHaveAttribute("aria-pressed", "true");
+  await expect(importance(page, WORDING).getByRole("button", { name: "More important" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("L-01 Someone who already has a username goes straight to the board", async ({ site }) => {

@@ -77,11 +77,11 @@ test("M2-11, M-04: each vote is announced to screen readers, and so is taking it
   const status = page.locator("#sm-status");
   const importance = page.getByRole("group", { name: `Importance: ${TOP.slice(0, 40)}` });
 
-  await importance.getByRole("button", { name: "More important if true" }).click();
+  await importance.getByRole("button", { name: "More important" }).click();
   await expect(status).toHaveText("You voted this argument more important.");
-  await importance.getByRole("button", { name: "More important if true" }).click();
+  await importance.getByRole("button", { name: "More important" }).click();
   await expect(status).toHaveText("You took back your importance vote.");
-  await importance.getByRole("button", { name: "Less important if true" }).click();
+  await importance.getByRole("button", { name: "Less important" }).click();
   await expect(status).toHaveText("You voted this argument less important.");
 
   await page.getByRole("button", { name: "Compare 2 wordings of this argument" }).first().click();
@@ -97,8 +97,8 @@ test("M2-11, M-04: each vote is announced to screen readers, and so is taking it
 test("M2-11, M-04: the same announcement twice in a row still changes the status line, so a screen reader reads it again", async ({ board }) => {
   const page = await board.open("jordan_w");
   const status = page.locator("#sm-status");
-  const first = page.getByRole("group", { name: `Importance: ${TOP.slice(0, 40)}` }).getByRole("button", { name: "Less important if true" });
-  const second = page.getByRole("group", { name: "Importance: Students need a quiet place" }).getByRole("button", { name: "Less important if true" });
+  const first = page.getByRole("group", { name: `Importance: ${TOP.slice(0, 40)}` }).getByRole("button", { name: "Less important" });
+  const second = page.getByRole("group", { name: "Importance: Students need a quiet place" }).getByRole("button", { name: "Less important" });
 
   await first.click();
   await expect(status).toHaveText("You voted this argument less important.");
@@ -140,7 +140,7 @@ test("M2-11, M-04: the core loop, with the keyboard alone: vote, suggest a wordi
   const page = await board.open("jordan_w");
 
   // Importance, on someone else's argument.
-  const more = page.getByRole("group", { name: `Importance: ${FAMILIES.slice(0, 40)}` }).getByRole("button", { name: "More important if true" });
+  const more = page.getByRole("group", { name: `Importance: ${FAMILIES.slice(0, 40)}` }).getByRole("button", { name: "More important" });
   await tabTo(page, more);
   // jordan_w may already have voted here in the demo data; pressing it then takes the vote back.
   const before = await more.getAttribute("aria-pressed");
