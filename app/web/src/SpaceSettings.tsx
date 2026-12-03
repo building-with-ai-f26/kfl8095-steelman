@@ -84,6 +84,12 @@ export function SpaceSettings({ space: id }: { space: string | null }) {
   const [boards, setBoards] = useState<BoardListing[] | null>(null);
   /** The space this page is about: the one in the address, or the one just made here. */
   const [made, setMade] = useState<string | null>(id);
+  /**
+   * The canvas the form shows, which the whole page is drawn on, the moment it's picked and before it's saved, as
+   * Slack's and GitHub's theme pickers repaint the whole app (the builder, Dec 3). It holds through the moment a new
+   * space is read back, so the page doesn't flash plain between the form that made it and its settings.
+   */
+  const [canvas, setCanvas] = useState<SpaceCanvas | null>(null);
   const loadSpaces = useCallback(() => void listSpaces().then((answer) => setSpaces(answer ?? "failed")), []);
   useEffect(() => {
     loadSpaces();
@@ -92,10 +98,11 @@ export function SpaceSettings({ space: id }: { space: string | null }) {
   const space = spaceOf(spaces, made);
   const at = made === null ? ({ kind: "new-space" } as const) : ({ kind: "space", space: made } as const);
   return (
-    <div className="sm-home sm-space-page">
+    <div className="sm-home sm-space-page" data-canvas={(made === null || spaces === null || space ? canvas : null) ?? undefined}>
       <Sidebar spaces={spaces} counts={boards ? countsBySpace(boards) : null} at={at} />
       {made === null ? (
         <SpaceForm
+          onCanvas={setCanvas}
           onMade={(next) => {
             // The page becomes the new space's settings, with an address that reloads as them.
             window.history.replaceState(null, "", spaceSettingsPath(next));
@@ -108,7 +115,7 @@ export function SpaceSettings({ space: id }: { space: string | null }) {
       ) : spaces === null ? (
         <main className="sm-profile sm-space-edit" aria-busy="true" aria-label="Space settings" />
       ) : space ? (
-        <SpaceForm key={space.id} space={space} justMade={id === null} onSaved={loadSpaces} />
+        <SpaceForm key={space.id} space={space} justMade={id === null} onSaved={loadSpaces} onCanvas={setCanvas} />
       ) : (
         <main className="sm-profile sm-space-edit">
           <h1 className="sm-sr">Space settings</h1>
@@ -130,9 +137,11 @@ interface SpaceFormProps {
   justMade?: boolean;
   onMade?(space: string): void;
   onSaved?(): void;
+  /** Tells the page the canvas the form shows, as it changes. */
+  onCanvas?(canvas: SpaceCanvas): void;
 }
 
-function SpaceForm({ space, justMade = false, onMade, onSaved }: SpaceFormProps) {
+function SpaceForm({ space, justMade = false, onMade, onSaved, onCanvas }: SpaceFormProps) {
   const [name, setName] = useState(space?.name ?? "");
   const [about, setAbout] = useState(space?.about ?? "");
   const [canvas, setCanvas] = useState<SpaceCanvas>(space?.canvas ?? "stone");
@@ -150,6 +159,9 @@ function SpaceForm({ space, justMade = false, onMade, onSaved }: SpaceFormProps)
   const newId = useRef<string | null>(null);
   const nameField = useRef<HTMLInputElement>(null);
   const editable = !space || canInSpace("reader", space.role, "space_edit") === null;
+  useEffect(() => {
+    onCanvas?.(canvas);
+  }, [canvas, onCanvas]);
 
   // The cursor starts once: on the name for New space, and on the invite field for a space just made. A save reads
   // the space back, which gives a new copy of it, so this follows its ID, not the copy.
@@ -246,7 +258,6 @@ function SpaceForm({ space, justMade = false, onMade, onSaved }: SpaceFormProps)
         <span>{backTo.name}</span>
       </a>
       <header className="sm-space-hero">
-        <div className="sm-space-banner" data-canvas={canvas} />
         <div className="sm-space-hero-body">
           <span className="sm-space-hero-label">{space ? "Space settings" : "New space"}</span>
           <h1 id="sm-space-hero-name" data-empty={shownName ? undefined : ""}>

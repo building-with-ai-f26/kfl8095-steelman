@@ -1,7 +1,12 @@
 """Generate the twenty gradient canvases a space can choose (G-02).
 
 Each canvas is a vertical gradient through five colours, from the top of the
-board to its bottom, under a small repeating texture: hatching, halftone dots,
+board to its bottom, under a small repeating texture. Every one runs from its
+lighter end at the top to its darker end at the bottom (the builder, Dec 3), so
+a set of colours listed dark first is turned over. Every colour is muted, keeping
+70 percent of its chroma and lifted in lightness so its darkest end is a deep
+slate rather than black, so the canvases are calmer and lighter than the
+pictures (the builder, Dec 3): hatching, halftone dots,
 digits, scanlines, and so on. The builder chose them on Dec 3 from a set shared
 freely on Twitter. Only the colours were taken from the pictures: each texture
 is redrawn here as a small SVG or CSS tile, so no picture is copied.
@@ -109,7 +114,8 @@ def tiles():
 GRADIENTS = [
     ("indigo-hour", "Indigo hour", "#23284F #403D6E #826897 #DBA29E #F4C99E", "hatching"),
     ("cedar-smoke", "Cedar smoke", "#1E1A17 #3A312A #685B50 #A09487 #CFC6BA", "flow lines"),
-    ("moon-haze", "Moon haze", "#3A404E #A19D98 #E2D8C7 #747883 #232836", "film grain"),
+    # Moon haze's picture is dark, then light in the middle, then dark again; its colours run from the light one down here.
+    ("moon-haze", "Moon haze", "#E2D8C7 #A19D98 #747883 #3A404E #232836", "film grain"),
     ("kyoto-dusk", "Kyoto dusk", "#0A1633 #1E3D6E #8294A8 #EBAE7E #E66C27", "digits"),
     ("harbor-dawn", "Harbor dawn", "#0F1A30 #263953 #62687C #B28887 #D9AB9E", "ring halftone"),
     ("moss-light", "Moss light", "#DFE3D3 #A6B79C #5D765D #223225 #090D0A", "engraving"),
@@ -130,6 +136,53 @@ GRADIENTS = [
 ]
 
 
+def luminance(hex_colour):
+    """A colour's relative luminance, as WCAG works it out."""
+    channels = []
+    for i in (1, 3, 5):
+        c = int(hex_colour[i:i + 2], 16) / 255
+        channels.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+
+#: How much of each colour's chroma is kept. The builder asked on Dec 3 for the gradients to be less vibrant, so each
+#: colour keeps its lightness in OKLab and loses 30 percent of its distance from gray.
+CHROMA_KEPT = 0.7
+#: The lightest a colour's darkest end can fall to. The builder also asked for them to be lighter, with less black, so
+#: each colour's OKLab lightness L becomes LIGHTNESS_FLOOR + (1 - LIGHTNESS_FLOOR) * L: black becomes a deep slate,
+#: white stays white, and the order from light to dark is kept.
+LIGHTNESS_FLOOR = 0.3
+
+
+def _linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _encoded(c):
+    c = min(1.0, max(0.0, c))
+    return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+
+
+def muted(hex_colour, kept=CHROMA_KEPT, floor=LIGHTNESS_FLOOR):
+    """The colour with its hue, only `kept` of its chroma, and its lightness lifted toward white from `floor`."""
+    r, g, b = (_linear(int(hex_colour[i:i + 2], 16) / 255) for i in (1, 3, 5))
+    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
+    L = floor + (1 - floor) * L
+    A = (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s) * kept
+    B = (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s) * kept
+    l, m, s = ((L + 0.3963377774 * A + 0.2158037573 * B) ** 3, (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, (L - 0.0894841775 * A - 1.2914855480 * B) ** 3)
+    rgb = (4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)
+    return "#" + "".join(f"{round(_encoded(c) * 255):02X}" for c in rgb)
+
+
+def light_first(colours):
+    """The colours from the lighter end to the darker one, so every canvas is lighter at its top (the builder, Dec 3)."""
+    return colours if luminance(colours[0]) > luminance(colours[-1]) else colours[::-1]
+
+
 def css():
     textures = tiles()
     lines = [
@@ -141,7 +194,7 @@ def css():
         "     fill (app.css). --sm-paper, the middle colour, is what a list mixes into its own gray. */",
     ]
     for key, label, stops, texture in GRADIENTS:
-        colours = stops.split()
+        colours = light_first([muted(each) for each in stops.split()])
         layers, sizes, thumb = textures[texture]
         fill = f"linear-gradient(180deg,{','.join(colours)})"
         texture_layers = ",".join([*layers, fill])

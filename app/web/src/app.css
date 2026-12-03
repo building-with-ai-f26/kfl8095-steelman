@@ -636,6 +636,9 @@ body { margin:0; }
 #steelman-study .sm-side-link[aria-current="page"] .sm-tag { border-color:var(--sm-ink); color:var(--sm-ink); }
 #steelman-study [aria-current="page"] .sm-side-count { color:var(--sm-muted); }
 #steelman-study .sm-side :focus-visible { outline:2px solid #fff; outline-offset:-2px; }
+/* A long space name ends in an ellipsis inside its row, as Slack's and GitHub's sidebars cut a long name, and its
+   title shows the whole name on hover (the builder, Dec 3). The tag is a block so its text can be cut. */
+#steelman-study .sm-side-link .sm-tag { display:block; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; line-height:18px; }
 #steelman-study .sm-side-link[aria-current="page"]:focus-visible { outline-color:var(--sm-ink); }
 /* Under 900 px it slides in from the left on --sm-medium as it opens; the prototype's reduced-motion rule stops it. */
 @media(max-width:900px) {
@@ -655,6 +658,10 @@ body { margin:0; }
 #steelman-study a.sm-profile-back { text-decoration:none; }
 #steelman-study .sm-space-edit .sm-person > span:nth-child(2) small.sm-person-note { display:block; white-space:normal; }
 #steelman-study .sm-space-page > .sm-space-edit { justify-self:center; }
+/* The page is drawn on the canvas being picked (the builder, Dec 3), so the way back, which sits straight on it, takes
+   a nearly white fill on a gradient. Every gradient's key has a hyphen, and no pale canvas's does. */
+#steelman-study .sm-space-page .sm-profile-back { background-color:var(--sm-on-canvas-fill,transparent); }
+#steelman-study .sm-space-page[data-canvas*="-"] .sm-profile-back { padding:5px 10px; }
 
 /* Public spaces (M3d-20; G-07, G-01). Find spaces ends the sidebar, under New space; its page lists each public space
    as the prototype's space card, in a grid that is one column on a phone. A question asked in place (Make public, and
