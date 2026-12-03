@@ -77,8 +77,12 @@ test("G-03: a new space needs its browser-made ID, and its about text, canvas, a
   expect(newSpaceInput.safeParse({ id: ID, name: "Pod", members: 3 }).success).toBe(false);
 });
 
-test("G-03: a space's canvas is one of the prototype's six", () => {
-  expect(SPACE_CANVASES).toEqual(["stone", "cool", "sand", "slate", "sage", "lilac"]);
+test("G-03, G-02: a space's canvas is one of the six pale canvases or the twenty gradients", () => {
+  expect(SPACE_CANVASES).toEqual([
+    "stone", "cool", "sand", "slate", "sage", "lilac",
+    "indigo-hour", "cedar-smoke", "moon-haze", "kyoto-dusk", "harbor-dawn", "moss-light", "yuzu-grove", "aurora-field", "sage-horizon", "kelp-forest",
+    "low-tide", "fuji-morning", "snow-country", "lantern-dusk", "tottori-dunes", "autumn-ridge", "persimmon-haze", "plum-ember", "shrine-gate", "red-horizon",
+  ]);
   for (const canvas of SPACE_CANVASES) expect(spaceSettingsInput.safeParse({ name: "Pod", about: "", canvas }).success, canvas).toBe(true);
   expect(spaceSettingsInput.safeParse({ name: "Pod", about: "", canvas: "plaid" }).success).toBe(false);
   expect(newSpaceInput.safeParse({ id: ID, name: "Pod", canvas: "plaid" }).success).toBe(false);

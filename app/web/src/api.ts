@@ -461,8 +461,9 @@ export function createSpace(space: { id: string; name: string; about: string; ca
 }
 
 /** A space's name, about text, and canvas, always sent together: an Admin's or the Owner's. */
-export function updateSpace(space: string, settings: { name: string; about: string; canvas: SpaceCanvas }): Promise<SpaceAnswer> {
-  return spaceAnswerOf(() => call("PUT", `spaces/${encodeURIComponent(space)}`, settings));
+/** @param keepalive Lets the save finish after the page goes, for a canvas the arrow keys left waiting (SpaceSettings). */
+export function updateSpace(space: string, settings: { name: string; about: string; canvas: SpaceCanvas }, keepalive = false): Promise<SpaceAnswer> {
+  return spaceAnswerOf(() => call("PUT", `spaces/${encodeURIComponent(space)}`, settings, keepalive));
 }
 
 /**

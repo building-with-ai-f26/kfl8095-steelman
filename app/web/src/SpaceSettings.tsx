@@ -164,6 +164,42 @@ function SpaceForm({ space, justMade = false, onMade, onSaved }: SpaceFormProps)
     setAttempt((n) => n + 1);
   };
 
+  /** A canvas reached by the arrow keys, waiting to be saved, and its timer. */
+  const pendingCanvas = useRef<SpaceCanvas | null>(null);
+  const canvasTimer = useRef<number | undefined>(undefined);
+  // Compared with the last canvas asked for, not the last one saved, so going back to it while a save is on its way
+  // still sends it.
+  const saveCanvas = (next: SpaceCanvas) => {
+    if (space && next !== wanted.current.canvas) save({ canvas: next }, `The canvas is now ${canvasLabel(next)}.`);
+  };
+  /** Saves the canvas the keys left, at once: when the keys rest, or when focus leaves the canvases. */
+  const saveCanvasNow = () => {
+    window.clearTimeout(canvasTimer.current);
+    const next = pendingCanvas.current;
+    pendingCanvas.current = null;
+    if (next) saveCanvas(next);
+  };
+  /** When the page goes (a reload, a closed tab, Back) or the form does, a waiting canvas is sent so it outlives it. */
+  const leavePage = () => {
+    window.clearTimeout(canvasTimer.current);
+    const next = pendingCanvas.current;
+    pendingCanvas.current = null;
+    if (space && next && next !== wanted.current.canvas) {
+      wanted.current = { ...wanted.current, canvas: next };
+      void updateSpace(space.id, wanted.current, true).catch(() => {});
+    }
+  };
+  const leaving = useRef(leavePage);
+  leaving.current = leavePage;
+  useEffect(() => {
+    const gone = () => leaving.current();
+    window.addEventListener("pagehide", gone);
+    return () => {
+      window.removeEventListener("pagehide", gone);
+      gone();
+    };
+  }, []);
+
   function save(change: Partial<{ name: string; about: string; canvas: SpaceCanvas }>, sentence: string) {
     if (!space) return;
     wanted.current = { ...wanted.current, ...change };
@@ -273,10 +309,18 @@ function SpaceForm({ space, justMade = false, onMade, onSaved }: SpaceFormProps)
               <h3>Canvas</h3>
               <CanvasPicker
                 canvas={canvas}
-                onPick={(next) => {
+                onPick={(next, byKey) => {
                   setCanvas(next);
-                  if (space && next !== saved.current.canvas) save({ canvas: next }, `The canvas is now ${canvasLabel(next)}.`);
+                  window.clearTimeout(canvasTimer.current);
+                  pendingCanvas.current = null;
+                  // The arrow keys move through 26 canvases, so a canvas reached by key is saved once the keys rest, as
+                  // a slider saves once it's let go, and not once per canvas passed.
+                  if (byKey) {
+                    pendingCanvas.current = next;
+                    canvasTimer.current = window.setTimeout(saveCanvasNow, KEY_SAVE_MS);
+                  } else saveCanvas(next);
                 }}
+                onLeave={saveCanvasNow}
               />
             </section>
             {space && canInSpace("reader", space.role, "space_visibility") === null ? (
@@ -468,9 +512,18 @@ function VisibilityChoice({ space, onSaid, onSaved }: { space: SpaceSummary; onS
   );
 }
 
-/** The six canvases as radio buttons, as the prototype draws them; the arrow keys move between them, as a radio group's do. */
-function CanvasPicker({ canvas, onPick }: { canvas: SpaceCanvas; onPick(canvas: SpaceCanvas): void }) {
+/** How long the arrow keys rest on a canvas before it's saved, in ms. */
+const KEY_SAVE_MS = 700;
+
+/**
+ * The canvases as radio buttons, as the prototype draws them; the arrow keys move between them, as a radio group's do.
+ * onPick says whether a canvas was reached by key, and onLeave runs when focus leaves the group by key or by a click
+ * outside it.
+ */
+function CanvasPicker({ canvas, onPick, onLeave }: { canvas: SpaceCanvas; onPick(canvas: SpaceCanvas, byKey: boolean): void; onLeave(): void }) {
   const group = useRef<HTMLDivElement>(null);
+  /** Whether a pointer is pressing in the group, so the blur it causes isn't taken for leaving. */
+  const pressing = useRef(false);
   return (
     <div
       ref={group}
@@ -482,8 +535,19 @@ function CanvasPicker({ canvas, onPick }: { canvas: SpaceCanvas; onPick(canvas: 
         if (step === undefined) return;
         event.preventDefault();
         const next = SPACE_CANVASES[(SPACE_CANVASES.indexOf(canvas) + step + SPACE_CANVASES.length) % SPACE_CANVASES.length]!;
-        onPick(next);
+        onPick(next, true);
         group.current?.querySelector<HTMLElement>(`[data-canvas="${next}"]`)?.focus();
+      }}
+      // Safari and Firefox on a Mac don't focus a button that's clicked, so pressing another canvas blurs the group;
+      // that blur waits for the click, which saves the canvas clicked instead.
+      onPointerDown={() => {
+        pressing.current = true;
+        // Released anywhere, after the click (if any) has been handled.
+        window.addEventListener("pointerup", () => window.setTimeout(() => (pressing.current = false)), { once: true });
+      }}
+      onBlur={(event) => {
+        if (pressing.current) return;
+        if (!group.current?.contains(event.relatedTarget as Node | null)) onLeave();
       }}
     >
       {SPACE_CANVASES.map((each) => (
@@ -497,7 +561,7 @@ function CanvasPicker({ canvas, onPick }: { canvas: SpaceCanvas; onPick(canvas: 
           aria-label={canvasLabel(each)}
           data-tooltip={canvasLabel(each)}
           tabIndex={each === canvas ? 0 : -1}
-          onClick={() => onPick(each)}
+          onClick={() => onPick(each, false)}
         />
       ))}
     </div>

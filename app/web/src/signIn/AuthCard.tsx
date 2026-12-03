@@ -9,7 +9,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import type { SpaceCanvas } from "@steelman/shared";
+import type { PaleCanvas } from "@steelman/shared";
 import { TINT_TOUR, startTintTour } from "./tintTour.ts";
 
 export function AuthCard({ children, label = "Sign in", tour = false }: { children: ReactNode; label?: string; tour?: boolean }) {
@@ -29,7 +29,7 @@ export function AuthCard({ children, label = "Sign in", tour = false }: { childr
 function TintMap() {
   const map = useRef<HTMLDivElement>(null);
   const texture = useRef<HTMLDivElement>(null);
-  const layers = useRef(new Map<SpaceCanvas, HTMLDivElement>());
+  const layers = useRef(new Map<PaleCanvas, HTMLDivElement>());
   // Before the browser paints, so a map that replaces another (Choose a username after the code step) takes up the old
   // one's place in the tour without a frame of stone between them (tintTour.ts).
   useLayoutEffect(() => {

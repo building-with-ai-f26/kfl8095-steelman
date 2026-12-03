@@ -65,6 +65,7 @@ import { CommentBubble, Comments, targetKey, targetStands } from "./Comments.tsx
 import { commentLanding } from "./comment-link.ts";
 import type { CommentBubbles } from "./Comments.tsx";
 import { useDrawerTop, useLinger } from "./drawer.ts";
+import { paintInk } from "./ink.ts";
 import { captureRects, drawnRect, duration, flip, startDrift, stopMoves } from "./motion.ts";
 import { drawInAfter, finishDrawIn } from "./draw-in.ts";
 import { cardsFor, ring, stopRings } from "./vote-motion.ts";
@@ -912,7 +913,14 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
   }, []);
   // The canvas drifts as the page scrolls, and holds still under reduced motion (M3d-22).
   const canvasLayer = useRef<HTMLDivElement>(null);
-  useEffect(() => (canvasLayer.current && surface.current ? startDrift(canvasLayer.current, surface.current) : undefined), []);
+  // On a gradient canvas, what's drawn on the canvas takes black or white ink by where the canvas is (G-02, ink.ts).
+  useEffect(() => {
+    const board = surface.current;
+    return canvasLayer.current && board ? startDrift(canvasLayer.current, board, () => paintInk(board)) : undefined;
+  }, []);
+  useLayoutEffect(() => {
+    if (surface.current) paintInk(surface.current);
+  }, [canvas]);
   // Where Your account and the other detours lead back to (M3a-1): this board, at the version open as it's left.
   useEffect(() => rememberPlace(() => ({ path: window.location.pathname, name: state.question })), [state.question]);
   // Switching views says where the reader is now. Strongest case closes what's open on the board, as the
