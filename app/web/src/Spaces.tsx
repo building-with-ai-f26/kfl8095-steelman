@@ -50,74 +50,39 @@ import { removeFromSpace } from "./api.ts";
 import type { SpaceAnswer } from "./api.ts";
 import { busyButton } from "./busy.ts";
 import { Icon } from "./icons.tsx";
-import {
-  FIND_SPACES_PATH,
-  NEW_SPACE_PATH,
-  boardPath,
-  spacePath,
-  spaceSettingsPath,
-} from "./links.ts";
+import { FIND_SPACES_PATH, NEW_SPACE_PATH, boardPath, spacePath, spaceSettingsPath } from "./links.ts";
 import { useReader } from "./reader.ts";
-import {
-  boardsIn,
-  helpEmpty,
-  helpSentence,
-  membersLabel,
-  needsYourHelp,
-  visibilityLabel,
-} from "./spaces.ts";
+import { boardsIn, helpEmpty, helpSentence, membersLabel, needsYourHelp, visibilityLabel } from "./spaces.ts";
 
 /** Whether the folded sidebar is open, and the way to open or close it: held by the page, which draws its button. */
-export const NavContext = createContext<{
-  open: boolean;
-  setOpen(open: boolean): void;
-}>({ open: false, setOpen: () => undefined });
+export const NavContext = createContext<{ open: boolean; setOpen(open: boolean): void }>({ open: false, setOpen: () => undefined });
 
 /** Your spaces as the page holds them: not read yet, couldn't be read, or the list. */
 export type Spaces = SpaceSummary[] | "failed" | null;
 
 /** The space with this ID among yours, or null. */
-export function spaceOf(
-  spaces: Spaces,
-  id: string | null | undefined,
-): SpaceSummary | null {
-  return Array.isArray(spaces) && id
-    ? (spaces.find((space) => space.id === id) ?? null)
-    : null;
+export function spaceOf(spaces: Spaces, id: string | null | undefined): SpaceSummary | null {
+  return Array.isArray(spaces) && id ? (spaces.find((space) => space.id === id) ?? null) : null;
 }
 
 /** Where the prototype's CSS folds the sidebar behind its button. */
 const FOLDED = "(max-width: 900px)";
 
 /** Where the reader is, for the sidebar's current link. */
-export type SidebarAt =
-  | { kind: "home" }
-  | { kind: "space"; space: string }
-  | { kind: "new-space" }
-  | { kind: "find-spaces" };
+export type SidebarAt = { kind: "home" } | { kind: "space"; space: string } | { kind: "new-space" } | { kind: "find-spaces" };
 
 /**
  * The sidebar (G-01): Home, "Your spaces" with each space's swatch, name, and board count, New space, and Find spaces
  * (G-07). The count
  * waits for the list; the sidebar's width never does, so the list doesn't move when it arrives.
  */
-export function Sidebar({
-  spaces,
-  counts,
-  at,
-}: {
-  spaces: Spaces;
-  counts: Map<string, number> | null;
-  at: SidebarAt;
-}) {
+export function Sidebar({ spaces, counts, at }: { spaces: Spaces; counts: Map<string, number> | null; at: SidebarAt }) {
   const nav = useRef<HTMLElement>(null);
   const { open, setOpen } = useContext(NavContext);
   // Folded, it opens on where you are; Escape or a click outside it closes it, and the cursor goes back to its button.
   useEffect(() => {
     if (!open) return;
-    nav.current
-      ?.querySelector<HTMLElement>('[aria-current="page"]')
-      ?.focus({ preventScroll: true });
+    nav.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
     const button = () => document.getElementById("sm-nav-toggle");
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -126,8 +91,7 @@ export function Sidebar({
     };
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (!nav.current?.contains(target) && !button()?.contains(target))
-        setOpen(false);
+      if (!nav.current?.contains(target) && !button()?.contains(target)) setOpen(false);
     };
     // It closes when the window widens past the fold, where the sidebar stands beside the list. A phone's address
     // bar and keyboard resize the window too, so a plain resize leaves it open.
@@ -145,16 +109,11 @@ export function Sidebar({
     };
   }, [open, setOpen]);
   const mine = Array.isArray(spaces) ? spaces : [];
-  const current = (here: boolean) =>
-    here ? { "aria-current": "page" as const } : {};
+  const current = (here: boolean) => (here ? { "aria-current": "page" as const } : {});
   return (
     <nav ref={nav} className="sm-side" id="sm-side" aria-label="Spaces">
       <div className="sm-side-box">
-        <a
-          className="sm-side-link cursor-interaction"
-          href="/"
-          {...current(at.kind === "home")}
-        >
+        <a className="sm-side-link cursor-interaction" href="/" {...current(at.kind === "home")}>
           <Icon name="house" />
           <span>Home</span>
         </a>
@@ -166,17 +125,8 @@ export function Sidebar({
             {mine.map((space) => {
               const count = counts?.get(space.id) ?? 0;
               return (
-                <a
-                  key={space.id}
-                  className="sm-side-link cursor-interaction"
-                  href={spacePath(space.id)}
-                  {...current(at.kind === "space" && at.space === space.id)}
-                >
-                  <span
-                    className="sm-swatch"
-                    data-canvas={space.canvas}
-                    aria-hidden="true"
-                  />
+                <a key={space.id} className="sm-side-link cursor-interaction" href={spacePath(space.id)} {...current(at.kind === "space" && at.space === space.id)}>
+                  <span className="sm-swatch" data-canvas={space.canvas} aria-hidden="true" />
                   <span className="sm-tag" title={space.name}>
                     {space.name}
                   </span>
@@ -184,10 +134,7 @@ export function Sidebar({
                   {counts ? (
                     <span className="sm-side-count">
                       {count}
-                      <span className="sm-sr">
-                        {" "}
-                        {count === 1 ? "steelman" : "steelmen"}
-                      </span>
+                      <span className="sm-sr"> {count === 1 ? "steelman" : "steelmen"}</span>
                     </span>
                   ) : null}
                 </a>
@@ -196,19 +143,11 @@ export function Sidebar({
           </div>
         </>
       ) : null}
-      <a
-        className="sm-side-link sm-side-new cursor-interaction"
-        href={NEW_SPACE_PATH}
-        {...current(at.kind === "new-space")}
-      >
+      <a className="sm-side-link sm-side-new cursor-interaction" href={NEW_SPACE_PATH} {...current(at.kind === "new-space")}>
         <Icon name="plus" />
         <span>New space</span>
       </a>
-      <a
-        className="sm-side-link sm-side-find cursor-interaction"
-        href={FIND_SPACES_PATH}
-        {...current(at.kind === "find-spaces")}
-      >
+      <a className="sm-side-link sm-side-find cursor-interaction" href={FIND_SPACES_PATH} {...current(at.kind === "find-spaces")}>
         <Icon name="globe" />
         <span>Find spaces</span>
       </a>
@@ -222,23 +161,12 @@ export function Sidebar({
  * in the rail on a wide screen and above the list otherwise; its CSS shows one at a time. It has no strip of the
  * space's canvas, because the page around it is drawn on that canvas (the builder, Dec 3).
  */
-export function SpaceCard({
-  space,
-  onLeft,
-}: {
-  space: SpaceSummary;
-  onLeft?(answer: SpaceAnswer): void;
-}) {
+export function SpaceCard({ space, onLeft }: { space: SpaceSummary; onLeft?(answer: SpaceAnswer): void }) {
   const settings = canInSpace("reader", space.role, "space_edit") === null;
   // The Owner can't leave; the service refuses them too.
-  const leaves =
-    space.role !== "owner" &&
-    canInSpace("reader", space.role, "space_leave") === null;
+  const leaves = space.role !== "owner" && canInSpace("reader", space.role, "space_leave") === null;
   return (
-    <section
-      className="sm-rail-card sm-space-card ph-no-capture"
-      aria-label={`About ${space.name}`}
-    >
+    <section className="sm-rail-card sm-space-card ph-no-capture" aria-label={`About ${space.name}`}>
       <div className="sm-space-body">
         <h2>{space.name}</h2>
         {space.about ? <p>{space.about}</p> : null}
@@ -246,10 +174,7 @@ export function SpaceCard({
         {settings || leaves ? (
           <div className="sm-space-actions">
             {settings ? (
-              <a
-                className="sm-button cursor-interaction"
-                href={spaceSettingsPath(space.id)}
-              >
+              <a className="sm-button cursor-interaction" href={spaceSettingsPath(space.id)}>
                 <Icon name="settings" size={14} />
                 Settings
               </a>
@@ -263,13 +188,7 @@ export function SpaceCard({
 }
 
 /** Leave: at once from a public space, and after asking, in place, from a private one, which only an invite brings you back to. */
-function LeaveSpace({
-  space,
-  onLeft,
-}: {
-  space: SpaceSummary;
-  onLeft: ((answer: SpaceAnswer) => void) | undefined;
-}) {
+function LeaveSpace({ space, onLeft }: { space: SpaceSummary; onLeft: ((answer: SpaceAnswer) => void) | undefined }) {
   const me = useReader();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -296,31 +215,13 @@ function LeaveSpace({
   };
   if (asking) {
     return (
-      <div
-        className="sm-space-ask"
-        role="group"
-        aria-label={`Leave ${space.name}`}
-        aria-describedby={`sm-leave-${space.id}`}
-      >
-        <p id={`sm-leave-${space.id}`}>
-          You need an invite from its Admins or its Owner to come back to{" "}
-          {space.name}.
-        </p>
+      <div className="sm-space-ask" role="group" aria-label={`Leave ${space.name}`} aria-describedby={`sm-leave-${space.id}`}>
+        <p id={`sm-leave-${space.id}`}>You need an invite from its Admins or its Owner to come back to {space.name}.</p>
         <div className="sm-space-actions">
-          <button
-            ref={cancel}
-            type="button"
-            className="sm-button cursor-interaction"
-            onClick={() => ask(false)}
-          >
+          <button ref={cancel} type="button" className="sm-button cursor-interaction" onClick={() => ask(false)}>
             Cancel
           </button>
-          <button
-            type="button"
-            className="sm-button sm-solid cursor-interaction"
-            {...busyButton(busy)}
-            onClick={() => void leave()}
-          >
+          <button type="button" className="sm-button sm-solid cursor-interaction" {...busyButton(busy)} onClick={() => void leave()}>
             Leave
           </button>
         </div>
@@ -328,13 +229,7 @@ function LeaveSpace({
     );
   }
   return (
-    <button
-      ref={button}
-      type="button"
-      className="sm-button cursor-interaction"
-      {...busyButton(busy)}
-      onClick={() => (space.visibility === "public" ? void leave() : ask(true))}
-    >
+    <button ref={button} type="button" className="sm-button cursor-interaction" {...busyButton(busy)} onClick={() => (space.visibility === "public" ? void leave() : ask(true))}>
       <Icon name="log-out" size={14} />
       Leave
     </button>
@@ -345,28 +240,13 @@ function LeaveSpace({
  * A public space's card in Find spaces (G-07): the prototype's space card, with Join, which turns into a way to the
  * space once you're in. `justJoined` says this card's Join was the one pressed, so its Open link takes the focus Join had.
  */
-export function FoundSpaceCard({
-  space,
-  joined,
-  justJoined = false,
-  busy,
-  onJoin,
-}: {
-  space: FoundSpace;
-  joined: boolean;
-  justJoined?: boolean;
-  busy: boolean;
-  onJoin(): void;
-}) {
+export function FoundSpaceCard({ space, joined, justJoined = false, busy, onJoin }: { space: FoundSpace; joined: boolean; justJoined?: boolean; busy: boolean; onJoin(): void }) {
   const open = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     if (joined && justJoined) open.current?.focus();
   }, [joined, justJoined]);
   return (
-    <li
-      className="sm-rail-card sm-space-card ph-no-capture"
-      aria-label={`About ${space.name}`}
-    >
+    <li className="sm-rail-card sm-space-card ph-no-capture" aria-label={`About ${space.name}`}>
       <div className="sm-space-banner" data-canvas={space.canvas} />
       <div className="sm-space-body">
         <h2>{space.name}</h2>
@@ -374,22 +254,11 @@ export function FoundSpaceCard({
         <SpaceFacts members={space.members} visibility={space.visibility} />
         <div className="sm-space-actions">
           {joined ? (
-            <a
-              ref={open}
-              className="sm-button cursor-interaction"
-              href={spacePath(space.id)}
-              aria-label={`Open ${space.name}`}
-            >
+            <a ref={open} className="sm-button cursor-interaction" href={spacePath(space.id)} aria-label={`Open ${space.name}`}>
               Open
             </a>
           ) : (
-            <button
-              type="button"
-              className="sm-button sm-solid cursor-interaction"
-              aria-label={`Join ${space.name}`}
-              {...busyButton(busy)}
-              onClick={onJoin}
-            >
+            <button type="button" className="sm-button sm-solid cursor-interaction" aria-label={`Join ${space.name}`} {...busyButton(busy)} onClick={onJoin}>
               Join
             </button>
           )}
@@ -400,13 +269,7 @@ export function FoundSpaceCard({
 }
 
 /** Whether the space is private or public, and the member count, as the prototype's spaceFacts() lists them. */
-export function SpaceFacts({
-  members,
-  visibility = "private",
-}: {
-  members: number;
-  visibility?: string;
-}) {
+export function SpaceFacts({ members, visibility = "private" }: { members: number; visibility?: string }) {
   return (
     <ul className="sm-space-facts">
       <li>
@@ -425,13 +288,7 @@ export function SpaceFacts({
  * The rail's "Needs your help" (E-08): the space's boards with an option under two arguments, each with a sentence that
  * says which. A space with no steelmen has nothing to ask, so the card is left out; its list already says so.
  */
-export function HelpCard({
-  boards,
-  space,
-}: {
-  boards: readonly BoardListing[];
-  space: string;
-}) {
+export function HelpCard({ boards, space }: { boards: readonly BoardListing[]; space: string }) {
   if (!boardsIn(boards, space).length) return null;
   const thin = needsYourHelp(boards, space);
   return (

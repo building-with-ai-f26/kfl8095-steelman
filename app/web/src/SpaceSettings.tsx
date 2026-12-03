@@ -48,34 +48,9 @@
 // channel" takes someone out (both from memory).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  PUBLIC_SPACES_MOST,
-  SPACE_CANVASES,
-  SPACE_LIMITS,
-  canInSpace,
-  cleanText,
-  peopleIn,
-  tooManyMessage,
-} from "@steelman/shared";
-import type {
-  BoardListing,
-  MakePublicCounts,
-  SpaceCanvas,
-  SpaceMember,
-  SpaceSummary,
-} from "@steelman/shared";
-import {
-  createSpace,
-  inviteToSpace,
-  listBoards,
-  listSpaces,
-  readMakePublicCounts,
-  readSpacePeople,
-  removeFromSpace,
-  setSpaceRole,
-  setSpaceVisibility,
-  updateSpace,
-} from "./api.ts";
+import { PUBLIC_SPACES_MOST, SPACE_CANVASES, SPACE_LIMITS, canInSpace, cleanText, peopleIn, tooManyMessage } from "@steelman/shared";
+import type { BoardListing, MakePublicCounts, SpaceCanvas, SpaceMember, SpaceSummary } from "@steelman/shared";
+import { createSpace, inviteToSpace, listBoards, listSpaces, readMakePublicCounts, readSpacePeople, removeFromSpace, setSpaceRole, setSpaceVisibility, updateSpace } from "./api.ts";
 import type { SpaceAnswer } from "./api.ts";
 import { busyButton } from "./busy.ts";
 import { Icon } from "./icons.tsx";
@@ -84,15 +59,7 @@ import { initials } from "./board/Sharing.tsx";
 import { useReader } from "./reader.ts";
 import { Sidebar, SpaceFacts, spaceOf } from "./Spaces.tsx";
 import type { Spaces } from "./Spaces.tsx";
-import {
-  VISIBILITY_SENTENCE,
-  canvasLabel,
-  countsBySpace,
-  makePublicQuestion,
-  peopleHiddenSentence,
-  removeQuestion,
-  visibilitySaved,
-} from "./spaces.ts";
+import { VISIBILITY_SENTENCE, canvasLabel, countsBySpace, makePublicQuestion, peopleHiddenSentence, removeQuestion, visibilitySaved } from "./spaces.ts";
 import { browserIds } from "./system.ts";
 import { UserLink } from "./UserLink.tsx";
 
@@ -102,22 +69,12 @@ const AS_ROLE = { admin: "an Admin", member: "a Member" } as const;
 
 /** What a refused or failed write to a space tells the person. */
 function problemOf(answer: SpaceAnswer, fallback: string): string {
-  if (answer.status === "unreachable")
-    return "Your browser couldn’t reach Steelman. Try again.";
-  if (
-    answer.status === "refused" &&
-    answer.reason === "too_many" &&
-    answer.retryAfter !== undefined
-  )
-    return tooManyMessage(answer.retryAfter);
-  if (answer.status === "refused" && answer.reason === "owner_keeps_role")
-    return "The owner of a space keeps that role.";
-  if (answer.status === "refused" && answer.reason === "too_many_public_spaces")
-    return PUBLIC_SPACES_MOST;
-  if (answer.status === "refused" && answer.reason === "not_allowed")
-    return "Only the space’s Owner and Admins can change that.";
-  if (answer.status === "not_found")
-    return "This space doesn’t exist any more, or you aren’t in it.";
+  if (answer.status === "unreachable") return "Your browser couldn’t reach Steelman. Try again.";
+  if (answer.status === "refused" && answer.reason === "too_many" && answer.retryAfter !== undefined) return tooManyMessage(answer.retryAfter);
+  if (answer.status === "refused" && answer.reason === "owner_keeps_role") return "The owner of a space keeps that role.";
+  if (answer.status === "refused" && answer.reason === "too_many_public_spaces") return PUBLIC_SPACES_MOST;
+  if (answer.status === "refused" && answer.reason === "not_allowed") return "Only the space’s Owner and Admins can change that.";
+  if (answer.status === "not_found") return "This space doesn’t exist any more, or you aren’t in it.";
   return fallback;
 }
 
@@ -132,28 +89,16 @@ export function SpaceSettings({ space: id }: { space: string | null }) {
    * Slack's and GitHub's theme pickers repaint the whole app (the builder, Dec 3). Null while there's no form.
    */
   const [canvas, setCanvas] = useState<SpaceCanvas | null>(null);
-  const loadSpaces = useCallback(
-    () => void listSpaces().then((answer) => setSpaces(answer ?? "failed")),
-    [],
-  );
+  const loadSpaces = useCallback(() => void listSpaces().then((answer) => setSpaces(answer ?? "failed")), []);
   useEffect(() => {
     loadSpaces();
-    void listBoards().then((answer) =>
-      setBoards(typeof answer === "object" ? answer.boards : []),
-    );
+    void listBoards().then((answer) => setBoards(typeof answer === "object" ? answer.boards : []));
   }, [loadSpaces]);
   const space = spaceOf(spaces, made);
-  const at =
-    made === null
-      ? ({ kind: "new-space" } as const)
-      : ({ kind: "space", space: made } as const);
+  const at = made === null ? ({ kind: "new-space" } as const) : ({ kind: "space", space: made } as const);
   return (
     <div className="sm-home sm-space-page" data-canvas={canvas ?? undefined}>
-      <Sidebar
-        spaces={spaces}
-        counts={boards ? countsBySpace(boards) : null}
-        at={at}
-      />
+      <Sidebar spaces={spaces} counts={boards ? countsBySpace(boards) : null} at={at} />
       {made === null ? (
         <SpaceForm
           onCanvas={setCanvas}
@@ -167,28 +112,14 @@ export function SpaceSettings({ space: id }: { space: string | null }) {
           }}
         />
       ) : spaces === null ? (
-        <main
-          className="sm-profile sm-space-edit"
-          aria-busy="true"
-          aria-label="Space settings"
-        />
+        <main className="sm-profile sm-space-edit" aria-busy="true" aria-label="Space settings" />
       ) : space ? (
-        <SpaceForm
-          key={space.id}
-          space={space}
-          justMade={id === null}
-          onSaved={loadSpaces}
-          onCanvas={setCanvas}
-        />
+        <SpaceForm key={space.id} space={space} justMade={id === null} onSaved={loadSpaces} onCanvas={setCanvas} />
       ) : (
         <main className="sm-profile sm-space-edit">
           <h1 className="sm-sr">Space settings</h1>
           <div className="sm-feed-empty">
-            <p>
-              {spaces === "failed"
-                ? "Steelman couldn’t load your spaces. Reload the page to try again."
-                : "This space doesn’t exist, or you aren’t in it."}
-            </p>
+            <p>{spaces === "failed" ? "Steelman couldn’t load your spaces. Reload the page to try again." : "This space doesn’t exist, or you aren’t in it."}</p>
             <a className="sm-button cursor-interaction" href="/">
               Go to Your steelmen
             </a>
@@ -209,22 +140,12 @@ interface SpaceFormProps {
   onCanvas?(canvas: SpaceCanvas | null): void;
 }
 
-function SpaceForm({
-  space,
-  justMade = false,
-  onMade,
-  onSaved,
-  onCanvas,
-}: SpaceFormProps) {
+function SpaceForm({ space, justMade = false, onMade, onSaved, onCanvas }: SpaceFormProps) {
   const [name, setName] = useState(space?.name ?? "");
   const [about, setAbout] = useState(space?.about ?? "");
   const [canvas, setCanvas] = useState<SpaceCanvas>(space?.canvas ?? "stone");
   /** What the service holds now, so leaving a field unchanged sends nothing. */
-  const saved = useRef({
-    name: space?.name ?? "",
-    about: space?.about ?? "",
-    canvas: space?.canvas ?? "stone",
-  });
+  const saved = useRef({ name: space?.name ?? "", about: space?.about ?? "", canvas: space?.canvas ?? "stone" });
   /** The settings as the page shows them, which each save sends, and the save on its way, which the next one follows. */
   const wanted = useRef(saved.current);
   const sending = useRef<Promise<void>>(Promise.resolve());
@@ -232,14 +153,11 @@ function SpaceForm({
   const [problem, setProblem] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState(
-    justMade && space ? `You made ${space.name}. Invite people next.` : "",
-  );
+  const [said, setSaid] = useState(justMade && space ? `You made ${space.name}. Invite people next.` : "");
   /** New space's ID, made once, so sending it again after a failure makes one space. */
   const newId = useRef<string | null>(null);
   const nameField = useRef<HTMLInputElement>(null);
-  const editable =
-    !space || canInSpace("reader", space.role, "space_edit") === null;
+  const editable = !space || canInSpace("reader", space.role, "space_edit") === null;
   useEffect(() => {
     onCanvas?.(canvas);
   }, [canvas, onCanvas]);
@@ -264,8 +182,7 @@ function SpaceForm({
   // Compared with the last canvas asked for, not the last one saved, so going back to it while a save is on its way
   // still sends it.
   const saveCanvas = (next: SpaceCanvas) => {
-    if (space && next !== wanted.current.canvas)
-      save({ canvas: next }, `The canvas is now ${canvasLabel(next)}.`);
+    if (space && next !== wanted.current.canvas) save({ canvas: next }, `The canvas is now ${canvasLabel(next)}.`);
   };
   /** Saves the canvas the keys left, at once: when the keys rest, or when focus leaves the canvases. */
   const saveCanvasNow = () => {
@@ -295,19 +212,13 @@ function SpaceForm({
     };
   }, []);
 
-  function save(
-    change: Partial<{ name: string; about: string; canvas: SpaceCanvas }>,
-    sentence: string,
-  ) {
+  function save(change: Partial<{ name: string; about: string; canvas: SpaceCanvas }>, sentence: string) {
     if (!space) return;
     wanted.current = { ...wanted.current, ...change };
     sending.current = sending.current.then(async () => {
       const next = wanted.current;
       const answer = await updateSpace(space.id, next);
-      if (answer.status !== "done" && answer.status !== "already_done")
-        return fail(
-          problemOf(answer, "Steelman couldn’t save that. Try again."),
-        );
+      if (answer.status !== "done" && answer.status !== "already_done") return fail(problemOf(answer, "Steelman couldn’t save that. Try again."));
       saved.current = next;
       setProblem(null);
       setSaid(sentence);
@@ -332,46 +243,27 @@ function SpaceForm({
     if (clean === null || busy) return;
     setBusy(true);
     newId.current ??= browserIds.itemId();
-    const answer = await createSpace({
-      id: newId.current,
-      name: clean,
-      about: cleanText(about),
-      canvas,
-    });
+    const answer = await createSpace({ id: newId.current, name: clean, about: cleanText(about), canvas });
     setBusy(false);
-    if (answer.status === "done" || answer.status === "already_done")
-      return onMade?.(newId.current);
+    if (answer.status === "done" || answer.status === "already_done") return onMade?.(newId.current);
     fail(problemOf(answer, "Steelman couldn’t make the space. Try again."));
   }
 
   const shownName = cleanText(name);
-  const backTo = space
-    ? { path: spacePath(space.id), name: saved.current.name }
-    : { path: "/", name: "Home" };
+  const backTo = space ? { path: spacePath(space.id), name: saved.current.name } : { path: "/", name: "Home" };
   return (
-    <main
-      className="sm-profile sm-space-edit ph-no-capture"
-      aria-label={space ? `Settings for ${saved.current.name}` : "New space"}
-    >
-      <a
-        className="sm-text-button sm-profile-back cursor-interaction"
-        href={backTo.path}
-      >
+    <main className="sm-profile sm-space-edit ph-no-capture" aria-label={space ? `Settings for ${saved.current.name}` : "New space"}>
+      <a className="sm-text-button sm-profile-back cursor-interaction" href={backTo.path}>
         <Icon name="arrow-left" />
         <span>{backTo.name}</span>
       </a>
       <header className="sm-space-hero">
         <div className="sm-space-hero-body">
-          <span className="sm-space-hero-label">
-            {space ? "Space settings" : "New space"}
-          </span>
+          <span className="sm-space-hero-label">{space ? "Space settings" : "New space"}</span>
           <h1 id="sm-space-hero-name" data-empty={shownName ? undefined : ""}>
             {shownName || "Untitled space"}
           </h1>
-          <SpaceFacts
-            members={space?.members ?? 1}
-            visibility={space?.visibility ?? "private"}
-          />
+          <SpaceFacts members={space?.members ?? 1} visibility={space?.visibility ?? "private"} />
         </div>
       </header>
       <div className="sm-profile-main">
@@ -387,12 +279,7 @@ function SpaceForm({
                 maxLength={SPACE_LIMITS.name}
                 autoComplete="off"
                 value={name}
-                {...(nameError
-                  ? {
-                      "aria-invalid": true,
-                      "aria-describedby": "sm-space-error",
-                    }
-                  : {})}
+                {...(nameError ? { "aria-invalid": true, "aria-describedby": "sm-space-error" } : {})}
                 onChange={(event) => {
                   setName(event.target.value);
                   setNameError(null);
@@ -400,15 +287,10 @@ function SpaceForm({
                 onBlur={() => {
                   if (!space) return;
                   const clean = checkedName();
-                  if (clean !== null && clean !== saved.current.name)
-                    save({ name: clean }, `The space is now called ${clean}.`);
+                  if (clean !== null && clean !== saved.current.name) save({ name: clean }, `The space is now called ${clean}.`);
                 }}
                 onKeyDown={(event) => {
-                  if (
-                    event.key === "Enter" &&
-                    !event.nativeEvent.isComposing &&
-                    !space
-                  ) {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing && !space) {
                     event.preventDefault();
                     void create();
                   }
@@ -416,12 +298,7 @@ function SpaceForm({
               />
             </label>
             {nameError ? (
-              <p
-                key={attempt}
-                className="sm-field-error"
-                id="sm-space-error"
-                role="alert"
-              >
+              <p key={attempt} className="sm-field-error" id="sm-space-error" role="alert">
                 {nameError}
               </p>
             ) : null}
@@ -435,8 +312,7 @@ function SpaceForm({
                 onChange={(event) => setAbout(event.target.value)}
                 onBlur={() => {
                   const clean = cleanText(about);
-                  if (space && clean !== saved.current.about)
-                    save({ about: clean }, "The about text is saved.");
+                  if (space && clean !== saved.current.about) save({ about: clean }, "The about text is saved.");
                 }}
               />
             </label>
@@ -452,37 +328,23 @@ function SpaceForm({
                   // a slider saves once it's let go, and not once per canvas passed.
                   if (byKey) {
                     pendingCanvas.current = next;
-                    canvasTimer.current = window.setTimeout(
-                      saveCanvasNow,
-                      KEY_SAVE_MS,
-                    );
+                    canvasTimer.current = window.setTimeout(saveCanvasNow, KEY_SAVE_MS);
                   } else saveCanvas(next);
                 }}
                 onLeave={saveCanvasNow}
               />
             </section>
-            {space &&
-            canInSpace("reader", space.role, "space_visibility") === null ? (
-              <VisibilityChoice
-                space={space}
-                onSaid={setSaid}
-                onSaved={onSaved}
-              />
+            {space && canInSpace("reader", space.role, "space_visibility") === null ? (
+              <VisibilityChoice space={space} onSaid={setSaid} onSaved={onSaved} />
             ) : (
               // New space starts private, and an Admin reads the Owner's choice.
               <div className="sm-rrow">
                 <span className="sm-rrow-label">
                   Visibility
-                  <small>
-                    {space?.visibility === "public"
-                      ? VISIBILITY_SENTENCE.public
-                      : VISIBILITY_SENTENCE.private}
-                  </small>
+                  <small>{space?.visibility === "public" ? VISIBILITY_SENTENCE.public : VISIBILITY_SENTENCE.private}</small>
                 </span>
                 <span className="sm-rrow-control">
-                  <span className="sm-rrow-value">
-                    {space?.visibility === "public" ? "Public" : "Private"}
-                  </span>
+                  <span className="sm-rrow-value">{space?.visibility === "public" ? "Public" : "Private"}</span>
                 </span>
               </div>
             )}
@@ -491,12 +353,7 @@ function SpaceForm({
                 <a className="sm-link-button cursor-interaction" href="/">
                   Cancel
                 </a>
-                <button
-                  type="button"
-                  className="sm-button sm-solid cursor-interaction"
-                  {...busyButton(busy)}
-                  onClick={() => void create()}
-                >
+                <button type="button" className="sm-button sm-solid cursor-interaction" {...busyButton(busy)} onClick={() => void create()}>
                   Create space
                 </button>
               </div>
@@ -510,14 +367,10 @@ function SpaceForm({
         ) : (
           <section className="sm-rail-card" aria-labelledby="sm-basics-title">
             <h2 id="sm-basics-title">Basics</h2>
-            <p className="sm-rail-empty">
-              Only the space’s Owner and Admins can change its settings.
-            </p>
+            <p className="sm-rail-empty">Only the space’s Owner and Admins can change its settings.</p>
           </section>
         )}
-        {space ? (
-          <Members space={space} onSaid={setSaid} onChanged={onSaved} />
-        ) : null}
+        {space ? <Members space={space} onSaid={setSaid} onChanged={onSaved} /> : null}
       </div>
       <p className="sm-live" role="status">
         {said}
@@ -537,19 +390,9 @@ const VISIBILITY_CHOICES = [
  * keys only move between the two, and Space or Enter chooses, so hearing an option's description changes nothing.
  * Focus moves to the question when it opens, and back to the chosen option when it closes.
  */
-function VisibilityChoice({
-  space,
-  onSaid,
-  onSaved,
-}: {
-  space: SpaceSummary;
-  onSaid(sentence: string): void;
-  onSaved: (() => void) | undefined;
-}) {
+function VisibilityChoice({ space, onSaid, onSaved }: { space: SpaceSummary; onSaid(sentence: string): void; onSaved: (() => void) | undefined }) {
   /** The question's counts once Public is chosen: being read, read, or couldn't be read. */
-  const [asking, setAsking] = useState<
-    MakePublicCounts | "reading" | "failed" | null
-  >(null);
+  const [asking, setAsking] = useState<MakePublicCounts | "reading" | "failed" | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -563,10 +406,7 @@ function VisibilityChoice({
   const opened = useRef(false);
   const chosen = asking !== null ? "public" : saved;
   const tabStop = focused ?? chosen;
-  const focusOption = (visibility: "private" | "public") =>
-    group.current
-      ?.querySelector<HTMLElement>(`[data-visibility="${visibility}"]`)
-      ?.focus();
+  const focusOption = (visibility: "private" | "public") => group.current?.querySelector<HTMLElement>(`[data-visibility="${visibility}"]`)?.focus();
   const isOpen = asking !== null;
   useEffect(() => {
     if (isOpen && !opened.current) question.current?.focus();
@@ -593,21 +433,14 @@ function VisibilityChoice({
       onSaved?.();
       return;
     }
-    fail(
-      problemOf(
-        answer,
-        "Steelman couldn’t change who can find the space. Try again.",
-      ),
-    );
+    fail(problemOf(answer, "Steelman couldn’t change who can find the space. Try again."));
   }
   function choose(visibility: "private" | "public") {
     setProblem(null);
     if (visibility === saved) return setAsking(null);
     if (visibility === "private") return void save("private");
     setAsking("reading");
-    void readMakePublicCounts(space.id).then((counts) =>
-      setAsking((now) => (now === null ? null : (counts ?? "failed"))),
-    );
+    void readMakePublicCounts(space.id).then((counts) => setAsking((now) => (now === null ? null : (counts ?? "failed"))));
   }
 
   return (
@@ -619,16 +452,10 @@ function VisibilityChoice({
         role="radiogroup"
         aria-labelledby="sm-visibility-title"
         onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-            setFocused(null);
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(null);
         }}
         onKeyDown={(event) => {
-          const step = {
-            ArrowRight: 1,
-            ArrowDown: 1,
-            ArrowLeft: -1,
-            ArrowUp: -1,
-          }[event.key];
+          const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
           if (step === undefined) return;
           event.preventDefault();
           const next = tabStop === "public" ? "private" : "public";
@@ -652,36 +479,20 @@ function VisibilityChoice({
           >
             <Icon name={each.icon} />
             <span>{each.label}</span>
-            <small id={`sm-visibility-${each.value}`}>
-              {VISIBILITY_SENTENCE[each.value]}
-            </small>
+            <small id={`sm-visibility-${each.value}`}>{VISIBILITY_SENTENCE[each.value]}</small>
           </button>
         ))}
       </div>
       {asking !== null ? (
-        <div
-          ref={question}
-          className="sm-space-ask"
-          role="group"
-          aria-label="Make the space public"
-          tabIndex={-1}
-        >
+        <div ref={question} className="sm-space-ask" role="group" aria-label="Make the space public" tabIndex={-1}>
           {/* Read out when the counts arrive, as focus is already on the question. */}
           <div role="status">
             {asking === "reading" ? (
-              <p>
-                Steelman is counting the members and the steelmen that would
-                open.
-              </p>
+              <p>Steelman is counting the members and the steelmen that would open.</p>
             ) : asking === "failed" ? (
-              <p>
-                Steelman couldn’t count what would open, so the space stays
-                private. Choose Cancel, then Public, to try again.
-              </p>
+              <p>Steelman couldn’t count what would open, so the space stays private. Choose Cancel, then Public, to try again.</p>
             ) : (
-              makePublicQuestion(space.name, asking).map((sentence) => (
-                <p key={sentence}>{sentence}</p>
-              ))
+              makePublicQuestion(space.name, asking).map((sentence) => <p key={sentence}>{sentence}</p>)
             )}
           </div>
           <div className="sm-space-actions">
@@ -697,13 +508,7 @@ function VisibilityChoice({
             >
               Cancel
             </button>
-            <button
-              type="button"
-              className="sm-button sm-solid cursor-interaction"
-              {...busyButton(busy || asking === "reading")}
-              disabled={busy || typeof asking !== "object"}
-              onClick={() => void save("public")}
-            >
+            <button type="button" className="sm-button sm-solid cursor-interaction" {...busyButton(busy || asking === "reading")} disabled={busy || typeof asking !== "object"} onClick={() => void save("public")}>
               Make public
             </button>
           </div>
@@ -726,15 +531,7 @@ const KEY_SAVE_MS = 700;
  * onPick says whether a canvas was reached by key, and onLeave runs when focus leaves the group by key or by a click
  * outside it.
  */
-function CanvasPicker({
-  canvas,
-  onPick,
-  onLeave,
-}: {
-  canvas: SpaceCanvas;
-  onPick(canvas: SpaceCanvas, byKey: boolean): void;
-  onLeave(): void;
-}) {
+function CanvasPicker({ canvas, onPick, onLeave }: { canvas: SpaceCanvas; onPick(canvas: SpaceCanvas, byKey: boolean): void; onLeave(): void }) {
   const group = useRef<HTMLDivElement>(null);
   /** Whether a pointer is pressing in the group, so the blur it causes isn't taken for leaving. */
   const pressing = useRef(false);
@@ -745,39 +542,23 @@ function CanvasPicker({
       role="radiogroup"
       aria-label="Canvas"
       onKeyDown={(event) => {
-        const step = {
-          ArrowRight: 1,
-          ArrowDown: 1,
-          ArrowLeft: -1,
-          ArrowUp: -1,
-        }[event.key];
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
         if (step === undefined) return;
         event.preventDefault();
-        const next =
-          SPACE_CANVASES[
-            (SPACE_CANVASES.indexOf(canvas) + step + SPACE_CANVASES.length) %
-              SPACE_CANVASES.length
-          ]!;
+        const next = SPACE_CANVASES[(SPACE_CANVASES.indexOf(canvas) + step + SPACE_CANVASES.length) % SPACE_CANVASES.length]!;
         onPick(next, true);
-        group.current
-          ?.querySelector<HTMLElement>(`[data-canvas="${next}"]`)
-          ?.focus();
+        group.current?.querySelector<HTMLElement>(`[data-canvas="${next}"]`)?.focus();
       }}
       // Safari and Firefox on a Mac don't focus a button that's clicked, so pressing another canvas blurs the group;
       // that blur waits for the click, which saves the canvas clicked instead.
       onPointerDown={() => {
         pressing.current = true;
         // Released anywhere, after the click (if any) has been handled.
-        window.addEventListener(
-          "pointerup",
-          () => window.setTimeout(() => (pressing.current = false)),
-          { once: true },
-        );
+        window.addEventListener("pointerup", () => window.setTimeout(() => (pressing.current = false)), { once: true });
       }}
       onBlur={(event) => {
         if (pressing.current) return;
-        if (!group.current?.contains(event.relatedTarget as Node | null))
-          onLeave();
+        if (!group.current?.contains(event.relatedTarget as Node | null)) onLeave();
       }}
     >
       {SPACE_CANVASES.map((each) => (
@@ -802,21 +583,12 @@ function CanvasPicker({
  * The Members card: invite by username, then everyone in the space, Owner first, each with their role. A change to
  * who's in it reads the space back too, so the hero's member count follows.
  */
-function Members({
-  space,
-  onSaid,
-  onChanged,
-}: {
-  space: SpaceSummary;
-  onSaid(sentence: string): void;
-  onChanged: (() => void) | undefined;
-}) {
+function Members({ space, onSaid, onChanged }: { space: SpaceSummary; onSaid(sentence: string): void; onChanged: (() => void) | undefined }) {
   const me = useReader();
   const [people, setPeople] = useState<SpaceMember[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // In a public space only its Admins and its Owner read the list (M3d-20), so no one else asks for it.
-  const mayList =
-    canInSpace("reader", space.role, peopleIn(space.visibility)) === null;
+  const mayList = canInSpace("reader", space.role, peopleIn(space.visibility)) === null;
   const load = useCallback(() => {
     if (mayList) void readSpacePeople(space.id).then(setPeople);
   }, [space.id, mayList]);
@@ -873,26 +645,14 @@ function Members({
             const name = person.name ?? "someone without a username";
             const you = person.id === me;
             return (
-              <li
-                key={person.id}
-                className={`sm-person${asking === person.id ? " sm-asking" : ""}`}
-              >
-                <span
-                  className={`sm-avatar${you ? " sm-you" : ""}`}
-                  aria-hidden="true"
-                >
+              <li key={person.id} className={`sm-person${asking === person.id ? " sm-asking" : ""}`}>
+                <span className={`sm-avatar${you ? " sm-you" : ""}`} aria-hidden="true">
                   {person.name ? initials(person.name) : "?"}
                 </span>
                 <span>
-                  <UserLink name={person.name}>
-                    {person.name ?? "No username yet"}
-                  </UserLink>
+                  <UserLink name={person.name}>{person.name ?? "No username yet"}</UserLink>
                   {you ? <small> (you)</small> : null}
-                  {person.role === "owner" ? (
-                    <small className="sm-person-note">
-                      The owner of a space keeps that role.
-                    </small>
-                  ) : null}
+                  {person.role === "owner" ? <small className="sm-person-note">The owner of a space keeps that role.</small> : null}
                 </span>
                 {person.role !== "owner" && mayRole && !you ? (
                   <select
@@ -901,43 +661,21 @@ function Members({
                     value={person.role}
                     onChange={(event) => {
                       const role = event.target.value as "admin" | "member";
-                      void setSpaceRole(space.id, person.id, role).then(
-                        (answer) =>
-                          after(
-                            answer,
-                            `${name} is now ${AS_ROLE[role]}.`,
-                            "Steelman couldn’t change that role. Try again.",
-                          ),
-                      );
+                      void setSpaceRole(space.id, person.id, role).then((answer) => after(answer, `${name} is now ${AS_ROLE[role]}.`, "Steelman couldn’t change that role. Try again."));
                     }}
                   >
                     <option value="admin">Admin</option>
                     <option value="member">Member</option>
                   </select>
                 ) : (
-                  <span className="sm-person-role">
-                    {ROLE_WORD[person.role]}
-                  </span>
+                  <span className="sm-person-role">{ROLE_WORD[person.role]}</span>
                 )}
                 {person.role !== "owner" && mayRemove && !you ? (
                   asking === person.id ? (
-                    <div
-                      className="sm-space-ask"
-                      role="group"
-                      aria-label={`Remove ${name}`}
-                      aria-describedby={`sm-remove-${space.id}-${person.id}`}
-                    >
-                      <p id={`sm-remove-${space.id}-${person.id}`}>
-                        {removeQuestion(person.name, space.name)}
-                      </p>
+                    <div className="sm-space-ask" role="group" aria-label={`Remove ${name}`} aria-describedby={`sm-remove-${space.id}-${person.id}`}>
+                      <p id={`sm-remove-${space.id}-${person.id}`}>{removeQuestion(person.name, space.name)}</p>
                       <div className="sm-space-actions">
-                        <button
-                          ref={cancel}
-                          type="button"
-                          className="sm-button cursor-interaction"
-                          disabled={removing}
-                          onClick={() => ask(null)}
-                        >
+                        <button ref={cancel} type="button" className="sm-button cursor-interaction" disabled={removing} onClick={() => ask(null)}>
                           Cancel
                         </button>
                         <button
@@ -947,27 +685,16 @@ function Members({
                           onClick={() => {
                             if (removing) return;
                             setRemoving(true);
-                            void removeFromSpace(space.id, person.id).then(
-                              (answer) => {
-                                setRemoving(false);
-                                // Only this person's question closes. Once they're gone their Remove goes too, so focus
-                                // stays where it falls, as before.
-                                const gone =
-                                  answer.status === "done" ||
-                                  answer.status === "already_done";
-                                if (gone && asked.current === person.id)
-                                  asked.current = null;
-                                setAsking((open) =>
-                                  open === person.id ? null : open,
-                                );
-                                // The sentence starts with a capital for someone with no username, as the question does.
-                                after(
-                                  answer,
-                                  `${person.name ?? "Someone without a username"} is no longer in the space.`,
-                                  "Steelman couldn’t remove them. Try again.",
-                                );
-                              },
-                            );
+                            void removeFromSpace(space.id, person.id).then((answer) => {
+                              setRemoving(false);
+                              // Only this person's question closes. Once they're gone their Remove goes too, so focus
+                              // stays where it falls, as before.
+                              const gone = answer.status === "done" || answer.status === "already_done";
+                              if (gone && asked.current === person.id) asked.current = null;
+                              setAsking((open) => (open === person.id ? null : open));
+                              // The sentence starts with a capital for someone with no username, as the question does.
+                              after(answer, `${person.name ?? "Someone without a username"} is no longer in the space.`, "Steelman couldn’t remove them. Try again.");
+                            });
                           }}
                         >
                           Remove
@@ -977,8 +704,7 @@ function Members({
                   ) : (
                     <button
                       ref={(button) => {
-                        if (button)
-                          removeButtons.current.set(person.id, button);
+                        if (button) removeButtons.current.set(person.id, button);
                         else removeButtons.current.delete(person.id);
                       }}
                       type="button"
@@ -1007,13 +733,7 @@ function Members({
 }
 
 /** Invite by username, as an Admin or a Member, as Share's invite row does it. Enter invites too. */
-function InviteRow({
-  space,
-  onAdded,
-}: {
-  space: SpaceSummary;
-  onAdded(name: string, role: "admin" | "member"): void;
-}) {
+function InviteRow({ space, onAdded }: { space: SpaceSummary; onAdded(name: string, role: "admin" | "member"): void }) {
   const [typed, setTyped] = useState("");
   const [role, setRole] = useState<"admin" | "member">("member");
   const [problem, setProblem] = useState<string | null>(null);
@@ -1038,11 +758,9 @@ function InviteRow({
       setTyped("");
       return onAdded(name, role);
     }
-    if (answer.status === "already_done")
-      return setProblem(`${name} is already ${AS_ROLE[role]} of the space.`);
+    if (answer.status === "already_done") return setProblem(`${name} is already ${AS_ROLE[role]} of the space.`);
     // An unknown username, as Share says it. The service answers the same for a space you've just left.
-    if (answer.status === "not_found" || answer.status === "invalid")
-      return setProblem(`No one is called ${name}. Check the username.`);
+    if (answer.status === "not_found" || answer.status === "invalid") return setProblem(`No one is called ${name}. Check the username.`);
     setProblem(problemOf(answer, "Steelman couldn’t add them. Try again."));
   }
 
@@ -1071,32 +789,16 @@ function InviteRow({
             }
           }}
         />
-        <select
-          aria-label="Role"
-          value={role}
-          onChange={(event) =>
-            setRole(event.target.value as "admin" | "member")
-          }
-        >
+        <select aria-label="Role" value={role} onChange={(event) => setRole(event.target.value as "admin" | "member")}>
           <option value="member">Member</option>
           <option value="admin">Admin</option>
         </select>
       </div>
-      <button
-        type="button"
-        className="sm-button sm-solid cursor-interaction"
-        {...busyButton(busy)}
-        onClick={() => void send()}
-      >
+      <button type="button" className="sm-button sm-solid cursor-interaction" {...busyButton(busy)} onClick={() => void send()}>
         Invite
       </button>
       {problem ? (
-        <p
-          key={attempt}
-          className="sm-field-error"
-          id="sm-space-invite-error"
-          role="alert"
-        >
+        <p key={attempt} className="sm-field-error" id="sm-space-invite-error" role="alert">
           {problem}
         </p>
       ) : null}
