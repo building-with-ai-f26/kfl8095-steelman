@@ -8,9 +8,9 @@
 // its usual inks. The canvas drifts as the page scrolls (startDrift in motion.ts), so paintInk() runs again each time
 // it moves, and each time the wires and keys are drawn (Wires.tsx).
 //
-// The caption takes data-ink="dark" or "light". The wires and the key's hexagons are long, and may cross from dark to
-// light, so each SVG gets a gradient of hard bands, in its own units, from the canvas's top to its bottom, and its
-// strokes are painted with it (--sm-ink-paint).
+// Each part may cross from dark to light, so it changes ink partway. Each SVG (the wires and the key's hexagons) gets a
+// gradient of hard bands, in its own units, from the canvas's top to its bottom, and its strokes are painted with it
+// (--sm-ink-paint). The caption's letters are painted with hard bands of their own (--sm-ink-text).
 
 export type Ink = "dark" | "light";
 export type Rgb = readonly [number, number, number];
@@ -73,6 +73,23 @@ export function inkBands(stops: readonly Rgb[], samples = 200): Band[] {
   return bands;
 }
 
+/**
+ * The bands that cross a span of the canvas, from `from` to `to` (fractions of the canvas's height), as fractions of
+ * the span itself, so a caption can change ink partway along it, as the wires do.
+ */
+export function inkAlong(bands: readonly Band[], from: number, to: number): Band[] {
+  const span = to - from;
+  if (!(span > 0)) return [{ from: 0, to: 1, ink: bands.find((band) => from < band.to)?.ink ?? bands.at(-1)!.ink }];
+  const crossing = bands.filter((band) => band.to > from && band.from < to);
+  // Beyond the canvas's ends, the end bands hold.
+  if (!crossing.length) crossing.push(from >= 1 ? bands.at(-1)! : bands[0]!);
+  return crossing.map((band, k) => ({
+    from: k === 0 ? 0 : (band.from - from) / span,
+    to: k === crossing.length - 1 ? 1 : (band.to - from) / span,
+    ink: band.ink,
+  }));
+}
+
 const SVG = "http://www.w3.org/2000/svg";
 /** Bands by the stops they came from, so a redraw doesn't work them out again. */
 const banded = new Map<string, Band[]>();
@@ -89,7 +106,10 @@ export function paintInk(surface: Element): void {
   const value = layer ? getComputedStyle(layer).getPropertyValue("--sm-canvas-stops") : "";
   const stops = parseStops(value);
   if (!layer || !stops) {
-    for (const caption of surface.querySelectorAll(`${CAPTIONS}[data-ink]`)) caption.removeAttribute("data-ink");
+    for (const caption of surface.querySelectorAll<HTMLElement>(`${CAPTIONS}[data-ink]`)) {
+      caption.removeAttribute("data-ink");
+      caption.style.removeProperty("--sm-ink-text");
+    }
     for (const svg of surface.querySelectorAll<SVGSVGElement>(INKED_SVGS)) {
       svg.querySelector(":scope > defs.sm-ink")?.remove();
       svg.style.removeProperty("--sm-ink-paint");
@@ -102,12 +122,17 @@ export function paintInk(surface: Element): void {
   const canvas = layer.getBoundingClientRect();
   if (!canvas.height) return;
   const at = (y: number) => (y - canvas.top) / canvas.height;
-  const inkAt = (y: number) => bands.find((band) => at(y) < band.to)?.ink ?? bands.at(-1)!.ink;
 
+  // A caption is painted with its own hard bands through its letters (background-clip:text), from its top on screen
+  // to its bottom, so a caption that crosses from dark to light changes ink partway, as the wires do. It's turned
+  // half round (app.css), so "to top" in its own frame runs down the screen. data-ink is the ink at its middle.
   for (const caption of surface.querySelectorAll<HTMLElement>(CAPTIONS)) {
     const box = caption.getBoundingClientRect();
-    const ink = inkAt((box.top + box.bottom) / 2);
-    if (caption.dataset.ink !== ink) caption.dataset.ink = ink;
+    const parts = inkAlong(bands, at(box.top), at(box.bottom));
+    const middle = parts.find((part) => part.to >= 0.5)!.ink;
+    if (caption.dataset.ink !== middle) caption.dataset.ink = middle;
+    const stops = parts.map((part) => `${INK_COLOURS[part.ink]} ${(part.from * 100).toFixed(2)}% ${(part.to * 100).toFixed(2)}%`);
+    caption.style.setProperty("--sm-ink-text", `linear-gradient(to top, ${stops.join(", ")})`);
   }
 
   for (const svg of surface.querySelectorAll<SVGSVGElement>(INKED_SVGS)) {

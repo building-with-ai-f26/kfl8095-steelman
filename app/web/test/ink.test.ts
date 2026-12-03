@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { colourAt, inkBands, inkFor, parseStops } from "../src/board/ink.ts";
+import { colourAt, inkAlong, inkBands, inkFor, parseStops } from "../src/board/ink.ts";
 
 // Black or white ink on a gradient canvas (G-02, A-01, the builder, Dec 3). What the board draws straight on the
 // canvas, the importance key's caption and the wires, turns black where the canvas is light and white where it's dark,
@@ -65,5 +65,20 @@ describe("ink on a gradient canvas", () => {
     for (let k = 1; k < indigo.length; k++) expect(indigo[k]!.from).toBe(indigo[k - 1]!.to);
     // Moon haze is dark, then light in the middle, then dark again.
     expect(inkBands(parseStops(MOON_HAZE)!).map((band) => band.ink)).toEqual(["light", "dark", "light"]);
+  });
+
+  test("A-01: a caption that crosses a band edge changes ink partway along it, and one inside a band keeps one ink", () => {
+    const bands = [
+      { from: 0, to: 0.4, ink: "light" as const },
+      { from: 0.4, to: 1, ink: "dark" as const },
+    ];
+    // From 0.3 to 0.5 of the canvas, the edge at 0.4 is halfway along the caption.
+    const crossing = inkAlong(bands, 0.3, 0.5);
+    expect(crossing.map((part) => part.ink)).toEqual(["light", "dark"]);
+    expect(crossing.map((part) => [part.from, part.to].map((x) => Number(x.toFixed(9))))).toEqual([[0, 0.5], [0.5, 1]]);
+    expect(inkAlong(bands, 0.1, 0.2)).toEqual([{ from: 0, to: 1, ink: "light" }]);
+    // Beyond the canvas's ends, the end bands hold.
+    expect(inkAlong(bands, -0.3, -0.1)).toEqual([{ from: 0, to: 1, ink: "light" }]);
+    expect(inkAlong(bands, 1.1, 1.2)).toEqual([{ from: 0, to: 1, ink: "dark" }]);
   });
 });

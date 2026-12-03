@@ -416,12 +416,14 @@ body { margin:0; }
    question to the options. The wires to the rows sit on the columns' panels, and keep their gray. */
 #steelman-study .sm-hex-vkey .sm-hex-caption[data-ink="dark"] { color:#000; }
 #steelman-study .sm-hex-vkey .sm-hex-caption[data-ink="light"] { color:#fff; }
+#steelman-study .sm-hex-vkey .sm-hex-caption[data-ink] { background-image:var(--sm-ink-text); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
 #steelman-study .sm-hex-vkey svg[data-inked] g { stroke:var(--sm-ink-paint); }
 #steelman-study .sm-links[data-inked] path[data-to^="option:"] { stroke:var(--sm-ink-paint); }
-/* What sits on the canvas with a see-through fill, + Option on a board and a list's "No steelmen match that search.",
-   is filled nearly white on a gradient (--sm-on-canvas-fill), where the canvas behind its text can be dark. */
-#steelman-study [data-canvas] .sm-add-option { background-color:var(--sm-on-canvas-fill,#ffffff80); }
-#steelman-study [data-canvas] .sm-feed-nomatch { background-color:var(--sm-on-canvas-fill,transparent); }
+/* What sits on a list's canvas with no fill of its own, the "no match" box and the space's "couldn't leave" error,
+   is filled nearly white on a gradient (--sm-on-canvas-fill and --sm-on-canvas-pad), where the canvas behind its text
+   can be dark. + Option and the empty list's box take the fill in the prototype's own rules. */
+#steelman-study .sm-feed-nomatch { background-color:var(--sm-on-canvas-fill,transparent); }
+#steelman-study .sm-feed > .sm-field-error { background-color:var(--sm-on-canvas-fill,transparent); padding:var(--sm-on-canvas-pad,0); border-radius:6px; }
 /* M3d-25, L-01, M-05: the sign-in page's map tours the spaces' tints (tintTour.ts). Only the sign-in steps opt in
    (data-tour); the problem pages that share the card keep the still stone map that .sm-landing draws. On the touring
    page, the page paints only stone, and the map behind the card paints the rest: a layer of each tint, hidden at rest

@@ -11,7 +11,8 @@ prototype's stylesheet, where the six pale canvases are defined. Each rule sets
 --sm-paper to the middle colour, --sm-canvas-stops to the five colours (the
 board reads them to choose black or white ink, ink.ts), and the same layer
 lists the pale canvases set, with the light first. --sm-on-canvas-fill gives what sits on
-the canvas with a see-through fill, such as + Option, a nearly white one instead (app.css).
+the canvas with a see-through fill, such as + Option and a list's empty box, a nearly white one instead, and
+--sm-on-canvas-pad pads an error sentence that gains that fill (app.css).
 
 Run from the repository root:  python3 scripts/make-canvas-gradients.py
 Then run:                       python3 scripts/sync-prototype.py
@@ -145,7 +146,7 @@ def css():
         fill = f"linear-gradient(180deg,{','.join(colours)})"
         texture_layers = ",".join([*layers, fill])
         lines.append(
-            f'  #steelman-study [data-canvas="{key}"] {{ --sm-paper:{colours[2]}; --sm-canvas-stops:{",".join(colours)}; --sm-on-canvas-fill:#ffffffe6; '
+            f'  #steelman-study [data-canvas="{key}"] {{ --sm-paper:{colours[2]}; --sm-canvas-stops:{",".join(colours)}; --sm-on-canvas-fill:#ffffffe6; --sm-on-canvas-pad:8px 12px; '
             f"--sm-canvas-image:var(--sm-canvas-light),{texture_layers}; --sm-canvas-size:100% 100%,{','.join(sizes)},100% 100%; "
             f"--sm-canvas-texture:{texture_layers}; --sm-canvas-texture-size:{','.join(sizes)},100% 100%; "
             f"--sm-thumb-size:100% 100%,{','.join(thumb)},100% 100%; }} /* {label}: {texture} */"

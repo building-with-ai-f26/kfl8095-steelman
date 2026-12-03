@@ -82,12 +82,26 @@ async function canvasIn(page: Page, box: { x: number; y: number; width: number; 
   }, png.toString("base64"));
 }
 
-/** The caption's contrast with the canvas behind it. */
+/**
+ * The caption's lowest contrast with the canvas behind it, slice by slice down the screen. Its letters are painted with
+ * hard bands of black and white (--sm-ink-text, "to top" in its half-turned frame, so from its top on screen), and each
+ * slice is measured with the ink its band gives it, against the canvas's own pixels behind that slice.
+ */
 async function captionContrast(page: Page): Promise<{ ratio: number; colour: number[]; behind: number[] }> {
   const box = (await caption(page).boundingBox())!;
-  const colour = rgb(await caption(page).evaluate((element) => getComputedStyle(element).color));
-  const behind = await canvasIn(page, box);
-  return { ratio: contrast(colour, behind), colour, behind };
+  const paint = await caption(page).evaluate((element) => (element as HTMLElement).style.getPropertyValue("--sm-ink-text"));
+  const bands = [...paint.matchAll(/(#[0-9a-f]{6}) ([\d.]+)% ([\d.]+)%/g)].map((m) => ({ colour: [1, 3, 5].map((i) => parseInt(m[1]!.slice(i, i + 2), 16)), from: Number(m[2]) / 100, to: Number(m[3]) / 100 }));
+  expect(bands.length, `the caption's ink bands, ${paint}`).toBeGreaterThan(0);
+  const SLICES = 6;
+  let worst = { ratio: Infinity, colour: [0, 0, 0], behind: [0, 0, 0] };
+  for (let k = 0; k < SLICES; k++) {
+    const middle = (k + 0.5) / SLICES;
+    const colour = (bands.find((band) => middle <= band.to) ?? bands.at(-1)!).colour;
+    const behind = await canvasIn(page, { x: box.x, y: box.y + (box.height * k) / SLICES, width: box.width, height: box.height / SLICES });
+    const ratio = contrast(colour, behind);
+    if (ratio < worst.ratio) worst = { ratio, colour, behind };
+  }
+  return worst;
 }
 
 /**
@@ -202,6 +216,26 @@ test("A-01, M-15: as the canvas drifts with the scroll, the caption's ink is cho
   const { canvasTo } = await spaceForBoard(board, "kyoto-dusk");
   const maya = await board.open("maya.chen", { width: 1280 });
   await settled(maya);
+  // The wires' ink gradient follows the canvas: as the canvas drifts down under the board, the gradient's top moves
+  // down in the wires' own units by the same amount.
+  const followed = async () =>
+    maya.evaluate(() => {
+      const layer = document.querySelector<HTMLElement>(".sm-canvas-layer")!;
+      const drift = new DOMMatrix(getComputedStyle(layer).transform === "none" ? undefined : getComputedStyle(layer).transform).m42;
+      return { drift, y1: Number(document.querySelector(".sm-links linearGradient")!.getAttribute("y1")) };
+    });
+  const still = await followed();
+  await maya.evaluate(() => window.scrollTo(0, 900));
+  await maya.waitForFunction(() => window.scrollY > 0);
+  await maya.clock.runFor(40);
+  await settled(maya);
+  const drifted = await followed();
+  expect(drifted.drift, "the canvas has drifted").toBeGreaterThan(20);
+  expect(drifted.y1 - still.y1, "the wires' ink moves with the canvas").toBeCloseTo(drifted.drift - still.drift, 0);
+  await maya.evaluate(() => window.scrollTo(0, 0));
+  await maya.clock.runFor(40);
+  await settled(maya);
+
   // The caption stays near the top of the first column, so it's measured while it's on screen, before and after the
   // canvas starts to drift under it.
   let measured = 0;
@@ -222,4 +256,39 @@ test("A-01, M-15: as the canvas drifts with the scroll, the caption's ink is cho
   await expect(caption(maya)).not.toHaveAttribute("data-ink");
   expect(rgb(await caption(maya).evaluate((element) => getComputedStyle(element).color))).not.toEqual([0, 0, 0]);
   expect(await maya.locator(".sm-links path").first().evaluate((path) => getComputedStyle(path).stroke)).not.toContain("url(");
+});
+
+test("G-02, G-05, M-04: a new space on a dark gradient fills its empty list's box nearly white, so its sentence stays readable", async ({ board }) => {
+  const space = board.ids.itemId();
+  await board.api("maya.chen").post("../../spaces", { id: space, name: NAME, about: ABOUT, canvas: "indigo-hour" });
+  const maya = await board.open("maya.chen", { width: 1280, at: `/s/${space}` });
+  const empty = maya.locator(".sm-feed-empty");
+  await expect(empty).toContainText("No steelmen are in this space yet.");
+  const { fill, text } = await empty.evaluate((element) => ({ fill: getComputedStyle(element).backgroundColor, text: getComputedStyle(element.querySelector("p")!).color }));
+  const [r, g, b, alpha = 1] = (fill.match(/[\d.]+/g) ?? []).map(Number);
+  expect(alpha, "the box's fill is nearly opaque").toBeGreaterThanOrEqual(0.85);
+  // Over Indigo hour's darkest colour, #23284F, the sentence still reaches 4.5:1.
+  const shown = [r!, g!, b!].map((c, k) => c * alpha + [0x23, 0x28, 0x4f][k]! * (1 - alpha));
+  expect(contrast(rgb(text), shown)).toBeGreaterThanOrEqual(4.5);
+});
+
+test("G-02: arrowing through the canvases saves only the one the keys rest on, not each one passed", async ({ board }) => {
+  const space = board.ids.itemId();
+  await board.api("maya.chen").post("../../spaces", { id: space, name: NAME, about: ABOUT, canvas: "lilac" });
+  const maya = await board.open("maya.chen", { width: 1280, at: `/s/${space}/settings` });
+  const puts: string[] = [];
+  maya.on("request", (request) => {
+    if (request.method() === "PUT" && new URL(request.url()).pathname === `/api/spaces/${space}`) puts.push(request.postData() ?? "");
+  });
+  const canvases = maya.getByRole("radiogroup", { name: "Canvas" });
+  await canvases.getByRole("radio", { name: "Lilac" }).focus();
+  for (let n = 0; n < 5; n++) await maya.keyboard.press("ArrowRight");
+  // Five steps from Lilac is Harbor dawn; the hero shows it at once, and it's saved once the keys rest.
+  await expect(canvases.getByRole("radio", { name: "Harbor dawn" })).toHaveAttribute("aria-checked", "true");
+  await expect(maya.locator(".sm-space-hero .sm-space-banner")).toHaveAttribute("data-canvas", "harbor-dawn");
+  await maya.clock.runFor(1000);
+  await expect(maya.locator(".sm-space-edit .sm-live")).toHaveText("The canvas is now Harbor dawn.");
+  expect(puts.map((body) => (JSON.parse(body) as { canvas: string }).canvas)).toEqual(["harbor-dawn"]);
+  const saved = (await board.api("maya.chen").get(`../../spaces/${space}`)) as { canvas: string };
+  expect(saved.canvas).toBe("harbor-dawn");
 });
