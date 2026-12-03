@@ -91,6 +91,18 @@ test("G-02, A-01: Space settings draws the page on the canvas being picked, befo
   await expect(page_(maya)).toHaveAttribute("data-canvas", "stone");
   await maya.getByRole("radiogroup", { name: "Canvas" }).getByRole("radio", { name: "Moss light" }).click();
   await expect(page_(maya)).toHaveAttribute("data-canvas", "moss-light");
+  // Making the space keeps the page on its canvas while the new space is read back, with no flash of plain gray.
+  await maya.evaluate(() => {
+    const home = document.querySelector("#steelman-study .sm-home")!;
+    const seen: (string | null)[] = [];
+    (window as unknown as { seen: (string | null)[] }).seen = seen;
+    new MutationObserver(() => seen.push(home.getAttribute("data-canvas"))).observe(home, { attributes: true, attributeFilter: ["data-canvas"] });
+  });
+  await maya.getByRole("textbox", { name: "Name" }).fill("Moss pod");
+  await maya.getByRole("button", { name: "Create space" }).click();
+  await expect(maya.getByRole("main", { name: "Settings for Moss pod" })).toBeVisible();
+  await expect(page_(maya)).toHaveAttribute("data-canvas", "moss-light");
+  expect(await maya.evaluate(() => (window as unknown as { seen: (string | null)[] }).seen)).toEqual([]);
 });
 
 test("G-02: every gradient is lighter at its top than at its bottom", async ({ board }) => {

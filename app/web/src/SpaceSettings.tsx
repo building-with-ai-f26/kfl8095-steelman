@@ -86,7 +86,8 @@ export function SpaceSettings({ space: id }: { space: string | null }) {
   const [made, setMade] = useState<string | null>(id);
   /**
    * The canvas the form shows, which the whole page is drawn on, the moment it's picked and before it's saved, as
-   * Slack's and GitHub's theme pickers repaint the whole app (the builder, Dec 3). Null while there's no form.
+   * Slack's and GitHub's theme pickers repaint the whole app (the builder, Dec 3). It holds through the moment a new
+   * space is read back, so the page doesn't flash plain between the form that made it and its settings.
    */
   const [canvas, setCanvas] = useState<SpaceCanvas | null>(null);
   const loadSpaces = useCallback(() => void listSpaces().then((answer) => setSpaces(answer ?? "failed")), []);
@@ -97,7 +98,7 @@ export function SpaceSettings({ space: id }: { space: string | null }) {
   const space = spaceOf(spaces, made);
   const at = made === null ? ({ kind: "new-space" } as const) : ({ kind: "space", space: made } as const);
   return (
-    <div className="sm-home sm-space-page" data-canvas={canvas ?? undefined}>
+    <div className="sm-home sm-space-page" data-canvas={(made === null || spaces === null || space ? canvas : null) ?? undefined}>
       <Sidebar spaces={spaces} counts={boards ? countsBySpace(boards) : null} at={at} />
       {made === null ? (
         <SpaceForm
@@ -136,8 +137,8 @@ interface SpaceFormProps {
   justMade?: boolean;
   onMade?(space: string): void;
   onSaved?(): void;
-  /** Tells the page the canvas the form shows, as it changes, and null when the form goes. */
-  onCanvas?(canvas: SpaceCanvas | null): void;
+  /** Tells the page the canvas the form shows, as it changes. */
+  onCanvas?(canvas: SpaceCanvas): void;
 }
 
 function SpaceForm({ space, justMade = false, onMade, onSaved, onCanvas }: SpaceFormProps) {
@@ -161,7 +162,6 @@ function SpaceForm({ space, justMade = false, onMade, onSaved, onCanvas }: Space
   useEffect(() => {
     onCanvas?.(canvas);
   }, [canvas, onCanvas]);
-  useEffect(() => () => onCanvas?.(null), [onCanvas]);
 
   // The cursor starts once: on the name for New space, and on the invite field for a space just made. A save reads
   // the space back, which gives a new copy of it, so this follows its ID, not the copy.
