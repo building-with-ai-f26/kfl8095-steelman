@@ -75,7 +75,8 @@
      in the list) shows where it lives. Tints stay pale and low in saturation, clear of the evidence
      red and green and the AI ochre. The list sits on a canvas too (M3d-24): Home on the neutral map
      below, and a space's page on its space's tint mixed 72 percent with the list's gray, so the
-     miniatures, drawn on the full tint, still stand out. */
+     miniatures, drawn on the full tint, still stand out. A space may also take one of twenty gradients (Dec 3), which
+     are bold rather than pale; scripts/make-canvas-gradients.py writes them into the prototype's stylesheet. */
   --sm-canvas-stone:#dcd8cf;   /* warm stone: POD 6 (the original canvas) */
   --sm-canvas-cool:#d3d9df;    /* cool gray: Northwind Studio */
   --sm-canvas-sand:#e6dbc2;    /* sand: Personal */

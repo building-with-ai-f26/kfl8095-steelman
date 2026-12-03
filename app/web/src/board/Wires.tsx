@@ -23,6 +23,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { QueuedAction, ReaderView } from "@steelman/shared";
 import { articulationShown, importanceShown } from "./display.ts";
+import { paintInk } from "./ink.ts";
 import { paintTextures } from "./Texture.tsx";
 import type { TextureVotes } from "./Texture.tsx";
 import { wireLayout } from "./wires.ts";
@@ -79,6 +80,7 @@ export function Wires({ view, mine }: { view: ReaderView; mine: readonly QueuedA
       drawWires(svg, scene);
       // While cards move, the textures wait for the final layout (redrawWhile).
       if (!moves) paintTextures(scene, latest.current);
+      inkOn(scene);
     };
     const schedule = () => {
       if (pending) return;
@@ -86,7 +88,14 @@ export function Wires({ view, mine }: { view: ReaderView; mine: readonly QueuedA
       queueMicrotask(draw);
     };
     redraw.current = schedule;
-    const wires = { follow: () => svg.isConnected && drawWires(svg, scene), redraw: schedule };
+    const wires = {
+      follow: () => {
+        if (!svg.isConnected) return;
+        drawWires(svg, scene);
+        inkOn(scene);
+      },
+      redraw: schedule,
+    };
     mounted.add(wires);
     const resized = new ResizeObserver(schedule);
     resized.observe(scene);
@@ -112,6 +121,12 @@ export function Wires({ view, mine }: { view: ReaderView; mine: readonly QueuedA
   useLayoutEffect(() => redraw.current(), [votes]);
 
   return <svg ref={links} className="sm-links" aria-hidden="true" focusable="false" />;
+}
+
+/** Black or white ink, on a gradient canvas, for the wires and keys just drawn (G-02, ink.ts). */
+function inkOn(scene: Element): void {
+  const surface = scene.closest(".sm-surface");
+  if (surface) paintInk(surface);
 }
 
 function decoration(node: Node): boolean {

@@ -3174,6 +3174,19 @@ On Nov 30, the builder's screenshot of PostHog showed a tester's replay on Check
 | Checked by machine | With the fix, `replay-privacy.spec.ts`, `sign-in.spec.ts`, `change-email.spec.ts`, `privacy.spec.ts`, `sign-in-canvas.spec.ts` and `account.spec.ts` pass, 47 of 47, in each of two runs. |
 | Not checked | A new replay from staging hasn't been watched yet. Change username's refusals repeat a username the person typed, such as "jordan_w is taken.", and they are not hidden. That name isn't drawn from an email. |
 
+## December 3 — Twenty gradient canvases, with black or white ink on them (G-02, A-01, E-06, M-04)
+
+The builder asked on Dec 3 for a set of twenty gradients, shared freely on Twitter, to be the canvases of spaces. When shown the first mock-up, they asked for what's drawn on the canvas to turn white or black wherever it would otherwise disappear.
+
+| Check | Observed result |
+|---|---|
+| What changed | A space can take one of twenty gradient canvases besides the six pale ones (`SPACE_CANVASES`, Space settings). Each runs through five colours from the top of the element to its bottom, under a texture of its own. `scripts/make-canvas-gradients.py` writes their CSS into the prototype's stylesheet. Only the colours were taken from the pictures, and each texture is redrawn as a small SVG or CSS tile. On a board, `ink.ts` paints the importance key, its caption, and the wires from the question to the options in black or white by the canvas behind them. A long line that crosses from dark to light changes ink partway, and the ink follows the canvas as it drifts with the scroll. + Option and a list's "No steelmen match that search." box are filled nearly white on a gradient. The six pale canvases, the sign-in tour, and the board's other parts are unchanged. |
+| Tests first | `app/web/test/ink.test.ts` (4 tests) checks reading the stops, the colour at a point, that black or white always reaches 4.5:1, and the bands. `app/e2e/space-gradients.spec.ts` (4 tests) checks Space settings' 26 named canvases and the axe scan, that a board runs from its gradient's top colour to its bottom one, its miniature and swatch, the no-match box, and the caption's, the wires', and + Option's contrast on six gradients and as the canvas drifts. All failed before the change and pass after it. Related specs (`canvas`, `canvas-drift`, `list-canvas`, `sign-in-canvas`, `wires-texture`) pass. `canvas.spec.ts:181` failed once at 1280 px under a full parallel run and passed alone. |
+| In the browser | On a local board in Indigo hour, the caption, key, and wires were white over the navy top, and the board's bottom ran into peach. A space's page, its banner, its miniature, and the sidebar swatch showed the gradient. At 375 px the board's wires were white over the dark top. |
+| Products compared (rule 12) | From memory: Trello's board background menu shows its colours and gradients as a grid of swatches, and Notion's page covers offer gradients beside plain colours. Both keep plain and patterned choices in separate rows, as Space settings now does. Google Maps marks its labels in black over land and in white over dark imagery, which is the ink rule here. |
+| Needs the builder | Three existing tests assume six canvases, and they are protected (rule 9). `shared/test/policy-spaces.test.ts` expects exactly the six. `web/test/sign-in-tour.test.ts` expects the sign-in tour to cover every canvas, and it now compares against the six pale ones. `e2e/spaces.spec.ts` finds "Sage" without `exact`, which now also matches "Sage horizon", and expects ArrowRight from Lilac to wrap to Warm stone, which now reaches Indigo hour. With those edits applied locally, the unit tests (435) and `spaces.spec.ts` with the new spec (21) passed. |
+| Credit | The set's author should be credited in the design brief once the builder names them. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

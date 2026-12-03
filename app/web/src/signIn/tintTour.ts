@@ -24,11 +24,11 @@
 // when a hidden tab is shown again. The page therefore never jumps back to
 // stone between the two screens.
 
-import type { SpaceCanvas } from "@steelman/shared";
+import type { PaleCanvas, SpaceCanvas } from "@steelman/shared";
 import { play } from "../board/motion.ts";
 
 /** The order the map shows the spaces' tints in, starting on stone. */
-export const TINT_TOUR: readonly SpaceCanvas[] = ["stone", "slate", "sage", "lilac", "sand", "cool"];
+export const TINT_TOUR: readonly PaleCanvas[] = ["stone", "slate", "sage", "lilac", "sand", "cool"];
 /** How long each tint is shown before the next one starts to fade in. */
 export const STEP_MS = 4200;
 /** How long the next tint takes to fade in. */
@@ -88,7 +88,7 @@ export function startTintTour({ map, texture, layers }: TintMap): () => void {
     timer = window.setTimeout(advance, STEP_MS);
   };
   /** Raises a tint's layer above the others and fades it in, then holds it, starting `at` ms into the fade. */
-  const show = (name: SpaceCanvas, at = 0): Animation[] => {
+  const show = (name: PaleCanvas, at = 0): Animation[] => {
     const layer = layers.get(name);
     if (!layer) return [];
     raised += 1;

@@ -14,7 +14,34 @@ import { can, canInSpace, postingIn } from "@steelman/shared";
 import type { BoardListing, FoundSpace, MakePublicCounts, SpaceCanvas, SpaceSummary } from "@steelman/shared";
 
 /** The prototype's names for its canvases (CANVASES in docs/prototype/source/steelman-refined.html). */
-const CANVAS_LABELS: Record<SpaceCanvas, string> = { stone: "Warm stone", cool: "Cool gray", sand: "Sand", slate: "Slate", sage: "Sage", lilac: "Lilac" };
+const CANVAS_LABELS: Record<SpaceCanvas, string> = {
+  stone: "Warm stone",
+  cool: "Cool gray",
+  sand: "Sand",
+  slate: "Slate",
+  sage: "Sage",
+  lilac: "Lilac",
+  "indigo-hour": "Indigo hour",
+  "cedar-smoke": "Cedar smoke",
+  "moon-haze": "Moon haze",
+  "kyoto-dusk": "Kyoto dusk",
+  "harbor-dawn": "Harbor dawn",
+  "moss-light": "Moss light",
+  "yuzu-grove": "Yuzu grove",
+  "aurora-field": "Aurora field",
+  "sage-horizon": "Sage horizon",
+  "kelp-forest": "Kelp forest",
+  "low-tide": "Low tide",
+  "fuji-morning": "Fuji morning",
+  "snow-country": "Snow country",
+  "lantern-dusk": "Lantern dusk",
+  "tottori-dunes": "Tottori dunes",
+  "autumn-ridge": "Autumn ridge",
+  "persimmon-haze": "Persimmon haze",
+  "plum-ember": "Plum ember",
+  "shrine-gate": "Shrine gate",
+  "red-horizon": "Red horizon",
+};
 
 /**
  * Whether you may put a board in a space (M3d-34, M3d-44): in any private space you're in, and in a public one only as

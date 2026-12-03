@@ -411,6 +411,17 @@ body { margin:0; }
 #steelman-study .sm-canvas-frame { position:relative; overflow:clip; pointer-events:none; }
 #steelman-study .sm-canvas-layer { position:absolute; inset:0; background-color:var(--sm-paper); background-image:var(--sm-canvas-texture); background-size:var(--sm-canvas-texture-size); pointer-events:none; }
 #steelman-study .sm-canvas-light { position:absolute; inset:0; background-image:var(--sm-canvas-light); background-size:100% 100%; pointer-events:none; }
+/* G-02, A-01: on a gradient canvas, what the board draws straight on it takes black or white ink by the canvas behind
+   it (ink.ts), so it never disappears into the canvas: the importance key's caption and hexagons, and the wires from the
+   question to the options. The wires to the rows sit on the columns' panels, and keep their gray. */
+#steelman-study .sm-hex-vkey .sm-hex-caption[data-ink="dark"] { color:#000; }
+#steelman-study .sm-hex-vkey .sm-hex-caption[data-ink="light"] { color:#fff; }
+#steelman-study .sm-hex-vkey svg[data-inked] g { stroke:var(--sm-ink-paint); }
+#steelman-study .sm-links[data-inked] path[data-to^="option:"] { stroke:var(--sm-ink-paint); }
+/* What sits on the canvas with a see-through fill, + Option on a board and a list's "No steelmen match that search.",
+   is filled nearly white on a gradient (--sm-on-canvas-fill), where the canvas behind its text can be dark. */
+#steelman-study [data-canvas] .sm-add-option { background-color:var(--sm-on-canvas-fill,#ffffff80); }
+#steelman-study [data-canvas] .sm-feed-nomatch { background-color:var(--sm-on-canvas-fill,transparent); }
 /* M3d-25, L-01, M-05: the sign-in page's map tours the spaces' tints (tintTour.ts). Only the sign-in steps opt in
    (data-tour); the problem pages that share the card keep the still stone map that .sm-landing draws. On the touring
    page, the page paints only stone, and the map behind the card paints the rest: a layer of each tint, hidden at rest

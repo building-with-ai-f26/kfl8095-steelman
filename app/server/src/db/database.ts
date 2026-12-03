@@ -35,7 +35,7 @@ export interface Database {
     id: string;
     name: string;
     about: string;
-    /** One of the prototype's six canvases (SPACE_CANVASES). */
+    /** One of the six pale canvases or the twenty gradients (SPACE_CANVASES). */
     canvas: string;
     /** "private" until M3d-20 adds "public". */
     visibility: string;
