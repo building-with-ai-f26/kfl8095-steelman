@@ -11,7 +11,7 @@ test("M-02: a browser that says it is offline while the service answers still se
   expect(await reader.evaluate(() => navigator.onLine)).toBe(false);
 
   const vote = importance(reader, "Opening a seventh day costs more than the budget allows.");
-  await vote.getByRole("button", { name: "More important if true" }).click();
+  await vote.getByRole("button", { name: "More important" }).click();
   await expect(vote.getByLabel("Net 2")).toBeVisible();
   await expect(pill(reader)).toBeHidden();
 });

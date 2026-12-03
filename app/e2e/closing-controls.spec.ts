@@ -16,7 +16,7 @@ const HOUR = 3_600_000;
 const panel = (page: Page) => page.getByRole("dialog", { name: "Settings" });
 const timing = (page: Page) => panel(page).getByRole("region", { name: "Timing" });
 const closingPill = (page: Page): Locator => page.locator(".sm-head .sm-closing-pill");
-const importance = (page: Page) => page.locator(".sm-idea").filter({ has: page.locator(".sm-claim", { hasText: LEAD }) }).getByRole("button", { name: "More important if true" });
+const importance = (page: Page) => page.locator(".sm-idea").filter({ has: page.locator(".sm-claim", { hasText: LEAD }) }).getByRole("button", { name: "More important" });
 
 async function openSettings(page: Page): Promise<void> {
   await page.locator(".sm-head").getByRole("button", { name: "Settings" }).click();

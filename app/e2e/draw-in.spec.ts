@@ -282,7 +282,7 @@ for (const width of WIDTHS) {
     await settled(page);
     await view.getByRole("button", { name: "Board", exact: true }).click();
     await settled(page);
-    const up = importance(page, LEAD).getByRole("button", { name: "More important if true" });
+    const up = importance(page, LEAD).getByRole("button", { name: "More important" });
     await up.click();
     await expect(up).toHaveAttribute("aria-pressed", "true");
     await settled(page);
@@ -330,7 +330,7 @@ for (const width of WIDTHS) {
     const page = await board.open("jordan_w", { width, prepare: hold });
     expect(await stillDrawing(page)).toBeGreaterThan(0);
     const answered = page.waitForResponse((response) => response.url().includes("/importance") && response.request().method() === "PUT");
-    const up = importance(page, LEAD).getByRole("button", { name: "More important if true" });
+    const up = importance(page, LEAD).getByRole("button", { name: "More important" });
     await up.scrollIntoViewIfNeeded();
     const box = (await up.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -386,7 +386,7 @@ for (const width of WIDTHS) {
     expect(await page.locator(".sm-head").evaluate((head) => getComputedStyle(head).opacity)).toBe("1");
     expect(await page.locator(".sm-board > .sm-column").first().evaluate((column) => getComputedStyle(column).opacity)).toBe("1");
     const answered = page.waitForResponse((response) => response.url().includes("/importance") && response.request().method() === "PUT");
-    const up = importance(page, LEAD).getByRole("button", { name: "More important if true" });
+    const up = importance(page, LEAD).getByRole("button", { name: "More important" });
     await up.click();
     expect((await answered).ok()).toBe(true);
     await expect(up).toHaveAttribute("aria-pressed", "true");

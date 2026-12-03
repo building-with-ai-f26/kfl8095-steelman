@@ -215,7 +215,7 @@ test("B-06 B-07: at 375 px the captions show and no key does", async ({ board })
   await expect(page.locator(".sm-hex-key:visible")).toHaveCount(0);
 
   await row(page, SUNDAY).getByRole("button", { name: "Compare 2 wordings of this argument" }).click();
-  await expect(row(page, SUNDAY).locator(".sm-pager-text")).toHaveText("1 of 2 · best articulated");
+  await expect(row(page, SUNDAY).locator(".sm-pager-text")).toHaveText("1 of 2");
   await expect(row(page, SUNDAY).locator(".sm-pager")).toBeVisible();
   await expect(page.locator(".sm-hex-key:visible")).toHaveCount(0);
 });

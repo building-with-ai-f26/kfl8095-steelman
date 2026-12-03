@@ -110,7 +110,7 @@ test("M3a-7, A-10, PRD §5: dragging an argument's last wording onto another com
   await expect(note.locator("span[aria-hidden]")).toHaveText("Vote again");
   await expect(note).toHaveAttribute("data-tooltip", "Your votes on the two arguments disagreed.");
   await expect(note.locator(".sm-sr")).toHaveText("Your votes on the two arguments disagreed, so vote again.");
-  await row(page, FAMILY).getByRole("button", { name: "More important if true" }).click();
+  await row(page, FAMILY).getByRole("button", { name: "More important" }).click();
   await expect(note).toHaveCount(0);
 });
 

@@ -13,7 +13,7 @@ const HOVER_MS = 700;
 
 const hint = (page: Page): Locator => page.locator(".sm-hint");
 const row = (page: Page, wording: string): Locator => page.locator(".sm-idea").filter({ has: page.locator(".sm-claim", { hasText: wording }) });
-const moreImportant = (page: Page) => row(page, LEAD).getByRole("button", { name: "More important if true" });
+const moreImportant = (page: Page) => row(page, LEAD).getByRole("button", { name: "More important" });
 
 test("M-04: hovering a control shows its hint after a moment, above it, and moving away hides it", async ({ board }) => {
   const page = await board.open("jordan_w");
@@ -23,7 +23,7 @@ test("M-04: hovering a control shows its hint after a moment, above it, and movi
   await expect(hint(page)).toHaveCount(0);
   await page.clock.runFor(HOVER_MS);
 
-  await expect(hint(page)).toHaveText("More important if true");
+  await expect(hint(page)).toHaveText("More important");
   const [box, near] = [(await hint(page).boundingBox())!, (await control.boundingBox())!];
   expect(box.y + box.height).toBeLessThanOrEqual(near.y);
 
@@ -50,7 +50,7 @@ test("M-04: reaching a control with the keyboard shows its hint at once; Escape 
   await page.keyboard.press("Tab");
 
   await expect(control).toBeFocused();
-  await expect(hint(page)).toHaveText("More important if true");
+  await expect(hint(page)).toHaveText("More important");
   await page.keyboard.press("Escape");
   await expect(hint(page)).toHaveCount(0);
   await expect(control).toBeFocused();
@@ -60,12 +60,12 @@ test("M-04: after one hint closes, the next opens straight away", async ({ board
   const page = await board.open("jordan_w");
   await moreImportant(page).hover();
   await page.clock.runFor(HOVER_MS);
-  await expect(hint(page)).toHaveText("More important if true");
+  await expect(hint(page)).toHaveText("More important");
 
-  await row(page, LEAD).getByRole("button", { name: "Less important if true" }).hover();
+  await row(page, LEAD).getByRole("button", { name: "Less important" }).hover();
 
   // Well under the hover delay: the browser's clock still moves with real time, so a longer wait would let it open anyway.
-  await expect(hint(page)).toHaveText("Less important if true", { timeout: 300 });
+  await expect(hint(page)).toHaveText("Less important", { timeout: 300 });
 });
 
 test("M-04: a hint follows its control while the page scrolls, and goes once the control has left the window", async ({ board }) => {
@@ -80,7 +80,7 @@ test("M-04: a hint follows its control while the page scrolls, and goes once the
 
   await page.evaluate(() => window.scrollBy(0, 60));
   await expect.poll(async () => (await hint(page).boundingBox())!.y + (await hint(page).boundingBox())!.height).toBeLessThanOrEqual((await control.boundingBox())!.y);
-  await expect(hint(page)).toHaveText("More important if true");
+  await expect(hint(page)).toHaveText("More important");
 
   await page.evaluate(() => window.scrollBy(0, 3000));
   await expect(hint(page)).toHaveCount(0);
@@ -89,7 +89,7 @@ test("M-04: a hint follows its control while the page scrolls, and goes once the
 test("M-03 M-04: Tab to a control below the fold scrolls it into view with its hint showing", async ({ board }) => {
   const page = await board.open("jordan_w", { width: 375 });
   await page.setViewportSize({ width: 375, height: 400 });
-  const target = row(page, "Families could visit together on the one day nobody has school or work.").getByRole("button", { name: "More important if true" });
+  const target = row(page, "Families could visit together on the one day nobody has school or work.").getByRole("button", { name: "More important" });
   expect(await target.evaluate((element) => element.getBoundingClientRect().top > window.innerHeight)).toBe(true);
 
   for (let presses = 0; presses < 120 && !(await target.evaluate((element) => element === document.activeElement)); presses++) await page.keyboard.press("Tab");
@@ -97,7 +97,7 @@ test("M-03 M-04: Tab to a control below the fold scrolls it into view with its h
   await expect(target).toBeFocused();
   await expect(target).toBeInViewport();
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await expect(hint(page)).toHaveText("More important if true");
+  await expect(hint(page)).toHaveText("More important");
 });
 
 test("M-04: a hint goes when its control does", async ({ board }) => {
