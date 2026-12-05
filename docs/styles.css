@@ -39,20 +39,24 @@ h1 { margin-top: 16px; font: 700 clamp(38px, 4.6vw, 58px)/1.06 var(--sm-serif); 
 figcaption { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; font: italic 400 14px/1.4 var(--sm-serif); color: #4a4a4a; }
 
 /* Sections: an inverted header box, like the question and option headers */
-.block { padding-bottom: 56px; }
+.block { padding-bottom: 88px; }
 .block-head { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 18px 24px; border-radius: 8px; background: var(--sm-ink); color: #fff; box-shadow: var(--sm-shadow-lg); }
 h2 { font: 700 26px/1.2 var(--sm-serif); letter-spacing: -.5px; }
 .block-head > span { font-size: 12px; color: #ffffffa6; }
 .block-head + .card { margin-top: 16px; }
-.label { margin: 32px 0 12px; font: italic 400 16px/1.3 var(--sm-serif); color: #3a3a3a; }
+.block-head + .label { margin-top: 36px; }
+/* Each part of a section gets a real heading, with room above it, so the sections read as a list of topics rather than one long run of cards. */
+.label { margin: 56px 0 14px; font: 600 22px/1.25 var(--sm-serif); letter-spacing: -.3px; color: var(--sm-ink); }
+.sublabel { margin: 22px 0 10px; font: italic 400 16px/1.3 var(--sm-serif); color: #4a4a4a; }
 
 /* Cards: the prototype's argument card */
-.card { position: relative; padding: 18px 20px; border: 1px solid #c8c8c8; border-radius: 11px; background-color: var(--sm-card); background-image: var(--sm-grain); box-shadow: var(--sm-shadow), inset 0 1px 0 #fff; }
+.card { position: relative; padding: 20px 22px; border: 1px solid #d6d6d6; border-radius: 11px; background-color: var(--sm-card); box-shadow: var(--sm-shadow-sm); }
 .card > svg.lucide { color: var(--sm-muted); margin-bottom: 10px; }
 .card h4 { font: 600 17px/1.35 var(--sm-serif); letter-spacing: -.2px; }
-.card p { font-size: 14px; line-height: 1.6; color: #3a3a3a; }
+.card p { font-size: 15px; line-height: 1.65; color: #3a3a3a; }
 .card h4 + p { margin-top: 6px; }
 .cards { display: grid; gap: 16px; }
+.card + .card { margin-top: 12px; }
 .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* Before / after: two option-style columns */
@@ -78,7 +82,7 @@ h2 { font: 700 26px/1.2 var(--sm-serif); letter-spacing: -.5px; }
 /* Cost per run: a two-column table inside a card */
 .costs { padding: 4px 20px; }
 .costs table { width: 100%; border-collapse: collapse; }
-.costs th, .costs td { padding: 12px 0; border-top: 1px solid var(--sm-line); text-align: left; vertical-align: top; font-size: 14px; line-height: 1.6; }
+.costs th, .costs td { padding: 14px 0; border-top: 1px solid var(--sm-line); text-align: left; vertical-align: top; font-size: 14px; line-height: 1.6; }
 .costs tr:first-child th, .costs tr:first-child td { border-top: 0; }
 .costs th { width: 190px; padding-right: 24px; font-size: 12px; font-weight: 600; }
 .costs td { color: #3a3a3a; }
@@ -118,10 +122,16 @@ figcaption code { font: 500 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monosp
 
 /* Build log */
 .log { padding: 4px 20px; }
-.log > div { display: grid; grid-template-columns: 120px 1fr; gap: 24px; padding: 12px 0; border-top: 1px solid var(--sm-line); }
+.log > div { display: grid; grid-template-columns: 120px 1fr; gap: 24px; padding: 14px 0; border-top: 1px solid var(--sm-line); }
 .log > div:first-child { border-top: 0; }
+
+/* An older changelog, folded under its title. */
+.fold { margin-top: 12px; padding: 0 20px; }
+.fold summary { padding: 14px 0; font-size: 13px; font-weight: 600; cursor: pointer; }
+.fold[open] summary { border-bottom: 1px solid var(--sm-line); }
+.fold > div:first-of-type { border-top: 0; }
 dt { font-size: 12px; font-weight: 600; }
-dd { font-size: 14px; line-height: 1.6; color: #3a3a3a; }
+dd { font-size: 15px; line-height: 1.65; color: #3a3a3a; }
 dd strong { font-weight: 600; color: var(--sm-ink); }
 
 .struggles p + p { margin-top: 10px; }
@@ -155,6 +165,8 @@ footer > div { display: flex; gap: 22px; }
   .lede br { display: none; }
   figcaption { flex-direction: column; gap: 2px; font-size: 13px; }
   .block-head { padding: 14px 16px; }
+  .label { margin-top: 44px; font-size: 20px; }
+  .fold { padding-inline: 16px; }
   h2 { font-size: 22px; }
   .statement { font-size: 18px !important; }
   .log { padding-inline: 16px; }

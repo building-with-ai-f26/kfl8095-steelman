@@ -19,7 +19,7 @@
   <header class="site">
     <div class="site-inner">
       <a class="wordmark" href="#" aria-label="Steelman home"><svg class="logo" viewBox="0 0 55.95 44.65" aria-hidden="true" focusable="false"><polygon points="10.96,1.00 20.92,6.75 20.92,18.25 10.96,24.00 1.00,18.25 1.00,6.75" fill="currentColor"/><polygon points="33.65,1.85 42.87,7.18 42.87,17.82 33.65,23.15 24.43,17.82 24.43,7.17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"/><polygon points="22.30,21.50 31.53,26.82 31.53,37.47 22.30,42.80 13.08,37.47 13.08,26.82" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"/><polygon points="44.99,21.50 54.22,26.82 54.22,37.47 44.99,42.80 35.77,37.47 35.77,26.82" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter" stroke-linecap="butt" pathLength="18" stroke-dasharray=".5 .5" stroke-dashoffset=".25"/></svg>steelman.</a>
-      <nav aria-label="Main navigation"><a href="#prd">PRD</a><a href="#testing">Testing</a><a href="#build-log">Build log</a><a href="https://github.com/building-with-ai-f26/kfl8095-steelman">GitHub ↗</a></nav>
+      <nav aria-label="Main navigation"><a href="#prd">PRD</a><a href="#built">How it’s built</a><a href="#testing">Testing</a><a href="#build-log">Build log</a><a href="https://github.com/building-with-ai-f26/kfl8095-steelman">GitHub ↗</a></nav>
     </div>
   </header>
   <div class="page">
@@ -42,39 +42,7 @@
       <section class="block" id="prd" aria-labelledby="prd-title">
         <div class="block-head"><h2 id="prd-title">The idea</h2><span>PRD v5 · December 3, 2026</span></div>
 
-        <h3 class="label">What changed in v5</h3>
-        <dl class="card log">
-          <div><dt>Data API</dt><dd>The core workflow calls Steelman’s own API on Google Cloud Run. Each vote, on wording or on importance, is a request to that service, which checks the person’s role and saves the vote in Postgres on Cloud SQL.</dd></div>
-          <div><dt>AI check</dt><dd>The AI evidence check moves to Later. It needs a model provider, paid credits, and its own evaluation, and those can’t be built and tested before the class ends. No vote or card depends on AI until then.</dd></div>
-        </dl>
-
-        <h3 class="label">What changed in v4, from testing</h3>
-        <dl class="card log">
-          <div><dt>Evidence</dt><dd>The evidence vote asks whether the linked sources are credible and support the wording. The importance vote asks how much the argument matters to the decision, so no vote asks anyone to assume the argument is true.</dd></div>
-          <div><dt>First visit</dt><dd>A first-time reader gets one sentence about what the board is for before the tour shows the three votes.</dd></div>
-          <div><dt>Direction</dt><dd>On a small screen, an unfolded row shows which way its wordings run, with the best wording on the left.</dd></div>
-          <div><dt>Sign-in</dt><dd>Email sign-in is a reliability requirement. After each deploy, someone checks that a sign-in code arrives by email.</dd></div>
-          <div><dt>Sources</dt><dd>A card is saved first, and its sources come after. The card form says so in small, quiet text.</dd></div>
-        </dl>
-
-        <h3 class="label">First users</h3>
-        <article class="card workflow">
-          <p class="statement">Pod 6 classmates, deciding something real together, such as which class project to build.</p>
-          <ol class="steps">
-            <li><span>1</span>Asked in class this week: people I can reach in person.</li>
-            <li><span>2</span>Each signs in on the live app, steelman-argument.com.</li>
-            <li><span>3</span>Together, steelman one pod decision: add arguments, compare wordings, vote.</li>
-          </ol>
-        </article>
-
-        <h3 class="label">Later</h3>
-        <div class="cards three">
-          <article class="card"><i data-lucide="graduation-cap" aria-hidden="true"></i><h4>Students</h4><p>Deciding on a class project, or running a class debate.</p></article>
-          <article class="card"><i data-lucide="building-2" aria-hidden="true"></i><h4>Companies</h4><p>Making an important choice between a few clear options.</p></article>
-          <article class="card"><i data-lucide="users" aria-hidden="true"></i><h4>Online communities</h4><p>Working through an important debate together, in public.</p></article>
-        </div>
-
-        <h3 class="label">Before and after</h3>
+        <h3 class="label">The problem</h3>
         <div class="columns">
           <div class="column">
             <div class="column-head">Before</div>
@@ -102,14 +70,31 @@
           </ol>
         </article>
 
-        <h3 class="label">Three non-goals</h3>
+        <h3 class="label">Who it’s for</h3>
+        <article class="card workflow">
+          <p class="statement">Pod 6 classmates, deciding something real together, such as which class project to build.</p>
+          <ol class="steps">
+            <li><span>1</span>Asked in class this week: people I can reach in person.</li>
+            <li><span>2</span>Each signs in on the live app, steelman-argument.com.</li>
+            <li><span>3</span>Together, steelman one pod decision: add arguments, compare wordings, vote.</li>
+          </ol>
+        </article>
+
+        <h4 class="sublabel">Later</h4>
+        <div class="cards three">
+          <article class="card"><i data-lucide="graduation-cap" aria-hidden="true"></i><h4>Students</h4><p>Deciding on a class project, or running a class debate.</p></article>
+          <article class="card"><i data-lucide="building-2" aria-hidden="true"></i><h4>Companies</h4><p>Making an important choice between a few clear options.</p></article>
+          <article class="card"><i data-lucide="users" aria-hidden="true"></i><h4>Online communities</h4><p>Working through an important debate together, in public.</p></article>
+        </div>
+
+        <h3 class="label">What it won’t do</h3>
         <div class="cards three">
           <article class="card nongoal"><i data-lucide="ban" aria-hidden="true"></i><p>Moderating argument strength or credibility beyond users’ own votes.</p></article>
           <article class="card nongoal"><i data-lucide="ban" aria-hidden="true"></i><p>AI acting on its own. AI suggests, clearly labeled; people decide, and can always override it.</p></article>
           <article class="card nongoal"><i data-lucide="ban" aria-hidden="true"></i><p>Money or incentives beyond simple points, like Reddit karma.</p></article>
         </div>
 
-        <h3 class="label">Biggest risk</h3>
+        <h3 class="label">Risks</h3>
         <article class="card workflow">
           <p class="statement"><span class="tag">Technical</span> Technical complexity of live collaboration. Everyone votes on one shared ranking at once, yet each reader’s screen must hold still and stay correct.</p>
           <ol class="steps">
@@ -120,7 +105,6 @@
           <p class="note">Testing in Build 4 checked sign-in and reading on real phones, but not many people voting at once.</p>
         </article>
 
-        <h3 class="label">Other risks</h3>
         <div class="card costs risks">
           <table>
             <tbody>
@@ -131,19 +115,32 @@
           </table>
         </div>
 
-        <h3 class="label">How the app works</h3>
-        <figure class="shot">
-          <div class="frame"><video src="assets/google-sign-in.mp4" poster="assets/google-sign-in-poster.jpg" width="1440" height="962" controls muted playsinline preload="metadata" aria-label="Signing in to the app with Google: Steelman’s Sign in, Google’s Choose an account to continue to Steelman, then back in the app, signed in, on New steelman. The list of accounts is blurred."></video></div>
-          <figcaption><span>Signing in with Google, on a laptop</span><span>The service calls Google’s API to confirm who it is; accounts blurred</span></figcaption>
-        </figure>
+        <h3 class="label">What changed in v5</h3>
+        <dl class="card log">
+          <div><dt>Data API</dt><dd>The core workflow calls Steelman’s own API on Google Cloud Run. Each vote, on wording or on importance, is a request to that service, which checks the person’s role and saves the vote in Postgres on Cloud SQL.</dd></div>
+          <div><dt>AI check</dt><dd>The AI evidence check moves to Later. It needs a model provider, paid credits, and its own evaluation, and those can’t be built and tested before the class ends. No vote or card depends on AI until then.</dd></div>
+        </dl>
+
+        <details class="card log fold">
+          <summary>What changed in v4, from testing</summary>
+          <div><dt>Evidence</dt><dd>The evidence vote asks whether the linked sources are credible and support the wording. The importance vote asks how much the argument matters to the decision, so no vote asks anyone to assume the argument is true.</dd></div>
+          <div><dt>First visit</dt><dd>A first-time reader gets one sentence about what the board is for before the tour shows the three votes.</dd></div>
+          <div><dt>Direction</dt><dd>On a small screen, an unfolded row shows which way its wordings run, with the best wording on the left.</dd></div>
+          <div><dt>Sign-in</dt><dd>Email sign-in is a reliability requirement. After each deploy, someone checks that a sign-in code arrives by email.</dd></div>
+          <div><dt>Sources</dt><dd>A card is saved first, and its sources come after. The card form says so in small, quiet text.</dd></div>
+        </details>
+      </section>
+
+      <section class="block" id="built" aria-labelledby="built-title">
+        <div class="block-head"><h2 id="built-title">How it’s built</h2><span>Google Cloud · Postgres · PostHog</span></div>
+
+        <h3 class="label">The API call behind a vote</h3>
         <figure class="shot">
           <a href="assets/app-api-call.jpg"><img src="assets/app-api-call.jpg" width="2000" height="837" loading="lazy" alt="The live app at steelman-argument.com, with an argument's importance arrow pressed and its count at 3. Below it, the browser's network panel shows the request the vote sent: PUT https://steelman-argument.com/api/boards/…/arguments/…/importance, status 200, from address 2001:4860:4802:38::15, which is Google Cloud's. The board's link and the author's username are hidden."></a>
           <figcaption><span>A vote’s API call, on the live app</span><span>An importance vote sends <code>PUT /api/boards/…/importance</code> to the service on Google Cloud Run, which answers 200. The wording vote in the core workflow sends <code>PUT /api/boards/…/articulation</code> to the same service. The board’s link and the author are hidden.</span></figcaption>
         </figure>
-        <figure class="shot">
-          <a href="assets/app-vote.jpg"><img src="assets/app-vote.jpg" width="2160" height="1350" loading="lazy" alt="The Steelman app running on a laptop, on the board “Is open-weight AI a smart bet for China?”. The first argument’s importance arrow is pressed and its count reads 12."></a>
-          <figcaption><span>The app on a laptop: one importance vote, saved in Postgres</span><span><code>PUT /api/boards/…/importance</code> → 200 in 37 ms</span></figcaption>
-        </figure>
+
+        <h3 class="label">Architecture</h3>
         <figure class="shot diagram">
           <a href="assets/architecture.svg" aria-label="Open the architecture diagram at full size"><img src="assets/architecture.svg" width="1480" height="740" loading="lazy" alt="Architecture: a React web app in the browser sends HTTPS requests to one Fastify service on Cloud Run, which handles sign-in, the board API, and background jobs, and stores everything in Postgres on Cloud SQL. Outside services: Google for sign-in, Resend for email, Stripe for AI credits, PostHog for analytics, and an AI model provider for evidence checks."></a>
           <figcaption><span>The planned system</span><span>Built and deployed: web app, service, Postgres, sign-in, email, analytics. The AI evidence check and Stripe come after the class.</span></figcaption>
