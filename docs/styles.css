@@ -56,7 +56,6 @@ h2 { font: 700 26px/1.2 var(--sm-serif); letter-spacing: -.5px; }
 .card p { font-size: 15px; line-height: 1.65; color: #3a3a3a; }
 .card h4 + p { margin-top: 6px; }
 .cards { display: grid; gap: 16px; }
-.card + .card { margin-top: 12px; }
 .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* Before / after: two option-style columns */
@@ -91,6 +90,7 @@ h2 { font: 700 26px/1.2 var(--sm-serif); letter-spacing: -.5px; }
 .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--sm-ink); color: #fff; font: 600 11px/1.5 var(--sm-sans); letter-spacing: .02em; vertical-align: .25em; }
 .statement .tag { margin-right: 6px; }
 .risks th { width: 96px; }
+.workflow + .risks { margin-top: 12px; }
 
 /* Cost details: folded under the summary, three columns (item, cost, why) */
 .detail { margin-top: 12px; padding: 0 20px; }
@@ -108,13 +108,11 @@ h2 { font: 700 26px/1.2 var(--sm-serif); letter-spacing: -.5px; }
 .nongoal { display: flex; gap: 12px; align-items: flex-start; }
 .nongoal > svg.lucide { margin: 2px 0 0; color: var(--sm-cred-weak); }
 
-/* How the app works: a screenshot and the architecture diagram, framed like the prototype's. The diagram scrolls sideways when the page is narrower than it can be read at. */
+/* How it’s built: screenshots and the architecture diagram, framed like the prototype's. The diagram scrolls sideways when the page is narrower than it can be read at. */
 .shot + .shot { margin-top: 24px; }
 .shot > a { display: block; overflow: hidden; border: 1px solid #c8c8c8; border-radius: 12px; background: var(--sm-card); box-shadow: var(--sm-shadow); }
 .shot img { display: block; width: 100%; height: auto; }
 .diagram > a { overflow-x: auto; }
-.shot > .frame { overflow: hidden; border: 1px solid #c8c8c8; border-radius: 12px; background: #1d1d1d; box-shadow: var(--sm-shadow); }
-.shot video { display: block; width: 100%; height: auto; }
 .shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .shots .shot + .shot { margin-top: 0; }
 .diagram img { min-width: 900px; }
@@ -129,7 +127,7 @@ figcaption code { font: 500 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monosp
 .fold { margin-top: 12px; padding: 0 20px; }
 .fold summary { padding: 14px 0; font-size: 13px; font-weight: 600; cursor: pointer; }
 .fold[open] summary { border-bottom: 1px solid var(--sm-line); }
-.fold > div:first-of-type { border-top: 0; }
+.fold > .log { padding: 4px 0; }
 dt { font-size: 12px; font-weight: 600; }
 dd { font-size: 15px; line-height: 1.65; color: #3a3a3a; }
 dd strong { font-weight: 600; color: var(--sm-ink); }
@@ -155,7 +153,8 @@ footer > div { display: flex; gap: 22px; }
 }
 @media (max-width: 640px) {
   .site-inner, .page { padding-inline: 16px; }
-  .site-inner { min-height: 56px; gap: 16px; }
+  .site-inner { min-height: 56px; gap: 8px 16px; flex-wrap: wrap; }
+  nav { flex-wrap: wrap; row-gap: 6px; }
   .wordmark { font-size: 22px; }
   .wordmark .logo { height: 22px; }
   nav { gap: 14px; font-size: 12px; }

@@ -80,7 +80,7 @@
           </ol>
         </article>
 
-        <h4 class="sublabel">Later</h4>
+        <p class="sublabel">Later</p>
         <div class="cards three">
           <article class="card"><i data-lucide="graduation-cap" aria-hidden="true"></i><h4>Students</h4><p>Deciding on a class project, or running a class debate.</p></article>
           <article class="card"><i data-lucide="building-2" aria-hidden="true"></i><h4>Companies</h4><p>Making an important choice between a few clear options.</p></article>
@@ -121,13 +121,15 @@
           <div><dt>AI check</dt><dd>The AI evidence check moves to Later. It needs a model provider, paid credits, and its own evaluation, and those can’t be built and tested before the class ends. No vote or card depends on AI until then.</dd></div>
         </dl>
 
-        <details class="card log fold">
+        <details class="card fold">
           <summary>What changed in v4, from testing</summary>
-          <div><dt>Evidence</dt><dd>The evidence vote asks whether the linked sources are credible and support the wording. The importance vote asks how much the argument matters to the decision, so no vote asks anyone to assume the argument is true.</dd></div>
-          <div><dt>First visit</dt><dd>A first-time reader gets one sentence about what the board is for before the tour shows the three votes.</dd></div>
-          <div><dt>Direction</dt><dd>On a small screen, an unfolded row shows which way its wordings run, with the best wording on the left.</dd></div>
-          <div><dt>Sign-in</dt><dd>Email sign-in is a reliability requirement. After each deploy, someone checks that a sign-in code arrives by email.</dd></div>
-          <div><dt>Sources</dt><dd>A card is saved first, and its sources come after. The card form says so in small, quiet text.</dd></div>
+          <dl class="log">
+            <div><dt>Evidence</dt><dd>The evidence vote asks whether the linked sources are credible and support the wording. The importance vote asks how much the argument matters to the decision, so no vote asks anyone to assume the argument is true.</dd></div>
+            <div><dt>First visit</dt><dd>A first-time reader gets one sentence about what the board is for before the tour shows the three votes.</dd></div>
+            <div><dt>Direction</dt><dd>On a small screen, an unfolded row shows which way its wordings run, with the best wording on the left.</dd></div>
+            <div><dt>Sign-in</dt><dd>Email sign-in is a reliability requirement. After each deploy, someone checks that a sign-in code arrives by email.</dd></div>
+            <div><dt>Sources</dt><dd>A card is saved first, and its sources come after. The card form says so in small, quiet text.</dd></div>
+          </dl>
         </details>
       </section>
 
@@ -344,7 +346,7 @@
         <h3 class="label">After Build 4 · November 30–December 5</h3>
         <dl class="card log">
           <div><dt>Feedback</dt><dd>The Build 2 grade asked for a real API call in the core workflow, shown working on this page. The Build 3 grade asked for live PostHog events or a session replay from the app itself, which Analytics now shows.</dd></div>
-          <div><dt>API call</dt><dd>The core workflow’s API call is to Steelman’s own service on Google Cloud Run. How the app works now shows a vote on the live app and the request it sends, which the service answers with 200.</dd></div>
+          <div><dt>API call</dt><dd>The core workflow’s API call is to Steelman’s own service on Google Cloud Run. How it’s built now shows a vote on the live app and the request it sends, which the service answers with 200.</dd></div>
           <div><dt>AI</dt><dd>The AI evidence check moved to Later in PRD v5. It can’t be built, evaluated, and tested before the class ends.</dd></div>
           <div><dt>Spaces</dt><dd>Spaces gained twenty gradient canvases. What the board draws straight on a gradient turns black or white, so it never disappears into the canvas.</dd></div>
         </dl>
