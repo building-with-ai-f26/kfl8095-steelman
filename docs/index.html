@@ -447,7 +447,9 @@
     });
     // A link to something inside a folded part opens that part first.
     function openTarget() {
-      var target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      var id = location.hash.slice(1);
+      try { id = decodeURIComponent(id); } catch (error) {}
+      var target = id && document.getElementById(id);
       for (var node = target; node; node = node.parentElement) if (node.tagName === 'DETAILS') node.open = true;
     }
     openTarget();

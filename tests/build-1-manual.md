@@ -3195,9 +3195,9 @@ The builder said on Dec 5 that the PRD felt dense and unorganized, and asked to 
 | Check | Observed result |
 |---|---|
 | What changed | "The idea" is split into named parts, and a new section, How it’s built, holds the API call, architecture, hosting, analytics, and cost. The Google sign-in video and its vote screenshot are gone. Each section's parts fold under their headings on one white panel, and "Show all sections" in the section's dark header opens or closes them all. A link to something inside a folded part opens that part, and printing opens every part. The page's canvas is the app's cool gray with its dot grid. |
-| In the browser | Served `docs/` locally. At 1024 px and at 375 px, every part opened and closed, "Show all sections" switched to "Hide all sections" and back, and the page had no sideways scroll. The parts' headings keep their heading role inside each fold. |
+| In the browser | Served `docs/` locally. At 1024 px and at 375 px, every part opened and closed, "Show all sections" switched to "Hide all sections" and back, and the page had no sideways scroll. In Chromium's accessibility tree, the parts' headings keep their heading role inside each fold. |
 | Products compared (rule 12) | GOV.UK's accordion, from its published design guidance: parts fold under their headings, with one "Show all sections" control for the whole set. GitHub's settings lists, from memory: rows sit on one white bordered panel with lines between them. |
-| Second reader | A review by other agents ran before the merge, and its confirmed findings were fixed. |
+| Second reader | A review by other agents, each finding checked by another, confirmed no problems. Two findings were judged unlikely but were still fixed: a malformed link fragment no longer stops the page's script, and the heading check above now names Chromium. |
 | Not checked | Screen readers and browsers other than Chromium were not tested. |
 
 ## Limits
