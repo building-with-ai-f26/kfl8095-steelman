@@ -44,7 +44,7 @@
 
         <h3 class="label">What changed in v5</h3>
         <dl class="card log">
-          <div><dt>Data API</dt><dd>The core workflow calls Steelman’s own API on Google Cloud Run. Each vote is a request to that service, which checks the person’s role and saves the vote in Postgres on Cloud SQL.</dd></div>
+          <div><dt>Data API</dt><dd>The core workflow calls Steelman’s own API on Google Cloud Run. Each vote, on wording or on importance, is a request to that service, which checks the person’s role and saves the vote in Postgres on Cloud SQL.</dd></div>
           <div><dt>AI check</dt><dd>The AI evidence check moves to Later. It needs a model provider, paid credits, and its own evaluation, and those can’t be built and tested before the class ends. No vote or card depends on AI until then.</dd></div>
         </dl>
 
@@ -137,8 +137,8 @@
           <figcaption><span>Signing in with Google, on a laptop</span><span>The service calls Google’s API to confirm who it is; accounts blurred</span></figcaption>
         </figure>
         <figure class="shot">
-          <a href="assets/app-api-call.jpg"><img src="assets/app-api-call.jpg" width="2000" height="837" loading="lazy" alt="The live app at steelman-argument.com, with an argument's importance arrow pressed and its count at 3. Below it, the browser's network panel shows the request the vote sent: PUT https://steelman-argument.com/api/boards/…/arguments/…/importance, status 200, from address 2001:4860:4802:38::15, which is Google Cloud's."></a>
-          <figcaption><span>The core workflow’s API call, on the live app</span><span>A vote sends <code>PUT /api/boards/…/importance</code> to the service on Google Cloud Run, which answers 200</span></figcaption>
+          <a href="assets/app-api-call.jpg"><img src="assets/app-api-call.jpg" width="2000" height="837" loading="lazy" alt="The live app at steelman-argument.com, with an argument's importance arrow pressed and its count at 3. Below it, the browser's network panel shows the request the vote sent: PUT https://steelman-argument.com/api/boards/…/arguments/…/importance, status 200, from address 2001:4860:4802:38::15, which is Google Cloud's. The board's link and the author's username are hidden."></a>
+          <figcaption><span>A vote’s API call, on the live app</span><span>An importance vote sends <code>PUT /api/boards/…/importance</code> to the service on Google Cloud Run, which answers 200. The wording vote in the core workflow sends <code>PUT /api/boards/…/articulation</code> to the same service. The board’s link and the author are hidden.</span></figcaption>
         </figure>
         <figure class="shot">
           <a href="assets/app-vote.jpg"><img src="assets/app-vote.jpg" width="2160" height="1350" loading="lazy" alt="The Steelman app running on a laptop, on the board “Is open-weight AI a smart bet for China?”. The first argument’s importance arrow is pressed and its count reads 12."></a>
@@ -290,7 +290,7 @@
       </section>
 
       <section class="block" id="build-log" aria-labelledby="log-title">
-        <div class="block-head"><h2 id="log-title">Build log</h2><span>November 5–December 3, 2026</span></div>
+        <div class="block-head"><h2 id="log-title">Build log</h2><span>November 5–December 5, 2026</span></div>
 
         <h3 class="label">Build 1 · November 5–6</h3>
         <dl class="card log">
@@ -344,10 +344,10 @@
           <div><dt>Cost</dt><dd>About $25 for Claude, which is one week of the $100-a-month plan. Google Cloud hosting cost about the same as in Build 3.</dd></div>
         </dl>
 
-        <h3 class="label">After Build 4 · November 30–December 3</h3>
+        <h3 class="label">After Build 4 · November 30–December 5</h3>
         <dl class="card log">
           <div><dt>Feedback</dt><dd>The Build 2 grade asked for a real API call in the core workflow, shown working on this page. The Build 3 grade asked for live PostHog events or a session replay from the app itself, which Analytics now shows.</dd></div>
-          <div><dt>API call</dt><dd>The core workflow’s API call is to Steelman’s own service on Google Cloud Run. This page now shows a vote on the deployed service, the request it sends, and the service’s log of that request.</dd></div>
+          <div><dt>API call</dt><dd>The core workflow’s API call is to Steelman’s own service on Google Cloud Run. How the app works now shows a vote on the live app and the request it sends, which the service answers with 200.</dd></div>
           <div><dt>AI</dt><dd>The AI evidence check moved to Later in PRD v5. It can’t be built, evaluated, and tested before the class ends.</dd></div>
           <div><dt>Spaces</dt><dd>Spaces gained twenty gradient canvases. What the board draws straight on a gradient turns black or white, so it never disappears into the canvas.</dd></div>
         </dl>
