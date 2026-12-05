@@ -3188,6 +3188,18 @@ The builder asked on Dec 3 for a set of twenty gradients, shared freely on Twitt
 | Second reader | A review by other agents, each finding checked by another, confirmed five problems, all fixed. A space's empty list ("No steelmen are in this space yet.", and the couldn't-load box) and its "couldn't leave" error now take the nearly white fill on a gradient. The caption took one ink from its middle and could fail on the half past a band edge, so its letters are now painted with hard bands, as the wires are. + Option's hover fill was overridden on every board, so the fill moved into the prototype's own rule. Arrowing through 26 canvases saved each one, spending the space's writing limit, so a canvas reached by key is now saved once the keys rest for 0.7 seconds or focus leaves the canvases. The drift test now checks that the wires' ink moves with the canvas. Three tests were added: an empty gradient space, arrowing saves once, and a caption crossing a band edge. A second check of those fixes found three gaps in the wait, now fixed. A canvas left waiting is sent with keepalive when the page goes, so a reload within the wait keeps it. A click on another canvas in Safari or Firefox no longer saves the waiting one first. A canvas is compared with the last one asked for, not the last one saved, so going back to it during a save still sends it. The caption test now also checks that the letters are painted with the bands. |
 | Credit | The set's author should be credited in the design brief once the builder names them. |
 
+## December 5 — A calmer Product Page, with each section's parts folded
+
+The builder said on Dec 5 that the PRD felt dense and unorganized, and asked to remove the Google sign-in video. They then asked for collapsible sections, the headline "Collaborate on the strongest case for every side.", and the app's cool gray canvas instead of warm stone. When the black headings looked odd straight on the gray, they chose a white panel for the folds.
+
+| Check | Observed result |
+|---|---|
+| What changed | "The idea" is split into named parts, and a new section, How it’s built, holds the API call, architecture, hosting, analytics, and cost. The Google sign-in video and its vote screenshot are gone. Each section's parts fold under their headings on one white panel, and "Show all sections" in the section's dark header opens or closes them all. A link to something inside a folded part opens that part, and printing opens every part. The page's canvas is the app's cool gray with its dot grid. |
+| In the browser | Served `docs/` locally. At 1024 px and at 375 px, every part opened and closed, "Show all sections" switched to "Hide all sections" and back, and the page had no sideways scroll. The parts' headings keep their heading role inside each fold. |
+| Products compared (rule 12) | GOV.UK's accordion, from its published design guidance: parts fold under their headings, with one "Show all sections" control for the whole set. GitHub's settings lists, from memory: rows sit on one white bordered panel with lines between them. |
+| Second reader | A review by other agents ran before the merge, and its confirmed findings were fixed. |
+| Not checked | Screen readers and browsers other than Chromium were not tested. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
