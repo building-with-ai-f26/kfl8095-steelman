@@ -280,9 +280,9 @@ export function driftOf(scrolled: number, reduced: boolean): number {
  * the board's animations to end never waits on it. Turning reduced motion on puts a drifted canvas back at once,
  * without waiting for the next scroll. While the board itself is animated, as it is while it grows out of its post's
  * miniature (growFrom() in zoom.ts), its rect includes the move, so the drift waits and is measured again as the
- * animation ends.
+ * animation ends. `moved` runs each time the layer moves, so what's inked by the canvas behind it can follow (ink.ts).
  */
-export function startDrift(layer: HTMLElement, board: Element): () => void {
+export function startDrift(layer: HTMLElement, board: Element, moved: () => void = () => {}): () => void {
   let frame = 0;
   let drawn = 0;
   let waiting = false;
@@ -311,6 +311,7 @@ export function startDrift(layer: HTMLElement, board: Element): () => void {
     if (drift === drawn) return;
     drawn = drift;
     layer.style.transform = drift ? `translate3d(0, ${drift}px, 0)` : "";
+    moved();
   };
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   place();

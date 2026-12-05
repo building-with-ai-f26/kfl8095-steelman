@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { SPACE_CANVASES } from "@steelman/shared";
+import { PALE_CANVASES } from "@steelman/shared";
 import type { SpaceCanvas } from "@steelman/shared";
 import { FADE_MS, PAN_MS, PAN_PX, STEP_MS, TINT_TOUR, startTintTour } from "../src/signIn/tintTour.ts";
 
@@ -14,7 +14,7 @@ import { FADE_MS, PAN_MS, PAN_PX, STEP_MS, TINT_TOUR, startTintTour } from "../s
 describe("the tour", () => {
   test("L-01: the tour starts on stone and visits each of the six spaces' tints once", () => {
     expect(TINT_TOUR[0]).toBe("stone");
-    expect([...TINT_TOUR].sort()).toEqual([...SPACE_CANVASES].sort());
+    expect([...TINT_TOUR].sort()).toEqual([...PALE_CANVASES].sort());
     expect(TINT_TOUR).toEqual(["stone", "slate", "sage", "lilac", "sand", "cool"]);
   });
 

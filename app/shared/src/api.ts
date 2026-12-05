@@ -112,8 +112,16 @@ export interface Person {
   role: Role;
 }
 
-/** A space's canvases (G-03), the prototype's CANVAS_IDS. A new space starts on stone. */
-export const SPACE_CANVASES = ["stone", "cool", "sand", "slate", "sage", "lilac"] as const;
+/** The six pale canvases (G-03), the prototype's CANVAS_IDS. A new space starts on stone. */
+export const PALE_CANVASES = ["stone", "cool", "sand", "slate", "sage", "lilac"] as const;
+export type PaleCanvas = (typeof PALE_CANVASES)[number];
+/** The twenty gradient canvases (G-02, the builder, Dec 3), drawn by scripts/make-canvas-gradients.py in the same order. */
+export const GRADIENT_CANVASES = [
+  "indigo-hour", "cedar-smoke", "moon-haze", "kyoto-dusk", "harbor-dawn", "moss-light", "yuzu-grove", "aurora-field", "sage-horizon", "kelp-forest",
+  "low-tide", "fuji-morning", "snow-country", "lantern-dusk", "tottori-dunes", "autumn-ridge", "persimmon-haze", "plum-ember", "shrine-gate", "red-horizon",
+] as const;
+/** A space's canvases: the pale ones first, then the gradients, as Space settings offers them. */
+export const SPACE_CANVASES = [...PALE_CANVASES, ...GRADIENT_CANVASES] as const;
 export type SpaceCanvas = (typeof SPACE_CANVASES)[number];
 
 /**
