@@ -17,7 +17,9 @@ prototype's stylesheet, where the six pale canvases are defined. Each rule sets
 board reads them to choose black or white ink, ink.ts), and the same layer
 lists the pale canvases set, with the light first. --sm-on-canvas-fill gives what sits on
 the canvas with a see-through fill, such as + Option and a list's empty box, a nearly white one instead, and
---sm-on-canvas-pad pads an error sentence that gains that fill (app.css).
+--sm-on-canvas-pad pads an error sentence that gains that fill (app.css). --sm-swatch-size is a close-up for
+the canvas picker's swatches (the builder, Dec 5): the texture as large as the page draws it, over a gradient
+three times the swatch's height, so a swatch shows the middle third of its gradient.
 
 Run from the repository root:  python3 scripts/make-canvas-gradients.py
 Then run:                       python3 scripts/sync-prototype.py
@@ -191,7 +193,8 @@ def css():
         "     again, then run scripts/sync-prototype.py. Each runs through five colours from the top of the element to its bottom, under",
         "     a small texture, with the light first. --sm-canvas-stops lists the colours, so the board can choose black or white ink for",
         "     what it draws straight on the canvas (ink.ts), and --sm-on-canvas-fill fills what sits on the canvas with a see-through",
-        "     fill (app.css). --sm-paper, the middle colour, is what a list mixes into its own gray. */",
+        "     fill (app.css). --sm-paper, the middle colour, is what a list mixes into its own gray. --sm-swatch-size draws the canvas",
+        "     picker's swatch as a close-up: the texture at its page size over the middle of the gradient. */",
     ]
     for key, label, stops, texture in GRADIENTS:
         colours = light_first([muted(each) for each in stops.split()])
@@ -202,7 +205,7 @@ def css():
             f'  #steelman-study [data-canvas="{key}"] {{ --sm-paper:{colours[2]}; --sm-canvas-stops:{",".join(colours)}; --sm-on-canvas-fill:#ffffffe6; --sm-on-canvas-pad:8px 12px; '
             f"--sm-canvas-image:var(--sm-canvas-light),{texture_layers}; --sm-canvas-size:100% 100%,{','.join(sizes)},100% 100%; "
             f"--sm-canvas-texture:{texture_layers}; --sm-canvas-texture-size:{','.join(sizes)},100% 100%; "
-            f"--sm-thumb-size:100% 100%,{','.join(thumb)},100% 100%; }} /* {label}: {texture} */"
+            f"--sm-thumb-size:100% 100%,{','.join(thumb)},100% 100%; --sm-swatch-size:100% 100%,{','.join(sizes)},100% 300%; }} /* {label}: {texture} */"
         )
     lines.append("  " + END)
     return "\n".join(lines)

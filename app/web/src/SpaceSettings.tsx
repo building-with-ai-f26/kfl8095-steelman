@@ -350,7 +350,7 @@ function SpaceForm({ space, justMade = false, onMade, onSaved, onCanvas }: Space
             )}
             {!space ? (
               <div className="sm-space-foot">
-                <a className="sm-link-button cursor-interaction" href="/">
+                <a className="sm-button cursor-interaction" href="/">
                   Cancel
                 </a>
                 <button type="button" className="sm-button sm-solid cursor-interaction" {...busyButton(busy)} onClick={() => void create()}>

@@ -3201,6 +3201,18 @@ The builder looked at the gradients on staging on Dec 3. They asked for four cha
 | Products compared (rule 12) | From memory: Slack's and GitHub's sidebars cut a long channel or repository name with an ellipsis and keep the count in view. Slack's and GitHub's theme pickers repaint the whole app the moment a theme is picked, before anything is confirmed. |
 | Second reader | A review by three agents, each finding checked by another, confirmed two problems, both fixed. Making a space flashed the page from its canvas to plain gray and back while the new space was read back, so the page now keeps the canvas through that moment. The settings test now records the page's canvas through Create space and expects no change, and it failed before the fix. The design brief still listed the card's strip, and it now says where the canvas shows. The reviewers found nothing else. The twenty gradients are light at the top, the prototype matches the script, and ink.ts, the miniatures, the swatches, and the sign-in tour don't depend on the gradients' direction. |
 
+## December 5 — Canvas swatches as close-ups, and a real Cancel in New space (G-02, G-03)
+
+The builder saw on staging, on Dec 5, that the gradient swatches in New space had a strange border at their top and bottom, and asked for a smaller section of the texture with less of the gradient showing. They also asked for Cancel to be a real button instead of text.
+
+| Check | Observed result |
+|---|---|
+| What changed | A gradient's swatch draws its texture as large as the page draws it, over a gradient three times the swatch's height, so it shows the middle third (`--sm-swatch-size`, written by `scripts/make-canvas-gradients.py`). Its border is clear, and the gradient starts at the outer edge, so no rim runs along its top and bottom. Hovering and choosing still draw the border. New space's Cancel is a bordered button beside Create space, with the same height. |
+| Tests first | Two tests in `app/e2e/space-canvas-polish.spec.ts` failed first. The swatch test checks every gradient's texture size against the page's, a gradient at least 300 percent tall, a clear border, a gradient drawn from the outer edge, and, from a screenshot, a swatch that spans under 70 percent of its gradient's range of light. The Cancel test checks a border, a fill, no underline, the same height and row as Create space, and that Cancel goes home. A pixel measurement showed the band was the swatch's own 1 px border, darker than the gradient beside it. |
+| In the browser | In New space at 1280 px, the gradient swatches show their middle colours and a larger texture with no rim, and Cancel reads as a button. |
+| Products compared (rule 12) | GitHub's dialogs, from memory: Cancel is a bordered button placed before the primary button. Slack's and Notion's theme pickers, from memory: a swatch is a close-up of the theme, not the whole page shrunk. |
+| Not run here | The eight protected tests that wait for the builder's approval in this pull request still fail locally, as before, and no other test failed. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

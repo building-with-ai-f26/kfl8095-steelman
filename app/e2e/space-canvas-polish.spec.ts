@@ -6,6 +6,10 @@
 // - Space settings draws the whole page on the canvas being picked, the moment it's picked, as Slack's and GitHub's
 //   theme pickers repaint the whole app, so the hero needs no strip either.
 // - Every gradient is lighter at its top than at its bottom.
+// - A gradient's swatch shows a close-up of its canvas (the builder, Dec 5): the texture at the size the page draws it,
+//   over the middle third of the gradient, with no rim along its top or bottom edge.
+// - New space's Cancel is a real button beside Create space, as GitHub's dialogs put a bordered Cancel before the
+//   primary button (the builder, Dec 5).
 
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
@@ -151,4 +155,100 @@ test("G-02: the gradients are muted and light, with no colour more saturated tha
       expect(lightness, `${colour} in ${value}`).toBeGreaterThanOrEqual(0.38);
     }
   }
+});
+
+/** The mean luminance of each pixel row of an element, from a screenshot of it, top to bottom. */
+const rows = async (page: Page, element: Locator): Promise<number[]> => {
+  const png = (await element.screenshot({ animations: "disabled" })).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const { data: pixels } = context.getImageData(0, 0, image.width, image.height);
+    const linear = (value: number) => {
+      const s = value / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    const out: number[] = [];
+    // The middle half of each row, away from the rounded corners.
+    const from = Math.floor(image.width / 4);
+    const to = Math.ceil((image.width * 3) / 4);
+    for (let y = 0; y < image.height; y++) {
+      let sum = 0;
+      for (let x = from; x < to; x++) {
+        const i = (y * image.width + x) * 4;
+        sum += 0.2126 * linear(pixels[i]!) + 0.7152 * linear(pixels[i + 1]!) + 0.0722 * linear(pixels[i + 2]!);
+      }
+      out.push(sum / (to - from));
+    }
+    return out;
+  }, png);
+};
+
+test("G-02: a gradient's swatch is a close-up of its canvas, with the texture at its page size, the middle of the gradient, and no band at its edges", async ({ board }) => {
+  const maya = await board.open("maya.chen", { width: 1280, at: "/spaces/new" });
+  const radios = maya.getByRole("radiogroup", { name: "Canvas" }).getByRole("radio");
+  await expect(radios).toHaveCount(26);
+  const gradients = await radios.evaluateAll((each) =>
+    each
+      .map((radio) => {
+        const style = getComputedStyle(radio);
+        return {
+          name: radio.getAttribute("aria-label")!,
+          stops: style.getPropertyValue("--sm-canvas-stops").trim(),
+          drawn: style.backgroundSize.split(/,\s*/),
+          page: style.getPropertyValue("--sm-canvas-size").trim().split(/,\s*/),
+        };
+      })
+      .filter((each) => each.stops),
+  );
+  expect(gradients).toHaveLength(20);
+  for (const { name, stops, drawn, page } of gradients) {
+    // Between the light and the gradient, every texture layer is drawn as large as the page draws it.
+    expect(drawn.slice(1, -1), `${name}'s texture`).toEqual(page.slice(1, -1));
+    // The gradient is taller than the swatch, so the swatch shows its middle.
+    const [, height] = drawn.at(-1)!.split(" ");
+    expect(parseFloat(height!), `${name}'s gradient height`).toBeGreaterThanOrEqual(300);
+
+    const radio = radios.and(maya.getByRole("radio", { name, exact: true }));
+    // No rim: the swatch's border is clear, and the gradient is drawn from its outer edge, so neither the border nor the
+    // gradient's far end draws a band along its top or bottom.
+    const edge = await radio.evaluate((element) => ({ colour: getComputedStyle(element).borderTopColor, origin: getComputedStyle(element).backgroundOrigin }));
+    expect(edge.colour, `${name}'s border`).toBe("rgba(0, 0, 0, 0)");
+    expect(edge.origin.split(/,\s*/).at(-1), `${name}'s gradient starts at the outer edge`).toBe("border-box");
+    const luminances = await rows(maya, radio);
+    const inset = Math.round(4 * (luminances.length / (await radio.boundingBox())!.height));
+    // The swatch spans well under the whole gradient's range of light.
+    const colours = stops.split(",").map((each) => luminance(each.trim()));
+    const whole = colours[0]! - colours.at(-1)!;
+    const shown = Math.abs(luminances[inset]! - luminances[luminances.length - 1 - inset]!);
+    expect(shown, `${name} shows the middle of its gradient`).toBeLessThan(whole * 0.7);
+  }
+});
+
+test("G-03: New space's Cancel is a real button beside Create space, the same height, and it goes back home", async ({ board }) => {
+  const maya = await board.open("maya.chen", { width: 1280, at: "/spaces/new" });
+  await expect(maya.getByRole("main", { name: "New space" })).toBeVisible();
+  const cancel = maya.getByRole("link", { name: "Cancel" });
+  const create = maya.getByRole("button", { name: "Create space" });
+  const look = await cancel.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { border: parseFloat(style.borderTopWidth), borderColor: style.borderTopColor, background: style.backgroundColor, decoration: style.textDecorationLine, radius: parseFloat(style.borderTopLeftRadius) };
+  });
+  expect(look.border, "Cancel has a border").toBeGreaterThanOrEqual(1);
+  expect(look.borderColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(look.background, "Cancel has a fill").not.toBe("rgba(0, 0, 0, 0)");
+  expect(look.decoration).toBe("none");
+  expect(look.radius).toBeGreaterThan(0);
+  const [a, b] = [(await cancel.boundingBox())!, (await create.boundingBox())!];
+  expect(a.height).toBeCloseTo(b.height, 0);
+  expect(a.y).toBeCloseTo(b.y, 0);
+  expect(a.x + a.width, "Cancel comes first").toBeLessThan(b.x);
+  await cancel.click();
+  await expect(maya).toHaveURL(/\/$/);
 });
