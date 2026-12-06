@@ -127,7 +127,9 @@ export function Sidebar({ spaces, counts, at }: { spaces: Spaces; counts: Map<st
               return (
                 <a key={space.id} className="sm-side-link cursor-interaction" href={spacePath(space.id)} {...current(at.kind === "space" && at.space === space.id)}>
                   <span className="sm-swatch" data-canvas={space.canvas} aria-hidden="true" />
-                  <span className="sm-tag">{space.name}</span>
+                  <span className="sm-tag" title={space.name}>
+                    {space.name}
+                  </span>
                   {/* The count's word is said, not drawn, so a screen reader reads "Quokka pod 2 steelmen". */}
                   {counts ? (
                     <span className="sm-side-count">
@@ -154,9 +156,10 @@ export function Sidebar({ spaces, counts, at }: { spaces: Spaces; counts: Map<st
 }
 
 /**
- * A space's card (G-05): a strip of its canvas, its name and about text, whether it's private or public, how many
+ * A space's card (G-05): its name and about text, whether it's private or public, how many
  * members it has, Settings for its Owner and Admins, and Leave for anyone but its Owner (G-07). The prototype draws it
- * in the rail on a wide screen and above the list otherwise; its CSS shows one at a time.
+ * in the rail on a wide screen and above the list otherwise; its CSS shows one at a time. It has no strip of the
+ * space's canvas, because the page around it is drawn on that canvas (the builder, Dec 3).
  */
 export function SpaceCard({ space, onLeft }: { space: SpaceSummary; onLeft?(answer: SpaceAnswer): void }) {
   const settings = canInSpace("reader", space.role, "space_edit") === null;
@@ -164,7 +167,6 @@ export function SpaceCard({ space, onLeft }: { space: SpaceSummary; onLeft?(answ
   const leaves = space.role !== "owner" && canInSpace("reader", space.role, "space_leave") === null;
   return (
     <section className="sm-rail-card sm-space-card ph-no-capture" aria-label={`About ${space.name}`}>
-      <div className="sm-space-banner" data-canvas={space.canvas} />
       <div className="sm-space-body">
         <h2>{space.name}</h2>
         {space.about ? <p>{space.about}</p> : null}

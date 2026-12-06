@@ -150,9 +150,10 @@ test("G-02, M-04: Space settings offers the six pale canvases and the twenty gra
   expect(names).toEqual([...PALE, ...GRADIENTS]);
   await canvases.getByRole("radio", { name: "Kyoto dusk" }).click();
   await expect(canvases.getByRole("radio", { name: "Kyoto dusk" })).toHaveAttribute("aria-checked", "true");
-  const banner = maya.locator(".sm-space-hero .sm-space-banner");
-  await expect(banner).toHaveAttribute("data-canvas", "kyoto-dusk");
-  expect(await banner.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("linear-gradient(");
+  // The whole page is drawn on the canvas picked, so the hero needs no strip of it (the builder, Dec 3).
+  const page = maya.locator("#steelman-study .sm-home");
+  await expect(page).toHaveAttribute("data-canvas", "kyoto-dusk");
+  expect(await page.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("linear-gradient(");
   await settled(maya);
   const results = await new AxeBuilder({ page: maya }).analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
@@ -164,14 +165,15 @@ test("G-02, A-01, E-06: a board in a gradient space runs from the gradient's top
   await expect(surface(maya)).toHaveAttribute("data-canvas", "kyoto-dusk");
   await settled(maya);
   const box = (await surface(maya).boundingBox())!;
-  // Kyoto dusk runs from navy (#0A1633) at the top to orange (#E66C27) at the bottom.
+  // Kyoto dusk runs from a soft orange at the top to a slate blue at the bottom, light first (the builder, Dec 3).
   const top = await canvasIn(maya, { x: box.x + 4, y: box.y + 4, width: 24, height: 12 });
   await maya.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await settled(maya);
   const end = (await surface(maya).boundingBox())!;
   const bottom = await canvasIn(maya, { x: end.x + 4, y: end.y + end.height - 16, width: 24, height: 12 });
-  expect(luminance(top), `the top, rgb(${top.map(Math.round).join(", ")})`).toBeLessThan(0.05);
-  expect(bottom[0]! - bottom[2]!, `the bottom is orange, rgb(${bottom.map(Math.round).join(", ")})`).toBeGreaterThan(100);
+  expect(top[0]! - top[2]!, `the top is orange, rgb(${top.map(Math.round).join(", ")})`).toBeGreaterThan(80);
+  expect(bottom[2]! - bottom[0]!, `the bottom is slate blue, rgb(${bottom.map(Math.round).join(", ")})`).toBeGreaterThan(20);
+  expect(luminance(top), "the top is lighter than the bottom").toBeGreaterThan(luminance(bottom));
 
   await maya.goto(`/s/${space}`);
   const thumb = maya.locator(".sm-thumb").first();
@@ -213,8 +215,8 @@ test("A-01, M-04: on dark and light gradients, the importance caption turns whit
     const shown = [r!, g!, b!].map((c, k) => c * alpha + under[k]! * (1 - alpha));
     expect(contrast(rgb(label), shown), `+ Option's label on ${canvas}`).toBeGreaterThanOrEqual(4.5);
   }
-  // Indigo hour is dark at the top, where the caption is, and Fuji morning is light there.
-  expect(inks["indigo-hour"]).toEqual([255, 255, 255]);
+  // Every gradient is light at the top, where the caption is (the builder, Dec 3), so the caption is black on both.
+  expect(inks["indigo-hour"]).toEqual([0, 0, 0]);
   expect(inks["fuji-morning"]).toEqual([0, 0, 0]);
 });
 
@@ -290,9 +292,9 @@ test("G-02: arrowing through the canvases saves only the one the keys rest on, n
   const canvases = maya.getByRole("radiogroup", { name: "Canvas" });
   await canvases.getByRole("radio", { name: "Lilac" }).focus();
   for (let n = 0; n < 5; n++) await maya.keyboard.press("ArrowRight");
-  // Five steps from Lilac is Harbor dawn; the hero shows it at once, and it's saved once the keys rest.
+  // Five steps from Lilac is Harbor dawn; the page shows it at once, and it's saved once the keys rest.
   await expect(canvases.getByRole("radio", { name: "Harbor dawn" })).toHaveAttribute("aria-checked", "true");
-  await expect(maya.locator(".sm-space-hero .sm-space-banner")).toHaveAttribute("data-canvas", "harbor-dawn");
+  await expect(maya.locator("#steelman-study .sm-home")).toHaveAttribute("data-canvas", "harbor-dawn");
   await maya.clock.runFor(1000);
   await expect(maya.locator(".sm-space-edit .sm-live")).toHaveText("The canvas is now Harbor dawn.");
   expect(puts.map((body) => (JSON.parse(body) as { canvas: string }).canvas)).toEqual(["harbor-dawn"]);

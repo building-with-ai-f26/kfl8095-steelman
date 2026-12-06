@@ -86,7 +86,8 @@ for (const width of WIDTHS) {
     const sage = maya.getByRole("radiogroup", { name: "Canvas" }).getByRole("radio", { name: "Sage", exact: true });
     await sage.click();
     await expect(sage).toHaveAttribute("aria-checked", "true");
-    await expect(maya.locator(".sm-space-hero .sm-space-banner")).toHaveAttribute("data-canvas", "sage");
+    // The whole page is drawn on the canvas being picked, so the hero needs no strip of it (the builder, Dec 3).
+    await expect(maya.locator("#steelman-study .sm-home")).toHaveAttribute("data-canvas", "sage");
     await maya.getByRole("button", { name: "Create space" }).click();
 
     // Its settings follow, with its Owner alone in it.
@@ -146,7 +147,9 @@ for (const width of WIDTHS) {
     await expect(card(jordan)).toContainText(ABOUT);
     await expect(card(jordan)).toContainText("Private space");
     await expect(card(jordan)).toContainText("2 members");
-    await expect(card(jordan).locator(".sm-space-banner")).toHaveAttribute("data-canvas", "sage");
+    // The space's page is drawn on its canvas, so its card needs no strip of it (the builder, Dec 3).
+    await expect(card(jordan).locator(".sm-space-banner")).toHaveCount(0);
+    await expect(jordan.locator("#steelman-study .sm-home")).toHaveAttribute("data-canvas", "sage");
     // Settings are for the Owner and Admins.
     await expect(card(jordan).getByRole("link", { name: "Settings" })).toHaveCount(0);
     await expect(questions(jordan, SPACE_NAME)).toHaveText([QUESTION]);
