@@ -3223,6 +3223,7 @@ The builder saw on staging, on Dec 5, that the gradient swatches in New space ha
 | In the browser | In New space at 1280 px, the gradient swatches show their middle colours and a larger texture with no rim, and Cancel reads as a button. |
 | Products compared (rule 12) | GitHub's dialogs, from memory: Cancel is a bordered button placed before the primary button. Slack's and Notion's theme pickers, from memory: a swatch is a close-up of the theme, not the whole page shrunk. |
 | Not run here | The eight protected tests waited for the builder's approval at the time, and they still failed locally then. No other test failed. |
+
 ## December 5 — A calmer Product Page, with each section's parts folded
 
 The builder said on Dec 5 that the PRD felt dense and unorganized, and asked to remove the Google sign-in video. They then asked for collapsible sections, the headline "Collaborate on the strongest case for every side.", and the app's cool gray canvas instead of warm stone. When the black headings looked odd straight on the gray, they chose a white panel for the folds.
