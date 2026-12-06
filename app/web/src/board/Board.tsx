@@ -1698,8 +1698,8 @@ function Row({ argument, open, onToggle, writer, opening, view, state, session, 
         group={`Importance: ${label}`}
         value={vote}
         score={score}
-        forward="More important if true"
-        back="Less important if true"
+        forward="More important"
+        back="Less important"
         onVote={(value) => session.act({ kind: "importance", argumentId: argument.id, value })}
         blocked={whyNot(reader, state.role, "vote", state.closing?.closed)}
         polled={pollRecount(state, argument.id)}

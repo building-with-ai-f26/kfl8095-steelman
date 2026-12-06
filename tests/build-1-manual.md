@@ -3174,6 +3174,17 @@ On Nov 30, the builder's screenshot of PostHog showed a tester's replay on Check
 | Checked by machine | With the fix, `replay-privacy.spec.ts`, `sign-in.spec.ts`, `change-email.spec.ts`, `privacy.spec.ts`, `sign-in-canvas.spec.ts` and `account.spec.ts` pass, 47 of 47, in each of two runs. |
 | Not checked | A new replay from staging hasn't been watched yet. Change username's refusals repeat a username the person typed, such as "jordan_w is taken.", and they are not hidden. That name isn't drawn from an email. |
 
+## December 1 — Plainer vote names: More important, Less important, and 1 of 2 (B-01, A-04, B-06)
+
+The builder decided on Dec 1 to drop "if true" from the importance arrows' names and "best articulated" from a phone's pager. The tour now asks how much an argument matters to the decision, and a phone's unfolded row already says "Best wording first".
+
+| Check | Observed result |
+|---|---|
+| What changed | The importance arrows are named "More important" and "Less important", in their accessible names and their tooltips (`Board.tsx`). A phone's pager shows "1 of 2" (`Track.tsx`). Its live region used to read "1 of 2 · best articulated" aloud, which is a fragment (rule 13), so the visible text is hidden from screen readers, and a hidden sentence says "Wording 1 of 2 is showing." instead. The region's name, "Versions, best articulated first", stays. |
+| Tests first | `app/e2e/plain-vote-names.spec.ts` has two tests. The first (B-01) finds both arrows by their exact new names and checks that no `aria-label`, tooltip, or `title` on the board says "if true". The second (A-04, B-06) checks the pager's "1 of 2" and its spoken sentence at 375 px. Both failed before the change and pass after it. |
+| Products compared (rule 12) | From memory: Reddit's vote arrows are named "Upvote" and "Downvote", and Stack Overflow's are "Up vote" and "Down vote". Neither adds a condition to the name, and a condition, where one applies, belongs in the help text. |
+| Approved by the builder | The builder approved the edit on Dec 3 ("Test approved."). 59 lines in 21 existing browser specs name the arrows "More important if true" or "Less important if true", and `hex-key.spec.ts:218` expects "1 of 2 · best articulated". These are protected (rule 9). The edit replaces the two names with "More important" and "Less important" and the pager text with "1 of 2", and changes nothing else. With the edit applied locally, those 21 specs and `tour`, `row-toggle`, `articulation-direction`, and the new spec ran 232 tests. 231 passed, and no saved screenshot changed. `rate-limits.spec.ts:24` failed once under load and passed 12 of 12 alone. |
+
 ## December 3 — Twenty gradient canvases, with black or white ink on them (G-02, A-01, E-06, M-04)
 
 The builder asked on Dec 3 for a set of twenty gradients, shared freely on Twitter, to be the canvases of spaces. When shown the first mock-up, they asked for what's drawn on the canvas to turn white or black wherever it would otherwise disappear.
@@ -3212,6 +3223,17 @@ The builder saw on staging, on Dec 5, that the gradient swatches in New space ha
 | In the browser | In New space at 1280 px, the gradient swatches show their middle colours and a larger texture with no rim, and Cancel reads as a button. |
 | Products compared (rule 12) | GitHub's dialogs, from memory: Cancel is a bordered button placed before the primary button. Slack's and Notion's theme pickers, from memory: a swatch is a close-up of the theme, not the whole page shrunk. |
 | Not run here | The eight protected tests waited for the builder's approval at the time, and they still failed locally then. No other test failed. |
+## December 5 — A calmer Product Page, with each section's parts folded
+
+The builder said on Dec 5 that the PRD felt dense and unorganized, and asked to remove the Google sign-in video. They then asked for collapsible sections, the headline "Collaborate on the strongest case for every side.", and the app's cool gray canvas instead of warm stone. When the black headings looked odd straight on the gray, they chose a white panel for the folds.
+
+| Check | Observed result |
+|---|---|
+| What changed | "The idea" is split into named parts, and a new section, How it’s built, holds the API call, architecture, hosting, analytics, and cost. The Google sign-in video and its vote screenshot are gone. Each section's parts fold under their headings on one white panel, and "Show all sections" in the section's dark header opens or closes them all. A link to something inside a folded part opens that part, and printing opens every part. The page's canvas is the app's cool gray with its dot grid. |
+| In the browser | Served `docs/` locally. At 1024 px and at 375 px, every part opened and closed, "Show all sections" switched to "Hide all sections" and back, and the page had no sideways scroll. In Chromium's accessibility tree, the parts' headings keep their heading role inside each fold. |
+| Products compared (rule 12) | GOV.UK's accordion, from its published design guidance: parts fold under their headings, with one "Show all sections" control for the whole set. GitHub's settings lists, from memory: rows sit on one white bordered panel with lines between them. |
+| Second reader | A review by other agents, each finding checked by another, confirmed no problems. Two findings were judged unlikely but were still fixed: a malformed link fragment no longer stops the page's script, and the heading check above now names Chromium. |
+| Not checked | Screen readers and browsers other than Chromium were not tested. |
 
 ## Limits
 

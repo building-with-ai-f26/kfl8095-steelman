@@ -50,7 +50,7 @@ async function openLead(page: Page): Promise<void> {
 
 function controls(page: Page) {
   return {
-    importance: row(page, LEAD).getByRole("button", { name: "More important if true" }),
+    importance: row(page, LEAD).getByRole("button", { name: "More important" }),
     addArgument: page.getByRole("button", { name: "Add an argument for Yes" }),
     addSource: evidence(page, LEAD).getByRole("button", { name: "Add a source" }),
     yes: evidence(page, LEAD).getByRole("button", { name: "Yes", exact: true }),
@@ -154,7 +154,7 @@ test("I-05, H-02: at 375 px with touch, a tap on the Owner's faded General acces
 
 test("I-05: a second reader's controls fade on their next poll after a close, the status line says so once, and a reopen brings them back without a reload", async ({ board }) => {
   const page = await board.open("tess.b");
-  const importance = row(page, LEAD).getByRole("button", { name: "More important if true" });
+  const importance = row(page, LEAD).getByRole("button", { name: "More important" });
   await expectOpen(importance);
 
   await close(board);
@@ -188,7 +188,7 @@ test("I-05: with a closing time the pill says when; once the service's clock pas
   for (const page of [owner, other]) {
     await poll(page);
     await expect(closingPill(page)).toHaveText("Closed Nov 16");
-    await expectClosed(row(page, LEAD).getByRole("button", { name: "More important if true" }));
+    await expectClosed(row(page, LEAD).getByRole("button", { name: "More important" }));
   }
   expect(sent).toEqual([]);
 });
@@ -196,7 +196,7 @@ test("I-05: with a closing time the pill says when; once the service's clock pas
 test("I-05, M-02: a vote and a wording made offline are refused on reconnecting with the closed-board sentence", async ({ board }) => {
   const page = await board.open("tess.b");
   await page.context().setOffline(true);
-  await row(page, LEAD).getByRole("button", { name: "More important if true" }).click();
+  await row(page, LEAD).getByRole("button", { name: "More important" }).click();
   await page.getByRole("button", { name: "Add an argument for No" }).click();
   await page.getByRole("textbox", { name: "Your argument", exact: true }).fill("Libraries are quieter on Sundays.");
   await page.getByRole("button", { name: "Add your argument" }).click();
@@ -206,7 +206,7 @@ test("I-05, M-02: a vote and a wording made offline are refused on reconnecting 
   await page.context().setOffline(false);
 
   await expect(page.locator(".sm-problem")).toContainText("This board closed while you were away.");
-  await expect(row(page, LEAD).getByRole("button", { name: "More important if true" })).toHaveAttribute("aria-disabled", "true");
+  await expect(row(page, LEAD).getByRole("button", { name: "More important" })).toHaveAttribute("aria-disabled", "true");
   expect(board.errors.splice(0).every((error) => error.includes("409 (Conflict)"))).toBe(true);
 });
 

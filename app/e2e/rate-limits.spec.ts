@@ -16,7 +16,7 @@ const SECOND = "Students need a quiet place to study before Monday exams.";
 const THIRD = "Opening a seventh day costs more than the budget allows.";
 
 const pill = (page: Page) => page.locator(".sm-fresh");
-const more = (page: Page, wording: string) => importance(page, wording).getByRole("button", { name: "More important if true" });
+const more = (page: Page, wording: string) => importance(page, wording).getByRole("button", { name: "More important" });
 
 test.describe("one vote a minute", () => {
   test.use({ limits: { ...LIMITS, voting: { most: 1, windowMs: MINUTE } } });

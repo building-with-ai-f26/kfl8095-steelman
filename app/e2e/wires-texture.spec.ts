@@ -203,8 +203,8 @@ test("B-07: a hexagon texture sits behind each column, and an importance vote ch
   const before = await textures(page);
 
   // The least important row on the board becomes less unimportant, which changes every row's share of the honeycomb.
-  await importance(page, FEW).getByRole("button", { name: "More important if true" }).click();
-  await expect(importance(page, FEW).getByRole("button", { name: "More important if true" })).toHaveAttribute("aria-pressed", "true");
+  await importance(page, FEW).getByRole("button", { name: "More important" }).click();
+  await expect(importance(page, FEW).getByRole("button", { name: "More important" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(async () => (await textures(page)).find((t) => t.option === board.demo.options.no)?.pixels).not.toBe(before.find((t) => t.option === board.demo.options.no)?.pixels);
 });
 

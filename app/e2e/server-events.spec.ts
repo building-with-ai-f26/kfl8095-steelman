@@ -29,7 +29,7 @@ async function openDecided(board: TestBoard, options: OpenOptions = {}): Promise
 }
 
 /** Votes on the top argument, and answers the analytics header the vote was sent with. */
-async function voteSays(page: Page, button: "More important if true" | "Less important if true"): Promise<string | undefined> {
+async function voteSays(page: Page, button: "More important" | "Less important"): Promise<string | undefined> {
   const sent = page.waitForRequest((request: Request) => request.method() === "PUT" && request.url().endsWith("/importance"));
   await importance(page, TOP).getByRole("button", { name: button }).click();
   return (await sent).headers()["x-steelman-analytics"];
@@ -42,10 +42,10 @@ test.describe("with a PostHog key", () => {
     const page = await board.open("tess.b", { prepare: quietPostHog });
     await expect(page.getByRole("region", { name: "Analytics" })).toBeVisible();
 
-    expect(await voteSays(page, "More important if true")).toBe("on");
+    expect(await voteSays(page, "More important")).toBe("on");
 
     await page.getByRole("region", { name: "Analytics" }).getByRole("button", { name: "Turn off" }).click();
-    expect(await voteSays(page, "Less important if true")).toBeUndefined();
+    expect(await voteSays(page, "Less important")).toBeUndefined();
   });
 
   test("M2-12, M-08: with Global Privacy Control, a vote doesn't say analytics are on", async ({ board }) => {
@@ -56,7 +56,7 @@ test.describe("with a PostHog key", () => {
       },
     });
 
-    expect(await voteSays(page, "More important if true")).toBeUndefined();
+    expect(await voteSays(page, "More important")).toBeUndefined();
   });
 
   test("M2-12, M-08: Turn on from the privacy page, after an earlier Turn off, makes the next vote say so again", async ({ board }) => {
@@ -71,7 +71,7 @@ test.describe("with a PostHog key", () => {
         });
       },
     });
-    expect(await voteSays(page, "More important if true")).toBeUndefined();
+    expect(await voteSays(page, "More important")).toBeUndefined();
 
     await page.goto("/privacy");
     await page.locator("main").getByRole("button", { name: "Turn on" }).click();
@@ -81,12 +81,12 @@ test.describe("with a PostHog key", () => {
     await asked;
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
-    expect(await voteSays(page, "Less important if true")).toBe("on");
+    expect(await voteSays(page, "Less important")).toBe("on");
   });
 });
 
 test("M2-12, M-08: with no PostHog key, a vote doesn't say analytics are on", async ({ board }) => {
   const page = await openDecided(board);
 
-  expect(await voteSays(page, "More important if true")).toBeUndefined();
+  expect(await voteSays(page, "More important")).toBeUndefined();
 });
