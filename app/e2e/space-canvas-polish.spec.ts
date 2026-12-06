@@ -202,18 +202,21 @@ test("G-02: a gradient's swatch is a close-up of its canvas, with the texture at
           name: radio.getAttribute("aria-label")!,
           stops: style.getPropertyValue("--sm-canvas-stops").trim(),
           drawn: style.backgroundSize.split(/,\s*/),
+          at: style.backgroundPosition.split(/,\s*/),
           page: style.getPropertyValue("--sm-canvas-size").trim().split(/,\s*/),
         };
       })
       .filter((each) => each.stops),
   );
   expect(gradients).toHaveLength(20);
-  for (const { name, stops, drawn, page } of gradients) {
+  for (const { name, stops, drawn, page, at } of gradients) {
     // Between the light and the gradient, every texture layer is drawn as large as the page draws it.
     expect(drawn.slice(1, -1), `${name}'s texture`).toEqual(page.slice(1, -1));
     // The gradient is taller than the swatch, so the swatch shows its middle.
     const [, height] = drawn.at(-1)!.split(" ");
     expect(parseFloat(height!), `${name}'s gradient height`).toBeGreaterThanOrEqual(300);
+    // It is centred, so the swatch shows the gradient's middle third, not its top.
+    expect(at.at(-1), `${name}'s gradient is centred`).toBe("50% 50%");
 
     const radio = radios.and(maya.getByRole("radio", { name, exact: true }));
     // No rim: the swatch's border is clear, and the gradient is drawn from its outer edge, so neither the border nor the
