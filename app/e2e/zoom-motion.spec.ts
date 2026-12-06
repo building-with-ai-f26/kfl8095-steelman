@@ -287,7 +287,7 @@ async function othersThan(page: Page, name: string): Promise<number> {
 /** Votes on the Sunday argument and waits until the service has it and nothing is waiting to send. */
 async function vote(page: Page): Promise<void> {
   const answered = page.waitForResponse((response) => response.url().includes("/importance") && response.request().method() === "PUT");
-  await importance(page, LEAD).getByRole("button", { name: "More important if true" }).click();
+  await importance(page, LEAD).getByRole("button", { name: "More important" }).click();
   await answered;
   await page.waitForResponse((response) => response.url().includes("/changes?"));
   await settled(page);
@@ -577,7 +577,7 @@ test("E-07 M-02: leaving a board opened from the list with actions waiting still
   await page.locator(linkTo(board.demo.board)).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(QUESTION);
   await page.context().setOffline(true);
-  await importance(page, LEAD).getByRole("button", { name: "More important if true" }).click();
+  await importance(page, LEAD).getByRole("button", { name: "More important" }).click();
   await expect(pill(page)).toHaveText("Offline · 1 waiting to send");
   const asked: string[] = [];
   page.on("dialog", async (dialog) => {

@@ -49,7 +49,7 @@ async function citeSource(board: TestBoard, by: "maya.chen" | "jordan_w" = "maya
 /** The controls this test looks at, on an open board with the lead card open. */
 function controls(page: Page) {
   return {
-    importance: row(page, LEAD).getByRole("button", { name: "More important if true" }),
+    importance: row(page, LEAD).getByRole("button", { name: "More important" }),
     addArgument: page.getByRole("button", { name: "Add an argument for Yes" }),
     addSource: evidence(page, LEAD).getByRole("button", { name: "Add a source" }),
     yes: evidence(page, LEAD).getByRole("button", { name: "Yes", exact: true }),

@@ -229,8 +229,8 @@ test("B-01 B-02 B-06 M-15: pressing an arrow plays one press and one roll in the
   await record(page);
   const cases = [
     // Importance stands upright: up is more important, so the old figure leaves upward and the new one rises from below.
-    { group: importanceGroup(FAMILY), button: "More important if true", was: 1, now: 2, leaves: [0, -100], enters: [0, 100] },
-    { group: importanceGroup(STUDY), button: "Less important if true", was: 2, now: 1, leaves: [0, 100], enters: [0, -100] },
+    { group: importanceGroup(FAMILY), button: "More important", was: 1, now: 2, leaves: [0, -100], enters: [0, 100] },
+    { group: importanceGroup(STUDY), button: "Less important", was: 2, now: 1, leaves: [0, 100], enters: [0, -100] },
     // Articulation lies on its side, its "better" arrow pointing left: the old figure leaves to the left.
     { group: articulationGroup(SHIFT), button: "Better articulated", was: 0, now: 1, leaves: [-100, 0], enters: [100, 0] },
   ] as const;
@@ -282,7 +282,7 @@ test("B-01 M-15: a second press while the number still rolls stops the first rol
   const page = await open(board, "maya.chen");
   await record(page);
   const group = importanceGroup(FAMILY);
-  const up = `${voteSelector(group)} .sm-vote-btn[aria-label="More important if true"]`;
+  const up = `${voteSelector(group)} .sm-vote-btn[aria-label="More important"]`;
   await hold(page, true);
   const first = await mark(page);
   await clickInPage(page, up);
@@ -344,11 +344,11 @@ test("B-01 B-06 M-15: no text other than the number appears near the arrow", asy
     const { left, top, right, bottom } = document.querySelector(selector)!.getBoundingClientRect();
     return { left: left - 200, top: top - 120, right: right + 200, bottom: bottom + 120 };
   }, voteSelector(group));
-  await clickInPage(page, `${voteSelector(group)} .sm-vote-btn[aria-label="More important if true"]`);
+  await clickInPage(page, `${voteSelector(group)} .sm-vote-btn[aria-label="More important"]`);
   // Long past the prototype's 1.4 s message, which stays unbuilt.
   await page.clock.runFor(2_000);
   await settled(page);
-  await clickInPage(page, `${voteSelector(group)} .sm-vote-btn[aria-label="More important if true"]`);
+  await clickInPage(page, `${voteSelector(group)} .sm-vote-btn[aria-label="More important"]`);
   await page.clock.runFor(2_000);
   await settled(page);
   const texts = await page.evaluate(() => (window as unknown as { smTexts: { text: string; left: number; top: number }[] }).smTexts);
@@ -480,7 +480,7 @@ test("B-01 B-02 M-02 M-15: under reduced motion nothing animates and the number 
   const study = await find(board, STUDY);
   const group = importanceGroup(STAFF);
 
-  await clickInPage(page, `${voteSelector(group)} .sm-vote-btn[aria-label="Less important if true"]`);
+  await clickInPage(page, `${voteSelector(group)} .sm-vote-btn[aria-label="Less important"]`);
   expect(await voteReads(page, group)).toEqual({ text: "1", label: "Net 1", scores: 1, copies: [] });
 
   await board.api("lin.zhao").put(`versions/${study.version}`, { baseRev: study.rev, wording: STUDY_EDITED, context: "" });

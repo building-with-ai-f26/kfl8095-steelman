@@ -114,7 +114,7 @@ async function showNo(page: Page, width: number): Promise<void> {
 /** "Opening…" goes from 1 to 4, past "Staff…" at 3: one vote in the other person's browser, two through the API. */
 async function voteOpeningToTheTop(board: TestBoard, other: Page, width: number): Promise<void> {
   await showNo(other, width);
-  const up = importance(other, NO[1]!).getByRole("button", { name: "More important if true" });
+  const up = importance(other, NO[1]!).getByRole("button", { name: "More important" });
   await up.click();
   await expect(up).toHaveAttribute("aria-pressed", "true");
   const opening = await find(board, NO[1]!);

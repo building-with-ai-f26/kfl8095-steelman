@@ -23,7 +23,7 @@ async function closeAndSeeIfAsked(page: Page): Promise<boolean> {
 test("M-02 Leaving with actions waiting to send brings up the leave prompt", async ({ board }) => {
   const reader = await board.open("jordan_w");
   await reader.context().setOffline(true);
-  await importance(reader, WORDING).getByRole("button", { name: "More important if true" }).click();
+  await importance(reader, WORDING).getByRole("button", { name: "More important" }).click();
   await expect(pill(reader)).toHaveText("Offline · 1 waiting to send");
 
   expect(await closeAndSeeIfAsked(reader)).toBe(true);
@@ -32,7 +32,7 @@ test("M-02 Leaving with actions waiting to send brings up the leave prompt", asy
 test("M-02 Leaving with nothing waiting brings up no prompt", async ({ board }) => {
   const reader = await board.open("jordan_w");
   // Act on the page first: browsers only ever ask on a page someone has used.
-  const vote = importance(reader, WORDING).getByRole("button", { name: "More important if true" });
+  const vote = importance(reader, WORDING).getByRole("button", { name: "More important" });
   const answered = reader.waitForResponse((response) => response.url().includes("/importance") && response.request().method() === "PUT");
   await vote.click();
   await expect(importance(reader, WORDING).getByLabel("Net 2")).toBeVisible();

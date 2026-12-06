@@ -16,7 +16,7 @@ const TOP = "Sunday is the only free day for many people who work weekdays.";
 test("B-06: a vote shows at once, before the service answers: the arrow pressed, the number one higher, and a sentence", async ({ board }) => {
   const page = await board.open("jordan_w");
   const importance = page.getByRole("group", { name: `Importance: ${TOP.slice(0, 40)}` });
-  const more = importance.getByRole("button", { name: "More important if true" });
+  const more = importance.getByRole("button", { name: "More important" });
   const score = importance.locator(".sm-vote-score");
   const before = Number(await score.textContent());
 
@@ -64,7 +64,7 @@ test("B-06: no word fades in on the card after a vote", async ({ board }) => {
   const page = await board.open("jordan_w");
   const importance = page.getByRole("group", { name: `Importance: ${TOP.slice(0, 40)}` });
 
-  await importance.getByRole("button", { name: "More important if true" }).click();
+  await importance.getByRole("button", { name: "More important" }).click();
   await expect(page.locator("#sm-status")).toHaveText("You voted this argument more important.");
 
   await expect(page.getByText("Important.", { exact: true })).toHaveCount(0);
