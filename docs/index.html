@@ -40,7 +40,7 @@
       </figure>
 
       <section class="block" id="prd" aria-labelledby="prd-title">
-        <div class="block-head"><h2 id="prd-title">The idea</h2><div class="block-meta"><span>PRD v5 · December 3, 2026</span><button type="button" class="show-all" hidden>Show all sections</button></div></div>
+        <div class="block-head"><h2 id="prd-title">The idea</h2><div class="block-meta"><span>PRD v6 · December 7, 2026</span><button type="button" class="show-all" hidden>Show all sections</button></div></div>
         <div class="parts">
           <details class="part">
             <summary><h3 class="label">The problem</h3><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
@@ -131,12 +131,30 @@
             </div>
           </details>
           <details class="part">
-            <summary><h3 class="label">What changed in v5</h3><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+            <summary><h3 class="label">Where it stands</h3><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
             <div class="part-body">
             <dl class="card log">
-              <div><dt>Data API</dt><dd>The core workflow calls Steelman’s own API on Google Cloud Run. Each vote, on wording or on importance, is a request to that service, which checks the person’s role and saves the vote in Postgres on Cloud SQL.</dd></div>
-              <div><dt>AI check</dt><dd>The AI evidence check moves to Later. It needs a model provider, paid credits, and its own evaluation, and those can’t be built and tested before the class ends. No vote or card depends on AI until then.</dd></div>
+              <div><dt>Shipped</dt><dd>The core workflow is live at <a href="https://steelman-argument.com">steelman-argument.com</a>. People sign in, add arguments and wordings with sources, and vote separately on importance, evidence, and wording.</dd></div>
+              <div><dt>Tested</dt><dd>Four people outside class tried the workflow on their own in Build 4, with no coaching. Their sessions surfaced six friction points, and all six are fixed on the live app.</dd></div>
+              <div><dt>Not yet</dt><dd>Nobody has tested many people voting at once, apart from 30 scripted voters. The terms that sign-in refers to are unwritten.</dd></div>
+              <div><dt>Later</dt><dd>The AI evidence check comes after the class, paid for with credits through Stripe and capped by the model provider’s spend limit. Terms of use come before anyone outside the class signs in.</dd></div>
             </dl>
+            </div>
+          </details>
+          <details class="part">
+            <summary><h3 class="label">What changed in v6</h3><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+            <div class="part-body">
+            <dl class="card log">
+              <div><dt>Status</dt><dd>The PRD now ends with what shipped, what testing showed, and what comes after the class.</dd></div>
+            </dl>
+
+            <details class="card fold">
+              <summary>What changed in v5, for the data API</summary>
+              <dl class="log">
+                <div><dt>Data API</dt><dd>The core workflow calls Steelman’s own API on Google Cloud Run. Each vote, on wording or on importance, is a request to that service, which checks the person’s role and saves the vote in Postgres on Cloud SQL.</dd></div>
+                <div><dt>AI check</dt><dd>The AI evidence check moves to Later. It needs a model provider, paid credits, and its own evaluation, and those can’t be built and tested before the class ends. No vote or card depends on AI until then.</dd></div>
+              </dl>
+            </details>
 
             <details class="card fold">
               <summary>What changed in v4, from testing</summary>
@@ -188,6 +206,7 @@
                   <tr><th scope="row">Access</th><td>The browser never reaches the database. The service checks every request against one table of roles and actions, and a test covers every role and action on each pull request.</td></tr>
                   <tr><th scope="row">Secrets</th><td>Secrets live in Google Secret Manager. GitHub deploys without a stored key, and a scan checks every pull request for committed secrets.</td></tr>
                   <tr><th scope="row">Limits</th><td>Writes and sign-in emails are rate limited. Each environment runs at most three servers and has a budget alert.</td></tr>
+                  <tr><th scope="row">Logs</th><td>Build logs are in GitHub Actions. Runtime logs are in Google Cloud Logging, with one line for each request and no email addresses, wordings, or sign-in codes.</td></tr>
                   <tr><th scope="row">Audit</th><td>The Build 3 security audit is in <a href="https://github.com/building-with-ai-f26/kfl8095-steelman/blob/main/SECURITY.md">SECURITY.md</a>.</td></tr>
                 </tbody>
               </table>
@@ -343,7 +362,7 @@
       </section>
 
       <section class="block" id="build-log" aria-labelledby="log-title">
-        <div class="block-head"><h2 id="log-title">Build log</h2><div class="block-meta"><span>November 5–December 5, 2026</span><button type="button" class="show-all" hidden>Show all sections</button></div></div>
+        <div class="block-head"><h2 id="log-title">Build log</h2><div class="block-meta"><span>November 5–December 7, 2026</span><button type="button" class="show-all" hidden>Show all sections</button></div></div>
         <div class="parts">
           <details class="part">
             <summary><h3 class="label">Build 1 · November 5–6</h3><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
@@ -410,13 +429,22 @@
             </div>
           </details>
           <details class="part">
-            <summary><h3 class="label">After Build 4 · November 30–December 5</h3><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+            <summary><h3 class="label">Build 5 · November 30–December 7</h3><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
             <div class="part-body">
             <dl class="card log">
-              <div><dt>Feedback</dt><dd>The Build 2 grade asked for a real API call in the core workflow, shown working on this page. The Build 3 grade asked for live PostHog events or a session replay from the app itself, which Analytics now shows.</dd></div>
-              <div><dt>API call</dt><dd>The core workflow’s API call is to Steelman’s own service on Google Cloud Run. How it’s built now shows a vote on the live app and the request it sends, which the service answers with 200.</dd></div>
-              <div><dt>AI</dt><dd>The AI evidence check moved to Later in PRD v5. It can’t be built, evaluated, and tested before the class ends.</dd></div>
-              <div><dt>Spaces</dt><dd>Spaces gained twenty gradient canvases. What the board draws straight on a gradient turns black or white, so it never disappears into the canvas.</dd></div>
+              <div><dt>Live app</dt><dd>The app runs on Google Cloud Run at <a href="https://steelman-argument.com">steelman-argument.com</a>, which the top of this page links to. I released the newest version to production on December 5. In Build 4, four people outside class used the live app with no help while PostHog recorded each session, and Analytics shows a replay from the live app on December 5.</dd></div>
+              <div><dt>Secrets</dt><dd>Keys live in Google Secret Manager and reach the service as environment variables. On December 7, a scan of the live app’s browser code found no keys, and Gitleaks found no secrets in any of the 398 commits in the Git history. The only key the browser gets is PostHog’s project key, which PostHog makes public by design. The same Gitleaks scan runs on every pull request.</dd></div>
+              <div><dt>Spending caps</dt><dd>The app calls no paid AI service, so there is no AI bill to cap. Cloud Run stops at three servers, and the database disk stops growing at 20 GB. Resend’s free plan stops sending at its limit, and PostHog’s free plan drops extra data instead of charging. Budget alerts email me at 50, 90, and 100% of $25 a month for production and $10 for staging, but Google’s alerts don’t stop spending. The AI evidence check will need the model provider’s own spend limit before it ships.</dd></div>
+              <div><dt>Logs</dt><dd>Build logs are in GitHub Actions, with one run for each check, deploy, and release. Runtime logs are in Google Cloud Logging under the Cloud Run service <code>steelman</code>, with one line for each request. They leave out email addresses, wordings, and sign-in codes.</dd></div>
+              <div><dt>Rollback</dt><dd>On December 7, sending staging’s traffic back to the previous version took 19 seconds, including a health check, and returning to the newest version took 4 seconds. Production uses the same command, <code>gcloud run services update-traffic</code>.</dd></div>
+              <div><dt>Feedback</dt><dd>The Build 2 grade asked for a real API call in the core workflow, and How it’s built now shows a vote on the live app and the request it sends to Google Cloud Run. The Build 3 grade asked for live PostHog events from the app itself, which Analytics now shows.</dd></div>
+              <div><dt>Changes</dt><dd>The AI evidence check moved to Later in PRD v5, because it can’t be built, evaluated, and tested before the class ends. Spaces gained twenty gradient canvases, and anything drawn on a gradient turns black or white so it stays readable. Email addresses and sign-in codes stay out of screen replays. This page’s PRD is reorganized into sections that fold.</dd></div>
+              <div><dt>Learned</dt><dd>A rollback takes seconds because migrations only add to the database, so the previous version still works with it. Scanning the live site’s code, not only the repository, is what shows that no key reaches people’s browsers.</dd></div>
+              <div><dt>Problems</dt><dd>The nightly run failed on a critical advisory in cross-spawn, a package only the tests use, and on a mutation run that never finished, and both are fixed. The tidied space canvases failed CI twice before they passed. The terms that sign-in refers to are still unwritten.</dd></div>
+              <div><dt>Next</dt><dd>Demo Day is on December 8. After the class, I write the terms, and then I build the AI evidence check with credits.</dd></div>
+              <div><dt>Size</dt><dd>56 commits on four days and 11 merged pull requests, including this page’s update. One pull request carried a batch of testing fixes.</dd></div>
+              <div><dt>Time</dt><dd>About 5–7 hours of my own time, less than in Build 4. Most of it went to the class resubmission on December 5 and this page on December 7, estimated from my approval labels and the times of my pull requests.</dd></div>
+              <div><dt>Cost</dt><dd>About $25 for Claude, which is one week of the $100-a-month plan. Google Cloud hosting cost about the same as in Build 3.</dd></div>
             </dl>
             </div>
           </details>
