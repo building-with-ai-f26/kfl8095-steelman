@@ -31,8 +31,18 @@
         <div class="try-links">
           <a class="try-link" href="https://steelman-argument.com">Try the live app <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
           <a class="try-link" href="prototype/">Try the prototype <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+          <a class="try-link" href="#video">Watch the 2-minute demo <i data-lucide="play" aria-hidden="true"></i></a>
         </div>
       </section>
+
+      <figure class="prototype demo" id="video">
+        <video controls preload="metadata" playsinline width="1920" height="1080" poster="assets/steelman-demo-poster.jpg">
+          <source src="assets/steelman-demo.mp4" type="video/mp4">
+          <track kind="captions" src="assets/steelman-demo.vtt" srclang="en" label="English">
+          <a href="assets/steelman-demo.mp4">Download the two-minute demo video.</a>
+        </video>
+        <figcaption><span>A two-minute demo of the live app</span><span>The app at steelman-argument.com, then PostHog’s session replays and the tests</span></figcaption>
+      </figure>
 
       <figure class="prototype" id="prototype">
         <a href="prototype/" aria-label="Open the interactive prototype"><img src="assets/prototype-board.jpg" width="2160" height="1350" alt="Steelman's example debate, “Is open-weight AI a smart bet for China?”: two options with their arguments, and one argument unfolded to compare three wordings side by side."></a>
@@ -432,6 +442,7 @@
             <summary><h3 class="label">Build 5 · November 30–December 7</h3><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
             <div class="part-body">
             <dl class="card log">
+              <div><dt>Video</dt><dd>A two-minute demo at the top of this page shows the live app, then PostHog’s session replays from the live app and the testers, and the checks that run on every change. It has English captions.</dd></div>
               <div><dt>Live app</dt><dd>The app runs on Google Cloud Run at <a href="https://steelman-argument.com">steelman-argument.com</a>, which the top of this page links to. I released the newest version to production on December 5. In Build 4, four people outside class used the live app with no help while PostHog recorded each session, and Analytics shows a replay from the live app on December 5.</dd></div>
               <div><dt>Secrets</dt><dd>Keys live in Google Secret Manager and reach the service as environment variables. On December 7, a scan of the live app’s browser code found no keys, and Gitleaks found no secrets in any of the 398 commits in the Git history. The only key the browser gets is PostHog’s project key, which PostHog makes public by design. The same Gitleaks scan runs on every pull request.</dd></div>
               <div><dt>Spending caps</dt><dd>The app calls no paid AI service, so there is no AI bill to cap. Cloud Run stops at three servers, and the database disk stops growing at 20 GB. Resend’s free plan stops sending at its limit, and PostHog’s free plan drops extra data instead of charging. Budget alerts email me at 50, 90, and 100% of $25 a month for production and $10 for staging, but Google’s alerts don’t stop spending. The AI evidence check will need the model provider’s own spend limit before it ships.</dd></div>

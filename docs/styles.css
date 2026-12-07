@@ -37,6 +37,8 @@ h1 { margin-top: 16px; font: 700 clamp(38px, 4.6vw, 58px)/1.06 var(--sm-serif); 
 .prototype { padding-bottom: 56px; }
 .prototype > a { display: block; overflow: hidden; border: 1px solid #c8c8c8; border-radius: 12px; background: var(--sm-card); box-shadow: var(--sm-shadow); }
 .prototype img { display: block; width: 100%; height: auto; }
+.demo { padding-bottom: 40px; }
+.demo video { display: block; width: 100%; height: auto; border: 1px solid #c8c8c8; border-radius: 12px; background: #fff; box-shadow: var(--sm-shadow); }
 figcaption { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; font: italic 400 14px/1.4 var(--sm-serif); color: #4a4a4a; }
 
 /* Sections: an inverted header box, like the question and option headers */
