@@ -3236,6 +3236,17 @@ The builder said on Dec 5 that the PRD felt dense and unorganized, and asked to 
 | Second reader | A review by other agents, each finding checked by another, confirmed no problems. Two findings were judged unlikely but were still fixed: a malformed link fragment no longer stops the page's script, and the heading check above now names Chromium. |
 | Not checked | Screen readers and browsers other than Chromium were not tested. |
 
+## December 10 — Exploring AI in the prototype: Ask AI for an argument and Connected agents (K-03, K-08)
+
+The builder asked on December 10 to explore two AI ideas in the prototype before any app work. The first is an AI-written argument that starts from a dotted "+" slot like the one for adding an argument. The second lets people use their own agents through a connector (MCP).
+
+| Check | Observed result |
+|---|---|
+| What changed | Each side's "+ Add an argument" slot has an ochre twin, "Ask AI for an argument", that shows its cost of 10 credits. It opens a small form with an optional focus and "Start · 10 credits". A card then shows each research step, with Stop, which gives the credits back. When it finishes, an AI draft appears at the bottom of the side with two sources, and its own check starts green because it cites only sources that back the wording. The slot shows where the space allows AI drafting and the person can write, and it fades with a note when the space is out of credits. Your profile gains a Connected agents card. It lists Claude, which can read and add arguments, and ChatGPT, which can only read, each with when it was last used and Disconnect. Connect an agent shows the connector address with Copy and the two choices of what the agent can do, and the agent's request is approved with Allow or Deny. On the open-weights board, an argument by maya.chen's agent shows her byline and an ochre "Claude" tag that explains that agents can't vote. The example board moved to `docsVersion` 14 so that returning visitors see it. Everything is simulated: no model runs and nothing connects. |
+| In the browser | Served `docs/` locally and used Chromium. On "Why it might not", the form, five research steps, and the finished AI draft with two sources and a green check all appeared, and the URL followed the new card. Connect an agent, choosing "Read and add arguments", "Gemini asks to connect", and Allow added Gemini to the list, and Disconnect removed it. At 1280 px and at 375 px, the new slot's label stays on one line, and no button runs past its card. The console showed no errors. |
+| Products compared (rule 12) | Claude's custom connectors, from Anthropic's help page: you paste the connector's address, approve what it asks for, and remove it from a list. GitHub's authorized OAuth apps, from GitHub's docs: each app is listed and can be revoked. ChatGPT's deep research, from OpenAI's help page: it can ask what to focus on first, shows its progress as it runs, can be interrupted, and lists the sources it used. |
+| Not checked | Screen readers, browsers other than Chromium, and reduced motion, under which the research should finish at once. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
