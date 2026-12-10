@@ -243,15 +243,16 @@
   #steelman-study .sm-claim { display:block; font:400 16px/1.5 var(--sm-sans); letter-spacing:-.15px; margin:0; overflow-wrap:anywhere; hyphens:auto; }
   /* Narrow cards (a squeezed column) drop the secondary footer text; the meter and tooltip keep the meaning. */
   #steelman-study .sm-card { container-type:inline-size; }
-  /* The footer's buttons keep their size; as the card narrows, the assessment count steps back first, then the meter's words
-     and the combine handle. The meter's bars always show, and hover gives the full reading, so nothing is clipped or wraps. */
+  /* The footer's buttons keep their size; as the card narrows, the assessment count steps back first, then the meter's words,
+     then the comment and source counts' numbers. The meter's bars and the combine handle always show, and hover gives the
+     full reading, so nothing is clipped or wraps. */
   #steelman-study .sm-card-meta .sm-meter, #steelman-study .sm-card-meta .sm-cred-group > .sm-cred { flex:none; }
   @container (max-width:340px) { #steelman-study .sm-card-meta .sm-count { display:none; } #steelman-study .sm-card-meta .sm-card-tools { gap:2px; } }
-  @container (max-width:280px) { #steelman-study .sm-card-meta :is(.sm-cred-copy,.sm-merge-handle) { display:none; } #steelman-study .sm-card-meta .sm-cred { gap:0; } }
+  @container (max-width:280px) { #steelman-study .sm-card-meta .sm-cred-copy { display:none; } #steelman-study .sm-card-meta .sm-cred { gap:0; } }
   @container (max-width:240px) { #steelman-study .sm-card-meta .sm-card-tools { gap:0; } #steelman-study .sm-card-meta .sm-source-button { padding:5px 3px; } #steelman-study .sm-card-meta .sm-ai-glyph { padding:0 2px; } #steelman-study .sm-card-meta .sm-cred { padding:3px 1px; } }
-  @container (max-width:180px) { #steelman-study .sm-card-meta .sm-source-button { font-size:0; gap:0; } }
-  @container (max-width:140px) { #steelman-study .sm-card-meta :is(.sm-comment-button,.sm-card-tools > span.sm-source-button) { display:none; } }
-  @container (max-width:120px) { #steelman-study .sm-card-meta .sm-ai-glyph { display:none; } }
+  @container (max-width:200px) { #steelman-study .sm-card-meta .sm-source-button { font-size:0; gap:0; } }
+  @container (max-width:180px) { #steelman-study .sm-card-meta :is(.sm-comment-button,.sm-card-tools > span.sm-source-button) { display:none; } }
+  @container (max-width:130px) { #steelman-study .sm-card-meta .sm-ai-glyph { display:none; } }
   /* Held for review: a faint dashed card with a tag on its edge; editors get Accept and Decline. */
   #steelman-study .sm-held { position:relative; border:1px dashed var(--sm-wire); background:var(--sm-panel); box-shadow:none; }
   #steelman-study .sm-held .sm-claim { color:var(--sm-muted); }

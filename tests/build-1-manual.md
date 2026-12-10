@@ -3322,6 +3322,17 @@ The builder asked for two things on the one-side-at-a-time view. The line from t
 | Products compared (rule 12) | None new. The pills copy the prototype's own desktop axes, as the builder asked. |
 | Not checked | Screen readers (the pills are hidden from them, and the row is already labelled "Versions, best articulated first"), browsers other than Chromium, reduced motion, and a board with three or more options. The desktop's own axis arrows point toward the weaker end, the opposite of the pills, and weren't changed. |
 
+## December 10 — A narrow card keeps its combine handle (A-10)
+
+Earlier the same day, the footer began hiding the combine handle on cards 280 px wide and narrower. The app reads the prototype's stylesheet, and eleven of the app's browser tests press that handle on a narrow card, so pull request 202's check failed. The builder chose to keep the handle visible.
+
+| Check | Observed result |
+|---|---|
+| What changed | The combine handle now shows at every card width. To make room, the later steps come sooner. Below 340 px the assessment count goes, and below 280 px the meter's words go, as before. The comment and source counts' numbers now go below 200 px (it was 180), the comment and source icons below 180 px (it was 140), and the AI check below 130 px (it was 120). |
+| In the browser | Used Chromium on `docs/` served locally, on "Is open-weight AI a smart bet for China?". A script set six cards to every width from 360 px down to 110 px, 2 px at a time. At every width the handle showed, no button overlapped another, and nothing ran past the footer. At a 375 px window the card was 203 px wide, the handle was 22 by 44 px, pressing it started "Pick the argument that makes the same point.", and nothing scrolled sideways. The console showed no errors. |
+| The app's tests | Ran the app's two combine test files locally on Node 22 (`e2e/combine.spec.ts` and `e2e/combine-motion.spec.ts`, 35 tests). The eleven that failed on the pull request passed. One other test failed once in that run, "at 1280 px, separating fades the new row in", on cards 423 px wide that these rules don't reach. It passed six times out of six when run again alone. The full check was left to CI. |
+| Not checked | Browsers other than Chromium, a real touch screen, and cards that carry a held or waiting-draft tag in their footer. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
