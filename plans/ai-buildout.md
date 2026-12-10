@@ -1,8 +1,8 @@
 # AI build-out plan
 
-**Status:** second draft (December 10, 2026), revised after the first audit, with three additions the builder asked for the same day: what happens when a source can't be read (§4), one sign for "not enough credits" (§5), and how a credit's price is set (§7). It also holds the builder's answers from an interview that day (§13), which settle fifteen questions and change the order of the phases. No phase is a backlog yet. The builder asked for a separate plan because AI is several phases of work, and for it to be production-ready: secure, paid for honestly, and clear to the people using it. It will be audited again before any phase becomes a backlog.
+**Status:** third draft (December 10, 2026). The second draft was revised after the first audit, with three additions the builder asked for the same day: what happens when a source can't be read (§4), one sign for "not enough credits" (§5), and how a credit's price is set (§7). It also holds the builder's answers from an interview that day (§13), which settle fifteen questions and change the order of the phases. A second audit the same day read the plan against the app's own code, and this draft answers it ("What the second audit changed", below, and §5 and §4's two new parts). No phase is a backlog yet. The builder asked for a separate plan because AI is several phases of work, and for it to be production-ready: secure, paid for honestly, and clear to the people using it. It will be audited again before any phase becomes a backlog.
 
-**How it relates to the other plans.** This plan replaces M3c ("AI evidence check, paid by credits") in [build-plan.md](build-plan.md) once it's approved. The build plan then keeps one line that points here. [ai-integrations.md](ai-integrations.md) is the prototype's proposal from November, and the prototype ([PR 202](https://github.com/building-with-ai-f26/kfl8095-steelman/pull/202)) is where the screens were tried. Where this plan disagrees with [architecture.md](architecture.md), the architecture is updated in the same pull request that approves the phase, as AGENTS.md asks ("propose a change to them before departing from them").
+**How it relates to the other plans.** This plan replaces M3c ("AI evidence check, paid by credits") in [build-plan.md](build-plan.md) once it's approved. The build plan then keeps one line that points here. [ai-integrations.md](ai-integrations.md) is the prototype's proposal from November, and the prototype ([PR 202](https://github.com/building-with-ai-f26/kfl8095-steelman/pull/202)) is where the screens were tried. Where this plan disagrees with [architecture.md](architecture.md), the architecture is updated in the same pull request that approves the phase, as AGENTS.md asks ("propose a change to them before departing from them"). One disagreement is already settled and is corrected with this draft: both older plans said a space holds the credits, and the builder decided on December 10 that each person does.
 
 **What it doesn't change.** AI is off by default (Q1), AI never casts counted votes or reorders anything (architecture.md §1), and ochre means AI and nothing else (K-01). The builder doesn't pay for anyone's AI use (Q1, Q9). The audit proposed one exception, a capped grant for a class trial, and the builder refused it (§13).
 
@@ -25,6 +25,30 @@ The audit (December 10) read the plan against the architecture, the prototype's 
 | 11 | The check's basis couldn't be verified | The check quotes the source word for word, and code confirms the quote is there (§6, §9) |
 | 12 | Four new run-time packages weren't listed | §12 |
 
+## What the second audit changed
+
+The first two drafts were written from the prototype and from architecture.md. The second audit (December 10) read the app itself: `app/`, `infra/`, and the workflows. The data design held up. The screens and the way jobs run were described for the prototype's world, and the app differs. Its seventeen findings:
+
+| # | Finding | Where the plan answers it |
+|---|---|---|
+| 1 | The app's hint is plain text, and on a phone the tap that shows it also presses the button, so a price kept in a hover is seen after paying | §5: the price is on the button's face, and a check's details are in a panel |
+| 2 | The app has no "How it runs", no Moderator, no switch component, and a public profile that is separate from the private account page | §5, "Where each screen lives in the app" |
+| 3 | Nothing in the app shows a running job, and there are no notifications | §4, "How it runs on what we have": a job list for each person. §10: agents' drafts get no notification until the inbox exists |
+| 4 | A board's Owner can't delete someone else's wording, only hide it | §5, and §13's open questions |
+| 5 | Sources belong to a board and are shared by wordings. "Can't open it?" takes one click and doesn't make a new revision | §4, "How AI output joins the board", rule 4 |
+| 6 | The app takes its styles from the prototype's file | §5, "Where each screen lives in the app" |
+| 7 | The one service is open to everyone, stops its CPU between requests, and ends a request at 300 seconds | §4: the runner is its own private service. Decision record 010 confirms it |
+| 8 | Staging's database stops every night, and nothing would notice a job that died | §4, "How it runs on what we have" |
+| 9 | The app's rate limits are counted in each instance's memory | §4: the job limits and the daily ceiling are counted in Postgres |
+| 10 | A job that writes "as the person" skips what the request layer checks, and a draft's sources are separate writes | §4, "How AI output joins the board", rules 1 and 2 |
+| 11 | Settings are columns in this app, and one credit row per person can't move to the one stand-in for deleted accounts | §4, "Data" |
+| 12 | The sign-in proxy can't carry OAuth's requests, and its tables are written by hand here | §6, "What the app needs before agents can sign in" |
+| 13 | The fetcher needs packages to turn HTML and PDFs into text | §12 |
+| 14 | A secret that was never set would start without complaint | §4, "How it runs on what we have" |
+| 15 | The guards read only `M…` IDs in the build plan | §10: each phase has a milestone ID, and its backlog goes in the build plan |
+| 16 | Several of the plan's changes edit protected files | §12 |
+| 17 | architecture.md and the build plan still said a space holds the credits | Corrected with this draft |
+
 ---
 
 ## 1. What we're building
@@ -46,7 +70,7 @@ These were tried in the prototype on December 10 and are the starting point, not
 
 - An AI card has a quiet warm-gray background (`--sm-ai-tint`) and a byline with the asker's username, such as "kieran_lamee’s AI". The robot icon explains it on hover. There are no tags or dotted outlines on posted AI cards.
 - In a column, AI looks for a new idea. In a row, AI writes a clearer wording of the same idea. Both start from the same plus, which opens the form to write. Writing it yourself is the default, and a toggle at the top of the form switches to an AI draft (the builder's choice, December 10). Both start with the same check button.
-- The price shows before anything runs, on hover of the button. Progress shows step by step, with Stop, and Stop gives the credits back.
+- The price shows before anything runs. The prototype shows it on hover of the button, and the app has to show it on the button itself (§5). Progress shows step by step, with Stop, and Stop gives the credits back.
 - AI can be turned off with one switch for a board, for a space, and for yourself.
 - Text is minimal: icons and clear buttons, with explanations behind a hover (the builder's hard rule).
 
@@ -63,8 +87,8 @@ These are rules each phase is checked against. An audit should be able to point 
 1. **People decide.** AI never votes and never reorders. An AI draft reaches a board only because a person asked for it there: by clicking AI draft and paying for it, or by choosing Post on a draft their own agent left. It carries that person's name and an AI mark, and it starts with no votes, like anyone's.
 2. **Every AI result says who asked, what ran, and what it read.** The byline names the person. The hover names the model, the date, and the sources read. This survives edits: a person who rewrites an AI draft makes it theirs, with "started from an AI draft" kept in its history.
 3. **Off is easy, immediate, and honest.** Turning AI off at any level stops new jobs at once, cancels queued ones with a refund, hides Steelman's AI tools and checks, and stops AI drafts from being posted there. It never deletes what people already posted. It doesn't claim to stop people from reading a board with their own tools, because nothing could enforce that.
-4. **Nobody pays without seeing the price.** Every AI action shows its cost before it runs. A job never costs more than the price shown. A failed job costs nothing, and neither does a check that could read no source.
-5. **Spending has several ceilings.** The person's own balance, an hourly limit on jobs for each account, our own daily ceiling across the service, and the prepaid cap on the key we call the models with. Any one of them stops spending. The last two count dollars, not credits.
+4. **Nobody pays without seeing the price.** Every AI action shows its cost before it runs, on the button itself and not only in a hover. A job never costs more than the price shown. A failed job costs nothing, and neither does a check that could read no source.
+5. **Spending has several ceilings.** The person's own balance, an hourly limit on jobs for each account, our own daily ceiling across the service, and the prepaid cap on the key we call the models with. Any one of them stops spending. The last two count dollars, not credits. The limits we keep ourselves are counted in the database, so they hold however many instances are running.
 6. **Everything the model reads is untrusted, and anything it can read with is a way out.** Sources, board text, and agent requests can all carry instructions. The model's output is checked by our code before anyone sees it, the model has no tool that changes anything, and a step that can search the web sees as little of the board as its job needs.
 7. **Agents get the least they need.** An agent acts as its person, never as more, within the scope the person chose, and can be disconnected at once.
 8. **Quality is measured before launch.** Each AI feature has an evaluation, run before it launches and on every prompt or model change, and the builder decides from its numbers whether the feature is good enough to ship. A check in CI fails when a prompt or model changes without a new result on file.
@@ -90,27 +114,27 @@ Phase 0 tests the first two with a script, before any screen or table is built. 
 
 ```mermaid
 flowchart LR
-  Browser["Web app"] --> Service["Steelman service<br/>(Cloud Run)"]
+  Browser["Web app"] --> Service["Steelman service<br/>(Cloud Run, open to everyone)"]
   Agent["A person's agent<br/>(MCP client)"] -- "OAuth token" --> MCP["MCP endpoint<br/>(in the service)"]
   MCP --> Service
   Service -- "job" --> Tasks["Cloud Tasks"]
-  Tasks --> Runner["AI job runner<br/>(internal endpoint)"]
+  Tasks -- "Google-signed token,<br/>checked by Cloud Run" --> Runner["AI job runner<br/>(own Cloud Run service,<br/>private)"]
   Runner --> Gateway["Model gateway<br/>(one module)"]
   Gateway --> Provider["OpenRouter<br/>(to the chosen model)"]
-  Runner --> Fetcher["Fetcher<br/>(own Cloud Run service,<br/>no permissions)"]
+  Runner --> Fetcher["Fetcher<br/>(own Cloud Run service,<br/>private, no permissions)"]
   Service -- "agent registration documents" --> Fetcher
   Fetcher --> Web["Public web"]
   Browser -. "Checkout (Phase 2)" .-> Stripe["Stripe"]
   Stripe -. "signed webhook" .-> Service
   Service --> DB[("Postgres:<br/>jobs, ledger, drafts, snapshots")]
-  Runner -- "the one write path" --> DB
+  Runner -- "the board's change number" --> DB
 ```
 
 | Piece | What it does | Why this way |
 |---|---|---|
-| **AI job runner** | Every AI action is a job: the service records it, takes its price in credits, and hands it to Cloud Tasks. Cloud Tasks calls an internal endpoint that runs it and saves the result | Already the architecture's plan (§4, "AI (T3)"). A slow model never slows the board, and Cloud Tasks needs no always-on worker |
+| **AI job runner** | Every AI action is a job: the service records it, takes its price in credits, and hands it to Cloud Tasks. Cloud Tasks calls the runner, which runs the job and saves the result. The runner is a second Cloud Run service, built from the same image with a different start command, that only Cloud Tasks may call | The architecture planned an endpoint inside the service (§4, "AI (T3)"). The service is open to everyone, so an endpoint inside it would be reachable from the internet and our own code would have to check Google's token. A private service lets Cloud Run check it, and gives jobs their own time limit, instances, and database connections, so a slow model never takes room from the board ("How it runs on what we have", below) |
 | **Model gateway** | The one module that calls the model. It holds the prompts (versioned), the model names, the effort setting, the token and search caps per job, and the output schemas, and it records what each call cost in dollars | One place to change a model, cap a cost, or swap the provider. Tests replace it with recorded answers |
-| **Fetcher** | Fetches an address for us and returns its text, its final address, and a hash. It is the only code of ours that opens an address somebody else supplied | Separate service with its own identity and no permissions, so a trick address can't reach our database, metadata server, or secrets (§6) |
+| **Fetcher** | Fetches an address for us and returns its text, its final address, and a hash. It is the only code of ours that opens an address somebody else supplied. It is a third Cloud Run service from the same image, and only the runner and the main service may call it | Separate service with its own identity and no permissions, so a trick address can't reach our database, metadata server, or secrets (§6) |
 | **MCP endpoint** | Lets a person's agent read boards and draft arguments, through OAuth | Agents are first-class but go through the same `can()` rule book as the web app |
 | **Stripe Checkout** | Takes payment for credit packs. Its signed webhook adds credits to the ledger | Already the architecture's plan (§4, "Payments (T3)"). Card details never touch our servers |
 
@@ -127,13 +151,49 @@ The first draft both relied on the provider's built-in web tools and built its o
 
 This keeps the promise that the gateway can swap providers for everything except web search. Decision record 007 says so plainly.
 
+### How it runs on what we have
+
+The second audit found that the app has no place for a job to run. Today there is one Cloud Run service. Anyone on the internet may call it, a request ends at 300 seconds, and its CPU stops between requests. The app's only background work runs as three Cloud Run jobs (migrate, daily, and operator), which are the same image started with a different command. Nothing uses Cloud Tasks, and no route checks a Google-signed token.
+
+**Proposed, and confirmed in decision record 010 before the runner is built:**
+
+| What | How | Why |
+|---|---|---|
+| **Two new services, one image** | `steelman-runner` and `steelman-fetcher` are the image the main service already uses, each with its own start command, as the three jobs are. The deploy gives all of them the same digest, and the release copies that one digest to production as it does today | One build, one copy, and no second image for the release to track |
+| **Both are private** | Neither lets `allUsers` call it. Cloud Run checks the caller's token before our code runs: Cloud Tasks' own service account for the runner, and the runner's and the main service's accounts for the fetcher | No token check to write, and no new package for one. *Not checked:* that a Cloud Tasks call to a private Cloud Run service is checked this way (record 010) |
+| **The runner's own settings** | A request limit of 30 minutes (Cloud Tasks' own limit), a few jobs at a time on an instance, a ceiling of 2 instances (proposed), and a small pool of database connections. A request stays open for the whole job, so the CPU stays on | Jobs and the board never compete for the main service's 3 instances or its connections to a small database |
+| **No transaction stays open across a model call or a fetch** | A job reads what it needs, closes the transaction, calls out, and opens a new one to save | A call that takes minutes would otherwise hold a board's lock |
+| **The limits are counted in Postgres** | The hourly limit counts a person's `ai_job` rows, stopped ones included, inside the transaction that locks their credit account. The daily ceiling adds up the same table's dollars | The app's limiter counts in each instance's memory, so with three instances it allows three times too much and forgets on a restart. That is fine for votes and not for money |
+| **A job that died is found lazily** | A job still marked running past its time cap is marked failed and refunded when its person's job list is read or they ask for another job, and by the daily job as a backstop. The daily ceiling ignores it from then on | This is how a board closes today: on the next read, with no timer. It needs no new scheduled call |
+| **Progress has its own endpoint** | The browser asks for the person's own running and recent jobs every few seconds while one is running, from any page. Stop is a call to the same place | The board's change feed goes to every reader of one board and stops when the tab is hidden. Progress belongs to one person and must outlive leaving the board |
+| **Keys that were never set stop the start** | The OpenRouter key goes to the runner only. Stripe's secret key and its webhook secret go to the main service only. Each is a secret the builder fills in. A new plain setting names the environment. At startup a service refuses the placeholder Terraform writes (`not-set-yet`), a key of the wrong shape, and a live Stripe key on staging, and the smoke test asks the health route whether AI and payments are set up | The placeholder isn't empty, so today's "is it missing?" check would pass it. That is how the PostHog key went unset for weeks (AGENTS.md, rule 14) |
+| **Alerts** | A log-based alert each for a job failed by the sweep, the daily ceiling being reached, and a webhook that was refused | Today's only alerts are "the site is down" and the billing budget |
+| **The webhook reads the raw body** | Stripe's signature covers the exact bytes sent. One route gets its own body reader, and no other route changes. The signature's time check takes the app's clock, as the lint rule requires | The app has no webhook today, and its default reader turns every body into an object |
+
+**New infrastructure, all in Terraform:** the Cloud Tasks API and one queue; a service account for Cloud Tasks to call the runner as; the main service's right to add tasks and to act as that account; the runner's account (the database, the OpenRouter key, and the right to call the fetcher); the fetcher's account (nothing); and a ceiling on each new service's instances, with a test beside the existing one.
+
+**Staging's database stops every night.** A job queued while it is stopped fails to start and is refunded by the sweep, and a Stripe test webhook sent then is refused and has to be sent again from Stripe's dashboard. Only the builder and the agent use staging at night, so this is accepted. The nightly stop can be switched off for the days a phase is under test.
+
+**The fetcher's tests run with no network.** One of CI's two runs has the network cut. The fetcher takes its name lookup and its connection as parameters, so the trick-address suite runs against a local server with made-up names.
+
 ### How AI output joins the board
 
-The first draft added tables beside the board and didn't say how their contents reach it. Three rules:
+The first draft added tables beside the board and didn't say how their contents reach it. The second audit checked these rules against the app's write code, and they are now four:
 
-1. **A check result reaches readers through the one write path.** When a check finishes, the runner calls the same write function every board change uses (architecture.md §4). It takes the board's next change number and stamps the version's row, so polling browsers pick the result up like any other change. The result is tied to the version's revision, so an edit makes it stale, as with assessments.
-2. **A draft is posted as the person's own ordinary write.** When a job of Steelman's AI finishes, the runner writes the new version through the write path as the person who asked. When an agent's draft is waiting, its person's Post does the same. Either way `can()` is checked at that moment, so a board that closed or a role that changed in the meantime is handled by the rules that already exist. A job that can no longer post fails, and its credits come back. The new version's author is the person. Its revision carries an **origin**: Steelman's AI and the job, or the agent's name. That mark is what the byline and "started from an AI draft" read. It is a new column on `version_revision`, added by a migration that only adds.
-3. **AI text is erased with the wording it's about.** When an author deletes a wording, its text is erased (architecture.md §2, invariant 6). The same transaction erases the AI results for that version, because a result quotes the wording and its sources.
+1. **A check result takes the board's change number, as every write does.** The database refuses a board row written without one (`take_change_number`). The runner takes the number, saves the result, and stamps the wording's row again, so polling browsers pick the result up like any other change. This is a write by the system with no person as its actor, as publishing the shared order already is. The person paid for the result, so it is saved even if they have since left the board. It isn't saved when the wording or the board has been deleted, and then the credit comes back. The result is tied to the wording's revision, as an assessment is, with the same three-part key. Three things follow:
+   - **Asking for a check is a new action in the rule book.** Proposed: anyone who can write on the board may ask, and nobody may on a closed board. The policy table is a protected file, so the builder approves the change (§12).
+   - **The read path changes.** A wording's row gains the check's verdict and the time it ran, and the panel's details are fetched when the card opens.
+   - **A hidden wording's check is hidden with it.** A hidden wording's text goes only to the people who can restore it, and a check quotes that text, so it follows the same rule.
+2. **A draft is posted as the person's own ordinary write.** When a job of Steelman's AI finishes, the runner writes the new wording through the app's write function (`writeToBoard`) as the person who asked. When an agent's draft is waiting, its person's Post does the same. Either way `can()` is checked at that moment, so a board that closed or a role that changed in the meantime is handled by the rules that already exist. A job that can no longer post fails, and its credits come back. Three things the app's code adds:
+   - **The runner checks what a request would have.** Whether an account is suspended or deleted is checked where requests come in, not in the write function, so a job would otherwise write for a suspended person. The runner checks both before it writes.
+   - **A draft and its sources arrive together.** In the app a source is its own write, made after a wording is saved. The runner writes a draft's wording and the sources it cites in one transaction under one change number, so nobody sees an AI draft without its sources.
+   - **The origin is on the first revision.** The new wording's author is the person. Its first revision carries an **origin**: the job, or the agent's grant, by ID. That mark is what the byline reads. "Started from an AI draft" reads the first revision's origin, because an edit makes a new revision that has none. It is a new column on `version_revision`, which the app may fill when it adds a row and never change, added by a migration that only adds.
+3. **AI text is erased with the wording it's about.** When an author deletes a wording, its text is erased (architecture.md §2, invariant 6). The same transaction erases the AI results for that wording, because a result quotes the wording and its sources. Deleting a board, which account deletion does to a board nobody else can open, erases them too. A source's own text isn't erased with a wording, because sources belong to the board.
+4. **Sources are shared across a board, and the plan follows that.** One source can be cited by several wordings. Changing which sources a wording cites, or editing a source's link or description, makes a new revision of every wording that cites it, and their people's assessments start over. Each of those wordings' checks is then out of date, and each costs a credit to run again. Two cases don't make a new revision, and the check handles them itself:
+   - **A source marked unavailable.** The check says it's out of date when a source it read has since been marked unavailable.
+   - **A source's title alone.** A new title changes nothing the check read, so the check stands.
+
+   What the fetcher saved is kept for each source, not for each wording, so a second wording's check within 30 days can reuse it.
 
 ### The model provider
 
@@ -157,29 +217,41 @@ The first draft added tables beside the board and didn't say how their contents 
 
 ### Data
 
-New tables, each added by a migration that only adds (AGENTS.md rule 7), and one new column. The database enforces only invariants (Q24); limits and prices live in code.
+New tables, each added by a migration that only adds (AGENTS.md rule 7), and a few new columns. The database enforces only invariants (Q24); limits and prices live in code.
 
 | Table | Holds | Invariants the database enforces |
 |---|---|---|
-| `credit_account` | One row per person: their credits. A space has none (§7) | Taking credits locks the person's row, as a write locks a board's counter, so two jobs can't both spend the last credits |
-| `credit_ledger` | One row per movement of credits: purchase, grant, spend, refund, reversal (a refund or dispute at Stripe), expiry, adjustment. Each row names the person's account, the amount, the reason, and what caused it (a job, a payment, the builder). A purchase row also holds the dollars it brought in after Stripe's fee, which the margin report needs (§7) | The app's database user may insert but not update or delete. A spend is refunded at most once. A Stripe event adds credits at most once (unique event ID). Account deletion replaces the person under a separate database role, as it does for the change log (architecture.md §2, invariant 8) |
-| `ai_job` | One row per AI action: kind, board, the version revision it's about, who asked and pays, the price and the price list's version, the dollars it cost us, the model, the prompt version, the state (queued, running, done, failed, stopped, cancelled), and the times | A job moves from queued to running once |
+| `credit_account` | One row per person: their credits. A space has none (§7). The ledger points at this row | Taking credits locks the person's row, as a write locks a board's counter, so two jobs can't both spend the last credits |
+| `credit_ledger` | One row per movement of credits: purchase, grant, spend, refund, reversal (a refund or dispute at Stripe), expiry, adjustment. Each row names the person's account, the amount, the reason, and what caused it (a job, a payment, the builder). A purchase row also holds the dollars it brought in after Stripe's fee, which the margin report needs (§7) | The app's database user may insert but not update or delete. A spend is refunded at most once. A Stripe event adds credits at most once (unique event ID) |
+| `ai_job` | One row per AI action: kind, board, the version revision it's about, who asked and pays, the price and the price list's version, the dollars it cost us, the model, the prompt version, the state (queued, running, done, failed, stopped, cancelled), and the times. The hourly limit and the daily ceiling are counted from these rows | A job moves from queued to running once. It points at a real revision of a wording on its own board, with the three-part key an assessment uses |
 | `ai_result` | What a finished check produced: for each source, a verdict (supports, partly, doesn't, or not enough to judge) or the reason it wasn't read (dead link, or couldn't read and why), with a quote; then the overall verdict, a basis, and limits | Belongs to one job |
 | `draft` | A draft that a person's agent left and that waits for them: the text, where it goes (a side or a row), and the agent's grant | Belongs to one person. It sits outside the board's stamped rows, so live updates can never send it to anyone else. Only its person can read it (checked in `can()`, tested in the matrix) |
 | `source_snapshot` | What the fetcher saw: the address asked for, the final address, the time, the status, the content type, the size, and a hash of the text. The text itself is kept for 30 days and then dropped, keeping the hash | — |
 | `credit_purchase` (Phase 2) | A Stripe Checkout session: who bought, the pack, the amount, and Stripe's IDs | Unique Stripe session |
-| `ai_setting` | The switches: on or off for a space, a board, and a person, and which AI features a space allows | — |
-| `agent_client`, `agent_grant` | A connected agent: its name, who connected it, its scope, when it was last used, and its tokens (stored hashed) | One grant per person and client |
-| `version_revision.origin` (a column) | Where a revision's text came from, when it wasn't typed by its author: Steelman's AI and the job, or an agent's name | — |
+| The AI switches (columns, not a table) | On or off for a board, a space, and a person, and which AI features a space allows. Each is a column on `board`, `space`, or `account`, where the app keeps every other setting of that kind | — |
+| `agent_client`, `agent_grant` | A connected agent: its name, who connected it, its scope, when it was last used, and its tokens (stored hashed). Better Auth's OAuth provider has tables of its own for clients, tokens, and consent, so record 009 decides whether these two are those tables or sit beside them (§6) | One grant per person and client |
+| `version_revision.origin` (a column) | Where a wording's first text came from, when it wasn't typed by its author: the job of Steelman's AI, or the agent's grant, by ID | The app may set it when it adds a revision and never change it |
 
 **What the board shows is still derived from votes.** AI results sit beside the human numbers and never change them (architecture.md §2).
+
+**What the app asks of every new table.** The second audit read how the existing tables are guarded, and each new one needs the same:
+
+- **Grants.** The app's database role gets exactly what it needs on each table, column by column, as the change log has. The role that deletes accounts gets its own where deletion touches a table. Most tests run as a superuser, so each table's grants are also tested as the app's own role.
+- **A place in the exact list of tables.** One existing test lists every table by name. Adding a table edits that test, which is a protected change (§12).
+- **Board rows belong to their board.** A table that names a board carries the board in its foreign keys, and takes the board's change number when browsers must see the change. A waiting draft doesn't, as a report doesn't today.
+- **No column takes its time from the database's clock.** The app passes the time in.
+- **A test that tries to break each invariant** with plain SQL: a second refund, a second use of a Stripe event, a job claimed twice.
+
+**A switch reaches open browsers on the next poll.** A board has no stamp of its own. Each poll already works out afresh whether the board is closed and who may do what, and AI on or off joins that answer.
+
+**Deleting an account.** The app keeps a deleted account's row with its email and name erased, and moves what the person wrote to one shared stand-in. The credit account and its ledger rows can't move there, because the stand-in is one account and each person has one credit row. They stay under the erased account's own row. What's left of a bought balance is refunded where Stripe still allows it, and the rest is written off with a ledger row, so the ledger still adds up and names nobody.
 
 ### Credits, step by step
 
 Prices are fixed per action, so the first draft's hold, charge, and release came to the same thing as a spend and a refund. There are now two rows to explain, not three.
 
-1. **Before a job:** the service locks the person's account row and checks, in one transaction, that AI is on for the board, the space, and the person; that the person's role allows it; and that their balance, their hourly limit, and the service's daily ceiling all allow it. Then it writes a **spend** for the price and queues the job.
-2. **When it runs:** the runner claims the job by moving it from queued to running, which only one request can do. Cloud Tasks may deliver a job twice. The second delivery finds the job already claimed and does nothing, so we never pay the provider twice. A job that dies while running is marked failed. It isn't run again by itself.
+1. **Before a job:** the service locks the person's credit account row and checks, in one transaction, that AI is on for the board, the space, and the person; that the person's role allows it, by the same lookup and `can()` call a read uses; and that their balance, their hourly limit, and the service's daily ceiling all allow it. Both limits are counted from the job table in that transaction. Then it writes a **spend** for the price and queues the job.
+2. **When it runs:** the runner claims the job by moving it from queued to running, which only one request can do. Cloud Tasks may deliver a job twice. The second delivery finds the job already claimed and does nothing, so we never pay the provider twice. A job that dies while running is marked failed and refunded by the sweep ("How it runs on what we have"). It isn't run again by itself.
 3. **When it finishes:** nothing more is written. The person paid the price shown. Our cost in dollars is recorded on the job, and the gateway's caps keep it under the price (§9).
 4. **When it fails:** the runner writes a **refund**, and the person sees the credits come back.
 5. **When the person stops it:** the credits come back, as the prototype shows. A started job still counts toward that person's hourly limit and toward the service's daily ceiling, whether it finished or not, so starting and stopping jobs over and over can't run up what the provider charges us.
@@ -195,10 +267,10 @@ The first two drafts treated "couldn't open" as one outcome. A paywall shows why
 
 | Outcome | When | What the person sees | What it offers |
 |---|---|---|---|
-| **The link is dead** | The address answers 404 or 410, or its domain no longer exists, on both tries | "The link is dead." | Mark unavailable, which a person confirms |
+| **The link is dead** | The address answers 404 or 410, or its domain no longer exists, on both tries | "The link is dead." | Marking the source unavailable, which takes one click from a person. In the app this is the existing "Can't open it?" (§5) |
 | **AI couldn't read this** | A sign-in or payment wall, a preview only, a site that turns automated readers away, a file that's too big or of a kind we can't turn into text, a timeout or server error on both tries, or no link at all | One sentence that says which, and that people with access can still assess it | Nothing. The source still counts for the people who can read it |
 
-A paywalled article is still evidence for anyone with access, and marking a source unavailable stops it counting toward a Yes. So only a dead link offers Mark unavailable.
+A paywalled article is still evidence for anyone with access, and marking a source unavailable stops it counting toward a Yes. So only a dead link offers to mark the source unavailable.
 
 **The model gets a fourth verdict: "not enough to judge".** The check's schema has it beside supports, partly, and doesn't. The prompt tells the model to use it when the text is a preview, a sign-in page, a cookie wall, or too short to hold the finding. The fetcher also flags a page whose own metadata says it isn't free to read, and text under a minimum length that Phase 0 sets. Either way the person sees "AI couldn't read this". The quote rule guards only "supports" and "partly", so without this verdict nothing would catch a preview judged as the whole article.
 
@@ -221,21 +293,42 @@ A person's usage list shows refunded jobs with their reason, so they can see why
 
 ## 5. Clarity: what people see
 
-The prototype's screens are the reference. The rules for each phase:
+The prototype's screens are the reference for how AI looks and behaves. The app's own screens decide where each piece goes, and they differ from the prototype's ("Where each screen lives in the app", below). The rules for each phase:
 
-- **Before:** every AI button shows its price on hover ("Start · 10 credits").
-- **Not enough credits has one sign.** When a person's credits can't cover an action, its button stays where it is, fades, and shows a small lock over it on hover or keyboard focus (always, on a touch screen). Its hover says what's short: "This costs 10 credits, and you have 5. You can buy more in your profile.", or "You’re out of AI credits. You can buy more in your profile." The lock means credits and nothing else. A button that AI off removes is simply gone, and a button a role can't use keeps its existing treatment. Canva marks what a plan doesn't include with a crown on the control, and Figma with a lock, and both leave the control in place so people learn it exists (from memory).
-- **During:** a progress card with each step and Stop. Leaving the board doesn't stop the job.
-- **A draft from Steelman's AI, when it's ready:** it joins the board where it was asked for and opens for the asker, with the warm-gray background, the asker's "…’s AI" byline, its sources, and no votes. The asker or the board's owner can remove it. Removing it gives no credits back, because the work was done.
-- **A draft from a person's agent:** it waits where it will go, seen only by its person, with Post and Discard. A notification says one is waiting.
-- **A check, when it's ready:** the robot sits beside the people's meter and shows its verdict to everyone at once. On hover it gives the model, the date, the quote, the basis, and the limits.
+- **Before:** every button that spends credits shows the number of credits on its face, and its hover adds the sentence ("Start · 10 credits"). The price can't live only in a hover. The app's hint is one line of plain text, and on a touch screen the tap that shows it is also the tap that presses the button, so a person would see the price after paying.
+- **Not enough credits has one sign.** When a person's credits can't cover an action, its button stays where it is, fades, and shows a small lock over it on hover or keyboard focus (always, on a touch screen). Its hover says what's short: "This costs 10 credits, and you have 5. You can buy more in your profile.", or "You’re out of AI credits. You can buy more in your profile." In the app both end "in your account", where the Credits card is. The lock means credits and nothing else. A button that AI off removes is simply gone, and a button a role can't use keeps its existing treatment. In the app that treatment is a fade with the reason in the hint, and the button stays reachable by keyboard. The lock is built on it, and the lock icon is what tells "not enough credits" from "your role can't". Canva marks what a plan doesn't include with a crown on the control, and Figma with a lock, and both leave the control in place so people learn it exists (from memory).
+- **During:** a progress card with each step and Stop. Leaving the board doesn't stop the job, because progress comes from the person's own job list and not from the board (§4).
+- **A draft from Steelman's AI, when it's ready:** it joins the board where it was asked for and opens for the asker, with the warm-gray background, the asker's "…’s AI" byline, its sources, and no votes. The asker or the board's owner can remove it. Removing it gives no credits back, because the work was done. In the app these are two different actions. The asker is the wording's author and deletes it, with Undo. An Owner can't delete someone else's wording and can only hide it, with a reason, and it then reads "Removed by a moderator". Proposed: hiding gains the reason "AI draft" (§13).
+- **A draft from a person's agent:** it waits where it will go, seen only by its person, with Post and Discard. The app has no notifications yet (the inbox is L-06, a later tier), so until it does, a count of waiting drafts shows beside the agent on the account page.
+- **A check, when it's ready:** the robot sits beside the people's meter and shows its verdict to everyone at once. Its hover names the verdict in one line. The model, the date, each source's quote, the basis, and the limits are in the opened card's evidence section, in a panel a person can move the pointer onto or open with a tap, as the app's "edited" panel works. A hint can't hold them.
 - **Nothing runs by itself.** A check runs when a person clicks and pays for it, and then everyone on the board sees it. When a wording's sources change, its check says it's out of date, and anyone can pay to run it again.
-- **Afterwards:** a person's profile lists every AI job they ran: when, what for, and what it cost, refunds included. A space has no credits, so it has no usage page.
+- **A dead link:** the check offers the app's own "Can't open it?" for that source. One click by anyone who can read marks the source unavailable on every wording that cites it, and the same person or an Editor can undo it. There is no separate confirm step.
+- **Afterwards:** a person's account page lists every AI job they ran: when, what for, and what it cost, refunds included. A space has no credits, so it has no usage page.
 - **Turning it off:** one switch each, for a board, a space, and a person. The hover says what off covers: Steelman runs no AI there, and no AI draft can be posted there. It also says that a person's own agent can still read what that person can read.
-- **Agents:** the profile lists each connected agent, its scope, when it last acted, and Disconnect.
+- **Agents:** the account page lists each connected agent, its scope, when it last acted, and Disconnect.
 - **Simulated features:** until a phase ships, the prototype marks what's simulated (M3f-5). Nothing in the app says "AI" unless a model really ran.
 
 Every line of text follows rule 13 (plain sentences) and the hard rule on minimal text: labels and icons first, a sentence only where nothing else can say it.
+
+### Where each screen lives in the app
+
+The prototype has screens the app hasn't built, and the app arranges some differently. The second audit matched each piece of this plan to the app as it is:
+
+| The plan's piece | In the prototype | In the app today | So the plan puts it |
+|---|---|---|---|
+| Credits, usage, your own AI switch, and connected agents | The profile | The public profile (`/u/name`) shows only contributions, and anyone signed in can read it. Settings are on the private account page (`/account`) | On the account page, as new cards. The lock's sentence ends "in your account" |
+| A board's AI switch | "How it runs", with modes and votes | No "How it runs". Settings is a drawer the Owner alone sees, with the question, sharing, and timing | A new group in that drawer, before timing |
+| A space's AI switch and the features it allows | An AI card beside Rules, with Admins and Moderators | Space settings has basics and members. The roles are Owner, Admin, and Member, and there is no Moderator and no Rules | A new card after members, which the Owner and Admins can change |
+| On and off | A switch | No switch anywhere. A setting is a row that says "On" or "Off" with a "Turn off" or "Turn on" button, the pattern M3e-5 also chose | As the app's row, unless the builder wants a switch added (§13) |
+| The Write and AI draft toggle | At the top of the add form | The same form, with a claim and a second field, and no source fields | At the top of that form. In AI mode the rule that the wording can't be empty doesn't apply |
+| The robot's verdict | Beside the people's meter | The meter is on the card's face, and the question in the opened card is "Does the evidence back this wording?" | Beside the meter, and beside that question |
+| The byline "kieran_lamee’s AI" | On the card | The byline is a link to the author's profile. The author's name also shows in contributions, statistics, and history | On the card and in history. The other lists show the person, since the wording is theirs |
+| A running job | A progress card | Nothing shows a job, and a board's updates are shared by all its readers | A progress card fed by the person's job list (§4) |
+| A waiting draft's notification | The inbox | No inbox | A count on the account page until the inbox exists |
+
+**The words differ too.** The app says "argument", "wording" or "version", and "option". This plan's "side" and "row" are an option's column and an argument.
+
+**The app's styles come from the prototype's file.** The app has no board stylesheet of its own: its build reads the prototype's styles and the design tokens. So the AI look arrives in the app when the prototype's pull request (202) merges, before any AI feature does, and the tokens this plan names (`--sm-ai-tint` among them) are on that branch and not yet on `main`. That pull request's browser tests are what show whether it moves anything on the app's existing screens. It merges before Phase 1.
 
 ## 6. Security
 
@@ -263,24 +356,37 @@ Phase 0's security review checks these against the OWASP Top 10 for LLM applicat
 
 ### Agents (the MCP endpoint)
 
-- **Sign-in:** OAuth 2.1 with PKCE, through our own authorization endpoints, with the protected-resource metadata MCP clients read. Better Auth publishes an OAuth provider package that covers these (checked Dec 10). Its page doesn't say how mature it is or that it stores tokens hashed, so decision record 009 checks both before relying on it.
+- **Sign-in:** OAuth 2.1 with PKCE, through our own authorization endpoints, with the protected-resource metadata MCP clients read. Better Auth publishes an OAuth provider package that covers these (checked Dec 10). Its page doesn't say how mature it is or that it stores tokens hashed, so decision record 009 checks both before relying on it. The app can't simply switch it on ("What the app needs before agents can sign in", below).
 - **Registration:** proposed: client ID metadata documents, which MCP's July 2026 version prefers, fetched by the fetcher. No dynamic registration, which that version deprecates (checked Dec 10). Record 009 decides against the MCP version current then.
 - **Scopes:** `read` (read the boards you belong to) and `draft` (also write drafts that wait for you). Nothing else, ever: no votes, no settings, no money.
 - **AI off and agents.** Where AI is off, an agent can't add a draft, and a waiting draft can't be posted. An agent can still read there, because its person can read there, and a switch that claimed to stop that could be defeated by copying and pasting. *(The builder confirmed this on December 10.)*
 - **What it costs:** an agent runs on its owner's own subscription, not our credits. Reading and drafting cost us only requests, which the rate limits cover.
-- **The rule book:** every MCP tool calls the same `can()` as the web app, with the agent's scope as an extra condition, and the permission matrix test gains an "agent with read" and "agent with draft" column.
+- **The rule book:** every MCP tool calls the same `can()` as the web app, with the agent's scope as an extra condition. Today `can()` knows only a person's role, and the permission matrix has one column for each role. So the scope is a new parameter of `can()`, and the matrix gains a second axis: each role, acting itself, through an agent that may read, and through an agent that may draft. The policy table is a protected file (§12).
+- **Limits:** an agent's requests are counted in Postgres, as the job limits are (§4).
+
+### What the app needs before agents can sign in
+
+The second audit read how sign-in is wired today. Each of these is work the first drafts didn't count, and record 009 covers them all:
+
+- **The sign-in proxy passes only the routes on its own list,** and sends every body on as JSON. OAuth's token request is a form, not JSON. The OAuth routes join the list, and the proxy passes a form through unchanged.
+- **The addresses agents look up first,** under `/.well-known/`, answer with the web app's page today. They get real routes.
+- **Better Auth's tables are written by hand here,** as migrations in their own schema with their own grants, and account deletion clears them by hand. The OAuth provider's tables for clients, tokens, and consent are written the same way. Its page doesn't list them, and the packages weren't installed where the audit ran, so their shape is *not checked*.
+- **The provider is a separate package** that isn't in the lockfile today (*not checked* beyond that), pinned to the Better Auth version the app uses.
+- **The MCP route ignores the cookie.** A step that runs before every route reads the browser's cookie and names the person. The MCP route takes the person from the token alone.
+- **No route answers a browser on another site today.** An agent that runs in a browser would need that, and the consent screen sends the person on to the agent's own address, which the page's security headers may refuse. Both are *not checked*.
+- **Better Auth reads the computer's clock,** which the app's tests replace. The provider gets the same treatment in tests.
 
 ## 7. Payments
 
 Payments are Phase 2. They come before any AI feature reaches people, because the builder funds no trial (§13).
 
-- **Who pays:** each person has their own credits, and the person who clicks pays, wherever the board is. A space has no credits. Its Admins decide only whether AI is allowed there, and which features. *(The builder's decision, December 10. It removes space budgets, limits that Admins set per person, and every question about who may spend a space's money.)*
+- **Who pays:** each person has their own credits, and the person who clicks pays, wherever the board is. A space has no credits. Its Owner and Admins decide only whether AI is allowed there, and which features. *(The builder's decision, December 10. It removes space budgets, limits that Admins set per person, and every question about who may spend a space's money.)*
 - **Who buys:** anyone, for themselves.
 - **Packs:** one-time purchases through Stripe Checkout, no subscriptions at first. The packs are $10, $25, and $50. The $25 pack holds about 5% more credits per dollar and the $50 pack about 10% more (the builder's choice). The pricing rule below is checked against the cheapest credit sold, which is in the $50 pack.
 - **Expiry and refunds:** credits last 12 months from purchase (the builder's choice), unused credits are refundable for 14 days, and spent credits are not. A balance left in a deleted account is refunded to its buyer where Stripe still allows it. These need the terms of service the memo already lists as missing. Prepaid balances that expire are regulated in some places, and Stripe itself forbids using its own credits as stored value, so someone qualified should read the terms, expiry included, before live payments.
 - **Tax:** selling credits may mean collecting sales tax on digital goods in some states. Stripe Tax can calculate it. Whether to register anywhere is the builder's decision, with advice.
 - **Test and live:** staging only ever uses Stripe's test mode. Live mode is turned on by the builder at a release, after the gate in §10.
-- **No free credits** (the builder's choice). Nobody starts with any. The builder can still grant credits to one person by hand for a stated reason. Each grant is a ledger row with the builder as its cause, and it shows in the margin report.
+- **No free credits** (the builder's choice). Nobody starts with any. The builder can still grant credits to one person by hand for a stated reason, with a new command of the operator job that already suspends accounts. Each grant is a ledger row with the builder as its cause, and it shows in the margin report.
 
 ### What a credit costs
 
@@ -344,11 +450,11 @@ The 86% is the $50 pack: 3.5% to Stripe, the 2% allowance, and 10% more credits.
 
 - **The privacy page** adds OpenRouter and the maker of the model it routes to. They receive the board's text and the sources' text for the jobs people run, and, for a column draft, the search queries. It adds Stripe (payments; we never see card numbers), as architecture.md §7 already plans.
 - **Other people's agents.** The page also says that a person on a board with you may connect their own AI tool, which then reads what you wrote there and sends it to that tool's maker. This is new, and it changes what is shared about people, so it is the builder's to approve (§12).
-- **Download your data** adds the AI jobs you asked for, your waiting drafts, your purchases, and your connected agents.
-- **Deleting an account** credits that person's posted AI drafts to `deleted_account`, like their arguments, removes their agent grants and waiting drafts, and keeps ledger rows with the person replaced by the stand-in, because a ledger must still add up.
+- **Download your data** adds the AI jobs you asked for, your waiting drafts, your purchases, and your connected agents. The export is put together by hand in one function, so each phase that adds a table adds it there.
+- **Deleting an account** credits that person's posted AI drafts to `deleted_account`, like their arguments, and removes their agent grants and waiting drafts. Their credit account and ledger rows stay under their own erased account row, because a ledger must still add up and the stand-in can hold only one credit row (§4, "Data").
 - **Deleting a wording** erases the AI results about it (§4).
 - **Logs** never contain prompts, model output, or source text, only job IDs, timings, token counts, and costs (architecture.md §6).
-- **Retention:** source text 30 days, then only its hash. Model inputs aren't stored separately; they're rebuilt from the board if needed.
+- **Retention:** source text 30 days, then only its hash, dropped by the daily job that already clears expired sign-in codes. Model inputs aren't stored separately; they're rebuilt from the board if needed.
 
 ## 9. Quality
 
@@ -361,14 +467,31 @@ AGENTS.md says model evaluations start with this work. The method, set up in Pha
 - **Row drafts (clearer wording):** people rate a sample against the row's best wording. The new wording must keep the idea (rated) and must not add a claim the sources don't back (checked by the evidence check).
 - **Column drafts (new idea):** the draft must not repeat an argument already on the side (rated by people, and flagged by a similarity check), and every kept citation must pass the evidence check, enforced by code.
 - **Cost:** the evaluation records each job's tokens, searches, and time, and its mean sets the price through the multiplier, and its 95th percentile sets the caps (§7, "What a credit costs").
-- **In CI:** ordinary tests use recorded model answers (architecture.md §8) and need no network or key. The evaluation is a separate run that costs money, so it runs only when the builder starts it. Each run commits a short result file named for the prompts' and model's fingerprint. A guard check fails any pull request that changes a prompt or a model name without a result file for the new fingerprint, so principle 8 doesn't depend on anyone remembering.
+- **In CI:** ordinary tests use recorded model answers (architecture.md §8) and need no network or key. The evaluation is a separate run that costs money, so it runs only when the builder starts it. Each run commits a short result file named for the prompts' and model's fingerprint. A guard fails any pull request that changes a prompt or a model name without a result file for the new fingerprint, so principle 8 doesn't depend on anyone remembering. In this repository a guard of that kind is a test inside `npm run check` that reads the files as they are: it works out the current fingerprint and requires its result file. The price guard (§7) is the same kind. Neither goes in the `guards` workflow, which only ever asks for the builder's approval and never fails. The evaluation itself is a workflow the builder starts by hand, with its key kept in GitHub's secrets, and adding that workflow is a protected change (§12).
 - **After launch:** people's own assessments are labels. A weekly number compares the AI's verdict with the crowd's on wordings that have five or more assessments. It uses counts only, never who voted. A drop is a reason to re-run the evaluation. Because the check shows before people assess, the same report compares assessments on wordings that had a check with those that didn't, to see whether people simply follow it.
+- **What we can count, and with what:** how many checks people buy, and how often one person buys again, come from the ledger and the job table. The app's usage events can't answer either, because each event carries a new random ID and no account. Whether people open a check's details needs a new event from the browser, which changes what is collected about people, so it is the builder's to approve (§12).
 
 ## 10. Phases
 
-The main line is Phases 0 to 5. Agents are a separate track that can start any time after Phase 1. Each phase ships something usable on staging and has a gate before production. Sizes are rough counts of pull requests. Each phase's backlog is written when the phase before it finishes, as the build plan does.
+The main line is Phases 0 to 5, with the runner as its own phase since the second audit. Agents are a separate track that can start any time after Phase 1. Each phase ships something usable on staging and has a gate before production. Sizes are rough counts of pull requests, and the second audit raised three of them. Each phase's backlog is written when the phase before it finishes, as the build plan does.
 
-### Phase 0. The risky slice (nothing a person sees)
+**Each phase has a milestone ID, and its backlog goes in the build plan.** The guard that requires a test for every built feature reads only IDs of the form `M4a` in [build-plan.md](build-plan.md), and marking an item done there needs no approval, while any other edit to a plan does. So this file stays the design, and each approved phase gets a row and a backlog in the build plan under its ID. Proposed, for the builder to rename:
+
+| Phase | ID | Size |
+|---|---|---|
+| 0. The risky slice | M4a | ~3 PRs |
+| 1. Switches and the ledger | M4b | ~5 PRs |
+| 1b. The job runner | M4c | ~6 PRs |
+| 2. Buying credits | M4d | ~5 PRs |
+| 3. The evidence check | M4e | ~8 PRs |
+| 4. AI drafts in a row | M4f | ~4 PRs |
+| 5. AI drafts at the bottom of a side | M4g | ~6 PRs |
+| Agents A1. Agents that read | M4h | ~9 PRs |
+| Agents A2. Agents that draft | M4i | ~4 PRs |
+
+The main line is about 37 pull requests, where the second draft said about 30.
+
+### Phase 0. The risky slice (nothing a person sees) (M4a)
 
 - **A script, not a feature.** It takes the class boards' real wordings and sources, fetches each source with a first version of the fetcher's rules, asks each model for a verdict with a quote through OpenRouter, and writes a table: could it read the source, did it agree with the person's label, what did it cost.
 - **The labeled sets** (§9) and the evaluation harness that the script grows into.
@@ -378,52 +501,60 @@ The main line is Phases 0 to 5. Agents are a separate track that can start any t
 - **Done when:** the builder has the four numbers (sources read, false "supports", previews caught as "not enough to judge", and cost per check) for each model and decides to go on, change course, or stop.
 - **Size:** ~3 PRs. **Cost:** a few dollars of model use (*estimate*).
 
-### Phase 1. Switches and the ledger, with no AI yet
+### Phase 1. Switches and the ledger, with no AI yet (M4b)
 
-- AI on and off for a board, a space, and a person, as the prototype has them, and which AI features a space allows.
-- Each person's credit account and the ledger, the profile's usage list (empty for now), and the service's daily ceiling in dollars. Credits exist only as the builder's hand grants until Phase 2.
-- The job runner, the gateway, and Cloud Tasks, with a fake model that returns recorded answers.
-- **Done when (machine):** the permission matrix covers every new action; the ledger tests show spends and refunds add up under concurrent jobs; a job delivered twice runs once; turning AI off cancels queued jobs and refunds them.
+- **Before it starts:** the prototype's pull request (202) has merged, so the app has the AI styles and tokens (§5).
+- AI on and off for a board, a space, and a person, as columns and as new groups on the three screens the app has (§5), and which AI features a space allows.
+- Each person's credit account and the ledger, the account page's Credits card with its usage list (empty for now), and the builder's grant command. Credits exist only as the builder's hand grants until Phase 2.
+- **Done when (machine):** the permission matrix covers every new action; the ledger tests show spends and refunds add up when two requests race; the app's own database role can't change or delete a ledger row; a switch turned off reaches an open browser on its next poll.
 - **Size:** ~5 PRs. **Cost:** about $0 more.
 
-### Phase 2. Buying credits
+### Phase 1b. The job runner, with a fake model (M4c)
 
-- The three packs through Stripe Checkout, the webhook, refunds and disputes, receipts, a person's balance in their profile, the lock on every AI button their credits can't cover, and the weekly margin report.
-- **Done when (machine):** stored Stripe messages with valid signatures add credits once, reject bad signatures, and reverse refunds; the price list passes the guard (§7); **(person):** a pack bought in test mode on staging shows up in the buyer's profile.
+- **Decision record 010:** the runner's and the fetcher's shape (§4, "How it runs on what we have"), with what the audit couldn't check.
+- The runner service, the queue, and their accounts in Terraform; the job table; the limits and the daily ceiling counted in Postgres; the sweep; the person's job list and the progress card with Stop; the gateway, with a fake model that returns recorded answers; the startup checks for keys; and the alerts.
+- **Done when (machine):** a job delivered twice runs once; a job left running past its cap is failed and refunded on the next read; a stopped job still counts toward the limits; turning AI off cancels queued jobs and refunds them; a service refuses to start on the placeholder key; **(person):** the builder runs a fake job on staging, leaves the board, and sees its progress from another page.
+- **What it touches that is protected:** the test that fixes which accounts the deploy may act as, and the workflows that deploy (§12).
+- **Size:** ~6 PRs. **Cost:** a little more hosting (the runner scales to zero).
+
+### Phase 2. Buying credits (M4d)
+
+- The three packs through Stripe Checkout (the kind that sends the person to Stripe's own page, which the app's security headers already allow), the webhook with its own body reader, refunds and disputes, receipts, a person's balance on their account page, the lock on every AI button their credits can't cover, and the weekly margin report.
+- **Done when (machine):** stored Stripe messages with valid signatures add credits once, reject bad signatures, and reverse refunds; the price list passes the guard (§7); **(person):** a pack bought in test mode on staging shows up on the buyer's account page.
 - **Gate to production:** terms of service published, privacy page updated, the price list set from Phase 0's measured costs, Stripe in live mode turned on by the builder, and a real purchase of the $10 pack and its refund by the builder. Buying can go to production with Phase 3, so nobody buys credits before there is something to spend them on.
 - **Size:** ~5 PRs.
 
-### Phase 3. The evidence check
+### Phase 3. The evidence check (M4e)
 
-- The fetcher service, the check job, results on cards (the prototype's verdict dot, quote, basis, and limits, shown to everyone at once), a result that says it's out of date when the wording's sources change, the two outcomes for a source AI can't judge, and Mark unavailable for a dead link. No check runs by itself.
+- The fetcher service, with turning a page and a PDF into text; the check job; the new action in the rule book; results on cards (the prototype's verdict dot beside the meter, and a panel with each source's quote, the basis, and the limits, shown to everyone at once); a result that says it's out of date when the wording's sources change or one is marked unavailable; the two outcomes for a source AI can't judge; and "Can't open it?" offered for a dead link. No check runs by itself.
 - **Done when (machine):** recorded answers drive every state (supports, partly, doesn't, not enough to judge, a dead link, couldn't read, read nothing and refunded, failed, refused); the trick-address suite passes against the fetcher; a result with a quote that isn't in the source is dropped; **(person):** the builder runs real checks on staging and reads the results against the evaluation.
 - **Gate to production:** the evaluation's numbers are accepted by the builder for the release's prompt and model, the provider key's cap is set, and the privacy page names OpenRouter and the model's maker.
 - **What it tells us:** how many checks people buy, whether they read them, and how often the check and the crowd agree.
-- **Size:** ~7 PRs. **Cost:** a little more hosting for the fetcher (it scales to zero).
+- **Size:** ~8 PRs. **Cost:** a little more hosting for the fetcher (it scales to zero).
 
-### Phase 4. AI drafts in a row (a clearer wording)
+### Phase 4. AI drafts in a row (a clearer wording) (M4f)
 
 - Cheaper and safer first: no web search, only the row's wordings and the sources they already cite. The draft is posted under the asker's name with the AI byline, keeps those sources, and can be checked like any wording.
-- **Done when:** the prototype's flow works against recorded answers, a job that can no longer post (the board closed, the role changed) fails and refunds, and the row-draft evaluation's numbers are accepted by the builder.
+- **Done when:** the prototype's flow works against recorded answers, a job that can no longer post (the board closed, the role changed, the account suspended) fails and refunds, a draft and its sources arrive in one change, and the row-draft evaluation's numbers are accepted by the builder.
 - **Size:** ~4 PRs.
 
-### Phase 5. AI drafts at the bottom of a side (a new idea)
+### Phase 5. AI drafts at the bottom of a side (a new idea) (M4g)
 
 - The hardest part: a search step that sees little of the board, the fetcher for every citation, the evidence check on each, and the "new idea" check against the side's arguments. With no surviving citation there is no draft, and the credits come back.
 - **Done when:** the column-draft evaluation's numbers are accepted by the builder, including its injection and leak cases, and the caps hold the most a job can cost under what its credits bring in.
 - **Size:** ~6 PRs.
 
-### Agents A1. Connected agents that read
+### Agents A1. Connected agents that read (M4h)
 
-- Decision record 009 (agent sign-in), the MCP endpoint, OAuth and consent, the profile's agent list, Disconnect, and the `read` scope.
+- Decision record 009 (agent sign-in), everything §6 lists under "What the app needs before agents can sign in", the MCP endpoint, OAuth and consent, the account page's agent list, Disconnect, the `read` scope, and the scope as a second axis of the rule book and its matrix.
 - **Before it starts:** check which Claude and ChatGPT plans let a person add a connector by address, because that decides how many classmates this reaches (*not checked*).
 - **Done when (machine):** the permission matrix has agent columns; a token for another resource is refused; a revoked token stops working at once; the endpoint refuses a cookie; a registration document is fetched only through the fetcher; **(person):** the builder connects Claude and one other MCP client on staging.
 - **Gate to production:** a security review of the endpoint, focused on the threats in §6, and the privacy page's sentence about other people's agents.
-- **Size:** ~6 PRs.
+- **Size:** ~9 PRs. The second draft said ~6, before the audit read how sign-in is wired.
 
-### Agents A2. Connected agents that draft
+### Agents A2. Connected agents that draft (M4i)
 
-- The `draft` scope, the `draft` table, waiting drafts, Post, Discard, and the notification.
+- The `draft` scope, the `draft` table, waiting drafts, Post, Discard, and the count of waiting drafts on the account page. A notification waits for the inbox (L-06).
 - **Done when:** no path lets an agent's draft reach the board without its person's click, shown by a test for every way a draft can be created, and an agent can't add a draft where AI is off.
 - **Size:** ~4 PRs.
 
@@ -433,7 +564,7 @@ The duplicate check (K-05) and AI's take (K-06), planned when the phases above a
 
 ### The order, and why
 
-The risky slice comes first because everything else is wasted if the check can't read or judge real sources. It costs a few dollars and no screens, so it limits what the rest can waste. Switches and the ledger come before any model reaches a person, because the controls have to exist before there's anything to control. Buying comes next because the builder pays for nobody's AI, so a person needs credits before they can run a check. The evidence check follows, because it's the most useful feature and the easiest to judge. Row drafts come before column drafts because they need no web search. Agents are their own track: they cost us nothing in model fees and need no payments, only the switches, so they don't have to wait for the rest.
+The risky slice comes first because everything else is wasted if the check can't read or judge real sources. It costs a few dollars and no screens, so it limits what the rest can waste. Switches and the ledger come before any model reaches a person, because the controls have to exist before there's anything to control. The runner comes next with a fake model, because it is the part of the system the app has nothing like, and it is cheaper to find that out before money or a model depends on it. Buying comes next because the builder pays for nobody's AI, so a person needs credits before they can run a check. The evidence check follows, because it's the most useful feature and the easiest to judge. Row drafts come before column drafts because they need no web search. Agents are their own track: they cost us nothing in model fees and need no payments, only the switches, so they don't have to wait for the rest.
 
 **What this order gives up.** The audit's first finding stands in part. The shop, its terms of service, and its Stripe account are built before anyone has shown they want the check. Phase 0 answers whether the check works. It can't answer whether people will pay for it.
 
@@ -441,7 +572,7 @@ The risky slice comes first because everything else is wasted if the check can't
 
 | What | Who pays | Notes |
 |---|---|---|
-| Hosting (fetcher, Cloud Tasks) | The builder | A few dollars a month at class scale; both scale to zero (*unverified until Phase 3*) |
+| Hosting (the runner, the fetcher, Cloud Tasks) | The builder | A few dollars a month at class scale; both services scale to zero (*unverified until Phase 3*) |
 | Phase 0's script and every evaluation run | The builder | A few dollars a run (*estimate*) |
 | Real model calls on staging while building | The builder | Staging uses Stripe's test mode, so its credits cost nothing, but its model calls are real. Staging's key has a cap of a few dollars |
 | Model tokens, OpenRouter's 5.5%, and web searches | The credits people buy | Measured in Phase 0. The price is set from the mean cost through the multiplier (§7) |
@@ -458,8 +589,9 @@ From AGENTS.md's Ask first list and architecture.md §8:
 - any grant of credits to a person;
 - what a credit sells for, and any change to the multiplier, the packs, expiry, or refunds; the terms of service and tax;
 - whether the evaluation's numbers are good enough to launch, and the choice of model;
-- **up to four new run-time packages:** a library for the model route (record 007 decides whether OpenRouter needs one or a plain request will do), Stripe's, the MCP library, and Better Auth's OAuth provider. Each is a change of direction under AGENTS.md §5, approved in the decision record that needs it (007, 008, 009);
-- **what is shared about people:** board text sent to OpenRouter and the model's maker, search queries, and other people's agents reading a board (§8);
+- **up to six new run-time packages:** a library for the model route (record 007 decides whether OpenRouter needs one or a plain request will do), Stripe's, the MCP library, Better Auth's OAuth provider, and for the fetcher one that turns a page into text and one that turns a PDF into text. Each is a change of direction under AGENTS.md §5, approved in the decision record that needs it (007, 008, 009, 010). The private services need no package to check a token (§4);
+- **protected files this plan changes,** each of which waits for the builder's approval and can't merge itself: the policy table (the new actions, and the agent's scope); the test that fixes which accounts the deploy may act as, and the one that checks each service's ceiling; the test that lists every table by name, in each phase that adds one; the deploy and release workflows (two more services), and a new workflow for the evaluation; and this plan, the architecture, and the build plan's text;
+- **what is shared about people:** board text sent to OpenRouter and the model's maker, search queries, other people's agents reading a board (§8), and any new usage event from the browser (§9);
 - changing a role's powers (agents' scopes);
 - every release to production, including turning on Stripe's live mode.
 
@@ -489,6 +621,11 @@ From AGENTS.md's Ask first list and architecture.md §8:
 
 1. **Do agents need their own rate limits** beyond their person's? Proposed: each agent has its own limit, counted inside its person's. This wasn't asked in the interview.
 2. **What each AI action costs in credits, and what a credit sells for.** Both wait for Phase 0's measured costs (§7).
+3. **How a board's Owner removes someone's AI draft.** The app lets an Owner hide a wording with a reason and never delete it. Proposed: hiding gains the reason "AI draft". The other way is a new power to delete a wording that began as an AI draft.
+4. **Rows or switches.** The app shows a setting as a row with "On" or "Off" and a button. The prototype's AI settings are switches. Proposed: the app's row.
+5. **Who may ask for a check.** Proposed: anyone who can write on the board, and nobody on a closed board (§4).
+6. **The milestone IDs.** Proposed: M4a to M4i (§10).
+7. **Two things the prototype doesn't show yet:** the price on a button's face, and a check's details in a panel. Both follow from §5, and the prototype still keeps them in hovers.
 
 **Not checked, and needed before the phase that depends on it:**
 
@@ -496,6 +633,8 @@ From AGENTS.md's Ask first list and architecture.md §8:
 - Which Claude and ChatGPT plans let a person add a connector by address (Agents A1).
 - How mature Better Auth's OAuth provider is, and whether it stores tokens hashed (record 009).
 - The law on prepaid credits that expire, and sales tax on credits (Phase 2).
+- That Cloud Run checks Cloud Tasks' token for a private service, and that the deploy's account can smoke-test a private service (record 010).
+- The tables Better Auth's OAuth provider needs, how it is packaged for the version the app uses, and whether the page's security headers let the consent screen send a person on (record 009).
 
 ## Sources checked
 
@@ -509,5 +648,6 @@ From AGENTS.md's Ask first list and architecture.md §8:
 - OWASP Top 10 for LLM applications: <https://genai.owasp.org/llm-top-10/> (prompt injection, excessive agency). The address is from memory; the risks were checked in search results on December 10, which disagree on the 2025 list's numbering.
 - Figma, managing AI credits: <https://help.figma.com/hc/en-us/articles/35865276858647-Manage-AI-credits> (per-person monthly limits set by admins, credits that reset monthly).
 - Claude API: model prices, the web tools each platform offers, the Anthropic-managed Google Cloud option, thinking and refusals on current models, and citations with structured outputs, from Anthropic's API reference as cached on November 3, 2026. Decision record 007 checks them again.
+- The app itself, read on December 10 at the commit this branch starts from: the write function and the change number (`app/server/src/write-path.ts`, migration 0002), the rule book (`app/shared/src/policy.ts`), sources (`app/server/src/sources.ts`), account deletion (`app/server/src/account.ts`), the limiter (`app/server/src/limits.ts`), sign-in (`app/server/src/sign-in.ts`), the hint (`app/web/src/Hints.tsx`), the account and settings screens (`app/web/src/Account.tsx`, `SpaceSettings.tsx`, `board/Settings.tsx`), the infrastructure (`infra/modules/steelman/main.tf`), and the guards (`app/scripts/guards/`).
 - The sponsor memo (`SPONSOR_MEMO.md`): four outside testers, and "We don't yet know whether people find it useful for real decisions."
 - The prototype's comparisons for the screens (Claude connectors, GitHub's authorized OAuth apps, ChatGPT deep research; X and YouTube polls, from memory) are in `tests/build-1-manual.md`, December 10.

@@ -22,7 +22,7 @@
 | **M3a. Structure and history** | Combine, separate, undo, history | A-07, A-10, C-02, C-03, J-03, J-04, J-05 | ~8 PRs | unchanged |
 | **M3b. Conversation and sharing** | Comments, invites by username, closing a board | B-06, D-01, F-02, H-01, I-01, I-05 | 14 PRs | unchanged |
 | **M3d. Feel, finding, and the address** | Cards that shuffle, columns you can hide, a polished app, an icon, the bare address, search, your statistics, usernames that can change, profiles, and private and public spaces; then map contours on the canvas, a canvas that drifts as you scroll, boards that draw themselves when they open, Home on a canvas, a sign-in map that tours the spaces' colors, communities to explore, and hex keys for the two axes | M-05, M-15, A-01, A-02, A-03, A-04, A-05, A-06, A-08, A-10, B-01, B-02, B-05, B-06, E-01, E-03, E-04, E-05, E-07, E-08, G-01, G-02, G-03, G-04, G-05, G-07, H-02, J-05, L-01, L-03, L-04, L-09, M-02, M-06, M-07, M-08, M-13, M-14, B-07, E-06, J-06 | 47 PRs | unchanged; more if the re-review before public spaces asks for T4's load balancer |
-| **M3c. AI evidence check, paid by credits** | Space admins buy credits; boards that turn it on get AI checks | K-01, K-02, K-04 | ~8 PRs | +~$0–2; AI and payment fees passed on |
+| **M3c. AI evidence check, paid by credits** | Each person buys their own credits; a board or a space only allows AI or doesn't. [ai-buildout.md](ai-buildout.md) replaces this row once it's approved | K-01, K-02, K-04 | ~8 PRs | +~$0–2; AI and payment fees passed on |
 | **M3e. Invitations and email** | Invitations by email, the daily email, and notification settings | H-01, H-05, L-07, M-07 | 6 PRs | unchanged; Resend's $20 plan if email passes 100 a day |
 | *Before public communities (T4)* | *Not planned in detail* | *G-xx, A-09, H-04, I-02–I-04, …* | — | *~$100–200* |
 
@@ -378,7 +378,7 @@ On Nov 26 the builder put these rows at the end of M3d, after M3d-20 and before 
 
 **Decided on Nov 24.** The builder left the tiers to the agent ("I don't really care about the tiers at this point"), so `features.csv` moves A-08, E-07, and G-02 from T5 to T3, and E-04, E-05, E-08, L-03, G-01, G-03, G-04, G-05, and G-07 from T4 to T3; M-15 and L-09 start at T3. The agent chose defaults for the rest, which the builder may overrule on the pull request:
 - At the new address everyone signs in once more, and anyone who turned analytics off at app.* is asked again. That is accepted, since the builder is likely the only production user, and the privacy page doesn't need a sentence about it.
-- Whether M3c's credits stay per space is decided when M3c is planned in detail.
+- Whether M3c's credits stay per space was decided on December 10: each person has their own credits, and a space has none ([ai-buildout.md](ai-buildout.md) §13).
 - The saved screenshots that the hidden-columns, polish, search, username, and space rows change stop each pull request as rule 9 requires, and the builder reviews them in one batch, as the builder prefers to test.
 - Spaces have an Owner, Admins, and Members. A Moderator role waits for public communities.
 - No one but the person sees points or counts of the votes they earned (L-05).
@@ -489,6 +489,8 @@ An agent can't sign in on staging, because sign-in there sends a real code to a 
 ### M3c. AI evidence check, paid by credits
 
 > **December 1:** the builder moved M3c ahead of M3e. Its strategy is talked through with the builder first, and it may be built out in the prototype (`docs/prototype/`) before any app work. The plan below is the November one and isn't approved as a backlog yet.
+>
+> **December 10:** [ai-buildout.md](ai-buildout.md) is the plan that replaces this section once the builder approves it. The builder decided that day that each person has their own credits and a space has none, so "a space's budget" and "a space admin buys a credit pack" below no longer hold. That plan's phases take milestone IDs of their own (proposed: M4a to M4i), and each gets a row and a backlog here when it's approved.
 
 **Features:** K-01 (the ochre visual language), K-02 (evidence check), K-04 (credits and a space's budget; moved to T3, Q9).
 
