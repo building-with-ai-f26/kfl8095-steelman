@@ -3298,6 +3298,17 @@ The builder asked on December 10 for the dashed add box to be a single plus ("Pe
 | Products compared (rule 12) | For the Credits card, the billing pages of the Anthropic Console and OpenAI's platform, from memory and not checked live: a credit balance first, then "Buy credits" with a few amounts. Taken from both: the labels "Balance" and "Buy credits", and amounts as buttons. For the single plus, Trello's "Add a card" and Notion's "New" row at the end of a list, from memory: one quiet control that opens the form to type. |
 | Not checked | Screen readers, browsers other than Chromium, reduced motion, 375 px for the Credits card, and where focus lands after closing the AI form (the check ran in a background tab, where focus didn't move). Checkout itself isn't drawn. |
 
+## December 10 — A smaller Write / AI draft toggle, and two forms that match (K-03)
+
+The builder asked for the Write / AI draft toggle to be a smaller icon toggle, and said the text in the box felt awkwardly different between the two options.
+
+| Check | Observed result |
+|---|---|
+| What changed | The toggle at the top of an add form is now two small icons, a pen and a robot, in place of the words "Write" and "AI draft". The pen's hover says "Write", and the robot's hover starts with "AI draft:" and then says how it works and what it costs. Both have a spoken label. Before, the toggle was wider than a narrow card and ran past its edge. The AI form's one field now uses the same text size and color as the write form's main field, and it takes the room of the write form's two fields, so the card keeps its height when the toggle switches. Before, the AI form's field used the small gray text of the write form's second field, and the card was shorter. |
+| In the browser | Used Chromium on `docs/` served locally, on "Is open-weight AI a smart bet for China?" from a fresh start. At the bottom of a side, the toggle measured 56 by 26 pixels with 24 by 20 buttons and 13-pixel icons, inside a card 295 wide. The write form and the AI form were both 295 by 224, and both main fields were 16 pixels. In an unfolded row, both forms were 210 by 224 with 16-pixel main fields, and the toggle fit inside the card. The robot stayed ochre, and its pressed state kept the ochre outline. After two AI drafts, the robot in the toggle was locked and its hover said "This costs 10 credits, and you have 5. You can buy more in your profile." The console showed no errors. |
+| Products compared (rule 12) | GitHub's comment box, which switches between Write and Preview with a small control at the top of the same box and keeps the box's size, and Notion's icon-only segmented controls with a hover label, both from memory and not checked live. Taken from them: the switch sits at the top of the form, and the form keeps its size and type. |
+| Not checked | Screen readers, browsers other than Chromium, reduced motion, 375 px, and a touch screen, where the icons have no hover to name them. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
