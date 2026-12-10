@@ -462,6 +462,7 @@
   /* Connected agents on your profile: each agent, what it can do, and Disconnect; then Connect an agent. */
   #steelman-study .sm-agent { gap:12px; }
   #steelman-study .sm-agent .sm-rrow-label { flex:1; min-width:0; }
+  #steelman-study .sm-agent-draft { opacity:1; background:var(--sm-card); }
   #steelman-study .sm-agent-name { display:inline-flex; align-items:center; gap:6px; }
   #steelman-study .sm-agent-name svg { width:15px; height:15px; color:var(--sm-ai); }
   #steelman-study .sm-agents .sm-pw-form { display:grid; gap:10px; }
@@ -1422,7 +1423,9 @@
     options:[{id:'sense',name:'Why it makes sense'},{id:'not',name:'Why it might not'}],
     ideas:seedIdeas,cards:seedCards,sources:seedSources,comments:seedComments(),nextId:1,
     // A contributor's suggestion that two arguments make the same point. The owner or the version's author decides.
-    suggestions:[{id:'sg1',card:'trustDup',into:'trust',by:'jordan_w',at:'2026-11-09T09:10:00Z'}]
+    suggestions:[{id:'sg1',card:'trustDup',into:'trust',by:'jordan_w',at:'2026-11-09T09:10:00Z'}],
+    // Your agent's draft, waiting for you to post or discard it.
+    pending:[{id:'ag1',kind:'idea',option:'sense',claim:'Open weights let Chinese labs set the formats and tools that developers everywhere build around, which is hard to undo later.',reason:'',by:'you',agent:'Claude',status:'agent',at:'2026-11-09T11:40:00Z'}]
   });
 
   // ── Spaces and the list of steelmen ──
@@ -1516,7 +1519,7 @@
     'comment-add':'view',reply:'view','reply-add':'view',resolve:'view','delete-comment':'view','report-source':'view','unreport-source':'view',share:'view','open-share':'view','create-open':'view',join:'view','request-access':'view',
     importance:'vote',preference:'vote',assess:'vote',
     compose:'contribute','compose-idea':'contribute',add:'contribute','add-idea':'contribute','research-open':'contribute','research-start':'contribute','research-stop':'contribute','revise-card':'contribute','edit-card':'contribute','save-edit':'contribute','delete-card':'contribute','split-card':'contribute','move-card':'contribute','move-here':'contribute',
-    'add-source':'contribute','save-source':'contribute','edit-source':'contribute','remove-source':'contribute','held-accept':'edit','held-decline':'edit','held-decline-confirm':'edit','review-next':'edit','decision-option':'owner','decision-arg':'owner','decision-edit':'owner','decision-cancel':'owner','decision-save':'owner','report-open':'view','report-card':'view','report-withdraw':'view','hide-open':'edit','hide-card':'edit','restore-card':'edit','reports-dismiss':'edit','comment-report-open':'view','comment-report':'view','comment-report-withdraw':'view','comment-hide-open':'edit','comment-hide':'edit','comment-restore':'edit','ai-recheck':'contribute','held-withdraw':'view','held-dismiss':'view','add-option':'structure','rename-option':'structure','delete-option':'structure','suggest-accept':'contribute',
+    'add-source':'contribute','save-source':'contribute','edit-source':'contribute','remove-source':'contribute','held-accept':'edit','held-post':'contribute','held-decline':'edit','held-decline-confirm':'edit','review-next':'edit','decision-option':'owner','decision-arg':'owner','decision-edit':'owner','decision-cancel':'owner','decision-save':'owner','report-open':'view','report-card':'view','report-withdraw':'view','hide-open':'edit','hide-card':'edit','restore-card':'edit','reports-dismiss':'edit','comment-report-open':'view','comment-report':'view','comment-report-withdraw':'view','comment-hide-open':'edit','comment-hide':'edit','comment-restore':'edit','ai-recheck':'contribute','held-withdraw':'view','held-dismiss':'view','add-option':'structure','rename-option':'structure','delete-option':'structure','suggest-accept':'contribute',
     inbox:'view','note-open':'view','note-read':'view','notes-read-all':'view','space-new':'view','space-create':'view','space-settings':'admin','space-canvas':'admin','space-kind':'admin','space-invite':'admin','space-invite-cancel':'admin','space-remove':'admin','space-approve':'admin','space-decline':'admin','space-rule-add':'admin','space-rule-remove':'admin','space-ai':'admin','space-mode':'admin',
     'profile-email':'view','profile-email-save':'view','profile-email-cancel':'view','profile-email-resend':'view','profile-email-drop':'view','profile-email-confirm':'view','profile-email-expire':'view','profile-email-taken':'view','profile-analytics':'view','profile-privacy':'view','profile-download':'view','profile-delete':'view','profile-delete-cancel':'view','profile-delete-confirm':'view','sign-out':'view',
     settings:'owner'};
@@ -1629,7 +1632,7 @@
   // arguments and sources for you, labeled with the agent's name). Agents never vote.
   const seedAgents = () => [{id:'claude',name:'Claude',scope:'write',since:'2026-11-03T15:00:00Z',used:'2026-11-09T10:15:00Z'},{id:'chatgpt',name:'ChatGPT',scope:'read',since:'2026-11-06T18:00:00Z',used:null}];
   const MCP_URL = 'https://steelman-argument.com/mcp';
-  const AGENT_SCOPES = {read:['Read only',n=>`${n} can read the steelmen you can open.`],write:['Read and add arguments',n=>`${n} can read the steelmen you can open and add arguments and sources for you. Everything it adds shows its name.`]};
+  const AGENT_SCOPES = {read:['Read only',n=>`${n} can read the steelmen you can open.`],write:['Read and draft arguments',n=>`${n} can read the steelmen you can open and draft arguments for you. Only you see its drafts until you post them, and what you post shows its name.`]};
   const freshState = () => ({agents:seedAgents(),agentConnect:null,research:{},myEmail:MY_EMAIL,google:true,acct:{},sourceMore:false,renamingOption:null,newOption:null,optionDraft:'',moving:null,sourceForm:null,sourceDraft:{},menu:null,editing:null,editDraftClaim:'',editDraftReason:'',undo:null,open:null,expanded:null,composing:false,composingIdea:null,ideaDraftClaim:'',ideaDraftReason:'',drawer:null,confirmReset:false,commentTarget:null,commentDraft:'',replyTo:null,replyDraft:'',showResolved:false,importance:{},preference:{},assessments:{},draftClaim:'',draftReason:'',updated:false,openSources:{},doc:null,view:'home',boardId:'openweights',space:'all',sort:'hot',query:'',navOpen:false,zoom:'read',creating:false,createDraft:{q:'',options:['',''],space:null},createError:'',share:false,shareQuery:'',shareRole:'contribute',copied:'',lens:{},hiddenCols:{},step:{},shownRows:{},shownVersions:{},joined:{brooklyn:true,campus:true,worklab:true},persona:'you',requested:{},spent:{},usage:[],profile:null,profileFrom:null,contribTab:'args',spaceEdit:null,spaceDraft:null,spaceError:'',spaceInvite:'',spaceInviteRole:'member',spaceInviteError:'',inbox:false,notes:[],notesRead:{},invite:null,tour:null,toured:false});
   let state = freshState();
   useDoc(docs.openweights);
@@ -1894,7 +1897,7 @@
     if(state.editing===id) return `<form class="sm-card sm-compose-card ${inTrack?'sm-version-face':''}" id="sm-edit-form" data-card="${id}" aria-label="Edit your version"><textarea id="sm-edit-claim" class="sm-draft-claim" data-key="edit-claim" maxlength="500" aria-label="Your version">${escape(state.editDraftClaim)}</textarea><textarea id="sm-edit-reason" class="sm-draft-reason" data-key="edit-reason" maxlength="700" placeholder="Context (optional)" aria-label="Context (optional)">${escape(state.editDraftReason)}</textarea>${stats(id).n?`<p class="sm-source-warn sm-edit-warn" role="note">${icon('triangle-alert')}${stats(id).n} ${stats(id).n===1?'assessment starts':'assessments start'} over when you save. Votes stay.</p>`:''}<div class="sm-card-meta"><button type="button" class="sm-icon-button cursor-interaction" data-action="cancel-edit" data-id="${id}" data-key="cancel-edit" aria-label="Cancel editing" data-tooltip="Cancel">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="save-edit" data-id="${id}" data-key="save-edit" aria-label="Save changes" data-tooltip="Save">${icon('check')}</button></div></form>`;
     const menuOpen=state.menu===id;
     const draft=cards[id].ai,agent=cards[id].agent;
-    const tip=draft?`${draft.basis} ${draft.limits}`:agent?`${whoIs(cards[id].by)===ME?'Your':whoIs(cards[id].by)+'’s'} agent, ${agent}, wrote this through Steelman’s connector. Agents can add arguments and sources, but they can’t vote.`:'';
+    const tip=draft?`${draft.basis} ${draft.limits}`:agent?`${whoIs(cards[id].by)===ME?'Your':whoIs(cards[id].by)+'’s'} agent, ${agent}, drafted this through Steelman’s connector, and ${whoIs(cards[id].by)===ME?'you':whoIs(cards[id].by)} posted it. Agents can’t vote.`:'';
     const ai=cards[id].by==='ai'||agent?`<span class="sm-ai-tag" role="img" tabindex="0" aria-label="${escape(tip)}" data-tooltip="${escape(tip)}">${icon('bot')}${cards[id].by==='ai'?'AI draft':escape(agent)}</span>`:'';
     return `<article class="sm-card ${inTrack?'sm-version-face':''} ${lit?'sm-lit':''} ${expanded?'sm-expanded':''} ${commenting('card:'+id)?'sm-commenting':''} ${ai?'sm-ai':''}" data-card="${id}" ${flagTag(id)?'data-flagged':''}>${mark}${ai}${flagTag(id)}<button type="button" class="sm-card-menu-button cursor-interaction" data-action="card-menu" data-id="${id}" data-key="menu-${id}" aria-haspopup="menu" aria-expanded="${menuOpen}" aria-label="Options for this version" data-tooltip="Options">${icon('ellipsis')}</button><button type="button" class="sm-claim-button cursor-interaction" data-action="toggle" data-id="${id}" data-key="claim-${id}" aria-expanded="${expanded}" aria-controls="sm-reveal-${id}"><span class="sm-claim">${escape(cards[id].claim)}</span></button>${byline(id)}<div class="sm-card-meta">${cardMeta(id)}</div><div class="sm-card-reveal" id="sm-reveal-${id}" ${expanded?'':'hidden'}>${expanded?evidenceContent(id):''}</div></article>`;
   }
@@ -1980,9 +1983,11 @@
   }
   // Held for review: the author and editors see it; everyone else doesn't until it's accepted.
   // Declined items stay with their author, with the reason, until dismissed.
-  const seesHeld = p => p.by==='you'||(can('edit')&&p.status!=='declined');
+  // An agent's draft (status 'agent') waits for its person: only they see it, and it reaches the board (or the editors) when they post it.
+  const seesHeld = p => p.by==='you'||(can('edit')&&p.status!=='declined'&&p.status!=='agent');
   const heldIn = (kind,where) => doc.pending.filter(p=>p.kind===kind&&(kind==='idea'?p.option===where:p.idea===where)&&seesHeld(p));
   function heldCard(p) {
+    if(p.status==='agent') return `<article class="sm-card sm-held sm-ai sm-agent-draft" data-held="${p.id}"><span class="sm-ai-tag">${icon('bot')}${escape(p.agent)}’s draft</span><div class="sm-claim-button"><span class="sm-claim">${escape(p.claim)}</span></div><p class="sm-held-reason">Your agent, ${escape(p.agent)}, wrote this. Only you can see it until you post it.</p><div class="sm-card-meta sm-held-actions">${linkButton('held-post',p.id,'Post')}${linkButton('held-discard',p.id,'Discard')}</div></article>`;
     const declined=p.status==='declined',deciding=state.declining===p.id;
     const tag=`<span class="sm-held-tag">${icon(declined?'x':'hourglass')}${declined?'Declined':p.kind==='version'?'New wording · awaiting review':'Awaiting review'}</span>`;
     const actions=declined?linkButton('held-dismiss',p.id,'Dismiss')
@@ -1993,7 +1998,7 @@
   }
   const heldVersions = idea => { const list=heldIn('version',idea.id); return list.length?`<div class="sm-held-list">${list.map(heldCard).join('')}</div>`:''; };
   const heldIdeas = option => heldIn('idea',option).map(p=>`<div class="sm-new-idea sm-held-row"><span aria-hidden="true"></span>${heldCard(p)}</div>`).join('');
-  const toReview = () => doc.pending.filter(p=>p.status!=='declined');
+  const toReview = () => doc.pending.filter(p=>p.status!=='declined'&&p.status!=='agent');
   // Moderation: anyone signed in reports; editors (moderators, on a public board) hide with a reason, restore, or dismiss reports.
   // Reports stay private to moderators; hiding, restoring, and review decisions go in the board's history for everyone.
   const REASONS = {spam:'Spam',abuse:'Abusive',offtopic:'Off-topic',other:'Something else'};
@@ -3297,7 +3302,7 @@
     for(const [board,d] of Object.entries(docs)) {
       const editor=RANK[boardRole(d)]>=RANK.edit,closed=closedOf(d);
       if(editor&&!closed) {
-        const held=(d.pending||[]).filter(p=>p.status!=='declined');
+        const held=(d.pending||[]).filter(p=>p.status!=='declined'&&p.status!=='agent');
         if(held.length) list.push({id:`review:${board}:${held.length}`,kind:'review',n:held.length,board,at:held.map(p=>p.at).sort().pop()});
         const flagged=[...Object.values(d.cards),...(d.comments||[])].filter(x=>x.reports?.length&&!x.hidden&&!x.deleted);
         if(flagged.length) list.push({id:`moderate:${board}:${flagged.length}`,kind:'moderate',n:flagged.length,board,at:flagged.flatMap(x=>x.reports.map(r=>r.at)).sort().pop()});
@@ -4486,10 +4491,19 @@
       const p=doc.pending.find(x=>x.id===id),drop=()=>{doc.pending=doc.pending.filter(x=>x.id!==id);};
       if(action==='held-accept'&&p) {
         const card=p.kind==='idea'?addIdea(p.option,p.claim,p.reason):addVersion(p.idea,p.claim,p.reason);
-        if(card){Object.assign(cards[card],{by:p.by,at:p.at,accepted:{by:'you',at:new Date().toISOString()}});const i=ideaOf(cards[card].idea);if(p.kind==='idea'){i.by=p.by;i.at=p.at;}queueCheck(card);}
+        if(card){Object.assign(cards[card],{by:p.by,at:p.at,accepted:{by:'you',at:new Date().toISOString()}},p.agent?{agent:p.agent}:{});const i=ideaOf(cards[card].idea);if(p.kind==='idea'){i.by=p.by;i.at=p.at;}queueCheck(card);}
         if(p.by==='you'&&card) addNote({kind:'accepted',board:state.boardId,card,quote:p.claim});
         logEvent('accepted',p.claim);drop();focus=card?'claim-'+card:'review-next';announce('Accepted.');
       }
+      if(action==='held-post'&&p) {
+        if(held()) {delete p.status;focus='';announce('Sent to the editors. It shows your agent’s name.');}
+        else {
+          const card=p.kind==='idea'?addIdea(p.option,p.claim,p.reason):addVersion(p.idea,p.claim,p.reason);
+          if(card){cards[card].agent=p.agent;queueCheck(card);state.expanded=card;focus='claim-'+card;motion='added';}
+          drop();announce(`Posted. It shows ${p.agent}’s name and starts with no votes.`);
+        }
+      }
+      if(action==='held-discard') {drop();focus=p?.kind==='idea'?'compose-idea-'+p.option:'';announce('Discarded.');}
       if(action==='held-decline') {state.declining=id;state.declineDraft='';focus='decline-reason';}
       if(action==='held-decline-cancel') {state.declining=null;focus='held-decline-'+id;}
       if(action==='held-decline-confirm'&&p) {p.status='declined';p.reason=(state.declineDraft||'').trim();logEvent('declined',p.claim,p.reason);if(p.by==='you')addNote({kind:'declined',board:state.boardId,held:p.id,what:p.kind,quote:p.claim,reason:p.reason});state.declining=null;focus='review-next';announce('Declined.');}
