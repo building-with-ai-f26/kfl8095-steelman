@@ -2322,7 +2322,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   #steelman-study .sm-skip button:not(:focus) { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   /* Side tabs: phones only. */
   #steelman-study .sm-sides { display:none; }
-  @media(max-width:640px) {
+  @media(max-width:860px) {
     #steelman-study[data-zoom=&quot;read&quot;] .sm-sides { grid-column:1 / -1; position:relative; z-index:30; display:flex; gap:4px; margin:-14px 0 -10px -12px; padding:4px; border-radius:8px; background:var(--sm-ink); box-shadow:var(--sm-shadow-sm); }
     #steelman-study .sm-sides.sm-pinned { box-shadow:0 6px 16px rgb(0 0 0 / .22); }
     #steelman-study .sm-sides button { flex:1 1 0; min-width:0; display:grid; gap:1px; padding:7px 8px; border:0; border-radius:5px; background:transparent; color:#ffffffb3; text-align:center; }
@@ -2525,7 +2525,9 @@ html&gt;body{padding:0}&lt;/style&gt;
     #steelman-study .sm-column-head { padding:13px; }
     #steelman-study .sm-track { grid-auto-columns:max(200px,calc((100% - 14px - 44px) / 2)); gap:10px 14px; }
   }
-  @media(max-width:640px) {
+  /* The board&#x27;s one-column layout (one side at a time) starts at 860px, where two columns would leave cards under about 190px wide.
+     The JS phone() check and the connector drawing use the same width. */
+  @media(max-width:860px) {
     #steelman-study .sm-scene { padding:20px 10px; }
     #steelman-study .sm-head { width:100%; padding:18px; }
     #steelman-study h1 { font-size:23px; }
@@ -3206,7 +3208,7 @@ html&gt;body{padding:0}&lt;/style&gt;
 
   /* ── Phones: no axis arrows. Each option says how it is ordered, and an unfolded row is a swipeable carousel. ── */
   #steelman-study .sm-pager { display:none; }
-  @media(max-width:640px) {
+  @media(max-width:860px) {
     /* Below each option header: a small arrow and &quot;Most important first&quot;, in the same quiet voice as the version caption. */
     #steelman-study .sm-col-axis { display:flex; align-items:center; gap:5px; width:auto; margin:-16px 0 12px var(--sm-lane,40px); padding:0; border:0; background:none; color:var(--sm-muted); font:400 12px/1 var(--sm-sans); letter-spacing:0; text-transform:none; }
     #steelman-study .sm-col-axis svg { width:13px; height:13px; }
@@ -4166,7 +4168,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   // Phones show one side at a time. The tabs under the question name each side and its argument count; they stay
   // pinned to the top of the screen while you scroll the side (see placeSides). Switching keeps your place on each side.
   // Swiping is left to unfolded rows, which scroll sideways, so a swipe never means two things.
-  const phone = () =&gt; window.matchMedia(&#x27;(max-width:640px)&#x27;).matches;
+  const phone = () =&gt; window.matchMedia(&#x27;(max-width:860px)&#x27;).matches;
   function activeSide() {
     const pick=state.side?.[state.boardId];
     if(pick&amp;&amp;doc.options.some(o=&gt;o.id===pick)) return pick;
@@ -4724,7 +4726,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     const path=d=&gt;`&lt;path d=&quot;${d}&quot;/&gt;`;
     const port=(x,y)=&gt;`&lt;circle cx=&quot;${x}&quot; cy=&quot;${y}&quot; r=&quot;3&quot;/&gt;`;
     const columns=[...board.querySelectorAll(&#x27;.sm-column,.sm-col-hidden&#x27;)].filter(c=&gt;c.offsetParent!==null);
-    const narrow=window.matchMedia(&#x27;(max-width:640px)&#x27;).matches;
+    const narrow=window.matchMedia(&#x27;(max-width:860px)&#x27;).matches;
     let markup=port(qx,qy);
     columns.forEach((column,index)=&gt;{
       const head=rect(column.querySelector(&#x27;.sm-column-head&#x27;));
