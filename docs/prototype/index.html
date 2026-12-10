@@ -2859,7 +2859,6 @@ html&gt;body{padding:0}&lt;/style&gt;
   /* Votes or AI checks a board&#x27;s rules switch off. */
   /* The importance lane keeps its width (the grid depends on it); only its contents go. */
   #steelman-study[data-off~=&quot;importance&quot;] .sm-vote[data-axis=&quot;v&quot;], #steelman-study[data-off~=&quot;importance&quot;] .sm-col-vaxis { visibility:hidden !important; }
-  #steelman-study[data-off~=&quot;importance&quot;] .sm-col-axis { display:none !important; }
   #steelman-study[data-off~=&quot;articulation&quot;] .sm-vote[data-axis=&quot;h&quot;], #steelman-study[data-off~=&quot;articulation&quot;] .sm-track-axis { display:none !important; }
   #steelman-study[data-off~=&quot;evidence&quot;] .sm-cred, #steelman-study[data-off~=&quot;evidence&quot;] .sm-evidence-group, #steelman-study[data-off~=&quot;evidence&quot;] .sm-card-meta .sm-ai-glyph, #steelman-study[data-off~=&quot;evidence&quot;] .sm-card-tools &gt; .sm-source-button[role=&quot;img&quot;] { display:none !important; }
   #steelman-study[data-off~=&quot;aicheck&quot;] .sm-ai-glyph { display:none !important; }
@@ -3211,14 +3210,24 @@ html&gt;body{padding:0}&lt;/style&gt;
   /* ── Phones: no axis arrows. Each option says how it is ordered, and an unfolded row is a swipeable carousel. ── */
   #steelman-study .sm-pager { display:none; }
   @media(max-width:860px) {
-    /* Below each option header: a small arrow and &quot;Most important first&quot;, in the same quiet voice as the version caption. */
-    #steelman-study .sm-col-axis { display:flex; align-items:center; gap:5px; width:auto; margin:-16px 0 12px var(--sm-lane,40px); padding:0; border:0; background:none; color:var(--sm-muted); font:400 12px/1 var(--sm-sans); letter-spacing:0; text-transform:none; }
-    #steelman-study .sm-col-axis svg { width:13px; height:13px; }
+    /* Below each option header: the two axes side by side, each a small white pill in the desktop axis&#x27;s type, led by an arrow that points toward the better end. */
+    /* The app reads this stylesheet and still draws the old caption (an arrow and plain words), so that keeps its look until the app&#x27;s own item changes it. */
+    #steelman-study .sm-col-axis { display:flex; flex-wrap:wrap; align-items:center; gap:5px; width:auto; margin:-16px 0 12px var(--sm-lane,40px); padding:0; border:0; background:none; color:var(--sm-muted); font:400 12px/1 var(--sm-sans); letter-spacing:0; text-transform:none; }
+    #steelman-study .sm-col-axis &gt; svg { width:13px; height:13px; }
+    #steelman-study .sm-axis-chip { --icon-size:12px; display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 9px 0 7px; border:1px solid var(--sm-line); border-radius:999px; background:var(--sm-card); box-shadow:var(--sm-shadow-sm); color:var(--sm-axis); font:500 10px/1 var(--sm-sans); letter-spacing:.07em; text-transform:uppercase; white-space:nowrap; }
+    #steelman-study[data-off~=&quot;importance&quot;] .sm-axis-chip[data-axis=&quot;v&quot;], #steelman-study[data-off~=&quot;articulation&quot;] .sm-axis-chip[data-axis=&quot;h&quot;] { display:none; }
+    /* On a phone the two pills tighten so they still sit side by side. */
+    @media(max-width:480px) {
+      #steelman-study .sm-col-axis { gap:4px; }
+      #steelman-study .sm-axis-chip { --icon-size:11px; gap:3px; height:20px; padding:0 7px 0 5px; font-size:9px; letter-spacing:.03em; }
+    }
     /* Under the &quot;Pick the argument…&quot; banner, the axis label keeps its distance. */
     #steelman-study .sm-move-banner + .sm-col-axis { margin-top:-6px; }
     #steelman-study .sm-open &gt; .sm-track-axis { height:40px; padding:0 4px 0 12px; border:0; background:transparent; }
     #steelman-study .sm-track-axis .sm-axis { display:none; }
     #steelman-study .sm-pager { display:flex; align-items:center; gap:10px; flex:1; min-width:0; font:400 12px/1 var(--sm-sans); color:var(--sm-muted); }
+    /* The caption in the axes&#x27; own type. Only the prototype&#x27;s caption carries data-n, so the app&#x27;s keeps its look until its own item. */
+    #steelman-study .sm-pager[data-n] { gap:8px; font:500 10px/1 var(--sm-sans); letter-spacing:.07em; text-transform:uppercase; color:var(--sm-axis); }
     #steelman-study .sm-pager-text { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
     #steelman-study .sm-pager-dots { display:flex; gap:5px; }
     #steelman-study .sm-pager-dots i { width:6px; height:6px; border-radius:50%; background:#c4c4c4; }
@@ -3946,7 +3955,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     if(n&lt;2) return `&lt;div class=&quot;sm-track-axis sm-track-note&quot;&gt;${fold}&lt;/div&gt;`;
     // Phones swap the axis for a carousel caption: which version you&#x27;re on, and dots.
     // Dots only while they fit; a long row keeps just the caption.
-    const pager=`&lt;div class=&quot;sm-pager&quot; aria-live=&quot;polite&quot;&gt;&lt;span class=&quot;sm-pager-text&quot;&gt;1 of ${n} · best articulated&lt;/span&gt;${n&lt;=8?`&lt;span class=&quot;sm-pager-dots&quot; aria-hidden=&quot;true&quot;&gt;&lt;i data-on&gt;&lt;/i&gt;${&#x27;&lt;i&gt;&lt;/i&gt;&#x27;.repeat(n-1)}&lt;/span&gt;`:&#x27;&#x27;}&lt;/div&gt;`;
+    const pager=`&lt;div class=&quot;sm-pager&quot; data-n=&quot;${n}&quot; aria-live=&quot;polite&quot;&gt;&lt;span class=&quot;sm-pager-text&quot;&gt;1 of ${n}&lt;/span&gt;${n&lt;=8?`&lt;span class=&quot;sm-pager-dots&quot; aria-hidden=&quot;true&quot;&gt;&lt;i data-on&gt;&lt;/i&gt;${&#x27;&lt;i&gt;&lt;/i&gt;&#x27;.repeat(n-1)}&lt;/span&gt;`:&#x27;&#x27;}&lt;/div&gt;`;
     return `&lt;div class=&quot;sm-track-axis&quot;&gt;${axis(&#x27;h&#x27;,&#x27;best articulation&#x27;,&#x27;weaker&#x27;)}${pager}${fold}&lt;/div&gt;`;
   }
   function track(idea,lit=new Set()) {
@@ -4125,7 +4134,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   // Under the header: &quot;Most important first&quot;, or, with a highlight on, how many matches and up/down to move between them.
   function lensBar(option) {
     const mode=lensOf(option);
-    if(!mode) return `&lt;div class=&quot;sm-col-axis&quot; aria-hidden=&quot;true&quot;&gt;${icon(&#x27;arrow-down&#x27;)}Most important first&lt;/div&gt;`;
+    if(!mode) return `&lt;div class=&quot;sm-col-axis&quot; aria-hidden=&quot;true&quot;&gt;&lt;span class=&quot;sm-axis-chip&quot; data-axis=&quot;v&quot;&gt;${icon(&#x27;arrow-up&#x27;)}Most important&lt;/span&gt;&lt;span class=&quot;sm-axis-chip&quot; data-axis=&quot;h&quot;&gt;${icon(&#x27;arrow-left&#x27;)}Best articulated&lt;/span&gt;&lt;/div&gt;`;
     const L=LENSES[mode],n=matchList(option).length,k=state.step[colKey(option)];
     const at=Number.isInteger(k)&amp;&amp;k&gt;=0&amp;&amp;k&lt;n?`${k+1} of ${n}`:`${n}`;
     const btn=(dir,glyph,label)=&gt;`&lt;button type=&quot;button&quot; class=&quot;cursor-interaction&quot; data-action=&quot;lens-step&quot; data-id=&quot;${option}&quot; data-dir=&quot;${dir}&quot; data-key=&quot;lens-${dir&gt;0?&#x27;next&#x27;:&#x27;prev&#x27;}-${option}&quot; aria-label=&quot;${label}&quot; data-tooltip=&quot;${label}&quot;&gt;${icon(glyph)}&lt;/button&gt;`;
@@ -4751,10 +4760,23 @@ html&gt;body{padding:0}&lt;/style&gt;
     const columns=[...board.querySelectorAll(&#x27;.sm-column,.sm-col-hidden&#x27;)].filter(c=&gt;c.offsetParent!==null);
     const narrow=window.matchMedia(&#x27;(max-width:860px)&#x27;).matches;
     let markup=port(qx,qy);
+    // One side at a time: the question&#x27;s line splits, one branch to each side&#x27;s tab, and the chosen tab&#x27;s branch runs on to its column.
+    // The bar&#x27;s place is measured where it rests, not where it is pinned while scrolling.
+    const bar=board.querySelector(&#x27;.sm-sides&#x27;),tabbed=narrow&amp;&amp;bar&amp;&amp;bar.offsetParent!==null;
+    let chosenX=null,barTop=0;
+    if(tabbed) {
+      const top=barTop=rect(bar).y-new DOMMatrix(getComputedStyle(bar).transform).m42,fork=qy+Math.max(8,(top-qy)/2);
+      bar.querySelectorAll(&#x27;[role=&quot;tab&quot;]&#x27;).forEach(tab=&gt;{
+        const t=rect(tab),tx=t.x+t.w/2;
+        markup+=path(`M${qx} ${qy}V${fork}H${tx}V${top}`)+port(tx,top);
+        if(tab.getAttribute(&#x27;aria-selected&#x27;)===&#x27;true&#x27;) chosenX=tx;
+      });
+    }
     columns.forEach((column,index)=&gt;{
       const head=rect(column.querySelector(&#x27;.sm-column-head&#x27;));
-      const hx=head.x+head.w/2,hy=head.y;
-      if(narrow&amp;&amp;index&gt;0) markup+=path(`M${qx} ${qy}V${qy+18}H8V${hy-17}H${hx}V${hy}`);
+      const hx=chosenX??head.x+head.w/2,hy=head.y;
+      if(chosenX!==null) markup+=path(line(hx,barTop,hx,hy));
+      else if(narrow&amp;&amp;index&gt;0) markup+=path(`M${qx} ${qy}V${qy+18}H8V${hy-17}H${hx}V${hy}`);
       else markup+=path(`M${qx} ${qy}V${qy+24}H${hx}V${hy}`);
       markup+=port(hx,hy);
       // Each idea connects at its leading (best-articulated) card, folded or unfolded.
@@ -6619,8 +6641,8 @@ html&gt;body{padding:0}&lt;/style&gt;
     const row=t.closest(&#x27;.sm-idea&#x27;),pager=row?.querySelector(&#x27;.sm-pager&#x27;);if(!pager||getComputedStyle(pager).display===&#x27;none&#x27;)return;
     const faces=[...t.querySelectorAll(&#x27;:scope &gt; .sm-card, :scope &gt; .sm-add-card, :scope &gt; form&#x27;)],x=t.getBoundingClientRect().left;
     let i=0,best=Infinity;faces.forEach((f,k)=&gt;{const d=Math.abs(f.getBoundingClientRect().left-x-14);if(d&lt;best){best=d;i=k;}});
-    const n=pager.querySelectorAll(&#x27;.sm-pager-dots i&#x27;).length;
-    pager.querySelector(&#x27;.sm-pager-text&#x27;).textContent=i&gt;=n?&#x27;Add a better version&#x27;:`${i+1} of ${n}${i===0?&#x27; · &#x27;+pager.dataset.first:i===n-1&amp;&amp;n&gt;1?&#x27; · &#x27;+pager.dataset.last:&#x27;&#x27;}`;
+    const n=Number(pager.dataset.n)||0;
+    pager.querySelector(&#x27;.sm-pager-text&#x27;).textContent=i&gt;=n?&#x27;Add a better version&#x27;:`${i+1} of ${n}`;
     pager.querySelectorAll(&#x27;.sm-pager-dots i&#x27;).forEach((d,k)=&gt;d.toggleAttribute(&#x27;data-on&#x27;,k===i));
   },true);
   // A click outside the comments or settings panel closes it (buttons that open or switch it keep working).
