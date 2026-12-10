@@ -429,6 +429,8 @@
   #steelman-study .sm-card-reveal { overflow:hidden; border-radius:0 0 10px 10px; }
   /* AI: ochre plus a dotted edge on an AI draft, and an ochre robot wherever AI weighed in. Ochre means nothing else anywhere in the product. */
   #steelman-study .sm-card.sm-ai { background-color:var(--sm-ai-tint); }
+  #steelman-study .sm-card.sm-ai .sm-evidence-group, #steelman-study .sm-card.sm-ai .sm-sort, #steelman-study .sm-card.sm-ai .sm-ai-run { background:transparent; }
+  #steelman-study .sm-card.sm-ai textarea:focus-visible { background:transparent; box-shadow:inset 0 -1px 0 var(--sm-ai); }
   #steelman-study .sm-ai-byline { display:flex; align-items:center; gap:2px; }
   #steelman-study .sm-ai-byline .sm-ai-glyph { height:18px; margin-left:-4px; padding:0 2px; }
   #steelman-study .sm-ai-tag { position:absolute; top:-10px; right:14px; z-index:3; display:inline-flex; align-items:center; gap:4px; height:20px; padding:0 8px 0 6px; border:1px dotted var(--sm-ai); border-radius:999px; background:var(--sm-card); color:var(--sm-ai-ink); font:600 11px/1 var(--sm-sans); white-space:nowrap; box-shadow:0 0 0 2px var(--sm-card); cursor:help; }
@@ -454,7 +456,7 @@
   #steelman-study .sm-add-split > [aria-disabled="true"] { opacity:.55; cursor:not-allowed; }
   #steelman-study .sm-mode-toggle { margin:10px 12px 0; }
   #steelman-study .sm-mode-toggle [data-action="research-open"] svg { color:var(--sm-ai); }
-  #steelman-study .sm-mode-toggle [data-action="research-open"][aria-pressed="true"] { background:var(--sm-ai-hover); color:var(--sm-ai-ink); box-shadow:inset 0 0 0 1px var(--sm-ai); }
+  #steelman-study .sm-mode-toggle [data-action="research-open"][aria-pressed="true"] { background:transparent; color:var(--sm-ai-ink); box-shadow:inset 0 0 0 1px var(--sm-ai); }
   #steelman-study .sm-research-title { display:flex; align-items:center; gap:6px; margin:0; font-size:13px; font-weight:600; color:var(--sm-ai-ink); }
   #steelman-study .sm-research-title svg { width:15px; height:15px; color:var(--sm-ai); }
   #steelman-study .sm-research-note { margin:4px 18px 8px; font-size:12px; line-height:1.45; color:var(--sm-muted); }
@@ -1900,7 +1902,7 @@
     return `${self?'Your':who+'’s'} agent, ${c.agent}, drafted this through Steelman’s connector, and ${self?'you':who} posted it. Agents can’t vote.`;
   }
   const aiByline = (c,extra='') => { const who=whoIs(aiWho(c)),tip=aiTip(c);
-    return `<p class="sm-byline sm-ai-byline"><span class="sm-ai-glyph" role="img" tabindex="0" aria-label="${escape(tip)}" data-tooltip="${escape(tip)}">${icon('bot')}</span>${userLink(who,who===ME?'your AI':escape(who)+'’s AI')}${extra}</p>`; };
+    return `<p class="sm-byline sm-ai-byline"><span class="sm-ai-glyph" role="img" tabindex="0" aria-label="${escape(tip)}" data-tooltip="${escape(tip)}">${icon('bot')}</span>${userLink(who,escape(who)+'’s AI')}${extra}</p>`; };
   const byline = id => { const c=cards[id],by=c.by;
     // An edited version says so; "edited" shows the wording it replaced.
     const edited=c.prev?` · <button type="button" class="sm-link-button sm-edited cursor-interaction" data-action="prev-toggle" data-id="${id}" data-key="prev-${id}" aria-expanded="${!!state.showPrev?.[id]}">edited</button>`:c.edited?' · edited':'';
@@ -2072,19 +2074,20 @@
   // The last row of each column: a dashed card that opens a draft argument in place.
   const addArgument = option => heldIdeas(option)+researchRun(option)+addArgumentSlot(option);
   const aiAddOK = () => aiAllowed(doc.question.org,'draft')&&can('contribute');
+  const AI_HOW = 'AI searches the web and writes one argument. It cites only sources it could open and check.';
   const aiOutNote = () => `${spaceOf(doc.question.org)?.name||'This space'} is out of AI credits. Ask a space admin for more.`;
   // The same two choices, as a toggle at the top of either form.
   function modeToggle(option,mode) {
     if(!aiAddOK()) return '';
     const out=creditsLeft()<RESEARCH_COST;
-    return `<div class="sm-sort sm-mode-toggle" role="group" aria-label="How to add the argument"><button type="button" class="cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="mode-write-${option}" aria-pressed="${mode==='write'}">${icon('pen-line')}Write</button><button type="button" class="cursor-interaction" data-action="research-open" data-id="${option}" data-key="mode-ai-${option}" aria-pressed="${mode==='ai'}" ${out?`aria-disabled="true" data-tooltip="${escape(aiOutNote())}"`:''}>${icon('bot')}Ask AI</button></div>`;
+    return `<div class="sm-sort sm-mode-toggle" role="group" aria-label="How to add the argument"><button type="button" class="cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="mode-write-${option}" aria-pressed="${mode==='write'}">${icon('pen-line')}Write</button><button type="button" class="cursor-interaction" data-action="research-open" data-id="${option}" data-key="mode-ai-${option}" aria-pressed="${mode==='ai'}" ${out?`aria-disabled="true" data-tooltip="${escape(aiOutNote())}"`:`data-tooltip="${AI_HOW}"`}>${icon('bot')}Ask AI</button></div>`;
   }
   // A research in progress: a card above the box that shows each step, with Stop.
   const researchKey = option => state.boardId+':'+option;
   function researchRun(option) {
     const r=state.research[researchKey(option)];if(r?.phase!=='run') return '';
     const steps=RESEARCH_STEPS.map((t,i)=>`<li data-state="${i<r.step?'done':i===r.step?'now':'next'}">${icon(i<r.step?'check':i===r.step?'loader-circle':'circle-dashed')}<span>${t}</span></li>`).join('');
-    return `<div class="sm-new-idea"><span aria-hidden="true"></span><article class="sm-card sm-ai sm-research" aria-busy="true" aria-label="Your AI is researching an argument for ${escape(optionName(option))}"><p class="sm-research-title">${icon('bot')}Your AI is researching.</p><ol class="sm-research-steps">${steps}</ol>${r.focus?`<p class="sm-research-focus">You asked it to look into “${escape(r.focus)}”.</p>`:''}<div class="sm-card-meta"><span></span><button type="button" class="sm-link-button cursor-interaction" data-action="research-stop" data-id="${option}" data-key="research-stop-${option}">Stop</button></div></article></div>`;
+    return `<div class="sm-new-idea"><span aria-hidden="true"></span><article class="sm-card sm-ai sm-research" aria-busy="true" aria-label="${escape(ME)}’s AI is researching an argument for ${escape(optionName(option))}"><p class="sm-research-title">${icon('bot')}${escape(ME)}’s AI is researching.</p><ol class="sm-research-steps">${steps}</ol>${r.focus?`<p class="sm-research-focus">You asked it to look into “${escape(r.focus)}”.</p>`:''}<div class="sm-card-meta"><span></span><button type="button" class="sm-link-button cursor-interaction" data-action="research-stop" data-id="${option}" data-key="research-stop-${option}">Stop</button></div></article></div>`;
   }
   // The research runs a step about every second (at once under reduced motion), then adds the argument to its board as an AI draft.
   function runResearch(board,option) {
@@ -2112,10 +2115,10 @@
     const name=escape(optionName(option));
     if(state.composingIdea===option) return `<div class="sm-new-idea"><span aria-hidden="true"></span><form class="sm-card sm-compose-card" id="sm-idea-form" aria-label="New argument for ${name}">${modeToggle(option,'write')}<textarea id="sm-idea-claim" class="sm-draft-claim" data-key="idea-claim" maxlength="500" placeholder="A new argument for “${name}”" aria-label="Your argument">${escape(state.ideaDraftClaim)}</textarea><textarea id="sm-idea-reason" class="sm-draft-reason" data-key="idea-reason" maxlength="700" placeholder="Context: why it matters (optional)" aria-label="Context for your argument (optional)">${escape(state.ideaDraftReason)}</textarea><div class="sm-card-meta"><button type="button" class="sm-icon-button cursor-interaction" data-action="cancel-idea" data-id="${option}" data-key="cancel-idea" aria-label="Close draft" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="add-idea" data-id="${option}" data-key="add-idea" aria-label="Add your argument" data-tooltip="Add">${icon('check')}</button></div></form></div>`;
     const r=state.research[researchKey(option)];
-    if(r?.phase==='ask'&&aiAddOK()) return `<div class="sm-new-idea"><span aria-hidden="true"></span><form class="sm-card sm-compose-card sm-ai" id="sm-research-form" aria-label="Ask AI for an argument for ${name}">${modeToggle(option,'ai')}<textarea id="sm-research-focus" class="sm-draft-reason" data-key="research-focus" maxlength="200" placeholder="What should it look into? (optional)" aria-label="What AI should look into (optional)">${escape(r.focus||'')}</textarea><p class="sm-research-note">AI searches the web and writes one argument for “${name}”. It cites only sources it could open and check.</p><div class="sm-card-meta"><button type="button" class="sm-icon-button cursor-interaction" data-action="research-cancel" data-id="${option}" data-key="research-cancel-${option}" aria-label="Close" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-button sm-solid cursor-interaction" data-action="research-start" data-id="${option}" data-key="research-start-${option}">Start · ${RESEARCH_COST} credits</button></div></form></div>`;
+    if(r?.phase==='ask'&&aiAddOK()) return `<div class="sm-new-idea"><span aria-hidden="true"></span><form class="sm-card sm-compose-card sm-ai" id="sm-research-form" aria-label="Ask AI for an argument for ${name}">${modeToggle(option,'ai')}<textarea id="sm-research-focus" class="sm-draft-reason" data-key="research-focus" maxlength="200" placeholder="What should it look into? (optional)" aria-label="What AI should look into (optional)">${escape(r.focus||'')}</textarea><div class="sm-card-meta"><button type="button" class="sm-icon-button cursor-interaction" data-action="research-cancel" data-id="${option}" data-key="research-cancel-${option}" aria-label="Close" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-button sm-solid cursor-interaction" data-action="research-start" data-id="${option}" data-key="research-start-${option}">Start · ${RESEARCH_COST} credits</button></div></form></div>`;
     if(!aiAddOK()) return `<div class="sm-new-idea"><span aria-hidden="true"></span><button type="button" class="sm-add-card sm-add-idea cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="compose-idea-${option}" aria-label="Add an argument for ${name}">${icon('plus')}<span>Add an argument</span></button></div>`;
     const out=creditsLeft()<RESEARCH_COST;
-    return `<div class="sm-new-idea"><span aria-hidden="true"></span><div class="sm-add-split" role="group" aria-label="Add an argument for ${name}"><button type="button" class="cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="compose-idea-${option}" aria-label="Write an argument for ${name}">${icon('plus')}<span>Write</span></button><button type="button" class="sm-add-ai cursor-interaction" data-action="research-open" data-id="${option}" data-key="research-open-${option}" ${out?`aria-disabled="true" data-tooltip="${escape(aiOutNote())}"`:''} aria-label="Ask AI for an argument for ${name}. It costs ${RESEARCH_COST} credits.">${icon('bot')}<span>Ask AI</span><small>${RESEARCH_COST} credits</small></button></div></div>`;
+    return `<div class="sm-new-idea"><span aria-hidden="true"></span><div class="sm-add-split" role="group" aria-label="Add an argument for ${name}"><button type="button" class="cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="compose-idea-${option}" aria-label="Write an argument for ${name}">${icon('plus')}<span>Write</span></button><button type="button" class="sm-add-ai cursor-interaction" data-action="research-open" data-id="${option}" data-key="research-open-${option}" ${out?`aria-disabled="true" data-tooltip="${escape(aiOutNote())}"`:`data-tooltip="${AI_HOW}"`} aria-label="Ask AI for an argument for ${name}. It costs ${RESEARCH_COST} credits.">${icon('bot')}<span>Ask AI</span><small>${RESEARCH_COST} credits</small></button></div></div>`;
   }
   // An option's name, or the field for renaming it.
   function optionTitle(option) {

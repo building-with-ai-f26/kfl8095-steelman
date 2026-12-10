@@ -38,7 +38,7 @@
   --sm-ai:#C9952B;           /* AI contributions: ochre, always paired with the robot icon */
   --sm-ai-ink:#6b4a0e;       /* text on or beside AI ochre */
   --sm-ai-hover:#fbf5e8;     /* hover fill behind the AI robot */
-  --sm-ai-tint:#f8eedb;      /* the background of anything AI wrote, whose byline names the person who asked ("maya.chen’s AI") */
+  --sm-ai-tint:#f3efe7;      /* the background of anything AI wrote, whose byline names the person who asked ("maya.chen’s AI") */
 
   /* Hex texture (per column): cell size = importance, darkness = articulation */
   --sm-hex-ink:#242424;
