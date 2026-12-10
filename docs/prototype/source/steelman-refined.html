@@ -455,6 +455,11 @@
   #steelman-study .sm-add-split > .sm-add-ai:hover { background:var(--sm-ai-tint); color:var(--sm-ai-ink); }
   #steelman-study .sm-add-split > [aria-disabled="true"] { opacity:.55; cursor:not-allowed; }
   #steelman-study .sm-mode-toggle { margin:10px 12px 0; }
+  #steelman-study .sm-compose-card .sm-ai-settings { margin-right:auto; }
+  /* In a row, the slot is narrow: Write above, AI draft below, as icons. */
+  #steelman-study .sm-add-split-row { grid-template-columns:1fr; grid-template-rows:1fr 1fr; min-height:110px; }
+  #steelman-study .sm-add-split-row > button + button { border-left:0; border-top:1px dashed #b9b9b9; }
+  #steelman-study .sm-add-split-row > button svg { width:20px; height:20px; }
   #steelman-study .sm-mode-toggle [data-action="research-open"] svg { color:var(--sm-ai); }
   #steelman-study .sm-mode-toggle [data-action="research-open"][aria-pressed="true"] { background:transparent; color:var(--sm-ai-ink); box-shadow:inset 0 0 0 1px var(--sm-ai); }
   #steelman-study .sm-research-title { display:flex; align-items:center; gap:6px; margin:0; font-size:13px; font-weight:600; color:var(--sm-ai-ink); }
@@ -1465,7 +1470,15 @@
   // Ask AI for an argument: it reads the side, searches the web, reads what it finds, checks each source, then writes one
   // argument as an AI draft. It uses the space's Draft permission for now. Simulated: no model runs and nothing is searched.
   const RESEARCH_COST = 10;
-  const RESEARCH_STEPS = ['Reading the arguments on this side','Searching the web for sources','Reading 4 sources','Checking each source against the wording','Writing the argument'];
+  const RESEARCH_STEPS = ['Reading the arguments on this side','Looking for a reason none of them makes','Searching the web for sources','Checking each source against the wording','Writing the argument'];
+  // In a row, an AI draft is a clearer wording of the idea already there: it reads the row's wordings and their sources.
+  const WORDING_COST = 3;
+  const WORDING_STEPS = ['Reading the wordings in this row','Reading the sources they cite','Writing a clearer wording'];
+  const WORDING_SEEDS = {openweights:{
+    revenue:'Open weights earn the labs nothing, and other companies’ clouds collect the money from serving them.',
+    community:'Outside developers improve Chinese open models for free, and the labs can adopt what works.',
+    pricing:'Once models are free, customers won’t pay for the next ones, even the best.',
+    backlash:'US agencies distrust Chinese models wherever they run, so open weights don’t win their trust.'}};
   const simSource = (name,finding) => ({name,locator:'Simulated search result',finding,premise:'',limit:'Simulated: no search ran, so this source isn’t real.'});
   const RESEARCH_SEEDS = {openweights:{
     sense:{claim:'Free, capable models let universities and startups in poorer countries build on Chinese AI, which earns China goodwill where US services cost too much.',
@@ -1529,7 +1542,7 @@
   const NEEDS = {
     'comment-add':'view',reply:'view','reply-add':'view',resolve:'view','delete-comment':'view','report-source':'view','unreport-source':'view',share:'view','open-share':'view','create-open':'view',join:'view','request-access':'view',
     importance:'vote',preference:'vote',assess:'vote',
-    compose:'contribute','compose-idea':'contribute',add:'contribute','add-idea':'contribute','research-open':'contribute','research-start':'contribute','research-stop':'contribute','revise-card':'contribute','edit-card':'contribute','save-edit':'contribute','delete-card':'contribute','split-card':'contribute','move-card':'contribute','move-here':'contribute',
+    compose:'contribute','compose-idea':'contribute',add:'contribute','add-idea':'contribute','research-open':'contribute','research-start':'contribute','research-stop':'contribute','wording-open':'contribute','wording-start':'contribute','wording-stop':'contribute','ai-settings':'owner','revise-card':'contribute','edit-card':'contribute','save-edit':'contribute','delete-card':'contribute','split-card':'contribute','move-card':'contribute','move-here':'contribute',
     'add-source':'contribute','save-source':'contribute','edit-source':'contribute','remove-source':'contribute','held-accept':'edit','held-post':'contribute','held-decline':'edit','held-decline-confirm':'edit','review-next':'edit','decision-option':'owner','decision-arg':'owner','decision-edit':'owner','decision-cancel':'owner','decision-save':'owner','report-open':'view','report-card':'view','report-withdraw':'view','hide-open':'edit','hide-card':'edit','restore-card':'edit','reports-dismiss':'edit','comment-report-open':'view','comment-report':'view','comment-report-withdraw':'view','comment-hide-open':'edit','comment-hide':'edit','comment-restore':'edit','ai-recheck':'contribute','held-withdraw':'view','held-dismiss':'view','add-option':'structure','rename-option':'structure','delete-option':'structure','suggest-accept':'contribute',
     inbox:'view','note-open':'view','note-read':'view','notes-read-all':'view','space-new':'view','space-create':'view','space-settings':'admin','space-canvas':'admin','space-kind':'admin','space-invite':'admin','space-invite-cancel':'admin','space-remove':'admin','space-approve':'admin','space-decline':'admin','space-rule-add':'admin','space-rule-remove':'admin','space-ai':'admin','space-mode':'admin',
     'profile-email':'view','profile-email-save':'view','profile-email-cancel':'view','profile-email-resend':'view','profile-email-drop':'view','profile-email-confirm':'view','profile-email-expire':'view','profile-email-taken':'view','profile-analytics':'view','profile-privacy':'view','profile-download':'view','profile-delete':'view','profile-delete-cancel':'view','profile-delete-confirm':'view','sign-out':'view',
@@ -1964,8 +1977,22 @@
     const label=empty?'Write another wording of this argument':`Compare ${idea.versions.length} wordings of this argument`;
     return `<button type="button" class="sm-stack-button ${empty?'sm-empty':''} ${inside?'sm-stack-lit':''} cursor-interaction" data-action="unfold" data-id="${idea.id}" data-key="stack-${idea.id}" aria-label="${label}${inside?`, ${inside} highlighted`:''}" data-tooltip="${empty?'Write another wording':idea.versions.length+' wordings'}">${spans}<b class="sm-stack-count" aria-hidden="true">${empty?icon('chevrons-right'):idea.versions.length}</b></button>`;
   }
+  const wordingKey = ideaId => state.boardId+':v:'+ideaId;
+  function rowToggle(idea,mode) {
+    if(!aiAddOK()) return '';
+    const out=creditsLeft()<WORDING_COST;
+    return `<div class="sm-sort sm-mode-toggle" role="group" aria-label="How to add the wording"><button type="button" class="cursor-interaction" data-action="compose" data-id="${idea.id}" data-key="vmode-write-${idea.id}" aria-pressed="${mode==='write'}">${icon('pen-line')}Write</button><button type="button" class="cursor-interaction" data-action="wording-open" data-id="${idea.id}" data-key="vmode-ai-${idea.id}" aria-pressed="${mode==='ai'}" ${out?`aria-disabled="true" data-tooltip="${escape(aiOutNote())}"`:`data-tooltip="${AI_HOW_ROW}"`}>${icon('bot')}AI draft</button></div>`;
+  }
   function addSlot(idea) {
-    if(state.composing) return `<span aria-hidden="true"></span><form class="sm-card sm-compose-card" id="sm-form" aria-label="Suggest a version"><textarea id="sm-draft" class="sm-draft-claim" data-key="draft" maxlength="500" placeholder="A better version of this argument" aria-label="Your version">${escape(state.draftClaim)}</textarea><textarea id="sm-reason" class="sm-draft-reason" data-key="reason" maxlength="700" placeholder="What it improves" aria-label="What your version improves">${escape(state.draftReason)}</textarea><div class="sm-card-meta"><button type="button" class="sm-icon-button cursor-interaction" data-action="cancel-compose" data-id="${idea.id}" data-key="cancel-compose" aria-label="Discard draft" data-tooltip="Discard">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="add" data-id="${idea.id}" data-key="add" aria-label="Add your version" data-tooltip="Add">${icon('check')}</button></div></form>`;
+    const w=state.research[wordingKey(idea.id)];
+    if(w?.phase==='run') {
+      const steps=WORDING_STEPS.map((t,i)=>`<li data-state="${i<w.step?'done':i===w.step?'now':'next'}">${icon(i<w.step?'check':i===w.step?'loader-circle':'circle-dashed')}<span>${t}</span></li>`).join('');
+      return `<span aria-hidden="true"></span><article class="sm-card sm-ai sm-research" aria-busy="true" aria-label="${escape(ME)}’s AI is drafting a clearer wording"><p class="sm-research-title">${icon('bot')}${escape(ME)}’s AI is drafting.</p><ol class="sm-research-steps">${steps}</ol>${w.focus?`<p class="sm-research-focus">You asked it to improve “${escape(w.focus)}”.</p>`:''}<div class="sm-card-meta"><span></span><button type="button" class="sm-link-button cursor-interaction" data-action="wording-stop" data-id="${idea.id}" data-key="wording-stop-${idea.id}">Stop</button></div></article>`;
+    }
+    if(w?.phase==='ask'&&aiAddOK()) return `<span aria-hidden="true"></span><form class="sm-card sm-compose-card sm-ai" id="sm-wording-form" aria-label="AI draft of a clearer wording">${rowToggle(idea,'ai')}<textarea id="sm-wording-focus" class="sm-draft-reason" data-key="wording-focus" maxlength="200" placeholder="What should it improve? (optional)" aria-label="What AI should improve (optional)">${escape(w.focus||'')}</textarea><div class="sm-card-meta">${aiSettingsButton('wording-'+idea.id)}<button type="button" class="sm-icon-button cursor-interaction" data-action="wording-cancel" data-id="${idea.id}" data-key="wording-cancel-${idea.id}" aria-label="Close" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-button sm-solid cursor-interaction" data-action="wording-start" data-id="${idea.id}" data-key="wording-start-${idea.id}">Start · ${WORDING_COST} credits</button></div></form>`;
+    if(state.composing) return `<span aria-hidden="true"></span><form class="sm-card sm-compose-card" id="sm-form" aria-label="Suggest a version">${rowToggle(idea,'write')}<textarea id="sm-draft" class="sm-draft-claim" data-key="draft" maxlength="500" placeholder="A better version of this argument" aria-label="Your version">${escape(state.draftClaim)}</textarea><textarea id="sm-reason" class="sm-draft-reason" data-key="reason" maxlength="700" placeholder="What it improves" aria-label="What your version improves">${escape(state.draftReason)}</textarea><div class="sm-card-meta">${aiSettingsButton('compose-'+idea.id)}<button type="button" class="sm-icon-button cursor-interaction" data-action="cancel-compose" data-id="${idea.id}" data-key="cancel-compose" aria-label="Discard draft" data-tooltip="Discard">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="add" data-id="${idea.id}" data-key="add" aria-label="Add your version" data-tooltip="Add">${icon('check')}</button></div></form>`;
+    if(aiAddOK()) { const out=creditsLeft()<WORDING_COST;
+      return `<span aria-hidden="true"></span><div class="sm-add-split sm-add-split-row" role="group" aria-label="Add a wording"><button type="button" class="cursor-interaction" data-action="compose" data-id="${idea.id}" data-key="compose-${idea.id}" aria-label="Write a better wording" data-tooltip="Write a wording">${icon('plus')}</button><button type="button" class="sm-add-ai cursor-interaction" data-action="wording-open" data-id="${idea.id}" data-key="wording-open-${idea.id}" ${out?`aria-disabled="true" data-tooltip="${escape(aiOutNote())}"`:`data-tooltip="${AI_HOW_ROW} It costs ${WORDING_COST} credits."`} aria-label="AI draft of a clearer wording. It costs ${WORDING_COST} credits.">${icon('bot')}<small>${WORDING_COST}</small></button></div>`; }
     return `<span aria-hidden="true"></span><button type="button" class="sm-add-card cursor-interaction" data-action="compose" data-id="${idea.id}" data-key="compose-${idea.id}" aria-label="Suggest a better version" data-tooltip="Suggest a version">${icon('plus')}</button>`;
   }
   function trackAxis(idea) {
@@ -2074,28 +2101,43 @@
   // The last row of each column: a dashed card that opens a draft argument in place.
   const addArgument = option => heldIdeas(option)+researchRun(option)+addArgumentSlot(option);
   const aiAddOK = () => aiAllowed(doc.question.org,'draft')&&can('contribute');
-  const AI_HOW = 'AI searches the web and writes one argument. It cites only sources it could open and check.';
+  const AI_HOW = 'AI reads the arguments on this side, looks for a reason none of them makes, and writes it with sources it could open and check.';
+  const AI_HOW_ROW = 'AI reads the wordings in this row and writes a clearer one of the same idea.';
   const aiOutNote = () => `${spaceOf(doc.question.org)?.name||'This space'} is out of AI credits. Ask a space admin for more.`;
+  const aiSettingsButton = ctx => aiAddOK()&&can('owner')?`<button type="button" class="sm-icon-button sm-ai-settings cursor-interaction" data-action="ai-settings" data-key="ai-settings-${ctx}" aria-label="AI settings" data-tooltip="AI settings">${icon('settings-2')}</button>`:'';
   // The same two choices, as a toggle at the top of either form.
   function modeToggle(option,mode) {
     if(!aiAddOK()) return '';
     const out=creditsLeft()<RESEARCH_COST;
-    return `<div class="sm-sort sm-mode-toggle" role="group" aria-label="How to add the argument"><button type="button" class="cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="mode-write-${option}" aria-pressed="${mode==='write'}">${icon('pen-line')}Write</button><button type="button" class="cursor-interaction" data-action="research-open" data-id="${option}" data-key="mode-ai-${option}" aria-pressed="${mode==='ai'}" ${out?`aria-disabled="true" data-tooltip="${escape(aiOutNote())}"`:`data-tooltip="${AI_HOW}"`}>${icon('bot')}Ask AI</button></div>`;
+    return `<div class="sm-sort sm-mode-toggle" role="group" aria-label="How to add the argument"><button type="button" class="cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="mode-write-${option}" aria-pressed="${mode==='write'}">${icon('pen-line')}Write</button><button type="button" class="cursor-interaction" data-action="research-open" data-id="${option}" data-key="mode-ai-${option}" aria-pressed="${mode==='ai'}" ${out?`aria-disabled="true" data-tooltip="${escape(aiOutNote())}"`:`data-tooltip="${AI_HOW}"`}>${icon('bot')}AI draft</button></div>`;
   }
   // A research in progress: a card above the box that shows each step, with Stop.
   const researchKey = option => state.boardId+':'+option;
   function researchRun(option) {
     const r=state.research[researchKey(option)];if(r?.phase!=='run') return '';
     const steps=RESEARCH_STEPS.map((t,i)=>`<li data-state="${i<r.step?'done':i===r.step?'now':'next'}">${icon(i<r.step?'check':i===r.step?'loader-circle':'circle-dashed')}<span>${t}</span></li>`).join('');
-    return `<div class="sm-new-idea"><span aria-hidden="true"></span><article class="sm-card sm-ai sm-research" aria-busy="true" aria-label="${escape(ME)}’s AI is researching an argument for ${escape(optionName(option))}"><p class="sm-research-title">${icon('bot')}${escape(ME)}’s AI is researching.</p><ol class="sm-research-steps">${steps}</ol>${r.focus?`<p class="sm-research-focus">You asked it to look into “${escape(r.focus)}”.</p>`:''}<div class="sm-card-meta"><span></span><button type="button" class="sm-link-button cursor-interaction" data-action="research-stop" data-id="${option}" data-key="research-stop-${option}">Stop</button></div></article></div>`;
+    return `<div class="sm-new-idea"><span aria-hidden="true"></span><article class="sm-card sm-ai sm-research" aria-busy="true" aria-label="${escape(ME)}’s AI is researching an argument for ${escape(optionName(option))}"><p class="sm-research-title">${icon('bot')}${escape(ME)}’s AI is drafting.</p><ol class="sm-research-steps">${steps}</ol>${r.focus?`<p class="sm-research-focus">You asked it to look into “${escape(r.focus)}”.</p>`:''}<div class="sm-card-meta"><span></span><button type="button" class="sm-link-button cursor-interaction" data-action="research-stop" data-id="${option}" data-key="research-stop-${option}">Stop</button></div></article></div>`;
   }
   // The research runs a step about every second (at once under reduced motion), then adds the argument to its board as an AI draft.
   function runResearch(board,option) {
     const key=board+':'+option,r=state.research[key];if(!r||r.phase!=='run') return;
-    if(r.step<RESEARCH_STEPS.length-1){r.step++;}
-    else {delete state.research[key];finishResearch(board,option,r.focus);return;}
+    const wording=option.startsWith('v:'),steps=wording?WORDING_STEPS:RESEARCH_STEPS;
+    if(r.step<steps.length-1){r.step++;}
+    else {delete state.research[key];if(wording)finishWording(board,option.slice(2),r.focus);else finishResearch(board,option,r.focus);return;}
     if(state.view==='board'&&state.boardId===board) render(document.activeElement?.dataset?.key);
     setTimeout(()=>runResearch(board,option),reducedMotion()?0:1100);
+  }
+  // A clearer wording joins the end of its row, keeps the sources the row's first wording cites, and credits who asked.
+  function finishWording(board,ideaId,focusText) {
+    const d=docs[board],idea=d?.ideas.find(i=>i.id===ideaId);if(!idea) return;
+    const lead=d.cards[idea.versions[0]],id='v'+(d.nextId++),at=new Date().toISOString();
+    const claim=WORDING_SEEDS[board]?.[ideaId]||lead.claim.replace(/^(.{24,}?)[,:;—] .*$/,'$1.');
+    d.cards[id]={at,by:'ai',for:ME,idea:ideaId,claim,yes:0,no:0,pref:0,sources:[...lead.sources],explanation:'',
+      ai:{basis:`AI read the ${idea.versions.length} ${idea.versions.length===1?'wording':'wordings'} in this row and wrote a clearer one of the same idea. It keeps the sources the first wording cites.${focusText?` You asked it to improve “${focusText}”.`:''}`,limits:'Simulated: no model ran. Vote on it like any other wording.'}};
+    idea.versions.push(id);
+    if(d.question.rules?.ai?.check&&aiAllowed(d.question.org,'check')) d.cards[id].aiCheck=simulateCheck(d,id);
+    if(state.view==='board'&&state.boardId===board){render('claim-'+id,'added');announce(`${ME}’s AI added a wording at the end of the row. It starts with no articulation votes.`);}
+    save();
   }
   function finishResearch(board,option,focusText) {
     const d=docs[board];if(!d) return;
@@ -2108,17 +2150,17 @@
     d.ideas.push({id:ideaId,option,score:0,versions:[cardId],by:'ai',at});
     // It cites only sources that its own check found to back the wording, so its check starts green.
     if(d.question.rules?.ai?.check&&aiAllowed(d.question.org,'check')) d.cards[cardId].aiCheck={verdict:'supports',summary:'',sources:Object.fromEntries(srcIds.map(x=>[x,['supports','Backs the wording.']])),sig:evidenceSig(d,d.cards[cardId]),at};
-    if(state.view==='board'&&state.boardId===board){state.expanded=cardId;render('claim-'+cardId,'added');announce(`Your AI added an argument at the bottom of ${name}. It starts with no votes.`);}
+    if(state.view==='board'&&state.boardId===board){state.expanded=cardId;render('claim-'+cardId,'added');announce(`${ME}’s AI added an argument at the bottom of ${name}. It starts with no votes.`);}
     save();
   }
   function addArgumentSlot(option) {
     const name=escape(optionName(option));
-    if(state.composingIdea===option) return `<div class="sm-new-idea"><span aria-hidden="true"></span><form class="sm-card sm-compose-card" id="sm-idea-form" aria-label="New argument for ${name}">${modeToggle(option,'write')}<textarea id="sm-idea-claim" class="sm-draft-claim" data-key="idea-claim" maxlength="500" placeholder="A new argument for “${name}”" aria-label="Your argument">${escape(state.ideaDraftClaim)}</textarea><textarea id="sm-idea-reason" class="sm-draft-reason" data-key="idea-reason" maxlength="700" placeholder="Context: why it matters (optional)" aria-label="Context for your argument (optional)">${escape(state.ideaDraftReason)}</textarea><div class="sm-card-meta"><button type="button" class="sm-icon-button cursor-interaction" data-action="cancel-idea" data-id="${option}" data-key="cancel-idea" aria-label="Close draft" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="add-idea" data-id="${option}" data-key="add-idea" aria-label="Add your argument" data-tooltip="Add">${icon('check')}</button></div></form></div>`;
+    if(state.composingIdea===option) return `<div class="sm-new-idea"><span aria-hidden="true"></span><form class="sm-card sm-compose-card" id="sm-idea-form" aria-label="New argument for ${name}">${modeToggle(option,'write')}<textarea id="sm-idea-claim" class="sm-draft-claim" data-key="idea-claim" maxlength="500" placeholder="A new argument for “${name}”" aria-label="Your argument">${escape(state.ideaDraftClaim)}</textarea><textarea id="sm-idea-reason" class="sm-draft-reason" data-key="idea-reason" maxlength="700" placeholder="Context: why it matters (optional)" aria-label="Context for your argument (optional)">${escape(state.ideaDraftReason)}</textarea><div class="sm-card-meta">${aiSettingsButton('idea-'+option)}<button type="button" class="sm-icon-button cursor-interaction" data-action="cancel-idea" data-id="${option}" data-key="cancel-idea" aria-label="Close draft" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="add-idea" data-id="${option}" data-key="add-idea" aria-label="Add your argument" data-tooltip="Add">${icon('check')}</button></div></form></div>`;
     const r=state.research[researchKey(option)];
-    if(r?.phase==='ask'&&aiAddOK()) return `<div class="sm-new-idea"><span aria-hidden="true"></span><form class="sm-card sm-compose-card sm-ai" id="sm-research-form" aria-label="Ask AI for an argument for ${name}">${modeToggle(option,'ai')}<textarea id="sm-research-focus" class="sm-draft-reason" data-key="research-focus" maxlength="200" placeholder="What should it look into? (optional)" aria-label="What AI should look into (optional)">${escape(r.focus||'')}</textarea><div class="sm-card-meta"><button type="button" class="sm-icon-button cursor-interaction" data-action="research-cancel" data-id="${option}" data-key="research-cancel-${option}" aria-label="Close" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-button sm-solid cursor-interaction" data-action="research-start" data-id="${option}" data-key="research-start-${option}">Start · ${RESEARCH_COST} credits</button></div></form></div>`;
+    if(r?.phase==='ask'&&aiAddOK()) return `<div class="sm-new-idea"><span aria-hidden="true"></span><form class="sm-card sm-compose-card sm-ai" id="sm-research-form" aria-label="AI draft of a new argument for ${name}">${modeToggle(option,'ai')}<textarea id="sm-research-focus" class="sm-draft-reason" data-key="research-focus" maxlength="200" placeholder="What should it look into? (optional)" aria-label="What AI should look into (optional)">${escape(r.focus||'')}</textarea><div class="sm-card-meta">${aiSettingsButton('research-'+option)}<button type="button" class="sm-icon-button cursor-interaction" data-action="research-cancel" data-id="${option}" data-key="research-cancel-${option}" aria-label="Close" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-button sm-solid cursor-interaction" data-action="research-start" data-id="${option}" data-key="research-start-${option}">Start · ${RESEARCH_COST} credits</button></div></form></div>`;
     if(!aiAddOK()) return `<div class="sm-new-idea"><span aria-hidden="true"></span><button type="button" class="sm-add-card sm-add-idea cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="compose-idea-${option}" aria-label="Add an argument for ${name}">${icon('plus')}<span>Add an argument</span></button></div>`;
     const out=creditsLeft()<RESEARCH_COST;
-    return `<div class="sm-new-idea"><span aria-hidden="true"></span><div class="sm-add-split" role="group" aria-label="Add an argument for ${name}"><button type="button" class="cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="compose-idea-${option}" aria-label="Write an argument for ${name}">${icon('plus')}<span>Write</span></button><button type="button" class="sm-add-ai cursor-interaction" data-action="research-open" data-id="${option}" data-key="research-open-${option}" ${out?`aria-disabled="true" data-tooltip="${escape(aiOutNote())}"`:`data-tooltip="${AI_HOW}"`} aria-label="Ask AI for an argument for ${name}. It costs ${RESEARCH_COST} credits.">${icon('bot')}<span>Ask AI</span><small>${RESEARCH_COST} credits</small></button></div></div>`;
+    return `<div class="sm-new-idea"><span aria-hidden="true"></span><div class="sm-add-split" role="group" aria-label="Add an argument for ${name}"><button type="button" class="cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="compose-idea-${option}" aria-label="Write an argument for ${name}">${icon('plus')}<span>Write</span></button><button type="button" class="sm-add-ai cursor-interaction" data-action="research-open" data-id="${option}" data-key="research-open-${option}" ${out?`aria-disabled="true" data-tooltip="${escape(aiOutNote())}"`:`data-tooltip="${AI_HOW}"`} aria-label="AI draft of a new argument for ${name}. It costs ${RESEARCH_COST} credits.">${icon('bot')}<span>AI draft</span><small>${RESEARCH_COST} credits</small></button></div></div>`;
   }
   // An option's name, or the field for renaming it.
   function optionTitle(option) {
@@ -2970,7 +3012,7 @@
       const usage=[...state.usage,...USAGE_SEED].filter(u=>pools.includes(u.space)&&docs[u.board]).slice(0,6);
       const credits=`<section class="sm-rail-card" aria-labelledby="sm-credits-title"><h2 id="sm-credits-title">Credits</h2><div class="sm-rgroup">`
         +pools.map(id=>`<div class="sm-rrow sm-pool"><span class="sm-rrow-label"><span>${swatch(spaceOf(id))}${spaceTag(spaceOf(id))}</span><small>${id==='none'?'Yours':'Space you admin'}</small></span><span class="sm-rrow-value">${fmt(left(id))}<small>credits</small></span></div>`).join('')+`</div>`
-        +(usage.length?`<div class="sm-rgroup sm-usage"><h3>Recent usage</h3>${usage.map((u,i)=>`<button type="button" class="sm-rrow sm-rrow-button cursor-interaction" data-action="profile-board" data-id="${u.board}" data-key="usage-${i}"><span class="sm-rrow-label">${icon('bot')}<span>${u.kind==='draft'?'Draft arguments':u.kind==='research'?(u.n===RESEARCH_COST?'AI argument':`AI arguments · ${Math.round(u.n/RESEARCH_COST)}`):u.n===1?'Evidence check':`Evidence checks · ${u.n}`}</span><small>${escape(docs[u.board].question.text)}</small></span><span class="sm-rrow-value"><b>−${u.n}</b><time datetime="${u.at}" title="${fullDate(u.at)}">${ago(u.at)}</time></span></button>`).join('')}</div>`:'')
+        +(usage.length?`<div class="sm-rgroup sm-usage"><h3>Recent usage</h3>${usage.map((u,i)=>`<button type="button" class="sm-rrow sm-rrow-button cursor-interaction" data-action="profile-board" data-id="${u.board}" data-key="usage-${i}"><span class="sm-rrow-label">${icon('bot')}<span>${u.kind==='draft'?'Draft arguments':u.kind==='research'?(u.n===RESEARCH_COST?'AI argument':`AI arguments · ${Math.round(u.n/RESEARCH_COST)}`):u.kind==='wording'?(u.n===WORDING_COST?'AI wording':`AI wordings · ${Math.round(u.n/WORDING_COST)}`):u.n===1?'Evidence check':`Evidence checks · ${u.n}`}</span><small>${escape(docs[u.board].question.text)}</small></span><span class="sm-rrow-value"><b>−${u.n}</b><time datetime="${u.at}" title="${fullDate(u.at)}">${ago(u.at)}</time></span></button>`).join('')}</div>`:'')
         +`</section>`;
       const row=(label,value)=>`<div class="sm-rrow"><span class="sm-rrow-label">${label}</span>${value}</div>`;
       // Email changes take effect once a 6-digit code sent to the new address is entered (Q21, as sign-in's codes:
@@ -3407,7 +3449,7 @@
     return [...new Set([...(mine?[ME]:[]),...Object.keys(SPACE_META.roles[id]||{}),...(PEOPLE[id]||[])])]
       .sort((a,b)=>(a===ME?-1:b===ME?1:0)||order[roleIn(id,a)]-order[roleIn(id,b)]||a.localeCompare(b));
   }
-  const usageRow = (u,key) => `<button type="button" class="sm-rrow sm-rrow-button cursor-interaction" data-action="profile-board" data-id="${u.board}" data-key="${key}"><span class="sm-rrow-label">${icon('bot')}<span>${u.kind==='draft'?'Draft arguments':u.kind==='research'?(u.n===RESEARCH_COST?'AI argument':`AI arguments · ${Math.round(u.n/RESEARCH_COST)}`):u.n===1?'Evidence check':`Evidence checks · ${u.n}`}</span><small>${escape(docs[u.board].question.text)}</small></span><span class="sm-rrow-value"><b>−${u.n}</b><time datetime="${u.at}" title="${fullDate(u.at)}">${ago(u.at)}</time></span></button>`;
+  const usageRow = (u,key) => `<button type="button" class="sm-rrow sm-rrow-button cursor-interaction" data-action="profile-board" data-id="${u.board}" data-key="${key}"><span class="sm-rrow-label">${icon('bot')}<span>${u.kind==='draft'?'Draft arguments':u.kind==='research'?(u.n===RESEARCH_COST?'AI argument':`AI arguments · ${Math.round(u.n/RESEARCH_COST)}`):u.kind==='wording'?(u.n===WORDING_COST?'AI wording':`AI wordings · ${Math.round(u.n/WORDING_COST)}`):u.n===1?'Evidence check':`Evidence checks · ${u.n}`}</span><small>${escape(docs[u.board].question.text)}</small></span><span class="sm-rrow-value"><b>−${u.n}</b><time datetime="${u.at}" title="${fullDate(u.at)}">${ago(u.at)}</time></span></button>`;
   const usageOf = ids => [...state.usage,...USAGE_SEED].filter(u=>ids.includes(u.space)&&docs[u.board]);
   const spaceFacts = s => `<ul class="sm-space-facts"><li>${icon(s.kind==='public'?'globe':'lock')}${s.kind==='public'?'Public community':s.id==='none'?'Only you':'Private space'}</li>${s.id==='none'?'':`<li>${icon('users')}${fmt(s.members||1)} ${(s.members||1)===1?'member':'members'}</li>`}</ul>`;
   function spaceSettingsMarkup() {
@@ -4461,7 +4503,7 @@
     if(action==='assess') {const value=trigger.dataset.value;state.assessments[id]=value==='skip'||state.assessments[id]===value?null:value;announce(state.assessments[id]?'Your one active assessment is included in the support percentage.':'Assessment withdrawn.');}
     if(action==='research-open') {
       if(trigger.getAttribute('aria-disabled')==='true'){announce(trigger.dataset.tooltip);return;}
-      if(state.research[researchKey(id)]?.phase==='run'){announce('Your AI is already researching an argument for this side.');return;}
+      if(state.research[researchKey(id)]?.phase==='run'){announce('Your AI is already drafting an argument for this side.');return;}
       state.composingIdea=null;state.research[researchKey(id)]={phase:'ask',focus:''};focus='research-focus';announce('Say what AI should look into, or leave it empty. Then choose Start.');
     }
     if(action==='research-cancel') {delete state.research[researchKey(id)];focus='research-open-'+id;announce('Closed.');}
@@ -4470,7 +4512,7 @@
       const org=doc.question.org,text=(root.querySelector('#sm-research-focus')?.value||'').trim().slice(0,200);
       state.research[researchKey(id)]={phase:'run',step:0,focus:text};
       state.spent[org]=(state.spent[org]||0)+RESEARCH_COST;logUsage(org,state.boardId,'research',RESEARCH_COST);
-      focus='research-stop-'+id;announce(`Your AI is researching an argument for ${optionName(id)}. It takes about five seconds here.`);
+      focus='research-stop-'+id;announce(`Your AI is drafting a new argument for ${optionName(id)}. It takes about five seconds here.`);
       const board=state.boardId;setTimeout(()=>runResearch(board,id),reducedMotion()?0:1100);
     }
     if(action==='research-stop') {
@@ -4494,7 +4536,28 @@
       state.expanded=added;focus='claim-'+added;motion='added';
       announce(`Your argument was added at the bottom of ${optionName(id)}. It starts with no importance votes, unreviewed, and with no sources.`);
     }
-    if(action==='compose') {state.composingIdea=null;state.composing=true;focus='draft';announce('Write your version in the empty card.');}
+    if(action==='ai-settings') {state.share=false;state.drawer='settings';focus='board-rule-draft';announce('Settings opened beside the board at AI.');
+      setTimeout(()=>{const el=root.querySelector('[data-key="board-rule-draft"]');if(!el)return;el.closest('.sm-rgroup')?.scrollIntoView({block:'start',behavior:reducedMotion()?'auto':'smooth'});el.focus({preventScroll:true});},350);}
+    if(action==='wording-open') {
+      if(trigger.getAttribute('aria-disabled')==='true'){announce(trigger.dataset.tooltip);return;}
+      state.composing=false;state.research[wordingKey(id)]={phase:'ask',focus:''};focus='wording-focus';announce('Say what AI should improve, or leave it empty. Then choose Start.');
+    }
+    if(action==='wording-cancel') {delete state.research[wordingKey(id)];focus='wording-open-'+id;announce('Closed.');}
+    if(action==='wording-start') {
+      if(creditsLeft()<WORDING_COST){announce(aiOutNote());return;}
+      const org=doc.question.org,text=(root.querySelector('#sm-wording-focus')?.value||'').trim().slice(0,200);
+      state.research[wordingKey(id)]={phase:'run',step:0,focus:text};
+      state.spent[org]=(state.spent[org]||0)+WORDING_COST;logUsage(org,state.boardId,'wording',WORDING_COST);
+      focus='wording-stop-'+id;announce('Your AI is drafting a clearer wording. It takes about three seconds here.');
+      const board=state.boardId;setTimeout(()=>runResearch(board,'v:'+id),reducedMotion()?0:1100);
+    }
+    if(action==='wording-stop') {
+      const org=doc.question.org;delete state.research[wordingKey(id)];
+      state.spent[org]=Math.max(0,(state.spent[org]||0)-WORDING_COST);
+      const u=state.usage[0];if(u&&u.kind==='wording'&&u.board===state.boardId){u.n-=WORDING_COST;if(u.n<=0)state.usage.shift();}
+      focus='wording-open-'+id;announce(`Your AI stopped, and the ${WORDING_COST} credits went back to the space.`);
+    }
+    if(action==='compose') {if(state.research[wordingKey(id)]?.phase==='ask')delete state.research[wordingKey(id)];state.composingIdea=null;state.composing=true;focus='draft';announce('Write your version in the empty card.');}
     if(action==='cancel-compose') {state.composing=false;focus='compose-'+id;if(ideaOf(id).versions.length===1){fold(id);return;}announce('Draft kept for later.');}
     if(action==='add') {
       const form=root.querySelector('#sm-form'),claim=state.draftClaim.trim(),reason=state.draftReason.trim();
