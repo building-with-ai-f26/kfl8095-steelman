@@ -34,7 +34,7 @@ The first two drafts were written from the prototype and from architecture.md. T
 | 1 | The app's hint is plain text, and on a phone the tap that shows it also presses the button, so a price kept in a hover is seen after paying | §5: the price is on the button's face, and a check's details are in a panel |
 | 2 | The app has no "How it runs", no Moderator, no switch component, and a public profile that is separate from the private account page | §5, "Where each screen lives in the app" |
 | 3 | Nothing in the app shows a running job, and there are no notifications | §4, "How it runs on what we have": a job list for each person. §10: agents' drafts get no notification until the inbox exists |
-| 4 | A board's Owner can't delete someone else's wording, only hide it | §5, and §13's open questions |
+| 4 | A board's Owner can't delete someone else's wording, only hide it | §5, and the builder's answer in §13 |
 | 5 | Sources belong to a board and are shared by wordings. "Can't open it?" takes one click and doesn't make a new revision | §4, "How AI output joins the board", rule 4 |
 | 6 | The app takes its styles from the prototype's file | §5, "Where each screen lives in the app" |
 | 7 | The one service is open to everyone, stops its CPU between requests, and ends a request at 300 seconds | §4: the runner is its own private service. Decision record 010 confirms it |
@@ -181,7 +181,7 @@ The second audit found that the app has no place for a job to run. Today there i
 The first draft added tables beside the board and didn't say how their contents reach it. The second audit checked these rules against the app's write code, and they are now four:
 
 1. **A check result takes the board's change number, as every write does.** The database refuses a board row written without one (`take_change_number`). The runner takes the number, saves the result, and stamps the wording's row again, so polling browsers pick the result up like any other change. This is a write by the system with no person as its actor, as publishing the shared order already is. The person paid for the result, so it is saved even if they have since left the board. It isn't saved when the wording or the board has been deleted, and then the credit comes back. The result is tied to the wording's revision, as an assessment is, with the same three-part key. Three things follow:
-   - **Asking for a check is a new action in the rule book.** Proposed: anyone who can write on the board may ask, and nobody may on a closed board. The policy table is a protected file, so the builder approves the change (§12).
+   - **Asking for a check is a new action in the rule book.** Anyone who can vote on the board may ask, so a Voter and every role above it, and nobody may on a closed board (the builder, December 10; §13). Assessing evidence is already a Voter's to do, and the asker pays with their own credits. The policy table is a protected file, so the builder approves the change (§12).
    - **The read path changes.** A wording's row gains the check's verdict and the time it ran, and the panel's details are fetched when the card opens.
    - **A hidden wording's check is hidden with it.** A hidden wording's text goes only to the people who can restore it, and a check quotes that text, so it follows the same rule.
 2. **A draft is posted as the person's own ordinary write.** When a job of Steelman's AI finishes, the runner writes the new wording through the app's write function (`writeToBoard`) as the person who asked. When an agent's draft is waiting, its person's Post does the same. Either way `can()` is checked at that moment, so a board that closed or a role that changed in the meantime is handled by the rules that already exist. A job that can no longer post fails, and its credits come back. Three things the app's code adds:
@@ -298,7 +298,7 @@ The prototype's screens are the reference for how AI looks and behaves. The app'
 - **Before:** every button that spends credits shows the number of credits on its face, and its hover adds the sentence ("Start · 10 credits"). The price can't live only in a hover. The app's hint is one line of plain text, and on a touch screen the tap that shows it is also the tap that presses the button, so a person would see the price after paying.
 - **Not enough credits has one sign.** When a person's credits can't cover an action, its button stays where it is, fades, and shows a small lock over it on hover or keyboard focus (always, on a touch screen). Its hover says what's short: "This costs 10 credits, and you have 5. You can buy more in your profile.", or "You’re out of AI credits. You can buy more in your profile." In the app both end "in your account", where the Credits card is. The lock means credits and nothing else. A button that AI off removes is simply gone, and a button a role can't use keeps its existing treatment. In the app that treatment is a fade with the reason in the hint, and the button stays reachable by keyboard. The lock is built on it, and the lock icon is what tells "not enough credits" from "your role can't". Canva marks what a plan doesn't include with a crown on the control, and Figma with a lock, and both leave the control in place so people learn it exists (from memory).
 - **During:** a progress card with each step and Stop. Leaving the board doesn't stop the job, because progress comes from the person's own job list and not from the board (§4).
-- **A draft from Steelman's AI, when it's ready:** it joins the board where it was asked for and opens for the asker, with the warm-gray background, the asker's "…’s AI" byline, its sources, and no votes. The asker or the board's owner can remove it. Removing it gives no credits back, because the work was done. In the app these are two different actions. The asker is the wording's author and deletes it, with Undo. An Owner can't delete someone else's wording and can only hide it, with a reason, and it then reads "Removed by a moderator". Proposed: hiding gains the reason "AI draft" (§13).
+- **A draft from Steelman's AI, when it's ready:** it joins the board where it was asked for and opens for the asker, with the warm-gray background, the asker's "…’s AI" byline, its sources, and no votes. The asker or the board's owner can remove it. Removing it gives no credits back, because the work was done. In the app these are two different actions. The asker is the wording's author and deletes it, with Undo. An Owner can't delete someone else's wording and can only hide it, with a reason, and it then reads "Removed by a moderator". Hiding gains the reason "AI draft" for this (the builder, December 10; §13).
 - **A draft from a person's agent:** it waits where it will go, seen only by its person, with Post and Discard. The app has no notifications yet (the inbox is L-06, a later tier), so until it does, a count of waiting drafts shows beside the agent on the account page.
 - **A check, when it's ready:** the robot sits beside the people's meter and shows its verdict to everyone at once. Its hover names the verdict in one line. The model, the date, each source's quote, the basis, and the limits are in the opened card's evidence section, in a panel a person can move the pointer onto or open with a tap, as the app's "edited" panel works. A hint can't hold them.
 - **Nothing runs by itself.** A check runs when a person clicks and pays for it, and then everyone on the board sees it. When a wording's sources change, its check says it's out of date, and anyone can pay to run it again.
@@ -319,7 +319,7 @@ The prototype has screens the app hasn't built, and the app arranges some differ
 | Credits, usage, your own AI switch, and connected agents | The profile | The public profile (`/u/name`) shows only contributions, and anyone signed in can read it. Settings are on the private account page (`/account`) | On the account page, as new cards. The lock's sentence ends "in your account" |
 | A board's AI switch | "How it runs", with modes and votes | No "How it runs". Settings is a drawer the Owner alone sees, with the question, sharing, and timing | A new group in that drawer, before timing |
 | A space's AI switch and the features it allows | An AI card beside Rules, with Admins and Moderators | Space settings has basics and members. The roles are Owner, Admin, and Member, and there is no Moderator and no Rules | A new card after members, which the Owner and Admins can change |
-| On and off | A switch | No switch anywhere. A setting is a row that says "On" or "Off" with a "Turn off" or "Turn on" button, the pattern M3e-5 also chose | As the app's row, unless the builder wants a switch added (§13) |
+| On and off | A switch | No switch anywhere. A setting is a row that says "On" or "Off" with a "Turn off" or "Turn on" button, the pattern M3e-5 also chose | As the app's row (the builder, December 10; §13) |
 | The Write and AI draft toggle | At the top of the add form | The same form, with a claim and a second field, and no source fields | At the top of that form. In AI mode the rule that the wording can't be empty doesn't apply |
 | The robot's verdict | Beside the people's meter | The meter is on the card's face, and the question in the opened card is "Does the evidence back this wording?" | Beside the meter, and beside that question |
 | The byline "kieran_lamee’s AI" | On the card | The byline is a link to the author's profile. The author's name also shows in contributions, statistics, and history | On the card and in history. The other lists show the person, since the wording is theirs |
@@ -360,7 +360,7 @@ Phase 0's security review checks these against the OWASP Top 10 for LLM applicat
 - **Registration:** proposed: client ID metadata documents, which MCP's July 2026 version prefers, fetched by the fetcher. No dynamic registration, which that version deprecates (checked Dec 10). Record 009 decides against the MCP version current then.
 - **Scopes:** `read` (read the boards you belong to) and `draft` (also write drafts that wait for you). Nothing else, ever: no votes, no settings, no money.
 - **AI off and agents.** Where AI is off, an agent can't add a draft, and a waiting draft can't be posted. An agent can still read there, because its person can read there, and a switch that claimed to stop that could be defeated by copying and pasting. *(The builder confirmed this on December 10.)*
-- **What it costs:** an agent runs on its owner's own subscription, not our credits. Reading and drafting cost us only requests, which the rate limits cover.
+- **What it costs:** an agent runs on its owner's own subscription, not our credits. Reading and drafting cost us only requests, which the rate limits cover. Each agent has its own limit, counted inside its person's, so one busy agent can't lock its person out (the builder, December 10; §13).
 - **The rule book:** every MCP tool calls the same `can()` as the web app, with the agent's scope as an extra condition. Today `can()` knows only a person's role, and the permission matrix has one column for each role. So the scope is a new parameter of `can()`, and the matrix gains a second axis: each role, acting itself, through an agent that may read, and through an agent that may draft. The policy table is a protected file (§12).
 - **Limits:** an agent's requests are counted in Postgres, as the job limits are (§4).
 
@@ -473,23 +473,23 @@ AGENTS.md says model evaluations start with this work. The method, set up in Pha
 
 ## 10. Phases
 
-The main line is Phases 0 to 5, with the runner as its own phase since the second audit. Agents are a separate track that can start any time after Phase 1. Each phase ships something usable on staging and has a gate before production. Sizes are rough counts of pull requests, and the second audit raised three of them. Each phase's backlog is written when the phase before it finishes, as the build plan does.
+The main line is Phases 0 to 5, with the runner as its own phase since the second audit. Agents are a separate track that can start any time after Phase 1. Each phase ships something usable on staging and has a gate before production. Sizes are rough counts of backlog items, and the second audit raised three of them. Items merge in large batches, with one commit for each item. The builder asked on December 10 for about seven pull requests in all, so a phase is one pull request and two pairs of small phases share one. That is more items in a pull request than the "about five" of AGENTS.md rule 2, by the builder's choice for this plan. Each phase's backlog is written when the phase before it finishes, as the build plan does.
 
-**Each phase has a milestone ID, and its backlog goes in the build plan.** The guard that requires a test for every built feature reads only IDs of the form `M4a` in [build-plan.md](build-plan.md), and marking an item done there needs no approval, while any other edit to a plan does. So this file stays the design, and each approved phase gets a row and a backlog in the build plan under its ID. Proposed, for the builder to rename:
+**Each phase has a milestone ID, and its backlog goes in the build plan.** The guard that requires a test for every built feature reads only IDs of the form `M4a` in [build-plan.md](build-plan.md), and marking an item done there needs no approval, while any other edit to a plan does. So this file stays the design, and each approved phase gets a row and a backlog in the build plan under its ID. The builder approved these IDs on December 10:
 
-| Phase | ID | Size |
-|---|---|---|
-| 0. The risky slice | M4a | ~3 PRs |
-| 1. Switches and the ledger | M4b | ~5 PRs |
-| 1b. The job runner | M4c | ~6 PRs |
-| 2. Buying credits | M4d | ~5 PRs |
-| 3. The evidence check | M4e | ~8 PRs |
-| 4. AI drafts in a row | M4f | ~4 PRs |
-| 5. AI drafts at the bottom of a side | M4g | ~6 PRs |
-| Agents A1. Agents that read | M4h | ~9 PRs |
-| Agents A2. Agents that draft | M4i | ~4 PRs |
+| Phase | ID | Items | Pull request |
+|---|---|---|---|
+| 0. The risky slice | M4a | ~3 | 1 |
+| 1. Switches and the ledger | M4b | ~5 | 2, shared with 1b |
+| 1b. The job runner | M4c | ~6 | 2 |
+| 2. Buying credits | M4d | ~5 | 3 |
+| 3. The evidence check | M4e | ~8 | 4 |
+| 4. AI drafts in a row | M4f | ~4 | 5, shared with Phase 5 |
+| 5. AI drafts at the bottom of a side | M4g | ~6 | 5 |
+| Agents A1. Agents that read | M4h | ~9 | 6 |
+| Agents A2. Agents that draft | M4i | ~4 | 7 |
 
-The main line is about 37 pull requests, where the second draft said about 30.
+The main line is about 37 items in 5 pull requests, and the agents' track is about 13 items in 2. The second draft said about 30 items, and both earlier drafts counted each item as its own pull request. Most phases change a protected file (§12), so most of these pull requests wait for the builder's approval and don't merge themselves. Where two phases share a pull request, each keeps its own "Done when", and the gate to production is the later phase's. A pull request this large takes longer in CI and is harder to trace when a check fails, so each item still gets its own commit and its own tests.
 
 ### Phase 0. The risky slice (nothing a person sees) (M4a)
 
@@ -499,7 +499,7 @@ The main line is about 37 pull requests, where the second draft said about 30.
 - **Security review** of this plan's threat table by a second reviewer, with findings answered in the plan.
 - **The builder's steps:** the OpenRouter account, a few dollars of credits, and a key with a cap. These cost money and need an account, so they're on the Ask first list.
 - **Done when:** the builder has the four numbers (sources read, false "supports", previews caught as "not enough to judge", and cost per check) for each model and decides to go on, change course, or stop.
-- **Size:** ~3 PRs. **Cost:** a few dollars of model use (*estimate*).
+- **Size:** ~3 items in one pull request. **Cost:** a few dollars of model use (*estimate*).
 
 ### Phase 1. Switches and the ledger, with no AI yet (M4b)
 
@@ -507,7 +507,7 @@ The main line is about 37 pull requests, where the second draft said about 30.
 - AI on and off for a board, a space, and a person, as columns and as new groups on the three screens the app has (§5), and which AI features a space allows.
 - Each person's credit account and the ledger, the account page's Credits card with its usage list (empty for now), and the builder's grant command. Credits exist only as the builder's hand grants until Phase 2.
 - **Done when (machine):** the permission matrix covers every new action; the ledger tests show spends and refunds add up when two requests race; the app's own database role can't change or delete a ledger row; a switch turned off reaches an open browser on its next poll.
-- **Size:** ~5 PRs. **Cost:** about $0 more.
+- **Size:** ~5 items, in one pull request with Phase 1b. **Cost:** about $0 more.
 
 ### Phase 1b. The job runner, with a fake model (M4c)
 
@@ -515,14 +515,14 @@ The main line is about 37 pull requests, where the second draft said about 30.
 - The runner service, the queue, and their accounts in Terraform; the job table; the limits and the daily ceiling counted in Postgres; the sweep; the person's job list and the progress card with Stop; the gateway, with a fake model that returns recorded answers; the startup checks for keys; and the alerts.
 - **Done when (machine):** a job delivered twice runs once; a job left running past its cap is failed and refunded on the next read; a stopped job still counts toward the limits; turning AI off cancels queued jobs and refunds them; a service refuses to start on the placeholder key; **(person):** the builder runs a fake job on staging, leaves the board, and sees its progress from another page.
 - **What it touches that is protected:** the test that fixes which accounts the deploy may act as, and the workflows that deploy (§12).
-- **Size:** ~6 PRs. **Cost:** a little more hosting (the runner scales to zero).
+- **Size:** ~6 items, in the pull request that carries Phase 1. **Cost:** a little more hosting (the runner scales to zero).
 
 ### Phase 2. Buying credits (M4d)
 
 - The three packs through Stripe Checkout (the kind that sends the person to Stripe's own page, which the app's security headers already allow), the webhook with its own body reader, refunds and disputes, receipts, a person's balance on their account page, the lock on every AI button their credits can't cover, and the weekly margin report.
 - **Done when (machine):** stored Stripe messages with valid signatures add credits once, reject bad signatures, and reverse refunds; the price list passes the guard (§7); **(person):** a pack bought in test mode on staging shows up on the buyer's account page.
 - **Gate to production:** terms of service published, privacy page updated, the price list set from Phase 0's measured costs, Stripe in live mode turned on by the builder, and a real purchase of the $10 pack and its refund by the builder. Buying can go to production with Phase 3, so nobody buys credits before there is something to spend them on.
-- **Size:** ~5 PRs.
+- **Size:** ~5 items in one pull request.
 
 ### Phase 3. The evidence check (M4e)
 
@@ -530,19 +530,19 @@ The main line is about 37 pull requests, where the second draft said about 30.
 - **Done when (machine):** recorded answers drive every state (supports, partly, doesn't, not enough to judge, a dead link, couldn't read, read nothing and refunded, failed, refused); the trick-address suite passes against the fetcher; a result with a quote that isn't in the source is dropped; **(person):** the builder runs real checks on staging and reads the results against the evaluation.
 - **Gate to production:** the evaluation's numbers are accepted by the builder for the release's prompt and model, the provider key's cap is set, and the privacy page names OpenRouter and the model's maker.
 - **What it tells us:** how many checks people buy, whether they read them, and how often the check and the crowd agree.
-- **Size:** ~8 PRs. **Cost:** a little more hosting for the fetcher (it scales to zero).
+- **Size:** ~8 items in one pull request. **Cost:** a little more hosting for the fetcher (it scales to zero).
 
 ### Phase 4. AI drafts in a row (a clearer wording) (M4f)
 
 - Cheaper and safer first: no web search, only the row's wordings and the sources they already cite. The draft is posted under the asker's name with the AI byline, keeps those sources, and can be checked like any wording.
 - **Done when:** the prototype's flow works against recorded answers, a job that can no longer post (the board closed, the role changed, the account suspended) fails and refunds, a draft and its sources arrive in one change, and the row-draft evaluation's numbers are accepted by the builder.
-- **Size:** ~4 PRs.
+- **Size:** ~4 items, in one pull request with Phase 5.
 
 ### Phase 5. AI drafts at the bottom of a side (a new idea) (M4g)
 
 - The hardest part: a search step that sees little of the board, the fetcher for every citation, the evidence check on each, and the "new idea" check against the side's arguments. With no surviving citation there is no draft, and the credits come back.
 - **Done when:** the column-draft evaluation's numbers are accepted by the builder, including its injection and leak cases, and the caps hold the most a job can cost under what its credits bring in.
-- **Size:** ~6 PRs.
+- **Size:** ~6 items, in the pull request that carries Phase 4.
 
 ### Agents A1. Connected agents that read (M4h)
 
@@ -550,13 +550,13 @@ The main line is about 37 pull requests, where the second draft said about 30.
 - **Before it starts:** check which Claude and ChatGPT plans let a person add a connector by address, because that decides how many classmates this reaches (*not checked*).
 - **Done when (machine):** the permission matrix has agent columns; a token for another resource is refused; a revoked token stops working at once; the endpoint refuses a cookie; a registration document is fetched only through the fetcher; **(person):** the builder connects Claude and one other MCP client on staging.
 - **Gate to production:** a security review of the endpoint, focused on the threats in §6, and the privacy page's sentence about other people's agents.
-- **Size:** ~9 PRs. The second draft said ~6, before the audit read how sign-in is wired.
+- **Size:** ~9 items in one pull request. The second draft said ~6 items, before the audit read how sign-in is wired.
 
 ### Agents A2. Connected agents that draft (M4i)
 
 - The `draft` scope, the `draft` table, waiting drafts, Post, Discard, and the count of waiting drafts on the account page. A notification waits for the inbox (L-06).
 - **Done when:** no path lets an agent's draft reach the board without its person's click, shown by a test for every way a draft can be created, and an agent can't add a draft where AI is off.
-- **Size:** ~4 PRs.
+- **Size:** ~4 items in one pull request.
 
 ### Later
 
@@ -616,16 +616,18 @@ From AGENTS.md's Ask first list and architecture.md §8:
 | 13 | When AI is off, what about connected agents? | **No drafts. Reading is still allowed.** | §6 |
 | 14 | How does an unvoted AI argument show on a public board? | **Like any new argument,** so it also counts toward a side like anyone's. | §5 |
 | 15 | What share of sources must AI read before launch? | **No number yet.** There aren't enough testers for a mark to mean much, so the builder decides when Phase 0's numbers are in. The same now goes for the evaluation's other pass marks. | §9 |
+| 16 | What IDs do the phases take? | **M4a to M4i.** | §10, and the build plan |
+| 17 | A row or a switch for the AI settings in the app? | **The app's row,** which says "On" or "Off" with a button. | §5 |
+| 18 | Who may ask for a check? | **Anyone who can vote on the board,** and nobody on a closed board. *(The plan proposed anyone who can write.)* | §4 |
+| 19 | How does an Owner remove someone else's AI draft? | **By hiding it, with the new reason "AI draft".** | §5 |
+| 20 | Do agents have their own rate limits? | **Yes.** Each agent has its own, counted inside its person's. | §6 |
+| 21 | How many pull requests? | **About seven.** A phase is one pull request, and small phases share one. *(The plan had one for each item, then one or two for each phase.)* | §10 |
+| 22 | What is built first? | **M3d-48** (the narrow view in the app), **then Phase 0.** | The build plan |
 
 **Still open:**
 
-1. **Do agents need their own rate limits** beyond their person's? Proposed: each agent has its own limit, counted inside its person's. This wasn't asked in the interview.
-2. **What each AI action costs in credits, and what a credit sells for.** Both wait for Phase 0's measured costs (§7).
-3. **How a board's Owner removes someone's AI draft.** The app lets an Owner hide a wording with a reason and never delete it. Proposed: hiding gains the reason "AI draft". The other way is a new power to delete a wording that began as an AI draft.
-4. **Rows or switches.** The app shows a setting as a row with "On" or "Off" and a button. The prototype's AI settings are switches. Proposed: the app's row.
-5. **Who may ask for a check.** Proposed: anyone who can write on the board, and nobody on a closed board (§4).
-6. **The milestone IDs.** Proposed: M4a to M4i (§10).
-7. **Two things the prototype doesn't show yet:** the price on a button's face, and a check's details in a panel. Both follow from §5, and the prototype still keeps them in hovers.
+1. **What each AI action costs in credits, and what a credit sells for.** Both wait for Phase 0's measured costs (§7).
+2. **Two things the prototype doesn't show yet:** the price on a button's face, and a check's details in a panel. Both follow from §5, and the prototype still keeps them in hovers. Neither matters before Phase 3.
 
 **Not checked, and needed before the phase that depends on it:**
 
