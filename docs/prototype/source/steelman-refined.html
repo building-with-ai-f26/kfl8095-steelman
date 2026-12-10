@@ -240,11 +240,19 @@
   #steelman-study .sm-card { position:relative; z-index:2; border:1px solid #c8c8c8; border-radius:10px; background-color:var(--sm-card); background-image:var(--sm-grain); box-shadow:var(--sm-shadow),inset 0 1px 0 #fff; transition:box-shadow var(--sm-fast) var(--sm-ease),border-color var(--sm-fast) var(--sm-ease); min-width:0; }
   #steelman-study .sm-card:hover { border-color:#aaa; box-shadow:var(--sm-shadow-hover),inset 0 1px 0 #fff; }
   #steelman-study .sm-claim-button { display:block; width:100%; text-align:left; border:0; padding:18px; background:transparent; border-radius:10px 10px 0 0; }
-  #steelman-study .sm-claim { display:block; font:400 16px/1.5 var(--sm-sans); letter-spacing:-.15px; margin:0; overflow-wrap:anywhere; }
+  #steelman-study .sm-claim { display:block; font:400 16px/1.5 var(--sm-sans); letter-spacing:-.15px; margin:0; overflow-wrap:anywhere; hyphens:auto; }
   /* Narrow cards (a squeezed column) drop the secondary footer text; the meter and tooltip keep the meaning. */
   #steelman-study .sm-card { container-type:inline-size; }
-  @container (max-width:250px) { #steelman-study .sm-card-meta :is(.sm-count,.sm-unreviewed-copy) { display:none; } }
-  @container (max-width:190px) { #steelman-study .sm-card-meta .sm-cred-copy { display:none; } }
+  /* The footer's buttons keep their size; as the card narrows, the assessment count steps back first, then the meter's words,
+     then the comment and source counts' numbers. The meter's bars and the combine handle always show, and hover gives the
+     full reading, so nothing is clipped or wraps. */
+  #steelman-study .sm-card-meta .sm-meter, #steelman-study .sm-card-meta .sm-cred-group > .sm-cred { flex:none; }
+  @container (max-width:340px) { #steelman-study .sm-card-meta .sm-count { display:none; } #steelman-study .sm-card-meta .sm-card-tools { gap:2px; } }
+  @container (max-width:280px) { #steelman-study .sm-card-meta .sm-cred-copy { display:none; } #steelman-study .sm-card-meta .sm-cred { gap:0; } }
+  @container (max-width:240px) { #steelman-study .sm-card-meta .sm-card-tools { gap:0; } #steelman-study .sm-card-meta .sm-source-button { padding:5px 3px; } #steelman-study .sm-card-meta .sm-ai-glyph { padding:0 2px; } #steelman-study .sm-card-meta .sm-cred { padding:3px 1px; } }
+  @container (max-width:200px) { #steelman-study .sm-card-meta .sm-source-button { font-size:0; gap:0; } }
+  @container (max-width:180px) { #steelman-study .sm-card-meta :is(.sm-comment-button,.sm-card-tools > span.sm-source-button) { display:none; } }
+  @container (max-width:130px) { #steelman-study .sm-card-meta .sm-ai-glyph { display:none; } }
   /* Held for review: a faint dashed card with a tag on its edge; editors get Accept and Decline. */
   #steelman-study .sm-held { position:relative; border:1px dashed var(--sm-wire); background:var(--sm-panel); box-shadow:none; }
   #steelman-study .sm-held .sm-claim { color:var(--sm-muted); }
@@ -316,7 +324,7 @@
   /* A card with no comments shows its comment button only on hover or focus (always on touch screens). */
   /* Empty comment buttons stay visible, quieter until the card is hovered, so touch screens can find them. */
   #steelman-study .sm-card:not(:hover):not(:focus-within) .sm-comment-button[data-empty] { opacity:.4; }
-  #steelman-study .sm-cred-copy { display:flex; align-items:baseline; column-gap:5px; row-gap:2px; flex-wrap:wrap; }
+  #steelman-study .sm-cred-copy { display:flex; align-items:baseline; column-gap:5px; white-space:nowrap; }
   #steelman-study .sm-percentage { font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }
   #steelman-study .sm-count { color:var(--sm-muted); font-size:11px; white-space:nowrap; }
   #steelman-study .sm-few { border-bottom:1px dotted var(--sm-muted); }
@@ -402,7 +410,7 @@
   #steelman-study .sm-skip button:not(:focus) { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   /* Side tabs: phones only. */
   #steelman-study .sm-sides { display:none; }
-  @media(max-width:640px) {
+  @media(max-width:860px) {
     #steelman-study[data-zoom="read"] .sm-sides { grid-column:1 / -1; position:relative; z-index:30; display:flex; gap:4px; margin:-14px 0 -10px -12px; padding:4px; border-radius:8px; background:var(--sm-ink); box-shadow:var(--sm-shadow-sm); }
     #steelman-study .sm-sides.sm-pinned { box-shadow:0 6px 16px rgb(0 0 0 / .22); }
     #steelman-study .sm-sides button { flex:1 1 0; min-width:0; display:grid; gap:1px; padding:7px 8px; border:0; border-radius:5px; background:transparent; color:#ffffffb3; text-align:center; }
@@ -428,7 +436,11 @@
   #steelman-study .sm-button[aria-pressed="true"] { background:var(--sm-selected); color:var(--sm-on-selected); border-color:var(--sm-selected); }
   #steelman-study .sm-card-reveal { overflow:hidden; border-radius:0 0 10px 10px; }
   /* AI: ochre plus a dotted edge on an AI draft, and an ochre robot wherever AI weighed in. Ochre means nothing else anywhere in the product. */
-  #steelman-study .sm-card.sm-ai { border:1.5px dotted var(--sm-ai); }
+  #steelman-study .sm-card.sm-ai { background-color:var(--sm-ai-tint); }
+  #steelman-study .sm-card.sm-ai .sm-evidence-group, #steelman-study .sm-card.sm-ai .sm-sort, #steelman-study .sm-card.sm-ai .sm-ai-run { background:transparent; }
+  #steelman-study .sm-card.sm-ai textarea:focus-visible { background:transparent; box-shadow:inset 0 -1px 0 var(--sm-ai); }
+  #steelman-study .sm-ai-byline { display:flex; align-items:center; gap:2px; }
+  #steelman-study .sm-ai-byline .sm-ai-glyph { height:18px; margin-left:-4px; padding:0 2px; }
   #steelman-study .sm-ai-tag { position:absolute; top:-10px; right:14px; z-index:3; display:inline-flex; align-items:center; gap:4px; height:20px; padding:0 8px 0 6px; border:1px dotted var(--sm-ai); border-radius:999px; background:var(--sm-card); color:var(--sm-ai-ink); font:600 11px/1 var(--sm-sans); white-space:nowrap; box-shadow:0 0 0 2px var(--sm-card); cursor:help; }
   #steelman-study .sm-ai-tag svg { width:13px; height:13px; color:var(--sm-ai); }
   #steelman-study .sm-ai-glyph { display:inline-flex; align-items:center; gap:2px; flex:none; height:22px; padding:0 4px; border:0; border-radius:999px; background:transparent; color:var(--sm-ai); cursor:help; vertical-align:middle; }
@@ -439,12 +451,66 @@
   #steelman-study .sm-ai-run { display:inline-grid; place-items:center; width:24px; height:24px; margin-left:2px; padding:0; border:1px dotted var(--sm-ai); border-radius:50%; background:var(--sm-card); color:var(--sm-ai); vertical-align:middle; }
   #steelman-study .sm-ai-run svg { width:13px; height:13px; }
   #steelman-study .sm-ai-run:hover { background:var(--sm-ai-hover); }
+  /* Adding an argument: one plus opens the form to write. A small pair of icons at its top switches between writing and an AI draft. */
+  #steelman-study .sm-sort.sm-mode-toggle { margin:8px 10px 0; gap:2px; border-radius:5px; }
+  #steelman-study .sm-sort.sm-mode-toggle button { width:24px; height:20px; padding:0; justify-content:center; border-radius:4px; }
+  #steelman-study .sm-sort.sm-mode-toggle button { --icon-size:13px; }
+  #steelman-study .sm-sort.sm-mode-toggle button svg { flex:none; }
+  #steelman-study .sm-mode-toggle [data-locked]::after { width:12px; height:12px; }
+  /* The AI form has one field. It takes the room of the write form's two, so the card keeps its size when the toggle switches. */
+  #steelman-study .sm-compose-card .sm-draft-solo { min-height:149px; }
+  #steelman-study .sm-compose-card .sm-ai-settings { margin-right:auto; }
+  #steelman-study .sm-mode-toggle :is([data-action="research-open"],[data-action="wording-open"]) svg { color:var(--sm-ai); }
+  #steelman-study .sm-mode-toggle :is([data-action="research-open"],[data-action="wording-open"])[aria-pressed="true"] { background:transparent; color:var(--sm-ai-ink); box-shadow:inset 0 0 0 1px var(--sm-ai); }
+  #steelman-study .sm-research-title { display:flex; align-items:center; gap:6px; margin:0; font-size:13px; font-weight:600; color:var(--sm-ai-ink); }
+  #steelman-study .sm-research-title svg { width:15px; height:15px; color:var(--sm-ai); }
+  #steelman-study .sm-research-note { margin:4px 18px 8px; font-size:12px; line-height:1.45; color:var(--sm-muted); }
+  #steelman-study .sm-research { display:grid; gap:10px; padding:14px 16px 10px; }
+  #steelman-study .sm-research-steps { display:grid; gap:7px; margin:0; padding:0; list-style:none; font-size:13px; line-height:1.35; color:var(--sm-quiet); }
+  #steelman-study .sm-research-steps li { display:grid; grid-template-columns:16px minmax(0,1fr); gap:8px; align-items:start; }
+  #steelman-study .sm-research-steps svg { width:14px; height:14px; margin-top:1px; }
+  #steelman-study .sm-research-steps [data-state="done"] { color:var(--sm-muted); }
+  #steelman-study .sm-research-steps [data-state="done"] svg { color:var(--sm-ai); }
+  #steelman-study .sm-research-steps [data-state="now"] { color:var(--sm-ink); font-weight:600; }
+  #steelman-study .sm-research-steps [data-state="now"] svg { color:var(--sm-ai); animation:sm-pulse 1s ease-in-out infinite alternate; }
+  #steelman-study .sm-research-focus { margin:0; font-size:12px; line-height:1.45; color:var(--sm-muted); }
+  /* Connected agents on your profile: each agent, what it can do, and Disconnect; then Connect an agent. */
+  #steelman-study .sm-agent { gap:12px; }
+  #steelman-study .sm-agent .sm-rrow-label { flex:1; min-width:0; }
+  #steelman-study .sm-held.sm-agent-draft { opacity:1; background-color:var(--sm-ai-tint); border:1.5px dashed var(--sm-ai); }
+  #steelman-study .sm-only-you { display:inline-grid; place-items:center; margin-left:auto; color:var(--sm-ai); cursor:help; }
+  #steelman-study .sm-only-you svg { width:15px; height:15px; }
+  #steelman-study .sm-held-actions [aria-disabled="true"] { opacity:.5; cursor:not-allowed; }
+  #steelman-study .sm-packs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  #steelman-study .sm-packs .sm-button { display:grid; gap:3px; padding:10px 4px; }
+  #steelman-study .sm-packs b { font:600 14px/1 var(--sm-sans); color:var(--sm-ink); }
+  #steelman-study .sm-packs small { font-size:11px; color:var(--sm-muted); white-space:nowrap; }
+  #steelman-study [data-locked] { position:relative; opacity:1 !important; color:var(--sm-quiet) !important; cursor:not-allowed; }
+  #steelman-study [data-locked] > * { opacity:.5; transition:opacity .12s; }
+  #steelman-study [data-locked]::after { content:""; position:absolute; inset:0; margin:auto; width:16px; height:16px; background:var(--sm-ai-ink); opacity:0; transition:opacity .12s; pointer-events:none;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E") center/contain no-repeat; }
+  #steelman-study [data-locked]:hover > *, #steelman-study [data-locked]:focus-visible > * { opacity:.12; }
+  #steelman-study [data-locked]:hover::after, #steelman-study [data-locked]:focus-visible::after { opacity:1; }
+  @media (hover:none) { #steelman-study [data-locked] > * { opacity:.25; } #steelman-study [data-locked]::after { opacity:1; } }
+  #steelman-study .sm-agent-name { display:inline-flex; align-items:center; gap:6px; }
+  #steelman-study .sm-agent-name svg { width:15px; height:15px; color:var(--sm-ai); }
+  #steelman-study .sm-agents .sm-pw-form { display:grid; gap:10px; }
+  #steelman-study .sm-agents .sm-pw-form h3 { margin:6px 0 0; font:600 14px/1.3 var(--sm-sans); letter-spacing:0; text-transform:none; color:var(--sm-ink); }
+  #steelman-study .sm-agents .sm-pw-form p { margin:0; font-size:13px; line-height:1.5; color:var(--sm-muted); }
+  #steelman-study .sm-copy-field { display:flex; align-items:center; gap:8px; }
+  #steelman-study .sm-copy-field code { flex:1; min-width:0; padding:8px 10px; border:1px solid var(--sm-line); border-radius:6px; background:#fafafa; font-size:12px; overflow-wrap:anywhere; }
+  #steelman-study .sm-agent-scope { display:grid; gap:6px; margin:0; padding:0; border:0; }
+  #steelman-study .sm-agent-scope legend { margin-bottom:6px; font:600 11px/1 var(--sm-sans); letter-spacing:.12em; text-transform:uppercase; color:var(--sm-muted); }
+  #steelman-study .sm-agent-scope button { display:grid; gap:3px; padding:10px 12px; border:1px solid var(--sm-line); border-radius:8px; background:#fff; text-align:left; font-size:13px; font-weight:600; }
+  #steelman-study .sm-agent-scope button small { font-weight:400; font-size:12px; line-height:1.4; color:var(--sm-muted); }
+  #steelman-study .sm-agent-scope button[aria-pressed="true"] { border-color:var(--sm-ink); box-shadow:inset 0 0 0 1px var(--sm-ink); }
   #steelman-study .sm-ai-offer { font-size:11px; color:var(--sm-ai-ink); white-space:nowrap; }
   /* The robot stays ochre (it says who); the dot uses the evidence meter's colors (it says what): green supports, gray partly, red doesn't. Its fill carries the same meaning for colorblind readers. */
   #steelman-study .sm-ai-glyph[data-verdict="supports"] .sm-ai-dot { color:var(--sm-cred-strong); }
   #steelman-study .sm-ai-glyph[data-verdict="partly"] .sm-ai-dot { color:var(--sm-cred-mid); }
   #steelman-study .sm-ai-glyph[data-verdict="doesnt"] .sm-ai-dot { color:var(--sm-cred-weak); }
-  #steelman-study .sm-ai-glyph[data-verdict="none"] .sm-ai-dot, #steelman-study .sm-ai-glyph[data-verdict="unopened"] .sm-ai-dot { color:var(--sm-quiet); }
+  #steelman-study .sm-ai-glyph[data-verdict="none"] .sm-ai-dot, #steelman-study .sm-ai-glyph[data-verdict="unopened"] .sm-ai-dot, #steelman-study .sm-ai-glyph[data-verdict="unread"] .sm-ai-dot, #steelman-study .sm-ai-glyph[data-verdict="dead"] .sm-ai-dot, #steelman-study .sm-ai-glyph[data-verdict="stale"] .sm-ai-dot { color:var(--sm-quiet); }
   #steelman-study .sm-ai-glyph:hover, #steelman-study .sm-ai-tag:hover { background:var(--sm-ai-hover); }
   #steelman-study .sm-ai-glyph:focus-visible, #steelman-study .sm-ai-tag:focus-visible { outline:2px solid var(--sm-ai); outline-offset:1px; }
   #steelman-study .sm-cred-group { display:inline-flex; align-items:center; gap:2px; min-width:0; }
@@ -551,7 +617,9 @@
     #steelman-study .sm-column-head { padding:13px; }
     #steelman-study .sm-track { grid-auto-columns:max(200px,calc((100% - 14px - 44px) / 2)); gap:10px 14px; }
   }
-  @media(max-width:640px) {
+  /* The board's one-column layout (one side at a time) starts at 860px, where two columns would leave cards under about 190px wide.
+     The JS phone() check and the connector drawing use the same width. */
+  @media(max-width:860px) {
     #steelman-study .sm-scene { padding:20px 10px; }
     #steelman-study .sm-head { width:100%; padding:18px; }
     #steelman-study h1 { font-size:23px; }
@@ -879,7 +947,6 @@
   /* Votes or AI checks a board's rules switch off. */
   /* The importance lane keeps its width (the grid depends on it); only its contents go. */
   #steelman-study[data-off~="importance"] .sm-vote[data-axis="v"], #steelman-study[data-off~="importance"] .sm-col-vaxis { visibility:hidden !important; }
-  #steelman-study[data-off~="importance"] .sm-col-axis { display:none !important; }
   #steelman-study[data-off~="articulation"] .sm-vote[data-axis="h"], #steelman-study[data-off~="articulation"] .sm-track-axis { display:none !important; }
   #steelman-study[data-off~="evidence"] .sm-cred, #steelman-study[data-off~="evidence"] .sm-evidence-group, #steelman-study[data-off~="evidence"] .sm-card-meta .sm-ai-glyph, #steelman-study[data-off~="evidence"] .sm-card-tools > .sm-source-button[role="img"] { display:none !important; }
   #steelman-study[data-off~="aicheck"] .sm-ai-glyph { display:none !important; }
@@ -1197,8 +1264,6 @@
   #steelman-study .sm-add-rule { display:inline-flex; align-items:center; gap:6px; justify-self:start; padding:8px 12px; border:1px dashed #9a9a9a; border-radius:6px; font-size:12px; color:var(--sm-ink); }
   #steelman-study .sm-add-rule:hover { background:var(--sm-soft); }
   #steelman-study .sm-add-rule svg { width:14px; height:14px; }
-  #steelman-study .sm-budget-bar { height:4px; margin:-4px 0 10px; border-radius:999px; background:#e4e4e4; overflow:hidden; }
-  #steelman-study .sm-budget-bar span { display:block; height:100%; border-radius:inherit; background:var(--sm-ink); }
   #steelman-study .sm-space-edit .sm-rrow-value strong { font-weight:600; color:var(--sm-ink); font-variant-numeric:tabular-nums; }
   /* The space card: rules and moderators, then Join and Settings. */
   #steelman-study .sm-space-sub { display:grid; gap:6px; padding-top:10px; border-top:1px solid var(--sm-line); }
@@ -1232,15 +1297,25 @@
 
   /* ── Phones: no axis arrows. Each option says how it is ordered, and an unfolded row is a swipeable carousel. ── */
   #steelman-study .sm-pager { display:none; }
-  @media(max-width:640px) {
-    /* Below each option header: a small arrow and "Most important first", in the same quiet voice as the version caption. */
-    #steelman-study .sm-col-axis { display:flex; align-items:center; gap:5px; width:auto; margin:-16px 0 12px var(--sm-lane,40px); padding:0; border:0; background:none; color:var(--sm-muted); font:400 12px/1 var(--sm-sans); letter-spacing:0; text-transform:none; }
-    #steelman-study .sm-col-axis svg { width:13px; height:13px; }
+  @media(max-width:860px) {
+    /* Below each option header: the two axes side by side, each a small white pill in the desktop axis's type, led by an arrow that points toward the better end. */
+    /* The app reads this stylesheet and still draws the old caption (an arrow and plain words), so that keeps its look until the app's own item changes it. */
+    #steelman-study .sm-col-axis { display:flex; flex-wrap:wrap; align-items:center; gap:5px; width:auto; margin:-16px 0 12px var(--sm-lane,40px); padding:0; border:0; background:none; color:var(--sm-muted); font:400 12px/1 var(--sm-sans); letter-spacing:0; text-transform:none; }
+    #steelman-study .sm-col-axis > svg { width:13px; height:13px; }
+    #steelman-study .sm-axis-chip { --icon-size:12px; display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 9px 0 7px; border:1px solid var(--sm-line); border-radius:999px; background:var(--sm-card); box-shadow:var(--sm-shadow-sm); color:var(--sm-axis); font:500 10px/1 var(--sm-sans); letter-spacing:.07em; text-transform:uppercase; white-space:nowrap; }
+    #steelman-study[data-off~="importance"] .sm-axis-chip[data-axis="v"], #steelman-study[data-off~="articulation"] .sm-axis-chip[data-axis="h"] { display:none; }
+    /* On a phone the two pills tighten so they still sit side by side. */
+    @media(max-width:480px) {
+      #steelman-study .sm-col-axis { gap:4px; }
+      #steelman-study .sm-axis-chip { --icon-size:11px; gap:3px; height:20px; padding:0 7px 0 5px; font-size:9px; letter-spacing:.03em; }
+    }
     /* Under the "Pick the argument…" banner, the axis label keeps its distance. */
     #steelman-study .sm-move-banner + .sm-col-axis { margin-top:-6px; }
     #steelman-study .sm-open > .sm-track-axis { height:40px; padding:0 4px 0 12px; border:0; background:transparent; }
     #steelman-study .sm-track-axis .sm-axis { display:none; }
     #steelman-study .sm-pager { display:flex; align-items:center; gap:10px; flex:1; min-width:0; font:400 12px/1 var(--sm-sans); color:var(--sm-muted); }
+    /* The caption in the axes' own type. Only the prototype's caption carries data-n, so the app's keeps its look until its own item. */
+    #steelman-study .sm-pager[data-n] { gap:8px; font:500 10px/1 var(--sm-sans); letter-spacing:.07em; text-transform:uppercase; color:var(--sm-axis); }
     #steelman-study .sm-pager-text { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
     #steelman-study .sm-pager-dots { display:flex; gap:5px; }
     #steelman-study .sm-pager-dots i { width:6px; height:6px; border-radius:50%; background:#c4c4c4; }
@@ -1323,6 +1398,8 @@
     // by is the author's username (or 'you' for yours). by:'ai' marks an AI draft. It starts like any new argument: no votes, unreviewed, no sources. ai says how it was drafted.
     community: {at:'2026-11-09T08:00:00Z', by:'ai', idea:'community', claim:'Open release brings outside developers to Chinese models: they fine-tune them, test them, and build tools around them, and the labs can learn from that work for free.', yes:0, no:0, pref:0, sources:[], aiCheck:{verdict: "none", summary: "An AI draft with no sources yet."}, brief:'A missing argument for this side: open weights as a way to recruit help, not only to spread influence.',
       ai:{basis:'Drafted from the question and the arguments already on this side, as a reason none of them makes.',limits:'Not checked against any source. Evidence to look for: how many fine-tuned versions of Qwen and DeepSeek are published, and whether the labs have adopted outside improvements.'}},
+    // agent names the outside agent that wrote a version for its person, through Steelman's connector. The person is still the author.
+    pricing: {at:'2026-11-09T10:15:00Z', by:'maya.chen', agent:'Claude', idea:'pricing', claim:'Giving models away sets their price at zero, so Chinese labs may struggle to charge for later models even when theirs are the best.', yes:0, no:0, pref:0, sources:[], aiCheck:{verdict: "none", summary: "Once it has a source, AI can check it."}, explanation:'Customers who got earlier models free expect the next ones free too.'},
     trustDup: {at:'2026-11-09T08:30:00Z', by:'dev_oka17', idea:'trustDup', claim:'Nobody abroad will trust a Chinese AI service, but they’ll happily download free weights.', yes:0, no:0, pref:1, sources:[], aiCheck:{verdict: "none", summary: "Once it has a source, AI can check it."}, explanation:'Another way to put the trust argument, written before its author saw that row.'},
     revenue: {at:'2026-11-05T16:00:00Z', by:'priya_s', brief:'Open weights earn no licence fees, and anyone can serve them. The labs releasing them are losing money.', idea:'revenue', claim:'Open weights earn nothing directly, and anyone can host them, so the money from serving Chinese models can go to other companies’ clouds.', yes:12, no:3, pref:17, sources:['clouds','ipolosses'], aiCheck:{verdict: "supports", summary: "US clouds serve DeepSeek’s models, and the labs’ filings show large losses."}, explanation:'US clouds already sell DeepSeek’s models. Labs can still earn from their own hosting, which is the disputed part.'},
     revenueBlunt: {at:'2026-11-07T09:00:00Z', by:'omar_h', brief:'True of the weights themselves, but labs earn from serving them.', idea:'revenue', claim:'They don’t make any money directly from open weights.', yes:5, no:4, pref:9, sources:['deepseekmargin'], aiCheck:{verdict: "partly", summary: "DeepSeek says serving its own open models could pay well, so “no money” holds only for the weights themselves."}, explanation:'Accurate but incomplete: DeepSeek says serving its own open models can be very profitable in theory, if users pay.'},
@@ -1364,7 +1441,8 @@
     {id:'backlash',option:'not',score:33,versions:['backlash']},
     {id:'stripped',option:'not',score:28,versions:['stripped']},
     {id:'rivals',option:'not',score:25,versions:['rivals']},
-    {id:'reversal',option:'not',score:12,versions:['reversal']}
+    {id:'reversal',option:'not',score:12,versions:['reversal']},
+    {id:'pricing',option:'not',score:0,versions:['pricing']}
   ];
   // Example comments. A target is "question", "option:<id>", or "card:<id>"; replies point to their thread's first comment.
   // by:'you' marks your own comments, which you can delete.
@@ -1384,7 +1462,9 @@
     options:[{id:'sense',name:'Why it makes sense'},{id:'not',name:'Why it might not'}],
     ideas:seedIdeas,cards:seedCards,sources:seedSources,comments:seedComments(),nextId:1,
     // A contributor's suggestion that two arguments make the same point. The owner or the version's author decides.
-    suggestions:[{id:'sg1',card:'trustDup',into:'trust',by:'jordan_w',at:'2026-11-09T09:10:00Z'}]
+    suggestions:[{id:'sg1',card:'trustDup',into:'trust',by:'jordan_w',at:'2026-11-09T09:10:00Z'}],
+    // Your agent's draft, waiting for you to post or discard it.
+    pending:[{id:'ag1',kind:'idea',option:'sense',claim:'Open weights let Chinese labs set the formats and tools that developers everywhere build around, which is hard to undo later.',reason:'',by:'you',agent:'Claude',status:'agent',at:'2026-11-09T11:40:00Z'}]
   });
 
   // ── Spaces and the list of steelmen ──
@@ -1406,13 +1486,38 @@
   const MODES = {team:{label:'Open team',glyph:'users',publish:'now',structure:'writers'},edited:{label:'Edited',glyph:'user-check',publish:'review',structure:'editors'},public:{label:'Public',glyph:'globe',publish:'now',structure:'editors'}};
   const JUDGMENTS = {importance:['arrow-up-down','Importance'],articulation:['arrow-left-right','Articulation'],evidence:['file-check','Evidence']};
   // Each space allows some AI features and holds the credits they spend (simulated).
-  // Each space allows some AI features and has a monthly credit budget (simulated). Left = budget − used before this visit − spent since.
-  const seedSpaceAI = () => ({pod6:{budget:600,used:120,allow:['draft','check','dupes']},northwind:{budget:2500,used:500,allow:['draft','check','dupes']},none:{budget:50,used:0,allow:['draft','check','dupes']},brooklyn:{budget:1500,used:300,allow:['check']},campus:{budget:0,used:0,allow:[]},worklab:{budget:1000,used:200,allow:['check','dupes']}});
+  // Each space allows some AI features. It holds no credits: each person has their own (the builder's decision, December 10).
+  const seedSpaceAI = () => ({pod6:{allow:['draft','check','dupes']},northwind:{allow:['draft','check','dupes']},none:{allow:['draft','check','dupes']},brooklyn:{allow:['check']},campus:{allow:[]},worklab:{allow:['check','dupes']}});
   let SPACE_AI = seedSpaceAI();
-  const spaceCredits = id => Math.max(0,(SPACE_AI[id]?.budget||0)-(SPACE_AI[id]?.used||0)-(state.spent[id]||0));
-  const AI_FEATURES = {draft:['Draft arguments','20 credits'],check:['Check evidence','1 per card'],dupes:['Flag duplicates','5 per run']};
-  const aiAllowed = (spaceId,feature) => (SPACE_AI[spaceId]?.allow||[]).includes(feature);
-  function defaultRules(spaceId) { const m=MODES[SPACE_META.defaults[spaceId]||(spaceOf(spaceId).kind==='public'?'public':'team')]; return {publish:m.publish,structure:m.structure,editors:[],judgments:{importance:true,articulation:true,evidence:true},ai:{draft:false,check:aiAllowed(spaceId,'check'),dupes:false},closes:''}; }
+  // Your credits: what you start with here, plus what you buy (simulated), less what you've spent on any board.
+  const CREDITS_START = 25;
+  // Packs from the plan: $10, $25, and $50, with about 5% and 10% more credits in the bigger two. The 10¢ a credit is a placeholder.
+  const PACKS = [[10,100],[25,262],[50,550]];
+  const myCredits = () => Math.max(0,CREDITS_START+(state.bought||0)-Object.values(state.spent||{}).reduce((a,b)=>a+b,0));
+  // Ask AI for an argument: it reads the side, searches the web, reads what it finds, checks each source, then writes one
+  // argument as an AI draft. It uses the space's Draft permission for now. Simulated: no model runs and nothing is searched.
+  const RESEARCH_COST = 10;
+  const RESEARCH_STEPS = ['Reading the arguments on this side','Looking for a reason none of them makes','Searching the web for sources','Checking each source against the wording','Writing the argument'];
+  // In a row, an AI draft is a clearer wording of the idea already there: it reads the row's wordings and their sources.
+  const WORDING_COST = 3;
+  const WORDING_STEPS = ['Reading the wordings in this row','Reading the sources they cite','Writing a clearer wording'];
+  const WORDING_SEEDS = {openweights:{
+    revenue:'Open weights earn the labs nothing, and other companies’ clouds collect the money from serving them.',
+    community:'Outside developers improve Chinese open models for free, and the labs can adopt what works.',
+    pricing:'Once models are free, customers won’t pay for the next ones, even the best.',
+    backlash:'US agencies distrust Chinese models wherever they run, so open weights don’t win their trust.'}};
+  const simSource = (name,finding) => ({name,locator:'Simulated search result',finding,premise:'',limit:'Simulated: no search ran, so this source isn’t real.'});
+  const RESEARCH_SEEDS = {openweights:{
+    sense:{claim:'Free, capable models let universities and startups in poorer countries build on Chinese AI, which earns China goodwill where US services cost too much.',
+      why:'A reason about reach beyond the rich markets, which no argument on this side makes yet.',
+      sources:[simSource('A survey of AI use at universities in lower-income countries','Most departments surveyed run open models locally because paid APIs cost too much.'),simSource('Download counts for open models by region','Chinese open models make up a large share of downloads from Southeast Asia and Africa.')]},
+    not:{claim:'Labs spend heavily to train models they give away, so a funding squeeze could slow releases before the strategy pays off.',
+      why:'A reason about money running out before the influence pays back, which no argument on this side makes yet.',
+      sources:[simSource('Estimates of training costs for frontier open models','Training a frontier model costs tens of millions of dollars before any revenue.'),simSource('Reporting on Chinese AI lab funding in 2026','Several labs rely on a few large backers, and two cut their release schedules this year.')]}
+  }};
+  const AI_FEATURES = {draft:['AI drafts','3–10 credits'],check:['Check evidence','1 credit'],dupes:['Flag duplicates','5 per run']};
+  const aiAllowed = (spaceId,feature) => !SPACE_AI[spaceId]?.off&&(SPACE_AI[spaceId]?.allow||[]).includes(feature);
+  function defaultRules(spaceId) { const m=MODES[SPACE_META.defaults[spaceId]||(spaceOf(spaceId).kind==='public'?'public':'team')]; return {publish:m.publish,structure:m.structure,editors:[],judgments:{importance:true,articulation:true,evidence:true},ai:{draft:aiAllowed(spaceId,'draft'),check:aiAllowed(spaceId,'check'),dupes:false},closes:''}; }
   const modeOf = r => Object.keys(MODES).find(k=>MODES[k].publish===r.publish&&MODES[k].structure===r.structure)||'custom';
   const TODAY = '2026-11-09';
   function closedOf(d) { const q=d.question; return q.closed||(q.rules?.closes&&q.rules.closes<=TODAY?{at:q.rules.closes+'T00:00:00Z',by:'date'}:null); }
@@ -1464,8 +1569,8 @@
   const NEEDS = {
     'comment-add':'view',reply:'view','reply-add':'view',resolve:'view','delete-comment':'view','report-source':'view','unreport-source':'view',share:'view','open-share':'view','create-open':'view',join:'view','request-access':'view',
     importance:'vote',preference:'vote',assess:'vote',
-    compose:'contribute','compose-idea':'contribute',add:'contribute','add-idea':'contribute','revise-card':'contribute','edit-card':'contribute','save-edit':'contribute','delete-card':'contribute','split-card':'contribute','move-card':'contribute','move-here':'contribute',
-    'add-source':'contribute','save-source':'contribute','edit-source':'contribute','remove-source':'contribute','held-accept':'edit','held-decline':'edit','held-decline-confirm':'edit','review-next':'edit','decision-option':'owner','decision-arg':'owner','decision-edit':'owner','decision-cancel':'owner','decision-save':'owner','report-open':'view','report-card':'view','report-withdraw':'view','hide-open':'edit','hide-card':'edit','restore-card':'edit','reports-dismiss':'edit','comment-report-open':'view','comment-report':'view','comment-report-withdraw':'view','comment-hide-open':'edit','comment-hide':'edit','comment-restore':'edit','ai-recheck':'contribute','held-withdraw':'view','held-dismiss':'view','add-option':'structure','rename-option':'structure','delete-option':'structure','suggest-accept':'contribute',
+    compose:'contribute','compose-idea':'contribute',add:'contribute','add-idea':'contribute','research-open':'contribute','research-start':'contribute','research-stop':'contribute','wording-open':'contribute','wording-start':'contribute','wording-stop':'contribute','ai-settings':'owner','revise-card':'contribute','edit-card':'contribute','save-edit':'contribute','delete-card':'contribute','split-card':'contribute','move-card':'contribute','move-here':'contribute',
+    'add-source':'contribute','save-source':'contribute','edit-source':'contribute','remove-source':'contribute','held-accept':'edit','held-post':'contribute','held-decline':'edit','held-decline-confirm':'edit','review-next':'edit','decision-option':'owner','decision-arg':'owner','decision-edit':'owner','decision-cancel':'owner','decision-save':'owner','report-open':'view','report-card':'view','report-withdraw':'view','hide-open':'edit','hide-card':'edit','restore-card':'edit','reports-dismiss':'edit','comment-report-open':'view','comment-report':'view','comment-report-withdraw':'view','comment-hide-open':'edit','comment-hide':'edit','comment-restore':'edit','ai-recheck':'contribute','held-withdraw':'view','held-dismiss':'view','add-option':'structure','rename-option':'structure','delete-option':'structure','suggest-accept':'contribute',
     inbox:'view','note-open':'view','note-read':'view','notes-read-all':'view','space-new':'view','space-create':'view','space-settings':'admin','space-canvas':'admin','space-kind':'admin','space-invite':'admin','space-invite-cancel':'admin','space-remove':'admin','space-approve':'admin','space-decline':'admin','space-rule-add':'admin','space-rule-remove':'admin','space-ai':'admin','space-mode':'admin',
     'profile-email':'view','profile-email-save':'view','profile-email-cancel':'view','profile-email-resend':'view','profile-email-drop':'view','profile-email-confirm':'view','profile-email-expire':'view','profile-email-taken':'view','profile-analytics':'view','profile-privacy':'view','profile-download':'view','profile-delete':'view','profile-delete-cancel':'view','profile-delete-confirm':'view','sign-out':'view',
     settings:'owner'};
@@ -1574,7 +1679,12 @@
     idea.versions.push(id); return id;
   }
   // open: idea whose versions are unfolded. expanded: card whose context and evidence are showing. drawer: right-hand panel.
-  const freshState = () => ({myEmail:MY_EMAIL,google:true,acct:{},sourceMore:false,renamingOption:null,newOption:null,optionDraft:'',moving:null,sourceForm:null,sourceDraft:{},menu:null,editing:null,editDraftClaim:'',editDraftReason:'',undo:null,open:null,expanded:null,composing:false,composingIdea:null,ideaDraftClaim:'',ideaDraftReason:'',drawer:null,confirmReset:false,commentTarget:null,commentDraft:'',replyTo:null,replyDraft:'',showResolved:false,importance:{},preference:{},assessments:{},draftClaim:'',draftReason:'',updated:false,openSources:{},doc:null,view:'home',boardId:'openweights',space:'all',sort:'hot',query:'',navOpen:false,zoom:'read',creating:false,createDraft:{q:'',options:['',''],space:null},createError:'',share:false,shareQuery:'',shareRole:'contribute',copied:'',lens:{},hiddenCols:{},step:{},shownRows:{},shownVersions:{},joined:{brooklyn:true,campus:true,worklab:true},persona:'you',requested:{},spent:{},usage:[],profile:null,profileFrom:null,contribTab:'args',spaceEdit:null,spaceDraft:null,spaceError:'',spaceInvite:'',spaceInviteRole:'member',spaceInviteError:'',inbox:false,notes:[],notesRead:{},invite:null,tour:null,toured:false});
+  // Outside agents connected to your account (simulated). scope: 'read' (read the steelmen you can open) or 'write' (also add
+  // arguments and sources for you, labeled with the agent's name). Agents never vote.
+  const seedAgents = () => [{id:'claude',name:'Claude',scope:'write',since:'2026-11-03T15:00:00Z',used:'2026-11-09T10:15:00Z'},{id:'chatgpt',name:'ChatGPT',scope:'read',since:'2026-11-06T18:00:00Z',used:null}];
+  const MCP_URL = 'https://steelman-argument.com/mcp';
+  const AGENT_SCOPES = {read:['Read only',n=>`${n} can read the steelmen you’re a member of, including what other people wrote there.`],write:['Read and draft arguments',n=>`${n} can read the steelmen you’re a member of, including what other people wrote there, and draft arguments for you. Only you see its drafts until you post them, and what you post shows its name.`]};
+  const freshState = () => ({aiOff:false,agents:seedAgents(),agentConnect:null,research:{},myEmail:MY_EMAIL,google:true,acct:{},sourceMore:false,renamingOption:null,newOption:null,optionDraft:'',moving:null,sourceForm:null,sourceDraft:{},menu:null,editing:null,editDraftClaim:'',editDraftReason:'',undo:null,open:null,expanded:null,composing:false,composingIdea:null,ideaDraftClaim:'',ideaDraftReason:'',drawer:null,confirmReset:false,commentTarget:null,commentDraft:'',replyTo:null,replyDraft:'',showResolved:false,importance:{},preference:{},assessments:{},draftClaim:'',draftReason:'',updated:false,openSources:{},doc:null,view:'home',boardId:'openweights',space:'all',sort:'hot',query:'',navOpen:false,zoom:'read',creating:false,createDraft:{q:'',options:['',''],space:null},createError:'',share:false,shareQuery:'',shareRole:'contribute',copied:'',lens:{},hiddenCols:{},step:{},shownRows:{},shownVersions:{},joined:{brooklyn:true,campus:true,worklab:true},persona:'you',requested:{},spent:{},bought:0,usage:[],profile:null,profileFrom:null,contribTab:'args',spaceEdit:null,spaceDraft:null,spaceError:'',spaceInvite:'',spaceInviteRole:'member',spaceInviteError:'',inbox:false,notes:[],notesRead:{},invite:null,tour:null,toured:false});
   let state = freshState();
   useDoc(docs.openweights);
   const design = {indicator:'dossier',density:'comfortable',type:'sans'};
@@ -1597,10 +1707,10 @@
       for (const key of ['preference','assessments','openSources']) state[key]=Object.fromEntries(Object.entries(state[key]).map(([k,v])=>[renamed(k),v]));
       if (typeof saved.expanded==='string') saved.expanded=renamed(saved.expanded);
     }
-    // Every board, and where you were in the list. Saves of an older example board (docsVersion below 13) are dropped, so returning visitors get the current one.
+    // Every board, and where you were in the list. Saves of an older example board (docsVersion below 15) are dropped, so returning visitors get the current one.
     const st=saved.spaceStore;
     if (st && Array.isArray(st.spaces) && st.spaces.every(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&CANVAS_IDS.includes(x.canvas)) && st.ai && st.people && st.meta?.roles) {SPACES=st.spaces;SPACE_AI=st.ai;PEOPLE=st.people;SPACE_META={...seedSpaceMeta(),...st.meta};}
-    if (saved.docsVersion===13 && saved.docs && typeof saved.docs==='object' && Object.values(saved.docs).every(validDoc)) docs={...seedDocs(),...saved.docs};
+    if (saved.docsVersion===15 && saved.docs && typeof saved.docs==='object' && Object.values(saved.docs).every(validDoc)) docs={...seedDocs(),...saved.docs};
     state.boardId = docs[saved.boardId] ? saved.boardId : 'openweights';
     state.view = saved.view==='board' ? 'board' : 'home';
     if (saved.space==='all'||SPACES.some(s=>s.id===saved.space)) state.space=saved.space;
@@ -1608,6 +1718,9 @@
     if (PERSONAS[saved.persona]) state.persona=saved.persona;
     for (const key of ['lens','hiddenCols','joined','requested','spent']) if (saved[key] && typeof saved[key]==='object') state[key]=saved[key];
     if (Array.isArray(saved.usage)) state.usage=saved.usage.slice(0,50);
+    if (Number.isFinite(saved.bought)&&saved.bought>=0) state.bought=saved.bought;
+    if (typeof saved.aiOff==='boolean') state.aiOff=saved.aiOff;
+    if (Array.isArray(saved.agents)) state.agents=saved.agents.filter(a=>a&&typeof a.name==='string'&&AGENT_SCOPES[a.scope]);
     if (Array.isArray(saved.notes)) state.notes=saved.notes.filter(n=>n&&typeof n.id==='string').slice(0,30);
     if (saved.notesRead && typeof saved.notesRead==='object') state.notesRead=saved.notesRead;
     state.toured=saved.toured===true;
@@ -1629,7 +1742,7 @@
   }
   let lastSavedSnapshot='';
   function save() {
-    const privateContent={version:4,state:{...state,declining:null,declineDraft:'',menuView:null,commentPick:null,decisionEditing:false,docs,docsVersion:13,spaceStore:{spaces:SPACES,ai:SPACE_AI,people:PEOPLE,meta:SPACE_META},spaceEdit:state.spaceEdit==='new'?null:state.spaceEdit,spaceDraft:null,spaceError:'',spaceInviteError:'',inbox:false,invite:null,tour:null,query:'',navOpen:false,share:false,shareQuery:'',copied:'',drawer:null,confirmReset:false,replyTo:null,replyDraft:'',menu:null,editing:null,undo:null,sourceForm:null,sourceDraft:{},moving:null,renamingOption:null,newOption:null},design};lastSavedSnapshot=JSON.stringify(privateContent);
+    const privateContent={version:4,state:{...state,declining:null,declineDraft:'',menuView:null,commentPick:null,decisionEditing:false,docs,docsVersion:15,spaceStore:{spaces:SPACES,ai:SPACE_AI,people:PEOPLE,meta:SPACE_META},spaceEdit:state.spaceEdit==='new'?null:state.spaceEdit,spaceDraft:null,spaceError:'',spaceInviteError:'',inbox:false,invite:null,tour:null,query:'',navOpen:false,share:false,shareQuery:'',copied:'',drawer:null,confirmReset:false,replyTo:null,replyDraft:'',menu:null,editing:null,undo:null,sourceForm:null,sourceDraft:{},moving:null,renamingOption:null,newOption:null},design};lastSavedSnapshot=JSON.stringify(privateContent);
     if(window.openai?.setWidgetState) window.openai.setWidgetState({modelContent:{prototype:'Steelman canvas cards',openIdea:state.open,expandedCard:state.expanded,design},privateContent}).catch(()=>{});
   }
   function announce(message) { status.textContent=message; }
@@ -1759,29 +1872,42 @@
   // Ochre means nothing else, and AI never adds to people's counts.
   // AI's verdict is a small dot beside the ochre robot, colored and filled like the people's meter: full = supports, half = partly,
   // empty = doesn't, dashed = nothing it could check. When AI checks are on, every card has one, so it stays small and wordless.
-  const AI_VERDICT = {supports:'supports',partly:'partly supports',doesnt:'doesn’t support',unopened:'couldn’t open',none:'has no sources to check for'};
+  const AI_VERDICT = {supports:'supports',partly:'partly supports',doesnt:'doesn’t support',unread:'couldn’t read any source for',unopened:'couldn’t read any source for',none:'has no sources to check for'};
+  // What happened to one source apart from a verdict: AI couldn't read it (a paywall, no link, a file it can't open), or its link is dead.
+  // Only a dead link offers Mark unavailable: a source behind a paywall is still evidence for anyone with access.
+  const AI_UNREAD = new Set(['unread','dead','unopened']);
   const aiDot = verdict => {
     const c='cx="5" cy="5" r="3.9"';
     const shape={supports:`<circle ${c} fill="currentColor" stroke="currentColor"/>`,partly:`<circle ${c} fill="none" stroke="currentColor"/><path d="M5 1.1a3.9 3.9 0 0 0 0 7.8z" fill="currentColor"/>`,doesnt:`<circle ${c} fill="none" stroke="currentColor"/>`}[verdict]||`<circle ${c} fill="none" stroke="currentColor" stroke-dasharray="1.6 1.4"/>`;
     return `<svg class="sm-ai-dot" viewBox="0 0 10 10" aria-hidden="true" stroke-width="1.3">${shape}</svg>`;
   };
   const aiGlyph = (verdict,tip) => `<span class="sm-ai-glyph" data-verdict="${verdict}" role="img" tabindex="0" aria-label="${escape(tip)}" data-tooltip="${escape(tip)}">${icon('bot')}${aiDot(verdict)}</span>`;
-  const aiCheckTip = c => `AI check: ${c.verdict==='none'?'no sources to check yet.':AI_VERDICT[c.verdict]+' this wording.'} ${c.summary||''}`.replace(/\s+/g,' ');
+  const aiCheckTip = c => (c.verdict==='none'?'AI check: no sources to check yet.':AI_UNREAD.has(c.verdict)?'AI check: AI couldn’t read any source, so the check cost nothing.':`AI check: ${AI_VERDICT[c.verdict]} this wording.${c.unread?` AI couldn’t read ${c.unread} of ${c.total} sources.`:''} ${c.summary||''}`).replace(/\s+/g,' ').trim();
   // AI evidence checks (simulated: no model runs). With checks on, new wordings and changed evidence are checked
   // automatically, one credit each; anyone who can write can ask for a check from an opened card.
-  const checksOn = () => doc.question.rules.ai.check&&aiAllowed(doc.question.org,'check');
-  const creditsLeft = () => spaceCredits(doc.question.org);
+  // AI is on for this board unless its owner, its space, or you turned it off.
+  const AI_OFF_TIP = {board:'When this is off, Steelman runs no AI on this steelman, and no AI draft can be posted here. A person’s own agent can still read what that person can read.',space:'When this is off, Steelman runs no AI in this space, and no AI draft can be posted here. A person’s own agent can still read what that person can read.',you:'When this is off, you see no AI tools or checks, and no AI draft of yours can be posted. Your agents can still read what you can read.'};
+  const boardAI = () => !doc.question.rules.ai.off&&!SPACE_AI[doc.question.org]?.off&&!state.aiOff;
+  const checksOn = () => boardAI()&&doc.question.rules.ai.check&&aiAllowed(doc.question.org,'check');
+  // A person sees AI's verdict on a wording after they assess it, so the check can't lead their own judgment (as a poll shows
+  // its results after you vote). People who can't assess see it at once, and so does whoever asked for the check.
+  const creditsLeft = () => myCredits();
   // Declared as functions so loading a board (useDoc, early in the script) can use them.
   function evidenceSig(d,c) { return c.sources.map(s=>s+(d.sources[s]?.unavailable?'!':'')).join(','); }
   function pseudo(str) { let h=0; for(const ch of str) h=(h*31+ch.charCodeAt(0))|0; return ['supports','partly','doesnt'][Math.abs(h)%3]; }
   function simulateCheck(d,cardId) {
-    const AI_NOTE={supports:'Backs the wording.',partly:'Backs part of the wording.',doesnt:'Doesn’t back the wording as put.',unopened:'Couldn’t open it.'};
+    const AI_NOTE={supports:'Backs the wording.',partly:'Backs part of the wording.',doesnt:'Doesn’t back the wording as put.'};
     const c=d.cards[cardId],per={};
-    // A source it can't reach: one already marked unavailable, or one with nowhere given to find it.
-    c.sources.forEach(sid=>{const src=d.sources[sid],v=src?.unavailable||!src?.locator?.trim()?'unopened':pseudo(cardId+sid+c.claim.length);per[sid]=[v,AI_NOTE[v]];});
-    const opened=Object.values(per).map(x=>x[0]).filter(v=>v!=='unopened');
-    const verdict=!c.sources.length?'none':!opened.length?'unopened':opened.every(v=>v==='supports')?'supports':opened.every(v=>v==='doesnt')?'doesnt':'partly';
-    return {verdict,summary:'',sources:per,sig:evidenceSig(d,c),at:new Date(NOW).toISOString()};
+    // Simulated reasons AI can't judge a source: it's already marked unavailable, it has nowhere to find it, it sits behind a
+    // paywall (here, anything from Bloomberg), or its link is dead (here, a "where to find it" that says 404 or dead link).
+    const outcome=src=>src?.unavailable?['unread','It’s marked unavailable, so AI didn’t read it.']
+      :!src?.locator?.trim()?['unread','It has no link, so AI couldn’t read it.']
+      :/\b(404|dead link)\b/i.test(src.locator)?['dead','The link is dead.']
+      :/\bBloomberg\b/.test(src.locator)?['unread','AI could read only a preview, which isn’t enough to judge. People with access can still assess it.']:null;
+    c.sources.forEach(sid=>{const v=pseudo(cardId+sid+c.claim.length);per[sid]=outcome(d.sources[sid])||[v,AI_NOTE[v]];});
+    const all=Object.values(per).map(x=>x[0]),read=all.filter(v=>!AI_UNREAD.has(v));
+    const verdict=!c.sources.length?'none':!read.length?'unread':read.every(v=>v==='supports')?'supports':read.every(v=>v==='doesnt')?'doesnt':'partly';
+    return {verdict,summary:'',sources:per,unread:all.length-read.length,total:all.length,sig:evidenceSig(d,c),at:new Date(NOW).toISOString()};
   }
   function queueCheck(cardId) {
     if(!checksOn()||creditsLeft()<1||!cards[cardId]) return;
@@ -1790,27 +1916,28 @@
     setTimeout(()=>{
       const d=docs[board],c=d?.cards[cardId];if(!c?.aiCheck?.pending) return;
       c.aiCheck=simulateCheck(d,cardId);
+      if(c.aiCheck.verdict==='unread'){state.spent[org]=Math.max(0,(state.spent[org]||0)-1);const u=state.usage.find(x=>x.kind==='check'&&x.board===board&&x.space===org);if(u){u.n-=1;if(u.n<=0)state.usage.splice(state.usage.indexOf(u),1);}}
       if(state.boardId===board&&state.view==='board'){const k=document.activeElement?.dataset?.key;render(k);}
       save();
     },reducedMotion()?0:1200);
   }
-  // After anything that can change evidence, re-check checked cards whose sources (or their availability) changed.
-  function refreshChecks() {
-    if(!checksOn()) return;
-    for(const [id,c] of Object.entries(cards)) if(c.aiCheck&&!c.aiCheck.pending){c.aiCheck.sig??=evidenceSig(doc,c);if(c.aiCheck.sig!==evidenceSig(doc,c))queueCheck(id);}
-  }
+  // Checks never run by themselves (the builder's decision, December 10). This only notes which evidence each check read,
+  // so a check can say when its sources have changed since.
+  function refreshChecks() { for(const c of Object.values(cards)) if(c.aiCheck&&!c.aiCheck.pending) c.aiCheck.sig??=evidenceSig(doc,c); }
+  const AI_STALE = 'AI check: the sources changed after this check, so it’s out of date.';
+  const checkStale = id => { const c=cards[id]?.aiCheck; return !!(c&&!c.pending&&c.sig&&c.sig!==evidenceSig(doc,cards[id])); };
   function aiEvidenceControls(cardId) {
-    const c=cards[cardId].aiCheck,canRun=checksOn()&&creditsLeft()>0;
-    const glyph=!c?'':c.pending?`<span class="sm-ai-glyph sm-ai-busy" role="img" tabindex="0" aria-label="AI is checking" data-tooltip="AI is checking">${icon('bot')}</span>`:aiGlyph(c.verdict,`${aiCheckTip(c)} ${c.limits||''}`);
-    const run=canRun&&!c?.pending?`<button type="button" class="sm-ai-run cursor-interaction" data-action="ai-recheck" data-id="${cardId}" data-key="ai-recheck-${cardId}" aria-label="${c?'Check again with AI':'Check with AI'}" data-tooltip="${c?'Check again · 1 credit':'Check with AI · 1 credit'}">${icon(c?'refresh-cw':'bot')}</button>`:'';
+    const c=cards[cardId].aiCheck,canRun=checksOn(),out=creditsLeft()<1;
+    const glyph=!c?'':c.pending?`<span class="sm-ai-glyph sm-ai-busy" role="img" tabindex="0" aria-label="AI is checking" data-tooltip="AI is checking">${icon('bot')}</span>`:checkStale(cardId)?aiGlyph('stale',AI_STALE):aiGlyph(c.verdict,`${aiCheckTip(c)} ${c.limits||''}`);
+    const run=canRun&&!c?.pending?`<button type="button" class="sm-ai-run cursor-interaction" data-action="ai-recheck" data-id="${cardId}" data-key="ai-recheck-${cardId}" aria-label="${c?'Check again with AI':'Check with AI'}" ${out?aiLocked(1):`data-tooltip="${c?'Check again · 1 credit':'Check with AI · 1 credit'}"`}>${icon(c?'refresh-cw':'bot')}</button>`:'';
     return glyph+run;
   }
   // In the footer, right after the people's meter. Clicking it opens the card.
   function aiCheckMark(id) {
     const c=cards[id].aiCheck; if(!c) return '';
     if(c.pending) return `<span class="sm-ai-glyph sm-ai-busy" role="img" tabindex="0" aria-label="AI is checking" data-tooltip="AI is checking">${icon('bot')}</span>`;
-    const tip=aiCheckTip(c);
-    return `<button type="button" class="sm-ai-glyph cursor-interaction" data-verdict="${c.verdict}" data-action="toggle" data-id="${id}" data-key="ai-check-${id}" aria-label="${escape(tip)}" data-tooltip="${escape(tip)}">${icon('bot')}${aiDot(c.verdict)}</button>`;
+    const stale=checkStale(id),tip=stale?AI_STALE:aiCheckTip(c);
+    return `<button type="button" class="sm-ai-glyph cursor-interaction" data-verdict="${stale?'stale':c.verdict}" data-action="toggle" data-id="${id}" data-key="ai-check-${id}" aria-label="${escape(tip)}" data-tooltip="${escape(tip)}">${icon('bot')}${aiDot(stale?'stale':c.verdict)}</button>`;
   }
   // Source count: information only, and absent when there are none.
   function sourceCount(id) { const n=cards[id].sources.length; if(!n) return ''; const label=`${n} ${n===1?'source':'sources'}`; return `<span class="sm-source-button" role="img" aria-label="${label}" title="${label}">${icon('paperclip')} ${n}</span>`; }
@@ -1821,12 +1948,23 @@
     const direct=canMove(id),handle=others&&(direct||canSuggest())?`<button type="button" class="sm-source-button sm-merge-handle cursor-interaction" draggable="true" data-drag="${id}" data-action="move-card" data-id="${id}" data-key="merge-${id}" aria-label="${direct?'Combine with another argument':'Suggest combining with another argument'}" data-tooltip="${direct?'Combine':'Suggest combining'}">${icon('merge')}</button>`:'';
     return `<span class="sm-cred-group">${credibility(id)}${aiCheckMark(id)}</span><div class="sm-card-tools">${handle}${commentButton('card:'+id,'sm-source-button sm-comment-button','version')}${sourceCount(id)}<button type="button" class="sm-expand cursor-interaction" data-action="toggle" data-id="${id}" data-key="expand-${id}" aria-label="${expanded?'Collapse':'Expand'} card" aria-expanded="${expanded}" aria-controls="sm-reveal-${id}">${icon(expanded?'chevron-up':'chevron-down')}</button></div>`;
   }
-  // Who wrote a version: quiet, under the claim. AI drafts say so in their tag instead.
+  // Who wrote a version: quiet, under the claim. Anything AI wrote names the person who asked for it ("maya.chen’s AI"), and
+  // its robot explains how: a Steelman AI draft gives its basis and limits; an outside agent's draft names the agent.
+  const aiWho = c => c.by==='ai'?(c.for||doc.question.author):c.by;
+  function aiTip(c) {
+    if(c.by==='you'&&c.agent&&!c.idea) return `Your agent, ${c.agent}, drafted this through Steelman’s connector. It isn’t posted yet.`;
+    if(c.by==='ai') return c.ai?`${c.ai.basis} ${c.ai.limits}`:'AI wrote this.';
+    const who=whoIs(c.by),self=who===ME;
+    return `${self?'Your':who+'’s'} agent, ${c.agent}, drafted this through Steelman’s connector, and ${self?'you':who} posted it. Agents can’t vote.`;
+  }
+  const aiByline = (c,extra='') => { const who=whoIs(aiWho(c)),tip=aiTip(c);
+    return `<p class="sm-byline sm-ai-byline"><span class="sm-ai-glyph" role="img" tabindex="0" aria-label="${escape(tip)}" data-tooltip="${escape(tip)}">${icon('bot')}</span>${userLink(who,escape(who)+'’s AI')}${extra}</p>`; };
   const byline = id => { const c=cards[id],by=c.by;
     // An edited version says so; "edited" shows the wording it replaced.
     const edited=c.prev?` · <button type="button" class="sm-link-button sm-edited cursor-interaction" data-action="prev-toggle" data-id="${id}" data-key="prev-${id}" aria-expanded="${!!state.showPrev?.[id]}">edited</button>`:c.edited?' · edited':'';
     const prev=c.prev&&state.showPrev?.[id]?`<p class="sm-prev"><del>${escape(c.prev)}</del></p>`:'';
-    return by&&by!=='ai'?`<p class="sm-byline">${userLink(by,by==='you'?'you':escape(by))}${edited}</p>${prev}`:''; };
+    if(by==='ai'||c.agent) return aiByline(c,edited)+prev;
+    return by?`<p class="sm-byline">${userLink(by,by==='you'?'you':escape(by))}${edited}</p>${prev}`:''; };
   // mark: a highlight tag on the card's top edge (see lensTag); lit: the card itself matches the highlight.
   function cardFace(id, inTrack=false, mark='', lit=false) {
     if(cards[id].hidden) return removedCard(id,inTrack);
@@ -1836,9 +1974,8 @@
     // Your own version, edited in place with the same draft card used to write it.
     if(state.editing===id) return `<form class="sm-card sm-compose-card ${inTrack?'sm-version-face':''}" id="sm-edit-form" data-card="${id}" aria-label="Edit your version"><textarea id="sm-edit-claim" class="sm-draft-claim" data-key="edit-claim" maxlength="500" aria-label="Your version">${escape(state.editDraftClaim)}</textarea><textarea id="sm-edit-reason" class="sm-draft-reason" data-key="edit-reason" maxlength="700" placeholder="Context (optional)" aria-label="Context (optional)">${escape(state.editDraftReason)}</textarea>${stats(id).n?`<p class="sm-source-warn sm-edit-warn" role="note">${icon('triangle-alert')}${stats(id).n} ${stats(id).n===1?'assessment starts':'assessments start'} over when you save. Votes stay.</p>`:''}<div class="sm-card-meta"><button type="button" class="sm-icon-button cursor-interaction" data-action="cancel-edit" data-id="${id}" data-key="cancel-edit" aria-label="Cancel editing" data-tooltip="Cancel">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="save-edit" data-id="${id}" data-key="save-edit" aria-label="Save changes" data-tooltip="Save">${icon('check')}</button></div></form>`;
     const menuOpen=state.menu===id;
-    const draft=cards[id].ai,tip=draft?`${draft.basis} ${draft.limits}`:'';
-    const ai=cards[id].by==='ai'?`<span class="sm-ai-tag" role="img" tabindex="0" aria-label="${escape(tip)}" data-tooltip="${escape(tip)}">${icon('bot')}AI draft</span>`:'';
-    return `<article class="sm-card ${inTrack?'sm-version-face':''} ${lit?'sm-lit':''} ${expanded?'sm-expanded':''} ${commenting('card:'+id)?'sm-commenting':''} ${ai?'sm-ai':''}" data-card="${id}" ${flagTag(id)?'data-flagged':''}>${mark}${ai}${flagTag(id)}<button type="button" class="sm-card-menu-button cursor-interaction" data-action="card-menu" data-id="${id}" data-key="menu-${id}" aria-haspopup="menu" aria-expanded="${menuOpen}" aria-label="Options for this version" data-tooltip="Options">${icon('ellipsis')}</button><button type="button" class="sm-claim-button cursor-interaction" data-action="toggle" data-id="${id}" data-key="claim-${id}" aria-expanded="${expanded}" aria-controls="sm-reveal-${id}"><span class="sm-claim">${escape(cards[id].claim)}</span></button>${byline(id)}<div class="sm-card-meta">${cardMeta(id)}</div><div class="sm-card-reveal" id="sm-reveal-${id}" ${expanded?'':'hidden'}>${expanded?evidenceContent(id):''}</div></article>`;
+    const ai=cards[id].by==='ai'||!!cards[id].agent;
+    return `<article class="sm-card ${inTrack?'sm-version-face':''} ${lit?'sm-lit':''} ${expanded?'sm-expanded':''} ${commenting('card:'+id)?'sm-commenting':''} ${ai?'sm-ai':''}" data-card="${id}" ${flagTag(id)?'data-flagged':''}>${mark}${flagTag(id)}<button type="button" class="sm-card-menu-button cursor-interaction" data-action="card-menu" data-id="${id}" data-key="menu-${id}" aria-haspopup="menu" aria-expanded="${menuOpen}" aria-label="Options for this version" data-tooltip="Options">${icon('ellipsis')}</button><button type="button" class="sm-claim-button cursor-interaction" data-action="toggle" data-id="${id}" data-key="claim-${id}" aria-expanded="${expanded}" aria-controls="sm-reveal-${id}"><span class="sm-claim">${escape(cards[id].claim)}</span></button>${byline(id)}<div class="sm-card-meta">${cardMeta(id)}</div><div class="sm-card-reveal" id="sm-reveal-${id}" ${expanded?'':'hidden'}>${expanded?evidenceContent(id):''}</div></article>`;
   }
   // Card options. Only the author can edit or delete; anyone can start a revised version from the wording.
   function menuMarkup(id) { return cards[id]&&state.menuView?reasonMenu(id):baseMenuMarkup(id)+(cards[id]?`<button type="button" role="menuitem" class="sm-menu-item cursor-interaction" data-action="copy-link" data-id="v:${id}" data-key="copy-link-${id}">${icon('link')}<span>Copy link</span></button>`+modItems(id):''); }
@@ -1883,8 +2020,20 @@
     const label=empty?'Write another wording of this argument':`Compare ${idea.versions.length} wordings of this argument`;
     return `<button type="button" class="sm-stack-button ${empty?'sm-empty':''} ${inside?'sm-stack-lit':''} cursor-interaction" data-action="unfold" data-id="${idea.id}" data-key="stack-${idea.id}" aria-label="${label}${inside?`, ${inside} highlighted`:''}" data-tooltip="${empty?'Write another wording':idea.versions.length+' wordings'}">${spans}<b class="sm-stack-count" aria-hidden="true">${empty?icon('chevrons-right'):idea.versions.length}</b></button>`;
   }
+  const wordingKey = ideaId => state.boardId+':v:'+ideaId;
+  function rowToggle(idea,mode) {
+    if(!aiAddOK()) return '';
+    const out=creditsLeft()<WORDING_COST;
+    return `<div class="sm-sort sm-mode-toggle" role="group" aria-label="How to add the wording"><button type="button" class="cursor-interaction" data-action="compose" data-id="${idea.id}" data-key="vmode-write-${idea.id}" aria-pressed="${mode==='write'}" aria-label="Write it yourself" data-tooltip="Write">${icon('pen-line')}</button><button type="button" class="cursor-interaction" data-action="wording-open" data-id="${idea.id}" data-key="vmode-ai-${idea.id}" aria-pressed="${mode==='ai'}" ${out?`${aiLocked(WORDING_COST)}`:`data-tooltip="AI draft: ${AI_HOW_ROW} It costs ${WORDING_COST} credits."`} aria-label="AI draft">${icon('bot')}</button></div>`;
+  }
   function addSlot(idea) {
-    if(state.composing) return `<span aria-hidden="true"></span><form class="sm-card sm-compose-card" id="sm-form" aria-label="Suggest a version"><textarea id="sm-draft" class="sm-draft-claim" data-key="draft" maxlength="500" placeholder="A better version of this argument" aria-label="Your version">${escape(state.draftClaim)}</textarea><textarea id="sm-reason" class="sm-draft-reason" data-key="reason" maxlength="700" placeholder="What it improves" aria-label="What your version improves">${escape(state.draftReason)}</textarea><div class="sm-card-meta"><button type="button" class="sm-icon-button cursor-interaction" data-action="cancel-compose" data-id="${idea.id}" data-key="cancel-compose" aria-label="Discard draft" data-tooltip="Discard">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="add" data-id="${idea.id}" data-key="add" aria-label="Add your version" data-tooltip="Add">${icon('check')}</button></div></form>`;
+    const w=state.research[wordingKey(idea.id)];
+    if(w?.phase==='run') {
+      const steps=WORDING_STEPS.map((t,i)=>`<li data-state="${i<w.step?'done':i===w.step?'now':'next'}">${icon(i<w.step?'check':i===w.step?'loader-circle':'circle-dashed')}<span>${t}</span></li>`).join('');
+      return `<span aria-hidden="true"></span><article class="sm-card sm-ai sm-research" aria-busy="true" aria-label="${escape(ME)}’s AI is drafting a clearer wording"><p class="sm-research-title">${icon('bot')}${escape(ME)}’s AI is drafting.</p><ol class="sm-research-steps">${steps}</ol>${w.focus?`<p class="sm-research-focus">You asked it to improve “${escape(w.focus)}”.</p>`:''}<div class="sm-card-meta"><span></span><button type="button" class="sm-link-button cursor-interaction" data-action="wording-stop" data-id="${idea.id}" data-key="wording-stop-${idea.id}">Stop</button></div></article>`;
+    }
+    if(w?.phase==='ask'&&aiAddOK()) return `<span aria-hidden="true"></span><form class="sm-card sm-compose-card sm-ai" id="sm-wording-form" aria-label="AI draft of a clearer wording">${rowToggle(idea,'ai')}<textarea id="sm-wording-focus" class="sm-draft-claim sm-draft-solo" data-key="wording-focus" maxlength="200" placeholder="What should it improve? (optional)" aria-label="What AI should improve (optional)">${escape(w.focus||'')}</textarea><div class="sm-card-meta">${aiSettingsButton('wording-'+idea.id)}<button type="button" class="sm-icon-button cursor-interaction" data-action="wording-cancel" data-id="${idea.id}" data-key="wording-cancel-${idea.id}" aria-label="Close" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="wording-start" data-id="${idea.id}" data-key="wording-start-${idea.id}" aria-label="Start the AI draft. It costs ${WORDING_COST} credits." ${creditsLeft()<WORDING_COST?aiLocked(WORDING_COST):`data-tooltip="Start · ${WORDING_COST} credits"`}>${icon('check')}</button></div></form>`;
+    if(state.composing) return `<span aria-hidden="true"></span><form class="sm-card sm-compose-card" id="sm-form" aria-label="Suggest a version">${rowToggle(idea,'write')}<textarea id="sm-draft" class="sm-draft-claim" data-key="draft" maxlength="500" placeholder="A better version of this argument" aria-label="Your version">${escape(state.draftClaim)}</textarea><textarea id="sm-reason" class="sm-draft-reason" data-key="reason" maxlength="700" placeholder="What it improves" aria-label="What your version improves">${escape(state.draftReason)}</textarea><div class="sm-card-meta">${aiSettingsButton('compose-'+idea.id)}<button type="button" class="sm-icon-button cursor-interaction" data-action="cancel-compose" data-id="${idea.id}" data-key="cancel-compose" aria-label="Discard draft" data-tooltip="Discard">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="add" data-id="${idea.id}" data-key="add" aria-label="Add your version" data-tooltip="Add">${icon('check')}</button></div></form>`;
     return `<span aria-hidden="true"></span><button type="button" class="sm-add-card cursor-interaction" data-action="compose" data-id="${idea.id}" data-key="compose-${idea.id}" aria-label="Suggest a better version" data-tooltip="Suggest a version">${icon('plus')}</button>`;
   }
   function trackAxis(idea) {
@@ -1894,7 +2043,7 @@
     if(n<2) return `<div class="sm-track-axis sm-track-note">${fold}</div>`;
     // Phones swap the axis for a carousel caption: which version you're on, and dots.
     // Dots only while they fit; a long row keeps just the caption.
-    const pager=`<div class="sm-pager" aria-live="polite"><span class="sm-pager-text">1 of ${n} · best articulated</span>${n<=8?`<span class="sm-pager-dots" aria-hidden="true"><i data-on></i>${'<i></i>'.repeat(n-1)}</span>`:''}</div>`;
+    const pager=`<div class="sm-pager" data-n="${n}" aria-live="polite"><span class="sm-pager-text">1 of ${n}</span>${n<=8?`<span class="sm-pager-dots" aria-hidden="true"><i data-on></i>${'<i></i>'.repeat(n-1)}</span>`:''}</div>`;
     return `<div class="sm-track-axis">${axis('h','best articulation','weaker')}${pager}${fold}</div>`;
   }
   function track(idea,lit=new Set()) {
@@ -1922,9 +2071,15 @@
   }
   // Held for review: the author and editors see it; everyone else doesn't until it's accepted.
   // Declined items stay with their author, with the reason, until dismissed.
-  const seesHeld = p => p.by==='you'||(can('edit')&&p.status!=='declined');
+  // An agent's draft (status 'agent') waits for its person: only they see it, and it reaches the board (or the editors) when they post it.
+  const seesHeld = p => p.by==='you'||(can('edit')&&p.status!=='declined'&&p.status!=='agent');
   const heldIn = (kind,where) => doc.pending.filter(p=>p.kind===kind&&(kind==='idea'?p.option===where:p.idea===where)&&seesHeld(p));
   function heldCard(p) {
+    if(p.status==='agent') {
+      // Where AI is off, an agent's draft can't be posted, and Post says why.
+      const post=boardAI()?linkButton('held-post',p.id,'Post'):linkButton('held-post',p.id,'Post','aria-disabled="true" data-tooltip="AI is off here, so this draft can’t be posted."');
+      return `<article class="sm-card sm-held sm-ai sm-agent-draft" data-held="${p.id}"><div class="sm-claim-button"><span class="sm-claim">${escape(p.claim)}</span></div>${aiByline({by:'you',agent:p.agent})}<div class="sm-card-meta sm-held-actions">${post}${linkButton('held-discard',p.id,'Discard')}<span class="sm-only-you" role="img" tabindex="0" aria-label="Only you see this." data-tooltip="Only you see this.">${icon('eye-off')}</span></div></article>`;
+    }
     const declined=p.status==='declined',deciding=state.declining===p.id;
     const tag=`<span class="sm-held-tag">${icon(declined?'x':'hourglass')}${declined?'Declined':p.kind==='version'?'New wording · awaiting review':'Awaiting review'}</span>`;
     const actions=declined?linkButton('held-dismiss',p.id,'Dismiss')
@@ -1935,7 +2090,7 @@
   }
   const heldVersions = idea => { const list=heldIn('version',idea.id); return list.length?`<div class="sm-held-list">${list.map(heldCard).join('')}</div>`:''; };
   const heldIdeas = option => heldIn('idea',option).map(p=>`<div class="sm-new-idea sm-held-row"><span aria-hidden="true"></span>${heldCard(p)}</div>`).join('');
-  const toReview = () => doc.pending.filter(p=>p.status!=='declined');
+  const toReview = () => doc.pending.filter(p=>p.status!=='declined'&&p.status!=='agent');
   // Moderation: anyone signed in reports; editors (moderators, on a public board) hide with a reason, restore, or dismiss reports.
   // Reports stay private to moderators; hiding, restoring, and review decisions go in the board's history for everyone.
   const REASONS = {spam:'Spam',abuse:'Abusive',offtopic:'Off-topic',other:'Something else'};
@@ -1989,11 +2144,70 @@
     return `<div class="sm-move-banner" role="status"><span>${canMove(state.moving)?'Pick the argument that makes the same point.':'Pick the argument that makes the same point. The owner or the author decides.'}</span><button type="button" class="sm-link-button cursor-interaction" data-action="cancel-move" data-key="cancel-move">Cancel</button></div>`;
   }
   // The last row of each column: a dashed card that opens a draft argument in place.
-  const addArgument = option => heldIdeas(option)+addArgumentSlot(option);
+  const addArgument = option => heldIdeas(option)+researchRun(option)+addArgumentSlot(option);
+  const aiAddOK = () => boardAI()&&doc.question.rules.ai.draft&&aiAllowed(doc.question.org,'draft')&&can('contribute');
+  const AI_HOW = 'AI reads the arguments on this side, looks for a reason none of them makes, and writes it with sources it could open and check.';
+  const AI_HOW_ROW = 'AI reads the wordings in this row and writes a clearer one of the same idea.';
+  // Every AI button your credits can't cover carries the same sign: it fades, a small lock shows over it on hover or
+  // focus (always, on a touch screen), and its tooltip says why and who can fix it.
+  const aiLocked = cost => `aria-disabled="true" data-locked data-tooltip="${escape(aiOutNote(cost))}"`;
+  const aiOutNote = cost => myCredits()>0&&cost?`This costs ${cost} credits, and you have ${myCredits()}. You can buy more in your profile.`:'You’re out of AI credits. You can buy more in your profile.';
+  const aiSettingsButton = ctx => aiAddOK()&&can('owner')?`<button type="button" class="sm-icon-button sm-ai-settings cursor-interaction" data-action="ai-settings" data-key="ai-settings-${ctx}" aria-label="AI settings" data-tooltip="AI settings">${icon('settings-2')}</button>`:'';
+  // The same two choices, as a toggle at the top of either form.
+  function modeToggle(option,mode) {
+    if(!aiAddOK()) return '';
+    const out=creditsLeft()<RESEARCH_COST;
+    return `<div class="sm-sort sm-mode-toggle" role="group" aria-label="How to add the argument"><button type="button" class="cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="mode-write-${option}" aria-pressed="${mode==='write'}" aria-label="Write it yourself" data-tooltip="Write">${icon('pen-line')}</button><button type="button" class="cursor-interaction" data-action="research-open" data-id="${option}" data-key="mode-ai-${option}" aria-pressed="${mode==='ai'}" ${out?`${aiLocked(RESEARCH_COST)}`:`data-tooltip="AI draft: ${AI_HOW} It costs ${RESEARCH_COST} credits."`} aria-label="AI draft">${icon('bot')}</button></div>`;
+  }
+  // A research in progress: a card above the box that shows each step, with Stop.
+  const researchKey = option => state.boardId+':'+option;
+  function researchRun(option) {
+    const r=state.research[researchKey(option)];if(r?.phase!=='run') return '';
+    const steps=RESEARCH_STEPS.map((t,i)=>`<li data-state="${i<r.step?'done':i===r.step?'now':'next'}">${icon(i<r.step?'check':i===r.step?'loader-circle':'circle-dashed')}<span>${t}</span></li>`).join('');
+    return `<div class="sm-new-idea"><span aria-hidden="true"></span><article class="sm-card sm-ai sm-research" aria-busy="true" aria-label="${escape(ME)}’s AI is researching an argument for ${escape(optionName(option))}"><p class="sm-research-title">${icon('bot')}${escape(ME)}’s AI is drafting.</p><ol class="sm-research-steps">${steps}</ol>${r.focus?`<p class="sm-research-focus">You asked it to look into “${escape(r.focus)}”.</p>`:''}<div class="sm-card-meta"><span></span><button type="button" class="sm-link-button cursor-interaction" data-action="research-stop" data-id="${option}" data-key="research-stop-${option}">Stop</button></div></article></div>`;
+  }
+  // The research runs a step about every second (at once under reduced motion), then adds the argument to its board as an AI draft.
+  function runResearch(board,option) {
+    const key=board+':'+option,r=state.research[key];if(!r||r.phase!=='run') return;
+    const wording=option.startsWith('v:'),steps=wording?WORDING_STEPS:RESEARCH_STEPS;
+    if(r.step<steps.length-1){r.step++;}
+    else {delete state.research[key];if(wording)finishWording(board,option.slice(2),r.focus);else finishResearch(board,option,r.focus);return;}
+    if(state.view==='board'&&state.boardId===board) render(document.activeElement?.dataset?.key);
+    setTimeout(()=>runResearch(board,option),reducedMotion()?0:1100);
+  }
+  // A finished AI draft waits for the person who asked, like a draft from their own agent: only they see it, with Post and Discard.
+  // A clearer wording keeps the sources the row's first wording cites.
+  function finishWording(board,ideaId,focusText) {
+    const d=docs[board],idea=d?.ideas.find(i=>i.id===ideaId);if(!idea) return;
+    const lead=d.cards[idea.versions[0]],id='v'+(d.nextId++),at=new Date().toISOString();
+    const claim=WORDING_SEEDS[board]?.[ideaId]||lead.claim.replace(/^(.{24,}?)[,:;—] .*$/,'$1.');
+    d.cards[id]={at,by:'ai',for:ME,idea:ideaId,claim,yes:0,no:0,pref:0,sources:[...lead.sources],explanation:'',
+      ai:{basis:`AI read the ${idea.versions.length} ${idea.versions.length===1?'wording':'wordings'} in this row and wrote a clearer one of the same idea. It keeps the sources the first wording cites.${focusText?` You asked it to improve “${focusText}”.`:''}`,limits:'Simulated: no model ran. Vote on it like any other wording.'}};
+    idea.versions.push(id);
+    if(state.view==='board'&&state.boardId===board){render('claim-'+id,'added');announce(`${ME}’s AI added a wording at the end of the row. It starts with no articulation votes.`);}
+    save();
+  }
+  function finishResearch(board,option,focusText) {
+    const d=docs[board];if(!d) return;
+    const name=d.options.find(o=>o.id===option)?.name||'';
+    const seed=RESEARCH_SEEDS[board]?.[option]||{claim:`The strongest reason for “${name}” that AI found in its sources.`,why:'',sources:[simSource('A simulated source','AI would quote what this source says here.'),simSource('Another simulated source','AI would quote what this source says here.')]};
+    const ideaId='i'+(d.nextId++),cardId='v'+(d.nextId++),at=new Date().toISOString();
+    const srcIds=seed.sources.map(src=>{const sid='s'+(d.nextId++);d.sources[sid]={...src};return sid;});
+    d.cards[cardId]={at,by:'ai',for:ME,idea:ideaId,claim:seed.claim,yes:0,no:0,pref:0,sources:srcIds,explanation:seed.why,
+      ai:{basis:`AI searched the web and read ${srcIds.length+2} sources. It cites the ${srcIds.length} that it could open and that back the wording.${focusText?` You asked it to look into “${focusText}”.`:''}`,limits:'Simulated: no model ran and nothing was searched. Read the sources before you vote.'}};
+    d.ideas.push({id:ideaId,option,score:0,versions:[cardId],by:'ai',at});
+    // It cites only sources that its own check found to back the wording, so its check starts green.
+    if(d.question.rules?.ai?.check&&aiAllowed(d.question.org,'check')) d.cards[cardId].aiCheck={verdict:'supports',summary:'',sources:Object.fromEntries(srcIds.map(x=>[x,['supports','Backs the wording.']])),sig:evidenceSig(d,d.cards[cardId]),at};
+    if(state.view==='board'&&state.boardId===board){state.expanded=cardId;render('claim-'+cardId,'added');announce(`${ME}’s AI added an argument at the bottom of ${name}. It starts with no votes.`);}
+    save();
+  }
   function addArgumentSlot(option) {
     const name=escape(optionName(option));
-    if(state.composingIdea===option) return `<div class="sm-new-idea"><span aria-hidden="true"></span><form class="sm-card sm-compose-card" id="sm-idea-form" aria-label="New argument for ${name}"><textarea id="sm-idea-claim" class="sm-draft-claim" data-key="idea-claim" maxlength="500" placeholder="A new argument for “${name}”" aria-label="Your argument">${escape(state.ideaDraftClaim)}</textarea><textarea id="sm-idea-reason" class="sm-draft-reason" data-key="idea-reason" maxlength="700" placeholder="Context: why it matters (optional)" aria-label="Context for your argument (optional)">${escape(state.ideaDraftReason)}</textarea><div class="sm-card-meta"><button type="button" class="sm-icon-button cursor-interaction" data-action="cancel-idea" data-id="${option}" data-key="cancel-idea" aria-label="Close draft" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="add-idea" data-id="${option}" data-key="add-idea" aria-label="Add your argument" data-tooltip="Add">${icon('check')}</button></div></form></div>`;
-    return `<div class="sm-new-idea"><span aria-hidden="true"></span><button type="button" class="sm-add-card sm-add-idea cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="compose-idea-${option}" aria-label="Add an argument for ${name}">${icon('plus')}<span>Add an argument</span></button></div>`;
+    if(state.composingIdea===option) return `<div class="sm-new-idea"><span aria-hidden="true"></span><form class="sm-card sm-compose-card" id="sm-idea-form" aria-label="New argument for ${name}">${modeToggle(option,'write')}<textarea id="sm-idea-claim" class="sm-draft-claim" data-key="idea-claim" maxlength="500" placeholder="A new argument for “${name}”" aria-label="Your argument">${escape(state.ideaDraftClaim)}</textarea><textarea id="sm-idea-reason" class="sm-draft-reason" data-key="idea-reason" maxlength="700" placeholder="Context: why it matters (optional)" aria-label="Context for your argument (optional)">${escape(state.ideaDraftReason)}</textarea><div class="sm-card-meta">${aiSettingsButton('idea-'+option)}<button type="button" class="sm-icon-button cursor-interaction" data-action="cancel-idea" data-id="${option}" data-key="cancel-idea" aria-label="Close draft" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="add-idea" data-id="${option}" data-key="add-idea" aria-label="Add your argument" data-tooltip="Add">${icon('check')}</button></div></form></div>`;
+    const r=state.research[researchKey(option)];
+    if(r?.phase==='ask'&&aiAddOK()) return `<div class="sm-new-idea"><span aria-hidden="true"></span><form class="sm-card sm-compose-card sm-ai" id="sm-research-form" aria-label="AI draft of a new argument for ${name}">${modeToggle(option,'ai')}<textarea id="sm-research-focus" class="sm-draft-claim sm-draft-solo" data-key="research-focus" maxlength="200" placeholder="What should it look into? (optional)" aria-label="What AI should look into (optional)">${escape(r.focus||'')}</textarea><div class="sm-card-meta">${aiSettingsButton('research-'+option)}<button type="button" class="sm-icon-button cursor-interaction" data-action="research-cancel" data-id="${option}" data-key="research-cancel-${option}" aria-label="Close" data-tooltip="Close">${icon('x')}</button><button type="button" class="sm-icon-button sm-primary cursor-interaction" data-action="research-start" data-id="${option}" data-key="research-start-${option}" aria-label="Start the AI draft. It costs ${RESEARCH_COST} credits." ${creditsLeft()<RESEARCH_COST?aiLocked(RESEARCH_COST):`data-tooltip="Start · ${RESEARCH_COST} credits"`}>${icon('check')}</button></div></form></div>`;
+    // One plus. It opens the form to write, and the form's toggle switches to an AI draft.
+    return `<div class="sm-new-idea"><span aria-hidden="true"></span><button type="button" class="sm-add-card sm-add-idea cursor-interaction" data-action="compose-idea" data-id="${option}" data-key="compose-idea-${option}" aria-label="Add an argument for ${name}" data-tooltip="Add an argument">${icon('plus')}</button></div>`;
   }
   // An option's name, or the field for renaming it.
   function optionTitle(option) {
@@ -2008,7 +2222,7 @@
   // Under the header: "Most important first", or, with a highlight on, how many matches and up/down to move between them.
   function lensBar(option) {
     const mode=lensOf(option);
-    if(!mode) return `<div class="sm-col-axis" aria-hidden="true">${icon('arrow-down')}Most important first</div>`;
+    if(!mode) return `<div class="sm-col-axis" aria-hidden="true"><span class="sm-axis-chip" data-axis="v">${icon('arrow-up')}Most important</span><span class="sm-axis-chip" data-axis="h">${icon('arrow-left')}Best articulated</span></div>`;
     const L=LENSES[mode],n=matchList(option).length,k=state.step[colKey(option)];
     const at=Number.isInteger(k)&&k>=0&&k<n?`${k+1} of ${n}`:`${n}`;
     const btn=(dir,glyph,label)=>`<button type="button" class="cursor-interaction" data-action="lens-step" data-id="${option}" data-dir="${dir}" data-key="lens-${dir>0?'next':'prev'}-${option}" aria-label="${label}" data-tooltip="${label}">${icon(glyph)}</button>`;
@@ -2074,7 +2288,7 @@
   // Phones show one side at a time. The tabs under the question name each side and its argument count; they stay
   // pinned to the top of the screen while you scroll the side (see placeSides). Switching keeps your place on each side.
   // Swiping is left to unfolded rows, which scroll sideways, so a swipe never means two things.
-  const phone = () => window.matchMedia('(max-width:640px)').matches;
+  const phone = () => window.matchMedia('(max-width:860px)').matches;
   function activeSide() {
     const pick=state.side?.[state.boardId];
     if(pick&&doc.options.some(o=>o.id===pick)) return pick;
@@ -2130,7 +2344,7 @@
       // A report shows in red, apart from the source's text (the builder, Nov 22): who and when, and Undo report for its reporter.
       const note=source.unavailable?`<div class="sm-unavailable-note"><p>${icon('link-2-off')}${source.reportedBy==='you'?'You reported it today.':'Someone reported it.'}</p>${source.reportedBy==='you'?`<div class="sm-unavailable-actions"><button type="button" class="sm-link-button cursor-interaction" data-action="unreport-source" ${ref} data-key="unreport-source-${key}" aria-label="Withdraw your report">Undo report</button></div>`:''}</div>`:'';
       const rows=[['Backs up',source.premise],['Limit',source.limit]].filter(([,v])=>v).map(([k,v])=>`<dt>${k}</dt><dd>${escape(v)}</dd>`).join('');
-      return `<details class="sm-source-row" data-source-key="${key}" ${state.openSources?.[key]?'open':''}><summary class="cursor-interaction" data-key="src-${key}">${icon('file-text')}<span>${escape(source.name)}${mine?'<span class="sm-you-tag">You</span>':''}</span>${source.unavailable?'<span class="sm-unavailable">Unavailable</span>':''}${card.aiCheck?.sources?.[id]?.[0]==='unopened'&&!source.unavailable?`<button type="button" class="sm-link-button sm-ai-offer cursor-interaction" data-action="report-source" ${ref} data-key="ai-unavailable-${key}">Mark unavailable</button>`:''}${card.aiCheck?.sources?.[id]?aiGlyph(card.aiCheck.sources[id][0],`AI: this source ${card.aiCheck.sources[id][0]==='unopened'?'couldn’t be opened.':AI_VERDICT[card.aiCheck.sources[id][0]]+' the wording.'} ${card.aiCheck.sources[id][1]}`):''}<i data-lucide="chevron-right" class="sm-chevron" aria-hidden="true"></i></summary><div class="sm-source-packet">${source.locator?`<span class="sm-source-note">${escape(source.locator)}</span>`:''}<p>${escape(source.finding)}</p>${rows?`<dl>${rows}</dl>`:''}${note}<div class="sm-source-actions">${actions}</div></div></details>`;
+      return `<details class="sm-source-row" data-source-key="${key}" ${state.openSources?.[key]?'open':''}><summary class="cursor-interaction" data-key="src-${key}">${icon('file-text')}<span>${escape(source.name)}${mine?'<span class="sm-you-tag">You</span>':''}</span>${source.unavailable?'<span class="sm-unavailable">Unavailable</span>':''}${card.aiCheck?.sources?.[id]?.[0]==='dead'&&!source.unavailable?`<button type="button" class="sm-link-button sm-ai-offer cursor-interaction" data-action="report-source" ${ref} data-key="ai-unavailable-${key}">Mark unavailable</button>`:''}${card.aiCheck?.sources?.[id]&&AI_UNREAD.has(card.aiCheck.sources[id][0])?aiGlyph(card.aiCheck.sources[id][0]==='dead'?'dead':'unread',card.aiCheck.sources[id][0]==='unopened'?'AI couldn’t read this source.':card.aiCheck.sources[id][1]):card.aiCheck?.sources?.[id]?aiGlyph(card.aiCheck.sources[id][0],`AI: this source ${AI_VERDICT[card.aiCheck.sources[id][0]]} the wording. ${card.aiCheck.sources[id][1]}`):''}<i data-lucide="chevron-right" class="sm-chevron" aria-hidden="true"></i></summary><div class="sm-source-packet">${source.locator?`<span class="sm-source-note">${escape(source.locator)}</span>`:''}<p>${escape(source.finding)}</p>${rows?`<dl>${rows}</dl>`:''}${note}<div class="sm-source-actions">${actions}</div></div></details>`;
     }).join('');
     const formHere=state.sourceForm?.card===cardId;
     const addControl=formHere?sourceForm(cardId):`<button type="button" class="sm-text-button sm-add-source cursor-interaction" data-action="add-source" data-id="${cardId}" data-key="add-source-${cardId}">${icon('plus')}Add a source</button>`;
@@ -2188,7 +2402,7 @@
   // "How it runs": the same controls when creating a board and in its Settings.
   // Groups under small tracked headings, rows split by hairlines, the control on the right of each row.
   function rulesMarkup(r,spaceId,scope) {
-    const k=scope+'-rule',mode=modeOf(r),left=spaceCredits(spaceId);
+    const k=scope+'-rule',mode=modeOf(r);
     const group=(title,rows,aside='')=>`<section class="sm-rgroup"><h3>${title}${aside?`<span>${aside}</span>`:''}</h3>${rows}</section>`;
     const row=(label,control,sub='',cls='')=>`<div class="sm-rrow ${cls}"><span class="sm-rrow-label">${label}${sub?`<small>${sub}</small>`:''}</span><span class="sm-rrow-control">${control}</span></div>`;
     const sel=(rule,opts)=>`<select class="sm-rselect" data-rule="${rule}" data-key="${k}-${rule}" aria-label="${rule==='publish'?'New arguments':'Reorganizing'}">${Object.entries(opts).map(([v,l])=>`<option value="${v}" ${r[rule]===v?'selected':''}>${l}</option>`).join('')}</select>`;
@@ -2206,7 +2420,7 @@
     return `<div class="sm-rules">`
       +group('Mode',modes+row('New arguments',sel('publish',{now:'Publish right away',review:'Editors review first'}))+row('Reorganizing',sel('structure',{writers:'Anyone who can write',editors:'Editors',owner:'Only the owner'}))+editors)
       +group('Votes',votes)
-      +group('AI',ai,`${left} credits`)
+      +group('AI',row(`${icon('bot')}AI`,`<button type="button" role="switch" class="sm-switch cursor-interaction" data-action="rule-ai" data-id="off" data-key="${k}-off" aria-checked="${!r.ai.off&&!SPACE_AI[spaceId]?.off}" aria-label="AI" ${SPACE_AI[spaceId]?.off?`aria-disabled="true" data-tooltip="Off in ${escape(spaceOf(spaceId).name)}"`:`data-tooltip="${AI_OFF_TIP[scope==='board'?'board':'space']}"`}></button>`,'','sm-rrow-ai')+(r.ai.off||SPACE_AI[spaceId]?.off?'':ai))
       +group('Timing',row('Closes',closes)+(scope==='board'?row(closedNow()?`Closed ${shortDate(closedOf(doc).at.slice(0,10))}`:'Open',`<button type="button" class="sm-link-button cursor-interaction" data-action="${closedNow()?'rule-reopen':'rule-close'}" data-key="${k}-${closedNow()?'reopen':'close'}">${closedNow()?'Reopen':'Close now'}</button>`):''))
       +`</div>`;
   }
@@ -2632,12 +2846,25 @@
     const path=d=>`<path d="${d}"/>`;
     const port=(x,y)=>`<circle cx="${x}" cy="${y}" r="3"/>`;
     const columns=[...board.querySelectorAll('.sm-column,.sm-col-hidden')].filter(c=>c.offsetParent!==null);
-    const narrow=window.matchMedia('(max-width:640px)').matches;
+    const narrow=window.matchMedia('(max-width:860px)').matches;
     let markup=port(qx,qy);
+    // One side at a time: the question's line splits, one branch to each side's tab, and the chosen tab's branch runs on to its column.
+    // The bar's place is measured where it rests, not where it is pinned while scrolling.
+    const bar=board.querySelector('.sm-sides'),tabbed=narrow&&bar&&bar.offsetParent!==null;
+    let chosenX=null,barTop=0;
+    if(tabbed) {
+      const top=barTop=rect(bar).y-new DOMMatrix(getComputedStyle(bar).transform).m42,fork=qy+Math.max(8,(top-qy)/2);
+      bar.querySelectorAll('[role="tab"]').forEach(tab=>{
+        const t=rect(tab),tx=t.x+t.w/2;
+        markup+=path(`M${qx} ${qy}V${fork}H${tx}V${top}`)+port(tx,top);
+        if(tab.getAttribute('aria-selected')==='true') chosenX=tx;
+      });
+    }
     columns.forEach((column,index)=>{
       const head=rect(column.querySelector('.sm-column-head'));
-      const hx=head.x+head.w/2,hy=head.y;
-      if(narrow&&index>0) markup+=path(`M${qx} ${qy}V${qy+18}H8V${hy-17}H${hx}V${hy}`);
+      const hx=chosenX??head.x+head.w/2,hy=head.y;
+      if(chosenX!==null) markup+=path(line(hx,barTop,hx,hy));
+      else if(narrow&&index>0) markup+=path(`M${qx} ${qy}V${qy+18}H8V${hy-17}H${hx}V${hy}`);
       else markup+=path(`M${qx} ${qy}V${qy+24}H${hx}V${hy}`);
       markup+=port(hx,hy);
       // Each idea connects at its leading (best-articulated) card, folded or unfolded.
@@ -2799,7 +3026,25 @@
     return SPACES.filter(s=>s.id!=='none'&&((PEOPLE[s.id]||[]).includes(user)||roleIn(s.id,user)==='admin'||Object.values(docs).some(d=>d.question.org===s.id&&d.question.author===user)));
   }
   const CONTRIB = {args:['Arguments','No arguments yet.'],words:['Wordings','No other wordings yet.'],sources:['Sources','No sources yet.']};
-  const creditPools = () => ['none',...SPACES.filter(s=>s.id!=='none'&&roleIn(s.id,ME)==='admin').map(s=>s.id)];
+  // Connected agents: outside AI agents that use your account through Steelman's connector (MCP). Like Claude's connectors and
+  // GitHub's authorized apps, each one lists what it can do and can be removed. Simulated: nothing connects.
+  function agentsCard() {
+    const c=state.agentConnect;
+    const rows=state.agents.map(a=>`<div class="sm-rrow sm-agent"><span class="sm-rrow-label"><span class="sm-agent-name">${icon('bot')}${escape(a.name)}</span><small>${AGENT_SCOPES[a.scope][1]('It')} ${a.used?`It was last used on ${fullDate(a.used)}.`:'It hasn’t been used yet.'}</small></span><span class="sm-rrow-control">${button('profile-agent-disconnect','Disconnect',`data-id="${a.id}" data-key="agent-disconnect-${a.id}" aria-label="Disconnect ${escape(a.name)}"`)}</span></div>`).join('');
+    const empty=state.agents.length?'':`<p class="sm-contrib-empty">No agents are connected.</p>`;
+    let body='';
+    if(c?.step==='approve') body=`<div class="sm-pw-form sm-agent-approve" role="group" aria-labelledby="sm-agent-approve-title"><h3 id="sm-agent-approve-title">Allow ${escape(c.name)} to use your Steelman account?</h3>`
+      +`<p>${AGENT_SCOPES[c.scope][1](escape(c.name))}</p><p>It can’t vote, and you can disconnect it at any time.</p>`
+      +`<div>${button('profile-agent-deny','Deny','data-key="agent-deny"')}<button type="button" class="sm-button sm-solid cursor-interaction" data-action="profile-agent-allow" data-key="agent-allow">Allow</button></div></div>`;
+    else if(c) body=`<div class="sm-pw-form sm-agent-form" role="group" aria-labelledby="sm-agent-form-title"><h3 id="sm-agent-form-title">Connect an agent</h3>`
+      +`<p>Add this address as a connector in Claude, ChatGPT, or another agent that supports MCP. Your agent then asks you to approve it here.</p>`
+      +`<div class="sm-copy-field"><code>${MCP_URL}</code>${button('profile-agent-copy',c.copied?'Copied':'Copy','data-key="agent-copy"')}</div>`
+      +`<fieldset class="sm-agent-scope"><legend>What it can do</legend>${Object.entries(AGENT_SCOPES).map(([k,[l,t]])=>`<button type="button" class="cursor-interaction" data-action="profile-agent-scope" data-id="${k}" data-key="agent-scope-${k}" aria-pressed="${c.scope===k}">${l}<small>${t('It')}</small></button>`).join('')}</fieldset>`
+      +`<div>${button('profile-agent-cancel','Cancel','data-key="agent-cancel"')}</div></div>`
+      +`<div class="sm-auth-sim"><span>Simulate</span>${['Claude','ChatGPT','Gemini'].filter(n=>!state.agents.some(a=>a.name===n)).map(n=>`<button type="button" class="sm-link-button cursor-interaction" data-action="profile-agent-sim" data-id="${n}" data-key="agent-sim-${n}">${n} asks to connect</button>`).join('')}</div>`;
+    else body=`<button type="button" class="sm-button cursor-interaction" data-action="profile-agent-connect" data-key="agent-connect">${icon('plus')}Connect an agent</button>`;
+    return `<section class="sm-rail-card sm-agents" aria-labelledby="sm-agents-title"><h2 id="sm-agents-title">Connected agents</h2>${empty}<div class="sm-rgroup">${rows}</div>${body}</section>`;
+  }
   function profileMarkup() {
     const user=state.profile,self=user===ME&&state.persona!=='out',admin=s=>roleIn(s.id,user)==='admin';
     const {list,count}=contributionsOf(user),pts=pointsOf(user,count);
@@ -2822,11 +3067,12 @@
     const contrib=`<section class="sm-rail-card" aria-labelledby="sm-contrib-title"><h2 id="sm-contrib-title">Contributions</h2>${tabs}${rows}</section>`;
     let side='';
     if(self) {
-      const pools=creditPools(),left=spaceCredits;
-      const usage=[...state.usage,...USAGE_SEED].filter(u=>pools.includes(u.space)&&docs[u.board]).slice(0,6);
+      const usage=[...state.usage,...USAGE_SEED].filter(u=>docs[u.board]).slice(0,6);
+      // Your balance, then the packs. Buying is simulated: a pack adds its credits and takes no payment.
       const credits=`<section class="sm-rail-card" aria-labelledby="sm-credits-title"><h2 id="sm-credits-title">Credits</h2><div class="sm-rgroup">`
-        +pools.map(id=>`<div class="sm-rrow sm-pool"><span class="sm-rrow-label"><span>${swatch(spaceOf(id))}${spaceTag(spaceOf(id))}</span><small>${id==='none'?'Yours':'Space you admin'}</small></span><span class="sm-rrow-value">${fmt(left(id))}<small>credits</small></span></div>`).join('')+`</div>`
-        +(usage.length?`<div class="sm-rgroup sm-usage"><h3>Recent usage</h3>${usage.map((u,i)=>`<button type="button" class="sm-rrow sm-rrow-button cursor-interaction" data-action="profile-board" data-id="${u.board}" data-key="usage-${i}"><span class="sm-rrow-label">${icon('bot')}<span>${u.kind==='draft'?'Draft arguments':u.n===1?'Evidence check':`Evidence checks · ${u.n}`}</span><small>${escape(docs[u.board].question.text)}</small></span><span class="sm-rrow-value"><b>−${u.n}</b><time datetime="${u.at}" title="${fullDate(u.at)}">${ago(u.at)}</time></span></button>`).join('')}</div>`:'')
+        +`<div class="sm-rrow sm-pool"><span class="sm-rrow-label"><span>Balance</span></span><span class="sm-rrow-value">${fmt(myCredits())}<small>credits</small></span></div></div>`
+        +`<div class="sm-rgroup sm-usage"><h3>Buy credits</h3><div class="sm-packs">${PACKS.map(([usd,n])=>`<button type="button" class="sm-button cursor-interaction" data-action="profile-buy" data-id="${usd}" data-key="buy-${usd}" aria-label="Buy ${fmt(n)} credits for $${usd}" data-tooltip="Buying is simulated here, and no payment is taken."><b>$${usd}</b><small>${fmt(n)} credits</small></button>`).join('')}</div></div>`
+        +(usage.length?`<div class="sm-rgroup sm-usage"><h3>Recent usage</h3>${usage.map((u,i)=>`<button type="button" class="sm-rrow sm-rrow-button cursor-interaction" data-action="profile-board" data-id="${u.board}" data-key="usage-${i}"><span class="sm-rrow-label">${icon('bot')}<span>${u.kind==='draft'?'Draft arguments':u.kind==='research'?(u.n===RESEARCH_COST?'AI argument':`AI arguments · ${Math.round(u.n/RESEARCH_COST)}`):u.kind==='wording'?(u.n===WORDING_COST?'AI wording':`AI wordings · ${Math.round(u.n/WORDING_COST)}`):u.n===1?'Evidence check':`Evidence checks · ${u.n}`}</span><small>${escape(docs[u.board].question.text)}</small></span><span class="sm-rrow-value"><b>−${u.n}</b><time datetime="${u.at}" title="${fullDate(u.at)}">${ago(u.at)}</time></span></button>`).join('')}</div>`:'')
         +`</section>`;
       const row=(label,value)=>`<div class="sm-rrow"><span class="sm-rrow-label">${label}</span>${value}</div>`;
       // Email changes take effect once a 6-digit code sent to the new address is entered (Q21, as sign-in's codes:
@@ -2848,11 +3094,11 @@
         +`<div class="sm-rgroup"><h3>Sign in with</h3>`
         +row('Email code<small>We email you a code each time you sign in.</small>','')
         +row('Google<small>You can sign in with Google if your Google account uses this email.</small>','')
-        +`</div><div class="sm-rgroup">`+row('Tour<small>Learn how voting works on a board.</small>',`<span class="sm-rrow-control">${button('tour-start','Start','data-key="tour-start"')}</span>`)+`</div>`
+        +`</div><div class="sm-rgroup">`+`<div class="sm-rrow sm-rrow-ai"><span class="sm-rrow-label">${icon('bot')}AI</span><span class="sm-rrow-control"><button type="button" role="switch" class="sm-switch cursor-interaction" data-action="profile-ai" data-key="profile-ai" aria-checked="${!state.aiOff}" aria-label="AI" data-tooltip="${AI_OFF_TIP.you}"></button></span></div>`+row('Tour<small>Learn how voting works on a board.</small>',`<span class="sm-rrow-control">${button('tour-start','Start','data-key="tour-start"')}</span>`)+`</div>`
         +privacyGroup()
         +`<button type="button" class="sm-button sm-signout cursor-interaction" data-action="sign-out" data-key="sign-out">${icon('log-out')}Sign out</button>`
         +(state.acct?.deleting?deleteForm():`<button type="button" class="sm-link-button sm-delete-link cursor-interaction" data-action="profile-delete" data-key="delete-open">Delete account</button>`)+`</section>`;
-      side=`<aside class="sm-profile-side" aria-label="Your credits and account">${credits}${account}</aside>`;
+      side=`<aside class="sm-profile-side" aria-label="Your credits, agents, and account">${credits}${agentsCard()}${account}</aside>`;
     }
     return `<main class="sm-profile" id="sm-profile" ${self?'data-self':''} aria-label="${self?'Your profile':'Profile: '+escape(user)}">${back}${head}<div class="sm-profile-main">${earn}${contrib}</div>${side}</main>`;
   }
@@ -3185,7 +3431,7 @@
     for(const [board,d] of Object.entries(docs)) {
       const editor=RANK[boardRole(d)]>=RANK.edit,closed=closedOf(d);
       if(editor&&!closed) {
-        const held=(d.pending||[]).filter(p=>p.status!=='declined');
+        const held=(d.pending||[]).filter(p=>p.status!=='declined'&&p.status!=='agent');
         if(held.length) list.push({id:`review:${board}:${held.length}`,kind:'review',n:held.length,board,at:held.map(p=>p.at).sort().pop()});
         const flagged=[...Object.values(d.cards),...(d.comments||[])].filter(x=>x.reports?.length&&!x.hidden&&!x.deleted);
         if(flagged.length) list.push({id:`moderate:${board}:${flagged.length}`,kind:'moderate',n:flagged.length,board,at:flagged.flatMap(x=>x.reports.map(r=>r.at)).sort().pop()});
@@ -3255,7 +3501,6 @@
   }
   // ── Spaces: New space, and Settings for a space's admins. Changes apply as you make them. ──
   const CANVASES = {stone:'Warm stone',cool:'Cool gray',sand:'Sand',slate:'Slate',sage:'Sage',lilac:'Lilac'};
-  const BUDGETS = [0,100,250,500,1000,2500,5000];
   // A space's members: you (if you belong), then admins, moderators, and members, each alphabetical.
   function membersOf(id) {
     const s=spaceOf(id),mine=s.kind==='private'||state.joined[id]||SPACE_META.roles[id]?.[ME];
@@ -3263,8 +3508,6 @@
     return [...new Set([...(mine?[ME]:[]),...Object.keys(SPACE_META.roles[id]||{}),...(PEOPLE[id]||[])])]
       .sort((a,b)=>(a===ME?-1:b===ME?1:0)||order[roleIn(id,a)]-order[roleIn(id,b)]||a.localeCompare(b));
   }
-  const usageRow = (u,key) => `<button type="button" class="sm-rrow sm-rrow-button cursor-interaction" data-action="profile-board" data-id="${u.board}" data-key="${key}"><span class="sm-rrow-label">${icon('bot')}<span>${u.kind==='draft'?'Draft arguments':u.n===1?'Evidence check':`Evidence checks · ${u.n}`}</span><small>${escape(docs[u.board].question.text)}</small></span><span class="sm-rrow-value"><b>−${u.n}</b><time datetime="${u.at}" title="${fullDate(u.at)}">${ago(u.at)}</time></span></button>`;
-  const usageOf = ids => [...state.usage,...USAGE_SEED].filter(u=>ids.includes(u.space)&&docs[u.board]);
   const spaceFacts = s => `<ul class="sm-space-facts"><li>${icon(s.kind==='public'?'globe':'lock')}${s.kind==='public'?'Public community':s.id==='none'?'Only you':'Private space'}</li>${s.id==='none'?'':`<li>${icon('users')}${fmt(s.members||1)} ${(s.members||1)===1?'member':'members'}</li>`}</ul>`;
   function spaceSettingsMarkup() {
     const isNew=state.spaceEdit==='new',d=isNew?state.spaceDraft:spaceOf(state.spaceEdit),id=isNew?'':d.id,personal=id==='none';
@@ -3298,14 +3541,10 @@
     const rules=SPACE_META.rules[id]||[];
     const rulesCard=personal?'':card('rules','Rules',(rules.length?`<ol class="sm-rule-list">${rules.map((r,i)=>`<li><input type="text" data-space-rule="${i}" data-key="space-rule-${i}" maxlength="90" value="${escape(r)}" placeholder="Write a rule" aria-label="Rule ${i+1}">${remove('space-rule-remove',String(i),`Remove rule ${i+1}`,'Remove')}</li>`).join('')}</ol>`:'')
       +(rules.length<5?`<button type="button" class="sm-link-button sm-add-rule cursor-interaction" data-action="space-rule-add" data-key="space-rule-add">${icon('plus')}Add a rule</button>`:''));
-    // AI: what boards here may use, and the monthly budget they spend from.
-    const a=SPACE_AI[id]||{budget:0,used:0,allow:[]},used=(a.used||0)+(state.spent[id]||0),pct=a.budget?Math.min(100,Math.round(used/a.budget*100)):0;
+    // AI: whether boards here may use it, and which features. A space holds no credits.
+    const a=SPACE_AI[id]||{allow:[]};
     const feats=Object.entries(AI_FEATURES).map(([f,[l,cost]])=>row(`${icon('bot')}${l}`,`<button type="button" role="switch" class="sm-switch cursor-interaction" data-action="space-ai" data-id="${f}" data-key="space-ai-${f}" aria-checked="${a.allow.includes(f)}" aria-label="${l}"></button>`,cost,'sm-rrow-ai')).join('');
-    const budget=`<select class="sm-rselect" id="sm-space-budget" data-key="space-budget" aria-label="Monthly budget">${[...new Set([...BUDGETS,a.budget])].sort((x,y)=>x-y).map(b=>`<option value="${b}" ${b===a.budget?'selected':''}>${fmt(b)}</option>`).join('')}</select>`;
-    const recent=usageOf([id]).slice(0,4);
-    const aiCard=card('ai','AI',group('Boards here may use',feats)
-      +group('Credits',row('Monthly budget',budget)+row('Used this month',`<span class="sm-rrow-value">${fmt(used)}</span>`)+`<div class="sm-budget-bar" role="img" aria-label="${pct}% of the budget used"><span style="width:${pct}%"></span></div>`,`${fmt(spaceCredits(id))} left`)
-      +(recent.length?`<div class="sm-rgroup sm-usage"><h3>Recent usage</h3>${recent.map((u,i)=>usageRow(u,'space-usage-'+i)).join('')}</div>`:''));
+    const aiCard=card('ai','AI',row(`${icon('bot')}AI`,`<button type="button" role="switch" class="sm-switch cursor-interaction" data-action="space-ai" data-id="all" data-key="space-ai-all" aria-checked="${!a.off}" aria-label="AI" data-tooltip="${AI_OFF_TIP.space}"></button>`,'','sm-rrow-ai')+(a.off?'':group('Boards here may use',feats)));
     const mode=SPACE_META.defaults[id]||(d.kind==='public'?'public':'team');
     const modeCard=card('mode','New steelmen start as',`<div class="sm-modes" role="radiogroup" aria-label="New steelmen start as">${Object.entries(MODES).map(([m,x])=>`<button type="button" role="radio" class="sm-mode cursor-interaction" data-action="space-mode" data-id="${m}" data-key="space-mode-${m}" aria-checked="${mode===m}">${icon(x.glyph)}<span>${x.label}</span></button>`).join('')}</div>`);
     return `<main class="sm-profile sm-space-edit" data-self aria-label="Settings for ${escape(d.name)}">${back}${hero}<div class="sm-profile-main">${basics}${membersCard}${rulesCard}</div><aside class="sm-profile-side" aria-label="AI and defaults">${aiCard}${modeCard}</aside></main>`;
@@ -3340,7 +3579,7 @@
       if(problem){state.spaceError=problem;redo('space-name',problem);return;}
       const nid='sp'+Date.now().toString(36);
       SPACES.push({id:nid,name,kind:draft.kind,canvas:draft.canvas,members:1,about:(draft.about||'').trim()});
-      SPACE_AI[nid]={budget:100,used:0,allow:['check']};PEOPLE[nid]=[];SPACE_META.roles[nid]={[ME]:'admin'};SPACE_META.rules[nid]=[];
+      SPACE_AI[nid]={allow:['check']};PEOPLE[nid]=[];SPACE_META.roles[nid]={[ME]:'admin'};SPACE_META.rules[nid]=[];
       if(draft.kind==='public') state.joined[nid]=true;
       Object.assign(state,{space:nid,spaceEdit:nid,spaceDraft:null,spaceError:''});
       renderView('space-invite');root.scrollIntoView({block:'start'});announce(`Created ${name}. Invite people next.`);return;
@@ -3363,7 +3602,8 @@
     }
     if(action==='space-rule-add') {const r=(SPACE_META.rules[s.id]||=[]);if(r.length<5)r.push('');redo('space-rule-'+(r.length-1));return;}
     if(action==='space-rule-remove') {const r=SPACE_META.rules[s.id]||[];r.splice(Number(id),1);redo(r.length?'space-rule-'+Math.min(Number(id),r.length-1):'space-rule-add','Rule removed.');return;}
-    if(action==='space-ai') {const a=SPACE_AI[s.id]||(SPACE_AI[s.id]={budget:0,used:0,allow:[]});a.allow=a.allow.includes(id)?a.allow.filter(f=>f!==id):[...a.allow,id];redo('space-ai-'+id,`${AI_FEATURES[id][0]}: ${a.allow.includes(id)?'on':'off'} for boards in ${s.name}.`);return;}
+    if(action==='space-ai'&&id==='all') {const a=SPACE_AI[s.id]||(SPACE_AI[s.id]={allow:[]});a.off=!a.off;redo('space-ai-all',`AI is ${a.off?'off':'on'} in ${s.name}.`);return;}
+    if(action==='space-ai') {const a=SPACE_AI[s.id]||(SPACE_AI[s.id]={allow:[]});a.allow=a.allow.includes(id)?a.allow.filter(f=>f!==id):[...a.allow,id];redo('space-ai-'+id,`${AI_FEATURES[id][0]}: ${a.allow.includes(id)?'on':'off'} for boards in ${s.name}.`);return;}
     if(action==='space-mode') {SPACE_META.defaults[s.id]=id;redo('space-mode-'+id,`New steelmen in ${s.name} start as ${MODES[id].label}.`);}
   }
   function renderHome() {
@@ -3451,10 +3691,6 @@
     docs[id]=sketchDoc(id,{q:q.slice(0,200),author:ME,posted:'2026-11-09',org:d.space,visibility:d.space==='none'?'private':'org',options:names.map(n=>[n.slice(0,80),[]])});
     const rules=structuredClone(d.rules||defaultRules(d.space)),nd=docs[id];nd.question.rules=rules;
     nd.question.people=rules.editors.map(user=>({user,role:'edit'}));rules.editors=[];
-    if(rules.ai.draft&&aiAllowed(d.space,'draft')) {
-      nd.options.forEach((o,oi)=>{const idea=`${id}-ai${oi}`,card=idea+'v';nd.ideas.push({id:idea,option:o.id,score:0,versions:[card]});nd.cards[card]={at:new Date(NOW).toISOString(),by:'ai',idea,claim:`AI draft: the strongest reason for “${o.name}”.`,yes:0,no:0,pref:0,sources:[],explanation:'',ai:{basis:'Drafted from the question and this option.',limits:'Simulated: no model ran.'},...(rules.ai.check&&aiAllowed(d.space,'check')?{aiCheck:{verdict:'none',summary:''}}:{})};});
-      state.spent[d.space]=(state.spent[d.space]||0)+20;logUsage(d.space,id,'draft',20);
-    }
     const tv=createEl.getBoundingClientRect();
     state.creating=false;state.createError='';state.createDraft={q:'',options:['',''],space:null};
     leaveBoard();state.view='board';state.boardId=id;useDoc(docs[id]);
@@ -3578,7 +3814,7 @@
     renderFresh();syncAddress();
     if(focusKey) root.querySelector(`[data-key="${focusKey}"]`)?.focus({preventScroll:true});
   }
-  const HOME_ACTIONS=new Set(['space-new','space-settings','space-back','space-create','space-canvas','space-kind','space-invite','space-invite-cancel','space-remove','space-approve','space-decline','space-rule-add','space-rule-remove','space-ai','space-mode','profile','profile-back','profile-tab','profile-card','profile-board','profile-email','profile-email-cancel','profile-email-save','profile-email-resend','profile-email-drop','profile-email-confirm','profile-email-expire','profile-email-taken','profile-analytics','profile-privacy','profile-download','profile-delete','profile-delete-cancel','profile-delete-confirm','sign-out','space','sort','join','open-board','browse','nav-toggle','create-open','create-close','create-add-option','create-remove-option','create-rules','create-submit']);
+  const HOME_ACTIONS=new Set(['profile-ai','profile-buy','profile-agent-connect','profile-agent-cancel','profile-agent-deny','profile-agent-copy','profile-agent-scope','profile-agent-sim','profile-agent-allow','profile-agent-disconnect','space-new','space-settings','space-back','space-create','space-canvas','space-kind','space-invite','space-invite-cancel','space-remove','space-approve','space-decline','space-rule-add','space-rule-remove','space-ai','space-mode','profile','profile-back','profile-tab','profile-card','profile-board','profile-email','profile-email-cancel','profile-email-save','profile-email-resend','profile-email-drop','profile-email-confirm','profile-email-expire','profile-email-taken','profile-analytics','profile-privacy','profile-download','profile-delete','profile-delete-cancel','profile-delete-confirm','sign-out','space','sort','join','open-board','browse','nav-toggle','create-open','create-close','create-add-option','create-remove-option','create-rules','create-submit']);
   function homeAction(action,id,trigger) {
     if(action==='browse') {announce('Browsing public communities is coming soon.');return;}
     if(action==='create-open') {
@@ -3637,6 +3873,15 @@
     }
     if(action==='profile-card'||action==='profile-board') {const [b,card]=id.split('|');state.profile=null;state.profileFrom=null;if(docs[b])openBoardAt(b,card);return;}
     if(action==='profile-tab') {state.contribTab=id;renderHome();focusOn('profile-tab-'+id);return;}
+    if(action==='profile-buy') {const pack=PACKS.find(p=>String(p[0])===id);if(pack){state.bought=(state.bought||0)+pack[1];renderHome();focusOn('buy-'+id);announce(`${fmt(pack[1])} credits were added. Buying is simulated here, and no payment was taken.`);save();}return;}
+    if(action==='profile-ai') {state.aiOff=!state.aiOff;renderHome();focusOn('profile-ai');announce(`AI is ${state.aiOff?'off':'on'} for you.`);save();return;}
+    if(action==='profile-agent-connect') {state.agentConnect={step:'setup',scope:'read',copied:false};renderHome();focusOn('agent-copy');announce('Connect an agent.');return;}
+    if(action==='profile-agent-cancel'||action==='profile-agent-deny') {state.agentConnect=null;renderHome();focusOn('agent-connect');announce(action==='profile-agent-deny'?'You denied it. Nothing was connected.':'Closed.');return;}
+    if(action==='profile-agent-copy') {navigator.clipboard?.writeText(MCP_URL).catch(()=>{});state.agentConnect.copied=true;renderHome();focusOn('agent-copy');announce('The connector address was copied.');return;}
+    if(action==='profile-agent-scope') {state.agentConnect.scope=id;renderHome();focusOn('agent-scope-'+id);return;}
+    if(action==='profile-agent-sim') {state.agentConnect={...state.agentConnect,step:'approve',name:id};renderHome();focusOn('agent-allow');announce(`${id} asks to use your Steelman account.`);return;}
+    if(action==='profile-agent-allow') {const c=state.agentConnect;state.agents.push({id:c.name.toLowerCase()+Date.now().toString(36),name:c.name,scope:c.scope,since:new Date().toISOString(),used:null});state.agentConnect=null;renderHome();focusOn('agent-connect');announce(`${c.name} is connected.`);save();return;}
+    if(action==='profile-agent-disconnect') {const a=state.agents.find(x=>x.id===id);state.agents=state.agents.filter(x=>x.id!==id);renderHome();focusOn('agent-connect');announce(`${a?.name||'The agent'} is disconnected. It can no longer use your account.`);save();return;}
     const acct=state.acct||(state.acct={});
     if(action==='profile-email') {Object.assign(acct,{editing:true,draft:'',error:''});renderHome();focusOn('email-new');return;}
     if(action==='profile-email-cancel') {Object.assign(acct,{editing:false,error:''});renderHome();focusOn('email-open-edit');return;}
@@ -3696,7 +3941,7 @@
   }
   function render(focusKey, kind='') {
     const rules=doc.question.rules;
-    root.dataset.off=[...Object.keys(JUDGMENTS).filter(j=>!rules.judgments[j]),...(rules.ai.check&&aiAllowed(doc.question.org,'check')?[]:['aicheck'])].join(' ');
+    root.dataset.off=[...Object.keys(JUDGMENTS).filter(j=>!rules.judgments[j]),...(checksOn()?[]:['aicheck'])].join(' ');
     root.dataset.zoom=state.view==='board'?state.zoom:'';
     surfaceEl.dataset.canvas=spaceOf(doc.question.org).canvas;
     renderSite();renderShare();
@@ -3859,7 +4104,7 @@
     const el=event.target,q=doc.question;
     if(el.id==='sm-share-role') {state.shareRole=el.value;return;}
     if(el.id==='sm-space-invite-role') {state.spaceInviteRole=el.value;return;}
-    if(el.id==='sm-space-budget'&&isSpaceAdmin(state.spaceEdit)) {const a=SPACE_AI[state.spaceEdit];a.budget=Number(el.value);renderHome();root.querySelector('#sm-space-budget')?.focus();announce(`Monthly budget: ${fmt(a.budget)} credits. ${fmt(spaceCredits(state.spaceEdit))} left.`);save();return;}
+
     if(el.dataset.spaceRole&&isSpaceAdmin(state.spaceEdit)) {
       const sp=spaceOf(state.spaceEdit),u=el.dataset.spaceRole,roles=(SPACE_META.roles[sp.id]||={});
       if(el.value==='member') delete roles[u]; else roles[u]=el.value;
@@ -4056,7 +4301,7 @@
     if(action.startsWith('tour-')){tourAction(action);save();return;}
     if(action==='request-access'){state.requested[state.boardId]=true;renderHead();save();root.querySelector('[data-key="settings"]')?.focus();announce(`Request sent to ${doc.question.author} (simulated: nothing is sent).`);return;}
     if(HOME_ACTIONS.has(action)){if(trigger.getAttribute('aria-disabled')!=='true'||action==='browse')homeAction(action,id,trigger);save();return;}
-    if(trigger.getAttribute('aria-disabled')==='true'){announce(trigger.querySelector('small')?.textContent||'Not available.');return;}
+    if(trigger.getAttribute('aria-disabled')==='true'){announce(trigger.querySelector('small')?.textContent||trigger.dataset.tooltip||'Not available.');return;}
     if(action==='card-menu') {
       if(state.menu===id){closeMenu();trigger.focus();return;}
       state.menu=id;state.menuView=null;renderMenu();positionMenu();trigger.setAttribute('aria-expanded','true');
@@ -4308,7 +4553,27 @@
     if(action==='importance') {const again=ideaOf(id);if(again)delete again.voteAgain;const old=state.importance[id]||0;state.importance[id]=old===Number(vote)?0:Number(vote);toast={key,dir:Number(vote)>0?'up':'down',text:state.importance[id]?(Number(vote)>0?'Important.':'Less important.'):'Vote withdrawn.'};announce(state.importance[id]?'Importance vote saved. The shared order stays in place.':'Importance vote withdrawn.');}
     if(action==='preference') {state.preference[id]=(state.preference[id]||0)===Number(vote)?0:Number(vote);toast={key,dir:Number(vote)>0?'left':'right',text:state.preference[id]?(Number(vote)>0?'Well articulated.':'Weaker articulation.'):'Vote withdrawn.'};announce(state.preference[id]?'Articulation vote saved. The shared order stays in place.':'Articulation vote withdrawn.');}
     if(action==='assess') {const value=trigger.dataset.value;state.assessments[id]=value==='skip'||state.assessments[id]===value?null:value;announce(state.assessments[id]?'Your one active assessment is included in the support percentage.':'Assessment withdrawn.');}
-    if(action==='compose-idea') {state.composingIdea=id;state.composing=false;focus='idea-claim';announce(`Write a new argument for ${optionName(id)} in the empty card.`);}
+    if(action==='research-open') {
+      if(trigger.getAttribute('aria-disabled')==='true'){announce(trigger.dataset.tooltip);return;}
+      if(state.research[researchKey(id)]?.phase==='run'){announce('Your AI is already drafting an argument for this side.');return;}
+      state.composingIdea=null;state.research[researchKey(id)]={phase:'ask',focus:''};focus='research-focus';announce('Say what AI should look into, or leave it empty. Then choose Start.');
+    }
+    if(action==='research-cancel') {delete state.research[researchKey(id)];focus='compose-idea-'+id;announce('Closed.');}
+    if(action==='research-start') {
+      if(creditsLeft()<RESEARCH_COST){announce(aiOutNote(RESEARCH_COST));return;}
+      const org=doc.question.org,text=(root.querySelector('#sm-research-focus')?.value||'').trim().slice(0,200);
+      state.research[researchKey(id)]={phase:'run',step:0,focus:text};
+      state.spent[org]=(state.spent[org]||0)+RESEARCH_COST;logUsage(org,state.boardId,'research',RESEARCH_COST);
+      focus='research-stop-'+id;announce(`Your AI is drafting a new argument for ${optionName(id)}. It takes about five seconds here.`);
+      const board=state.boardId;setTimeout(()=>runResearch(board,id),reducedMotion()?0:1100);
+    }
+    if(action==='research-stop') {
+      const org=doc.question.org;delete state.research[researchKey(id)];
+      state.spent[org]=Math.max(0,(state.spent[org]||0)-RESEARCH_COST);
+      const u=state.usage[0];if(u&&u.kind==='research'&&u.board===state.boardId){u.n-=RESEARCH_COST;if(u.n<=0)state.usage.shift();}
+      focus='compose-idea-'+id;announce(`Your AI stopped, and your ${RESEARCH_COST} credits came back.`);
+    }
+    if(action==='compose-idea') {if(state.research[researchKey(id)]?.phase==='ask')delete state.research[researchKey(id)];state.composingIdea=id;state.composing=false;focus='idea-claim';announce(`Write a new argument for ${optionName(id)} in the empty card.`);}
     if(action==='cancel-idea') {state.composingIdea=null;focus='compose-idea-'+id;announce('Draft kept for later.');}
     if(action==='add-idea') {
       const claim=state.ideaDraftClaim.trim(),field=root.querySelector('#sm-idea-claim');
@@ -4323,7 +4588,28 @@
       state.expanded=added;focus='claim-'+added;motion='added';
       announce(`Your argument was added at the bottom of ${optionName(id)}. It starts with no importance votes, unreviewed, and with no sources.`);
     }
-    if(action==='compose') {state.composingIdea=null;state.composing=true;focus='draft';announce('Write your version in the empty card.');}
+    if(action==='ai-settings') {state.share=false;state.drawer='settings';focus='board-rule-draft';announce('Settings opened beside the board at AI.');
+      setTimeout(()=>{const el=root.querySelector('[data-key="board-rule-draft"]');if(!el)return;el.closest('.sm-rgroup')?.scrollIntoView({block:'start',behavior:reducedMotion()?'auto':'smooth'});el.focus({preventScroll:true});},350);}
+    if(action==='wording-open') {
+      if(trigger.getAttribute('aria-disabled')==='true'){announce(trigger.dataset.tooltip);return;}
+      state.composing=false;state.research[wordingKey(id)]={phase:'ask',focus:''};focus='wording-focus';announce('Say what AI should improve, or leave it empty. Then choose Start.');
+    }
+    if(action==='wording-cancel') {delete state.research[wordingKey(id)];focus='compose-'+id;announce('Closed.');}
+    if(action==='wording-start') {
+      if(creditsLeft()<WORDING_COST){announce(aiOutNote(WORDING_COST));return;}
+      const org=doc.question.org,text=(root.querySelector('#sm-wording-focus')?.value||'').trim().slice(0,200);
+      state.research[wordingKey(id)]={phase:'run',step:0,focus:text};
+      state.spent[org]=(state.spent[org]||0)+WORDING_COST;logUsage(org,state.boardId,'wording',WORDING_COST);
+      focus='wording-stop-'+id;announce('Your AI is drafting a clearer wording. It takes about three seconds here.');
+      const board=state.boardId;setTimeout(()=>runResearch(board,'v:'+id),reducedMotion()?0:1100);
+    }
+    if(action==='wording-stop') {
+      const org=doc.question.org;delete state.research[wordingKey(id)];
+      state.spent[org]=Math.max(0,(state.spent[org]||0)-WORDING_COST);
+      const u=state.usage[0];if(u&&u.kind==='wording'&&u.board===state.boardId){u.n-=WORDING_COST;if(u.n<=0)state.usage.shift();}
+      focus='compose-'+id;announce(`Your AI stopped, and your ${WORDING_COST} credits came back.`);
+    }
+    if(action==='compose') {if(state.research[wordingKey(id)]?.phase==='ask')delete state.research[wordingKey(id)];state.composingIdea=null;state.composing=true;focus='draft';announce('Write your version in the empty card.');}
     if(action==='cancel-compose') {state.composing=false;focus='compose-'+id;if(ideaOf(id).versions.length===1){fold(id);return;}announce('Draft kept for later.');}
     if(action==='add') {
       const form=root.querySelector('#sm-form'),claim=state.draftClaim.trim(),reason=state.draftReason.trim();
@@ -4348,10 +4634,19 @@
       const p=doc.pending.find(x=>x.id===id),drop=()=>{doc.pending=doc.pending.filter(x=>x.id!==id);};
       if(action==='held-accept'&&p) {
         const card=p.kind==='idea'?addIdea(p.option,p.claim,p.reason):addVersion(p.idea,p.claim,p.reason);
-        if(card){Object.assign(cards[card],{by:p.by,at:p.at,accepted:{by:'you',at:new Date().toISOString()}});const i=ideaOf(cards[card].idea);if(p.kind==='idea'){i.by=p.by;i.at=p.at;}queueCheck(card);}
+        if(card){Object.assign(cards[card],{by:p.by,at:p.at,accepted:{by:'you',at:new Date().toISOString()}},p.agent?{agent:p.agent}:{});const i=ideaOf(cards[card].idea);if(p.kind==='idea'){i.by=p.by;i.at=p.at;}}
         if(p.by==='you'&&card) addNote({kind:'accepted',board:state.boardId,card,quote:p.claim});
         logEvent('accepted',p.claim);drop();focus=card?'claim-'+card:'review-next';announce('Accepted.');
       }
+      if(action==='held-post'&&p) {
+        if(held()) {delete p.status;focus='';announce('Sent to the editors. It shows your agent’s name.');}
+        else {
+          const card=p.kind==='idea'?addIdea(p.option,p.claim,p.reason):addVersion(p.idea,p.claim,p.reason);
+          if(card){cards[card].agent=p.agent;state.expanded=card;focus='claim-'+card;motion='added';}
+          drop();announce(`Posted. It shows ${p.agent}’s name and starts with no votes.`);
+        }
+      }
+      if(action==='held-discard') {drop();focus=p?.kind==='idea'?'compose-idea-'+p.option:'';announce('Discarded.');}
       if(action==='held-decline') {state.declining=id;state.declineDraft='';focus='decline-reason';}
       if(action==='held-decline-cancel') {state.declining=null;focus='held-decline-'+id;}
       if(action==='held-decline-confirm'&&p) {p.status='declined';p.reason=(state.declineDraft||'').trim();logEvent('declined',p.claim,p.reason);if(p.by==='you')addNote({kind:'declined',board:state.boardId,held:p.id,what:p.kind,quote:p.claim,reason:p.reason});state.declining=null;focus='review-next';announce('Declined.');}
@@ -4369,7 +4664,6 @@
       render(focus);save();return;
     }
     if(action==='ai-recheck') {queueCheck(id);focus='ai-recheck-'+id;announce('Checking.');}
-    if(['add','add-idea'].includes(action)&&state.expanded&&cards[state.expanded]&&!cards[state.expanded].aiCheck) queueCheck(state.expanded);
     refreshChecks();
     render(focus,motion);save();
     if(toast) voteToast(toast);
@@ -4435,8 +4729,8 @@
     const row=t.closest('.sm-idea'),pager=row?.querySelector('.sm-pager');if(!pager||getComputedStyle(pager).display==='none')return;
     const faces=[...t.querySelectorAll(':scope > .sm-card, :scope > .sm-add-card, :scope > form')],x=t.getBoundingClientRect().left;
     let i=0,best=Infinity;faces.forEach((f,k)=>{const d=Math.abs(f.getBoundingClientRect().left-x-14);if(d<best){best=d;i=k;}});
-    const n=pager.querySelectorAll('.sm-pager-dots i').length;
-    pager.querySelector('.sm-pager-text').textContent=i>=n?'Add a better version':`${i+1} of ${n}${i===0?' · '+pager.dataset.first:i===n-1&&n>1?' · '+pager.dataset.last:''}`;
+    const n=Number(pager.dataset.n)||0;
+    pager.querySelector('.sm-pager-text').textContent=i>=n?'Add a better version':`${i+1} of ${n}`;
     pager.querySelectorAll('.sm-pager-dots i').forEach((d,k)=>d.toggleAttribute('data-on',k===i));
   },true);
   // A click outside the comments or settings panel closes it (buttons that open or switch it keep working).
