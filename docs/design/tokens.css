@@ -35,9 +35,10 @@
   --sm-cred-strong:#3d9a64;  /* evidence: supported as worded (100%) */
   --sm-alert:#B4232F;        /* something broken or reported, such as a source that can't be opened: text and edges; 4.5:1 on white and on its tint */
   --sm-alert-tint:#fdf1f2;   /* the fill behind an alert */
-  --sm-ai:#C9952B;           /* AI contributions: ochre, always paired with the robot icon (and a dotted edge on an AI draft) */
+  --sm-ai:#C9952B;           /* AI contributions: ochre, always paired with the robot icon */
   --sm-ai-ink:#6b4a0e;       /* text on or beside AI ochre */
-  --sm-ai-hover:#fbf5e8;     /* hover fill behind the AI robot and the AI draft tag */
+  --sm-ai-hover:#fbf5e8;     /* hover fill behind the AI robot */
+  --sm-ai-tint:#f8eedb;      /* the background of anything AI wrote, whose byline names the person who asked ("maya.chen’s AI") */
 
   /* Hex texture (per column): cell size = importance, darkness = articulation */
   --sm-hex-ink:#242424;

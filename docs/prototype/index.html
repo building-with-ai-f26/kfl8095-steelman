@@ -1829,9 +1829,10 @@ html&gt;body{padding:0}&lt;/style&gt;
   --sm-cred-strong:#3d9a64;  /* evidence: supported as worded (100%) */
   --sm-alert:#B4232F;        /* something broken or reported, such as a source that can&#x27;t be opened: text and edges; 4.5:1 on white and on its tint */
   --sm-alert-tint:#fdf1f2;   /* the fill behind an alert */
-  --sm-ai:#C9952B;           /* AI contributions: ochre, always paired with the robot icon (and a dotted edge on an AI draft) */
+  --sm-ai:#C9952B;           /* AI contributions: ochre, always paired with the robot icon */
   --sm-ai-ink:#6b4a0e;       /* text on or beside AI ochre */
-  --sm-ai-hover:#fbf5e8;     /* hover fill behind the AI robot and the AI draft tag */
+  --sm-ai-hover:#fbf5e8;     /* hover fill behind the AI robot */
+  --sm-ai-tint:#f8eedb;      /* the background of anything AI wrote, whose byline names the person who asked (&quot;maya.chen’s AI&quot;) */
 
   /* Hex texture (per column): cell size = importance, darkness = articulation */
   --sm-hex-ink:#242424;
@@ -2340,7 +2341,9 @@ html&gt;body{padding:0}&lt;/style&gt;
   #steelman-study .sm-button[aria-pressed=&quot;true&quot;] { background:var(--sm-selected); color:var(--sm-on-selected); border-color:var(--sm-selected); }
   #steelman-study .sm-card-reveal { overflow:hidden; border-radius:0 0 10px 10px; }
   /* AI: ochre plus a dotted edge on an AI draft, and an ochre robot wherever AI weighed in. Ochre means nothing else anywhere in the product. */
-  #steelman-study .sm-card.sm-ai { border:1.5px dotted var(--sm-ai); }
+  #steelman-study .sm-card.sm-ai { background-color:var(--sm-ai-tint); }
+  #steelman-study .sm-ai-byline { display:flex; align-items:center; gap:2px; }
+  #steelman-study .sm-ai-byline .sm-ai-glyph { height:18px; margin-left:-4px; padding:0 2px; }
   #steelman-study .sm-ai-tag { position:absolute; top:-10px; right:14px; z-index:3; display:inline-flex; align-items:center; gap:4px; height:20px; padding:0 8px 0 6px; border:1px dotted var(--sm-ai); border-radius:999px; background:var(--sm-card); color:var(--sm-ai-ink); font:600 11px/1 var(--sm-sans); white-space:nowrap; box-shadow:0 0 0 2px var(--sm-card); cursor:help; }
   #steelman-study .sm-ai-tag svg { width:13px; height:13px; color:var(--sm-ai); }
   #steelman-study .sm-ai-glyph { display:inline-flex; align-items:center; gap:2px; flex:none; height:22px; padding:0 4px; border:0; border-radius:999px; background:transparent; color:var(--sm-ai); cursor:help; vertical-align:middle; }
@@ -2351,18 +2354,25 @@ html&gt;body{padding:0}&lt;/style&gt;
   #steelman-study .sm-ai-run { display:inline-grid; place-items:center; width:24px; height:24px; margin-left:2px; padding:0; border:1px dotted var(--sm-ai); border-radius:50%; background:var(--sm-card); color:var(--sm-ai); vertical-align:middle; }
   #steelman-study .sm-ai-run svg { width:13px; height:13px; }
   #steelman-study .sm-ai-run:hover { background:var(--sm-ai-hover); }
-  /* Ask AI for an argument: an ochre twin of the dashed + slot, a form for an optional focus, then a card that shows each research step. */
-  #steelman-study .sm-new-ai { margin-top:8px; }
-  #steelman-study .sm-add-ai { border:1.5px dotted var(--sm-ai); color:var(--sm-ai-ink); }
-  #steelman-study .sm-add-ai svg { color:var(--sm-ai); }
-  #steelman-study .sm-add-ai { flex-wrap:wrap; row-gap:2px; padding:8px 10px; }
-  #steelman-study .sm-add-ai span { white-space:nowrap; }
-  #steelman-study .sm-add-ai small { font-size:11px; color:var(--sm-muted); white-space:nowrap; }
-  #steelman-study .sm-add-ai:hover { border-color:var(--sm-ai); color:var(--sm-ai-ink); background:var(--sm-ai-hover); }
-  #steelman-study .sm-add-ai[aria-disabled=&quot;true&quot;] { opacity:.55; cursor:not-allowed; }
+  /* Adding an argument: one dashed box split in two, Write and Ask AI; the forms carry the same two choices as a toggle. */
+  #steelman-study .sm-add-split { display:grid; grid-template-columns:1fr 1fr; min-height:58px; border:1px dashed #b9b9b9; border-radius:10px; overflow:hidden; }
+  #steelman-study .sm-add-split &gt; button { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:2px 6px; padding:8px 10px; border:0; background:transparent; color:var(--sm-muted); font-size:13px; text-align:center; }
+  #steelman-study .sm-add-split &gt; button + button { border-left:1px dashed #b9b9b9; }
+  #steelman-study .sm-add-split &gt; button svg { width:16px; height:16px; flex:none; }
+  #steelman-study .sm-add-split &gt; button:hover { background:#fafafa80; color:var(--sm-ink); }
+  #steelman-study .sm-add-split &gt; .sm-add-ai { color:var(--sm-ai-ink); }
+  #steelman-study .sm-add-split &gt; .sm-add-ai svg { color:var(--sm-ai); }
+  #steelman-study .sm-add-split &gt; .sm-add-ai small { font-size:11px; color:var(--sm-muted); white-space:nowrap; }
+  #steelman-study .sm-add-split &gt; .sm-add-ai:hover { background:var(--sm-ai-tint); color:var(--sm-ai-ink); }
+  #steelman-study .sm-add-split &gt; [aria-disabled=&quot;true&quot;] { opacity:.55; cursor:not-allowed; }
+  #steelman-study .sm-mode-toggle { margin:10px 12px 0; }
+  #steelman-study .sm-mode-toggle [data-action=&quot;research-open&quot;] svg { color:var(--sm-ai); }
+  #steelman-study .sm-mode-toggle [data-action=&quot;research-open&quot;][aria-pressed=&quot;true&quot;] { background:var(--sm-ai-hover); color:var(--sm-ai-ink); box-shadow:inset 0 0 0 1px var(--sm-ai); }
+  #steelman-study .sm-research-title { display:flex; align-items:center; gap:6px; margin:0; font-size:13px; font-weight:600; color:var(--sm-ai-ink); }
+  #steelman-study .sm-research-title svg { width:15px; height:15px; color:var(--sm-ai); }
   #steelman-study .sm-research-note { margin:4px 18px 8px; font-size:12px; line-height:1.45; color:var(--sm-muted); }
-  #steelman-study #sm-research-form .sm-draft-reason { border-top:0; padding-top:18px; }
-  #steelman-study .sm-research { display:grid; gap:10px; padding:20px 16px 12px; }
+  #steelman-study #sm-research-form .sm-draft-reason { border-top:0; }
+  #steelman-study .sm-research { display:grid; gap:10px; padding:14px 16px 10px; }
   #steelman-study .sm-research-steps { display:grid; gap:7px; margin:0; padding:0; list-style:none; font-size:13px; line-height:1.35; color:var(--sm-quiet); }
   #steelman-study .sm-research-steps li { display:grid; grid-template-columns:16px minmax(0,1fr); gap:8px; align-items:start; }
   #steelman-study .sm-research-steps svg { width:14px; height:14px; margin-top:1px; }
@@ -2374,7 +2384,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   /* Connected agents on your profile: each agent, what it can do, and Disconnect; then Connect an agent. */
   #steelman-study .sm-agent { gap:12px; }
   #steelman-study .sm-agent .sm-rrow-label { flex:1; min-width:0; }
-  #steelman-study .sm-agent-draft { opacity:1; background:var(--sm-card); }
+  #steelman-study .sm-held.sm-agent-draft { opacity:1; background-color:var(--sm-ai-tint); }
   #steelman-study .sm-agent-name { display:inline-flex; align-items:center; gap:6px; }
   #steelman-study .sm-agent-name svg { width:15px; height:15px; color:var(--sm-ai); }
   #steelman-study .sm-agents .sm-pw-form { display:grid; gap:10px; }
@@ -3793,12 +3803,23 @@ html&gt;body{padding:0}&lt;/style&gt;
     const direct=canMove(id),handle=others&amp;&amp;(direct||canSuggest())?`&lt;button type=&quot;button&quot; class=&quot;sm-source-button sm-merge-handle cursor-interaction&quot; draggable=&quot;true&quot; data-drag=&quot;${id}&quot; data-action=&quot;move-card&quot; data-id=&quot;${id}&quot; data-key=&quot;merge-${id}&quot; aria-label=&quot;${direct?&#x27;Combine with another argument&#x27;:&#x27;Suggest combining with another argument&#x27;}&quot; data-tooltip=&quot;${direct?&#x27;Combine&#x27;:&#x27;Suggest combining&#x27;}&quot;&gt;${icon(&#x27;merge&#x27;)}&lt;/button&gt;`:&#x27;&#x27;;
     return `&lt;span class=&quot;sm-cred-group&quot;&gt;${credibility(id)}${aiCheckMark(id)}&lt;/span&gt;&lt;div class=&quot;sm-card-tools&quot;&gt;${handle}${commentButton(&#x27;card:&#x27;+id,&#x27;sm-source-button sm-comment-button&#x27;,&#x27;version&#x27;)}${sourceCount(id)}&lt;button type=&quot;button&quot; class=&quot;sm-expand cursor-interaction&quot; data-action=&quot;toggle&quot; data-id=&quot;${id}&quot; data-key=&quot;expand-${id}&quot; aria-label=&quot;${expanded?&#x27;Collapse&#x27;:&#x27;Expand&#x27;} card&quot; aria-expanded=&quot;${expanded}&quot; aria-controls=&quot;sm-reveal-${id}&quot;&gt;${icon(expanded?&#x27;chevron-up&#x27;:&#x27;chevron-down&#x27;)}&lt;/button&gt;&lt;/div&gt;`;
   }
-  // Who wrote a version: quiet, under the claim. AI drafts say so in their tag instead.
+  // Who wrote a version: quiet, under the claim. Anything AI wrote names the person who asked for it (&quot;maya.chen’s AI&quot;), and
+  // its robot explains how: a Steelman AI draft gives its basis and limits; an outside agent&#x27;s draft names the agent.
+  const aiWho = c =&gt; c.by===&#x27;ai&#x27;?(c.for||doc.question.author):c.by;
+  function aiTip(c) {
+    if(c.by===&#x27;you&#x27;&amp;&amp;c.agent&amp;&amp;!c.idea) return `Your agent, ${c.agent}, drafted this through Steelman’s connector. It isn’t posted yet.`;
+    if(c.by===&#x27;ai&#x27;) return c.ai?`${c.ai.basis} ${c.ai.limits}`:&#x27;AI wrote this.&#x27;;
+    const who=whoIs(c.by),self=who===ME;
+    return `${self?&#x27;Your&#x27;:who+&#x27;’s&#x27;} agent, ${c.agent}, drafted this through Steelman’s connector, and ${self?&#x27;you&#x27;:who} posted it. Agents can’t vote.`;
+  }
+  const aiByline = (c,extra=&#x27;&#x27;) =&gt; { const who=whoIs(aiWho(c)),tip=aiTip(c);
+    return `&lt;p class=&quot;sm-byline sm-ai-byline&quot;&gt;&lt;span class=&quot;sm-ai-glyph&quot; role=&quot;img&quot; tabindex=&quot;0&quot; aria-label=&quot;${escape(tip)}&quot; data-tooltip=&quot;${escape(tip)}&quot;&gt;${icon(&#x27;bot&#x27;)}&lt;/span&gt;${userLink(who,who===ME?&#x27;your AI&#x27;:escape(who)+&#x27;’s AI&#x27;)}${extra}&lt;/p&gt;`; };
   const byline = id =&gt; { const c=cards[id],by=c.by;
     // An edited version says so; &quot;edited&quot; shows the wording it replaced.
     const edited=c.prev?` · &lt;button type=&quot;button&quot; class=&quot;sm-link-button sm-edited cursor-interaction&quot; data-action=&quot;prev-toggle&quot; data-id=&quot;${id}&quot; data-key=&quot;prev-${id}&quot; aria-expanded=&quot;${!!state.showPrev?.[id]}&quot;&gt;edited&lt;/button&gt;`:c.edited?&#x27; · edited&#x27;:&#x27;&#x27;;
     const prev=c.prev&amp;&amp;state.showPrev?.[id]?`&lt;p class=&quot;sm-prev&quot;&gt;&lt;del&gt;${escape(c.prev)}&lt;/del&gt;&lt;/p&gt;`:&#x27;&#x27;;
-    return by&amp;&amp;by!==&#x27;ai&#x27;?`&lt;p class=&quot;sm-byline&quot;&gt;${userLink(by,by===&#x27;you&#x27;?&#x27;you&#x27;:escape(by))}${edited}&lt;/p&gt;${prev}`:&#x27;&#x27;; };
+    if(by===&#x27;ai&#x27;||c.agent) return aiByline(c,edited)+prev;
+    return by?`&lt;p class=&quot;sm-byline&quot;&gt;${userLink(by,by===&#x27;you&#x27;?&#x27;you&#x27;:escape(by))}${edited}&lt;/p&gt;${prev}`:&#x27;&#x27;; };
   // mark: a highlight tag on the card&#x27;s top edge (see lensTag); lit: the card itself matches the highlight.
   function cardFace(id, inTrack=false, mark=&#x27;&#x27;, lit=false) {
     if(cards[id].hidden) return removedCard(id,inTrack);
@@ -3808,10 +3829,8 @@ html&gt;body{padding:0}&lt;/style&gt;
     // Your own version, edited in place with the same draft card used to write it.
     if(state.editing===id) return `&lt;form class=&quot;sm-card sm-compose-card ${inTrack?&#x27;sm-version-face&#x27;:&#x27;&#x27;}&quot; id=&quot;sm-edit-form&quot; data-card=&quot;${id}&quot; aria-label=&quot;Edit your version&quot;&gt;&lt;textarea id=&quot;sm-edit-claim&quot; class=&quot;sm-draft-claim&quot; data-key=&quot;edit-claim&quot; maxlength=&quot;500&quot; aria-label=&quot;Your version&quot;&gt;${escape(state.editDraftClaim)}&lt;/textarea&gt;&lt;textarea id=&quot;sm-edit-reason&quot; class=&quot;sm-draft-reason&quot; data-key=&quot;edit-reason&quot; maxlength=&quot;700&quot; placeholder=&quot;Context (optional)&quot; aria-label=&quot;Context (optional)&quot;&gt;${escape(state.editDraftReason)}&lt;/textarea&gt;${stats(id).n?`&lt;p class=&quot;sm-source-warn sm-edit-warn&quot; role=&quot;note&quot;&gt;${icon(&#x27;triangle-alert&#x27;)}${stats(id).n} ${stats(id).n===1?&#x27;assessment starts&#x27;:&#x27;assessments start&#x27;} over when you save. Votes stay.&lt;/p&gt;`:&#x27;&#x27;}&lt;div class=&quot;sm-card-meta&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;sm-icon-button cursor-interaction&quot; data-action=&quot;cancel-edit&quot; data-id=&quot;${id}&quot; data-key=&quot;cancel-edit&quot; aria-label=&quot;Cancel editing&quot; data-tooltip=&quot;Cancel&quot;&gt;${icon(&#x27;x&#x27;)}&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;sm-icon-button sm-primary cursor-interaction&quot; data-action=&quot;save-edit&quot; data-id=&quot;${id}&quot; data-key=&quot;save-edit&quot; aria-label=&quot;Save changes&quot; data-tooltip=&quot;Save&quot;&gt;${icon(&#x27;check&#x27;)}&lt;/button&gt;&lt;/div&gt;&lt;/form&gt;`;
     const menuOpen=state.menu===id;
-    const draft=cards[id].ai,agent=cards[id].agent;
-    const tip=draft?`${draft.basis} ${draft.limits}`:agent?`${whoIs(cards[id].by)===ME?&#x27;Your&#x27;:whoIs(cards[id].by)+&#x27;’s&#x27;} agent, ${agent}, drafted this through Steelman’s connector, and ${whoIs(cards[id].by)===ME?&#x27;you&#x27;:whoIs(cards[id].by)} posted it. Agents can’t vote.`:&#x27;&#x27;;
-    const ai=cards[id].by===&#x27;ai&#x27;||agent?`&lt;span class=&quot;sm-ai-tag&quot; role=&quot;img&quot; tabindex=&quot;0&quot; aria-label=&quot;${escape(tip)}&quot; data-tooltip=&quot;${escape(tip)}&quot;&gt;${icon(&#x27;bot&#x27;)}${cards[id].by===&#x27;ai&#x27;?&#x27;AI draft&#x27;:escape(agent)}&lt;/span&gt;`:&#x27;&#x27;;
-    return `&lt;article class=&quot;sm-card ${inTrack?&#x27;sm-version-face&#x27;:&#x27;&#x27;} ${lit?&#x27;sm-lit&#x27;:&#x27;&#x27;} ${expanded?&#x27;sm-expanded&#x27;:&#x27;&#x27;} ${commenting(&#x27;card:&#x27;+id)?&#x27;sm-commenting&#x27;:&#x27;&#x27;} ${ai?&#x27;sm-ai&#x27;:&#x27;&#x27;}&quot; data-card=&quot;${id}&quot; ${flagTag(id)?&#x27;data-flagged&#x27;:&#x27;&#x27;}&gt;${mark}${ai}${flagTag(id)}&lt;button type=&quot;button&quot; class=&quot;sm-card-menu-button cursor-interaction&quot; data-action=&quot;card-menu&quot; data-id=&quot;${id}&quot; data-key=&quot;menu-${id}&quot; aria-haspopup=&quot;menu&quot; aria-expanded=&quot;${menuOpen}&quot; aria-label=&quot;Options for this version&quot; data-tooltip=&quot;Options&quot;&gt;${icon(&#x27;ellipsis&#x27;)}&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;sm-claim-button cursor-interaction&quot; data-action=&quot;toggle&quot; data-id=&quot;${id}&quot; data-key=&quot;claim-${id}&quot; aria-expanded=&quot;${expanded}&quot; aria-controls=&quot;sm-reveal-${id}&quot;&gt;&lt;span class=&quot;sm-claim&quot;&gt;${escape(cards[id].claim)}&lt;/span&gt;&lt;/button&gt;${byline(id)}&lt;div class=&quot;sm-card-meta&quot;&gt;${cardMeta(id)}&lt;/div&gt;&lt;div class=&quot;sm-card-reveal&quot; id=&quot;sm-reveal-${id}&quot; ${expanded?&#x27;&#x27;:&#x27;hidden&#x27;}&gt;${expanded?evidenceContent(id):&#x27;&#x27;}&lt;/div&gt;&lt;/article&gt;`;
+    const ai=cards[id].by===&#x27;ai&#x27;||!!cards[id].agent;
+    return `&lt;article class=&quot;sm-card ${inTrack?&#x27;sm-version-face&#x27;:&#x27;&#x27;} ${lit?&#x27;sm-lit&#x27;:&#x27;&#x27;} ${expanded?&#x27;sm-expanded&#x27;:&#x27;&#x27;} ${commenting(&#x27;card:&#x27;+id)?&#x27;sm-commenting&#x27;:&#x27;&#x27;} ${ai?&#x27;sm-ai&#x27;:&#x27;&#x27;}&quot; data-card=&quot;${id}&quot; ${flagTag(id)?&#x27;data-flagged&#x27;:&#x27;&#x27;}&gt;${mark}${flagTag(id)}&lt;button type=&quot;button&quot; class=&quot;sm-card-menu-button cursor-interaction&quot; data-action=&quot;card-menu&quot; data-id=&quot;${id}&quot; data-key=&quot;menu-${id}&quot; aria-haspopup=&quot;menu&quot; aria-expanded=&quot;${menuOpen}&quot; aria-label=&quot;Options for this version&quot; data-tooltip=&quot;Options&quot;&gt;${icon(&#x27;ellipsis&#x27;)}&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;sm-claim-button cursor-interaction&quot; data-action=&quot;toggle&quot; data-id=&quot;${id}&quot; data-key=&quot;claim-${id}&quot; aria-expanded=&quot;${expanded}&quot; aria-controls=&quot;sm-reveal-${id}&quot;&gt;&lt;span class=&quot;sm-claim&quot;&gt;${escape(cards[id].claim)}&lt;/span&gt;&lt;/button&gt;${byline(id)}&lt;div class=&quot;sm-card-meta&quot;&gt;${cardMeta(id)}&lt;/div&gt;&lt;div class=&quot;sm-card-reveal&quot; id=&quot;sm-reveal-${id}&quot; ${expanded?&#x27;&#x27;:&#x27;hidden&#x27;}&gt;${expanded?evidenceContent(id):&#x27;&#x27;}&lt;/div&gt;&lt;/article&gt;`;
   }
   // Card options. Only the author can edit or delete; anyone can start a revised version from the wording.
   function menuMarkup(id) { return cards[id]&amp;&amp;state.menuView?reasonMenu(id):baseMenuMarkup(id)+(cards[id]?`&lt;button type=&quot;button&quot; role=&quot;menuitem&quot; class=&quot;sm-menu-item cursor-interaction&quot; data-action=&quot;copy-link&quot; data-id=&quot;v:${id}&quot; data-key=&quot;copy-link-${id}&quot;&gt;${icon(&#x27;link&#x27;)}&lt;span&gt;Copy link&lt;/span&gt;&lt;/button&gt;`+modItems(id):&#x27;&#x27;); }
@@ -3899,7 +3918,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   const seesHeld = p =&gt; p.by===&#x27;you&#x27;||(can(&#x27;edit&#x27;)&amp;&amp;p.status!==&#x27;declined&#x27;&amp;&amp;p.status!==&#x27;agent&#x27;);
   const heldIn = (kind,where) =&gt; doc.pending.filter(p=&gt;p.kind===kind&amp;&amp;(kind===&#x27;idea&#x27;?p.option===where:p.idea===where)&amp;&amp;seesHeld(p));
   function heldCard(p) {
-    if(p.status===&#x27;agent&#x27;) return `&lt;article class=&quot;sm-card sm-held sm-ai sm-agent-draft&quot; data-held=&quot;${p.id}&quot;&gt;&lt;span class=&quot;sm-ai-tag&quot;&gt;${icon(&#x27;bot&#x27;)}${escape(p.agent)}’s draft&lt;/span&gt;&lt;div class=&quot;sm-claim-button&quot;&gt;&lt;span class=&quot;sm-claim&quot;&gt;${escape(p.claim)}&lt;/span&gt;&lt;/div&gt;&lt;p class=&quot;sm-held-reason&quot;&gt;Your agent, ${escape(p.agent)}, wrote this. Only you can see it until you post it.&lt;/p&gt;&lt;div class=&quot;sm-card-meta sm-held-actions&quot;&gt;${linkButton(&#x27;held-post&#x27;,p.id,&#x27;Post&#x27;)}${linkButton(&#x27;held-discard&#x27;,p.id,&#x27;Discard&#x27;)}&lt;/div&gt;&lt;/article&gt;`;
+    if(p.status===&#x27;agent&#x27;) return `&lt;article class=&quot;sm-card sm-held sm-ai sm-agent-draft&quot; data-held=&quot;${p.id}&quot;&gt;&lt;div class=&quot;sm-claim-button&quot;&gt;&lt;span class=&quot;sm-claim&quot;&gt;${escape(p.claim)}&lt;/span&gt;&lt;/div&gt;${aiByline({by:&#x27;you&#x27;,agent:p.agent})}&lt;p class=&quot;sm-held-reason&quot;&gt;Your agent, ${escape(p.agent)}, drafted this. Only you can see it until you post it.&lt;/p&gt;&lt;div class=&quot;sm-card-meta sm-held-actions&quot;&gt;${linkButton(&#x27;held-post&#x27;,p.id,&#x27;Post&#x27;)}${linkButton(&#x27;held-discard&#x27;,p.id,&#x27;Discard&#x27;)}&lt;/div&gt;&lt;/article&gt;`;
     const declined=p.status===&#x27;declined&#x27;,deciding=state.declining===p.id;
     const tag=`&lt;span class=&quot;sm-held-tag&quot;&gt;${icon(declined?&#x27;x&#x27;:&#x27;hourglass&#x27;)}${declined?&#x27;Declined&#x27;:p.kind===&#x27;version&#x27;?&#x27;New wording · awaiting review&#x27;:&#x27;Awaiting review&#x27;}&lt;/span&gt;`;
     const actions=declined?linkButton(&#x27;held-dismiss&#x27;,p.id,&#x27;Dismiss&#x27;)
@@ -3964,19 +3983,21 @@ html&gt;body{padding:0}&lt;/style&gt;
     return `&lt;div class=&quot;sm-move-banner&quot; role=&quot;status&quot;&gt;&lt;span&gt;${canMove(state.moving)?&#x27;Pick the argument that makes the same point.&#x27;:&#x27;Pick the argument that makes the same point. The owner or the author decides.&#x27;}&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;sm-link-button cursor-interaction&quot; data-action=&quot;cancel-move&quot; data-key=&quot;cancel-move&quot;&gt;Cancel&lt;/button&gt;&lt;/div&gt;`;
   }
   // The last row of each column: a dashed card that opens a draft argument in place.
-  const addArgument = option =&gt; heldIdeas(option)+addArgumentSlot(option)+researchSlot(option);
-  // Ask AI for an argument: shown to people who can write, on boards whose space allows AI drafting.
+  const addArgument = option =&gt; heldIdeas(option)+researchRun(option)+addArgumentSlot(option);
+  const aiAddOK = () =&gt; aiAllowed(doc.question.org,&#x27;draft&#x27;)&amp;&amp;can(&#x27;contribute&#x27;);
+  const aiOutNote = () =&gt; `${spaceOf(doc.question.org)?.name||&#x27;This space&#x27;} is out of AI credits. Ask a space admin for more.`;
+  // The same two choices, as a toggle at the top of either form.
+  function modeToggle(option,mode) {
+    if(!aiAddOK()) return &#x27;&#x27;;
+    const out=creditsLeft()&lt;RESEARCH_COST;
+    return `&lt;div class=&quot;sm-sort sm-mode-toggle&quot; role=&quot;group&quot; aria-label=&quot;How to add the argument&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;cursor-interaction&quot; data-action=&quot;compose-idea&quot; data-id=&quot;${option}&quot; data-key=&quot;mode-write-${option}&quot; aria-pressed=&quot;${mode===&#x27;write&#x27;}&quot;&gt;${icon(&#x27;pen-line&#x27;)}Write&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;cursor-interaction&quot; data-action=&quot;research-open&quot; data-id=&quot;${option}&quot; data-key=&quot;mode-ai-${option}&quot; aria-pressed=&quot;${mode===&#x27;ai&#x27;}&quot; ${out?`aria-disabled=&quot;true&quot; data-tooltip=&quot;${escape(aiOutNote())}&quot;`:&#x27;&#x27;}&gt;${icon(&#x27;bot&#x27;)}Ask AI&lt;/button&gt;&lt;/div&gt;`;
+  }
+  // A research in progress: a card above the box that shows each step, with Stop.
   const researchKey = option =&gt; state.boardId+&#x27;:&#x27;+option;
-  function researchSlot(option) {
-    if(!aiAllowed(doc.question.org,&#x27;draft&#x27;)||!can(&#x27;contribute&#x27;)) return &#x27;&#x27;;
-    const name=escape(optionName(option)),r=state.research[researchKey(option)],space=spaceOf(doc.question.org)?.name||&#x27;This space&#x27;;
-    if(r?.phase===&#x27;run&#x27;) {
-      const steps=RESEARCH_STEPS.map((t,i)=&gt;`&lt;li data-state=&quot;${i&lt;r.step?&#x27;done&#x27;:i===r.step?&#x27;now&#x27;:&#x27;next&#x27;}&quot;&gt;${icon(i&lt;r.step?&#x27;check&#x27;:i===r.step?&#x27;loader-circle&#x27;:&#x27;circle-dashed&#x27;)}&lt;span&gt;${t}&lt;/span&gt;&lt;/li&gt;`).join(&#x27;&#x27;);
-      return `&lt;div class=&quot;sm-new-idea sm-new-ai&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;article class=&quot;sm-card sm-ai sm-research&quot; aria-busy=&quot;true&quot; aria-label=&quot;AI is researching an argument for ${name}&quot;&gt;&lt;span class=&quot;sm-ai-tag&quot;&gt;${icon(&#x27;bot&#x27;)}AI researching&lt;/span&gt;&lt;ol class=&quot;sm-research-steps&quot;&gt;${steps}&lt;/ol&gt;${r.focus?`&lt;p class=&quot;sm-research-focus&quot;&gt;You asked it to look into “${escape(r.focus)}”.&lt;/p&gt;`:&#x27;&#x27;}&lt;div class=&quot;sm-card-meta&quot;&gt;&lt;span&gt;&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;sm-link-button cursor-interaction&quot; data-action=&quot;research-stop&quot; data-id=&quot;${option}&quot; data-key=&quot;research-stop-${option}&quot;&gt;Stop&lt;/button&gt;&lt;/div&gt;&lt;/article&gt;&lt;/div&gt;`;
-    }
-    if(r?.phase===&#x27;ask&#x27;) return `&lt;div class=&quot;sm-new-idea sm-new-ai&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;form class=&quot;sm-card sm-compose-card sm-ai&quot; id=&quot;sm-research-form&quot; aria-label=&quot;Ask AI for an argument for ${name}&quot;&gt;&lt;span class=&quot;sm-ai-tag&quot;&gt;${icon(&#x27;bot&#x27;)}Ask AI&lt;/span&gt;&lt;textarea id=&quot;sm-research-focus&quot; class=&quot;sm-draft-reason&quot; data-key=&quot;research-focus&quot; maxlength=&quot;200&quot; placeholder=&quot;What should it look into? (optional)&quot; aria-label=&quot;What AI should look into (optional)&quot;&gt;${escape(r.focus||&#x27;&#x27;)}&lt;/textarea&gt;&lt;p class=&quot;sm-research-note&quot;&gt;AI searches the web and writes one argument for “${name}”. It cites only sources it could open and check.&lt;/p&gt;&lt;div class=&quot;sm-card-meta&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;sm-icon-button cursor-interaction&quot; data-action=&quot;research-cancel&quot; data-id=&quot;${option}&quot; data-key=&quot;research-cancel-${option}&quot; aria-label=&quot;Close&quot; data-tooltip=&quot;Close&quot;&gt;${icon(&#x27;x&#x27;)}&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;sm-button sm-solid cursor-interaction&quot; data-action=&quot;research-start&quot; data-id=&quot;${option}&quot; data-key=&quot;research-start-${option}&quot;&gt;Start · ${RESEARCH_COST} credits&lt;/button&gt;&lt;/div&gt;&lt;/form&gt;&lt;/div&gt;`;
-    const out=creditsLeft()&lt;RESEARCH_COST,why=`${space} is out of AI credits. Ask a space admin for more.`;
-    return `&lt;div class=&quot;sm-new-idea sm-new-ai&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;sm-add-card sm-add-idea sm-add-ai cursor-interaction&quot; data-action=&quot;research-open&quot; data-id=&quot;${option}&quot; data-key=&quot;research-open-${option}&quot; ${out?`aria-disabled=&quot;true&quot; data-tooltip=&quot;${escape(why)}&quot;`:&#x27;&#x27;} aria-label=&quot;Ask AI for an argument for ${name}. It costs ${RESEARCH_COST} credits.&quot;&gt;${icon(&#x27;bot&#x27;)}&lt;span&gt;Ask AI for an argument&lt;/span&gt;&lt;small&gt;${RESEARCH_COST} credits&lt;/small&gt;&lt;/button&gt;&lt;/div&gt;`;
+  function researchRun(option) {
+    const r=state.research[researchKey(option)];if(r?.phase!==&#x27;run&#x27;) return &#x27;&#x27;;
+    const steps=RESEARCH_STEPS.map((t,i)=&gt;`&lt;li data-state=&quot;${i&lt;r.step?&#x27;done&#x27;:i===r.step?&#x27;now&#x27;:&#x27;next&#x27;}&quot;&gt;${icon(i&lt;r.step?&#x27;check&#x27;:i===r.step?&#x27;loader-circle&#x27;:&#x27;circle-dashed&#x27;)}&lt;span&gt;${t}&lt;/span&gt;&lt;/li&gt;`).join(&#x27;&#x27;);
+    return `&lt;div class=&quot;sm-new-idea&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;article class=&quot;sm-card sm-ai sm-research&quot; aria-busy=&quot;true&quot; aria-label=&quot;Your AI is researching an argument for ${escape(optionName(option))}&quot;&gt;&lt;p class=&quot;sm-research-title&quot;&gt;${icon(&#x27;bot&#x27;)}Your AI is researching.&lt;/p&gt;&lt;ol class=&quot;sm-research-steps&quot;&gt;${steps}&lt;/ol&gt;${r.focus?`&lt;p class=&quot;sm-research-focus&quot;&gt;You asked it to look into “${escape(r.focus)}”.&lt;/p&gt;`:&#x27;&#x27;}&lt;div class=&quot;sm-card-meta&quot;&gt;&lt;span&gt;&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;sm-link-button cursor-interaction&quot; data-action=&quot;research-stop&quot; data-id=&quot;${option}&quot; data-key=&quot;research-stop-${option}&quot;&gt;Stop&lt;/button&gt;&lt;/div&gt;&lt;/article&gt;&lt;/div&gt;`;
   }
   // The research runs a step about every second (at once under reduced motion), then adds the argument to its board as an AI draft.
   function runResearch(board,option) {
@@ -3992,18 +4013,22 @@ html&gt;body{padding:0}&lt;/style&gt;
     const seed=RESEARCH_SEEDS[board]?.[option]||{claim:`The strongest reason for “${name}” that AI found in its sources.`,why:&#x27;&#x27;,sources:[simSource(&#x27;A simulated source&#x27;,&#x27;AI would quote what this source says here.&#x27;),simSource(&#x27;Another simulated source&#x27;,&#x27;AI would quote what this source says here.&#x27;)]};
     const ideaId=&#x27;i&#x27;+(d.nextId++),cardId=&#x27;v&#x27;+(d.nextId++),at=new Date().toISOString();
     const srcIds=seed.sources.map(src=&gt;{const sid=&#x27;s&#x27;+(d.nextId++);d.sources[sid]={...src};return sid;});
-    d.cards[cardId]={at,by:&#x27;ai&#x27;,idea:ideaId,claim:seed.claim,yes:0,no:0,pref:0,sources:srcIds,explanation:seed.why,
+    d.cards[cardId]={at,by:&#x27;ai&#x27;,for:ME,idea:ideaId,claim:seed.claim,yes:0,no:0,pref:0,sources:srcIds,explanation:seed.why,
       ai:{basis:`AI searched the web and read ${srcIds.length+2} sources. It cites the ${srcIds.length} that it could open and that back the wording.${focusText?` You asked it to look into “${focusText}”.`:&#x27;&#x27;}`,limits:&#x27;Simulated: no model ran and nothing was searched. Read the sources before you vote.&#x27;}};
     d.ideas.push({id:ideaId,option,score:0,versions:[cardId],by:&#x27;ai&#x27;,at});
     // It cites only sources that its own check found to back the wording, so its check starts green.
     if(d.question.rules?.ai?.check&amp;&amp;aiAllowed(d.question.org,&#x27;check&#x27;)) d.cards[cardId].aiCheck={verdict:&#x27;supports&#x27;,summary:&#x27;&#x27;,sources:Object.fromEntries(srcIds.map(x=&gt;[x,[&#x27;supports&#x27;,&#x27;Backs the wording.&#x27;]])),sig:evidenceSig(d,d.cards[cardId]),at};
-    if(state.view===&#x27;board&#x27;&amp;&amp;state.boardId===board){state.expanded=cardId;render(&#x27;claim-&#x27;+cardId,&#x27;added&#x27;);announce(`AI added an argument at the bottom of ${name}. It is marked as an AI draft and starts with no votes.`);}
+    if(state.view===&#x27;board&#x27;&amp;&amp;state.boardId===board){state.expanded=cardId;render(&#x27;claim-&#x27;+cardId,&#x27;added&#x27;);announce(`Your AI added an argument at the bottom of ${name}. It starts with no votes.`);}
     save();
   }
   function addArgumentSlot(option) {
     const name=escape(optionName(option));
-    if(state.composingIdea===option) return `&lt;div class=&quot;sm-new-idea&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;form class=&quot;sm-card sm-compose-card&quot; id=&quot;sm-idea-form&quot; aria-label=&quot;New argument for ${name}&quot;&gt;&lt;textarea id=&quot;sm-idea-claim&quot; class=&quot;sm-draft-claim&quot; data-key=&quot;idea-claim&quot; maxlength=&quot;500&quot; placeholder=&quot;A new argument for “${name}”&quot; aria-label=&quot;Your argument&quot;&gt;${escape(state.ideaDraftClaim)}&lt;/textarea&gt;&lt;textarea id=&quot;sm-idea-reason&quot; class=&quot;sm-draft-reason&quot; data-key=&quot;idea-reason&quot; maxlength=&quot;700&quot; placeholder=&quot;Context: why it matters (optional)&quot; aria-label=&quot;Context for your argument (optional)&quot;&gt;${escape(state.ideaDraftReason)}&lt;/textarea&gt;&lt;div class=&quot;sm-card-meta&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;sm-icon-button cursor-interaction&quot; data-action=&quot;cancel-idea&quot; data-id=&quot;${option}&quot; data-key=&quot;cancel-idea&quot; aria-label=&quot;Close draft&quot; data-tooltip=&quot;Close&quot;&gt;${icon(&#x27;x&#x27;)}&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;sm-icon-button sm-primary cursor-interaction&quot; data-action=&quot;add-idea&quot; data-id=&quot;${option}&quot; data-key=&quot;add-idea&quot; aria-label=&quot;Add your argument&quot; data-tooltip=&quot;Add&quot;&gt;${icon(&#x27;check&#x27;)}&lt;/button&gt;&lt;/div&gt;&lt;/form&gt;&lt;/div&gt;`;
-    return `&lt;div class=&quot;sm-new-idea&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;sm-add-card sm-add-idea cursor-interaction&quot; data-action=&quot;compose-idea&quot; data-id=&quot;${option}&quot; data-key=&quot;compose-idea-${option}&quot; aria-label=&quot;Add an argument for ${name}&quot;&gt;${icon(&#x27;plus&#x27;)}&lt;span&gt;Add an argument&lt;/span&gt;&lt;/button&gt;&lt;/div&gt;`;
+    if(state.composingIdea===option) return `&lt;div class=&quot;sm-new-idea&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;form class=&quot;sm-card sm-compose-card&quot; id=&quot;sm-idea-form&quot; aria-label=&quot;New argument for ${name}&quot;&gt;${modeToggle(option,&#x27;write&#x27;)}&lt;textarea id=&quot;sm-idea-claim&quot; class=&quot;sm-draft-claim&quot; data-key=&quot;idea-claim&quot; maxlength=&quot;500&quot; placeholder=&quot;A new argument for “${name}”&quot; aria-label=&quot;Your argument&quot;&gt;${escape(state.ideaDraftClaim)}&lt;/textarea&gt;&lt;textarea id=&quot;sm-idea-reason&quot; class=&quot;sm-draft-reason&quot; data-key=&quot;idea-reason&quot; maxlength=&quot;700&quot; placeholder=&quot;Context: why it matters (optional)&quot; aria-label=&quot;Context for your argument (optional)&quot;&gt;${escape(state.ideaDraftReason)}&lt;/textarea&gt;&lt;div class=&quot;sm-card-meta&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;sm-icon-button cursor-interaction&quot; data-action=&quot;cancel-idea&quot; data-id=&quot;${option}&quot; data-key=&quot;cancel-idea&quot; aria-label=&quot;Close draft&quot; data-tooltip=&quot;Close&quot;&gt;${icon(&#x27;x&#x27;)}&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;sm-icon-button sm-primary cursor-interaction&quot; data-action=&quot;add-idea&quot; data-id=&quot;${option}&quot; data-key=&quot;add-idea&quot; aria-label=&quot;Add your argument&quot; data-tooltip=&quot;Add&quot;&gt;${icon(&#x27;check&#x27;)}&lt;/button&gt;&lt;/div&gt;&lt;/form&gt;&lt;/div&gt;`;
+    const r=state.research[researchKey(option)];
+    if(r?.phase===&#x27;ask&#x27;&amp;&amp;aiAddOK()) return `&lt;div class=&quot;sm-new-idea&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;form class=&quot;sm-card sm-compose-card sm-ai&quot; id=&quot;sm-research-form&quot; aria-label=&quot;Ask AI for an argument for ${name}&quot;&gt;${modeToggle(option,&#x27;ai&#x27;)}&lt;textarea id=&quot;sm-research-focus&quot; class=&quot;sm-draft-reason&quot; data-key=&quot;research-focus&quot; maxlength=&quot;200&quot; placeholder=&quot;What should it look into? (optional)&quot; aria-label=&quot;What AI should look into (optional)&quot;&gt;${escape(r.focus||&#x27;&#x27;)}&lt;/textarea&gt;&lt;p class=&quot;sm-research-note&quot;&gt;AI searches the web and writes one argument for “${name}”. It cites only sources it could open and check.&lt;/p&gt;&lt;div class=&quot;sm-card-meta&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;sm-icon-button cursor-interaction&quot; data-action=&quot;research-cancel&quot; data-id=&quot;${option}&quot; data-key=&quot;research-cancel-${option}&quot; aria-label=&quot;Close&quot; data-tooltip=&quot;Close&quot;&gt;${icon(&#x27;x&#x27;)}&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;sm-button sm-solid cursor-interaction&quot; data-action=&quot;research-start&quot; data-id=&quot;${option}&quot; data-key=&quot;research-start-${option}&quot;&gt;Start · ${RESEARCH_COST} credits&lt;/button&gt;&lt;/div&gt;&lt;/form&gt;&lt;/div&gt;`;
+    if(!aiAddOK()) return `&lt;div class=&quot;sm-new-idea&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;sm-add-card sm-add-idea cursor-interaction&quot; data-action=&quot;compose-idea&quot; data-id=&quot;${option}&quot; data-key=&quot;compose-idea-${option}&quot; aria-label=&quot;Add an argument for ${name}&quot;&gt;${icon(&#x27;plus&#x27;)}&lt;span&gt;Add an argument&lt;/span&gt;&lt;/button&gt;&lt;/div&gt;`;
+    const out=creditsLeft()&lt;RESEARCH_COST;
+    return `&lt;div class=&quot;sm-new-idea&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;div class=&quot;sm-add-split&quot; role=&quot;group&quot; aria-label=&quot;Add an argument for ${name}&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;cursor-interaction&quot; data-action=&quot;compose-idea&quot; data-id=&quot;${option}&quot; data-key=&quot;compose-idea-${option}&quot; aria-label=&quot;Write an argument for ${name}&quot;&gt;${icon(&#x27;plus&#x27;)}&lt;span&gt;Write&lt;/span&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;sm-add-ai cursor-interaction&quot; data-action=&quot;research-open&quot; data-id=&quot;${option}&quot; data-key=&quot;research-open-${option}&quot; ${out?`aria-disabled=&quot;true&quot; data-tooltip=&quot;${escape(aiOutNote())}&quot;`:&#x27;&#x27;} aria-label=&quot;Ask AI for an argument for ${name}. It costs ${RESEARCH_COST} credits.&quot;&gt;${icon(&#x27;bot&#x27;)}&lt;span&gt;Ask AI&lt;/span&gt;&lt;small&gt;${RESEARCH_COST} credits&lt;/small&gt;&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;`;
   }
   // An option&#x27;s name, or the field for renaming it.
   function optionTitle(option) {
@@ -6346,7 +6371,8 @@ html&gt;body{padding:0}&lt;/style&gt;
     if(action===&#x27;assess&#x27;) {const value=trigger.dataset.value;state.assessments[id]=value===&#x27;skip&#x27;||state.assessments[id]===value?null:value;announce(state.assessments[id]?&#x27;Your one active assessment is included in the support percentage.&#x27;:&#x27;Assessment withdrawn.&#x27;);}
     if(action===&#x27;research-open&#x27;) {
       if(trigger.getAttribute(&#x27;aria-disabled&#x27;)===&#x27;true&#x27;){announce(trigger.dataset.tooltip);return;}
-      state.research[researchKey(id)]={phase:&#x27;ask&#x27;,focus:&#x27;&#x27;};focus=&#x27;research-focus&#x27;;announce(&#x27;Say what AI should look into, or leave it empty. Then choose Start.&#x27;);
+      if(state.research[researchKey(id)]?.phase===&#x27;run&#x27;){announce(&#x27;Your AI is already researching an argument for this side.&#x27;);return;}
+      state.composingIdea=null;state.research[researchKey(id)]={phase:&#x27;ask&#x27;,focus:&#x27;&#x27;};focus=&#x27;research-focus&#x27;;announce(&#x27;Say what AI should look into, or leave it empty. Then choose Start.&#x27;);
     }
     if(action===&#x27;research-cancel&#x27;) {delete state.research[researchKey(id)];focus=&#x27;research-open-&#x27;+id;announce(&#x27;Closed.&#x27;);}
     if(action===&#x27;research-start&#x27;) {
@@ -6354,16 +6380,16 @@ html&gt;body{padding:0}&lt;/style&gt;
       const org=doc.question.org,text=(root.querySelector(&#x27;#sm-research-focus&#x27;)?.value||&#x27;&#x27;).trim().slice(0,200);
       state.research[researchKey(id)]={phase:&#x27;run&#x27;,step:0,focus:text};
       state.spent[org]=(state.spent[org]||0)+RESEARCH_COST;logUsage(org,state.boardId,&#x27;research&#x27;,RESEARCH_COST);
-      focus=&#x27;research-stop-&#x27;+id;announce(`AI is researching an argument for ${optionName(id)}. It takes about five seconds here.`);
+      focus=&#x27;research-stop-&#x27;+id;announce(`Your AI is researching an argument for ${optionName(id)}. It takes about five seconds here.`);
       const board=state.boardId;setTimeout(()=&gt;runResearch(board,id),reducedMotion()?0:1100);
     }
     if(action===&#x27;research-stop&#x27;) {
       const org=doc.question.org;delete state.research[researchKey(id)];
       state.spent[org]=Math.max(0,(state.spent[org]||0)-RESEARCH_COST);
       const u=state.usage[0];if(u&amp;&amp;u.kind===&#x27;research&#x27;&amp;&amp;u.board===state.boardId){u.n-=RESEARCH_COST;if(u.n&lt;=0)state.usage.shift();}
-      focus=&#x27;research-open-&#x27;+id;announce(`AI stopped, and the ${RESEARCH_COST} credits went back to the space.`);
+      focus=&#x27;research-open-&#x27;+id;announce(`Your AI stopped, and the ${RESEARCH_COST} credits went back to the space.`);
     }
-    if(action===&#x27;compose-idea&#x27;) {state.composingIdea=id;state.composing=false;focus=&#x27;idea-claim&#x27;;announce(`Write a new argument for ${optionName(id)} in the empty card.`);}
+    if(action===&#x27;compose-idea&#x27;) {if(state.research[researchKey(id)]?.phase===&#x27;ask&#x27;)delete state.research[researchKey(id)];state.composingIdea=id;state.composing=false;focus=&#x27;idea-claim&#x27;;announce(`Write a new argument for ${optionName(id)} in the empty card.`);}
     if(action===&#x27;cancel-idea&#x27;) {state.composingIdea=null;focus=&#x27;compose-idea-&#x27;+id;announce(&#x27;Draft kept for later.&#x27;);}
     if(action===&#x27;add-idea&#x27;) {
       const claim=state.ideaDraftClaim.trim(),field=root.querySelector(&#x27;#sm-idea-claim&#x27;);
