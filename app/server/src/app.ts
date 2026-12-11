@@ -36,6 +36,8 @@ import {
   spaceRoleInput,
   spaceSettingsInput,
   spaceVisibilityInput,
+  aiSwitchInput,
+  spaceAiInput,
 } from "@steelman/shared";
 import type { Clock, IdSource, PublicConfig, RefusalReason, Role } from "@steelman/shared";
 import { createEvents } from "./events.ts";
@@ -56,7 +58,7 @@ import { accountStatistics } from "./statistics.ts";
 import { PROFILE_NAME, readProfile } from "./profiles.ts";
 import { readChanges, readSnapshot } from "./read.ts";
 import { inviteByUsername, listPeople, removeMember, setAccess, setBoardSpace, setRole } from "./sharing.ts";
-import { createSpace, findSpaces, inviteToSpace, joinSpace, listSpacePeople, listSpaces, readMakePublicCounts, readSpace, removeFromSpace, setSpaceRole, setSpaceVisibility, updateSpaceSettings } from "./spaces.ts";
+import { createSpace, findSpaces, inviteToSpace, joinSpace, listSpacePeople, listSpaces, readMakePublicCounts, readSpace, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpaceSettings } from "./spaces.ts";
 import type { SpaceWriteResult } from "./spaces.ts";
 import { setReport, withdrawReport } from "./reports.ts";
 import { addComment, commentLink, deleteComment, reopenThread, resolveThread } from "./comments.ts";
@@ -64,6 +66,7 @@ import { hideComment, hideWording, restoreComment, restoreWording } from "./mode
 import { addOption, deleteOption, renameOption, restoreOption } from "./options.ts";
 import { renameQuestion } from "./settings.ts";
 import { closeBoard, closingFor, reopenBoard, setClosingTime } from "./closing.ts";
+import { boardAiFor, setBoardAi, setOwnAi } from "./ai-switches.ts";
 import { readHistory } from "./history.ts";
 import { combinePreview, combineWording, separateWording, undoStructure } from "./structure.ts";
 import { addSource, citeSource, clearUnavailable, editSource, reportUnavailable, unciteSource } from "./sources.ts";
@@ -393,6 +396,16 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     return { status: "done" };
   });
 
+  // Your own AI switch (K-04, M4b-1). The request names no account: it is always the asker's.
+  app.put("/api/account/ai", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const body = aiSwitchInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    const outcome = await setOwnAi(db, request.person, body.data.on);
+    if (outcome === "signed_out") return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    return { status: outcome };
+  });
+
   // Changing your username (L-04, M3d-15): the old one is held for 30 days, and a name changes once in 30 days
   // (username.ts). A cookie write from another site, or an account with no name yet, is refused before this.
   app.put("/api/account/username", async (request, reply) => {
@@ -483,6 +496,14 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     return answer(reply, await setSpaceVisibility(services, request.params.space, request.person, body.data.visibility));
   });
 
+  // The space's AI switch and the features it allows (K-04, M4b-1): an Admin's or the Owner's, as its settings are.
+  app.put<{ Params: { space: string } }>("/api/spaces/:space/ai", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const body = spaceAiInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setSpaceAi(services, request.params.space, request.person, body.data));
+  });
+
   // What Make public's question counts (M3d-20): the Owner's alone. An Admin or a Member is refused; anyone else isn't told the space is there.
   app.get<{ Params: { space: string } }>("/api/spaces/:space/visibility", async (request, reply) => {
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
@@ -564,8 +585,10 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const space = await spaceShownTo(db, request.params.board, request.person);
     // Told to the Owner alone, while no one can open the board through its space (M3d-40).
     const spaceClosed = await spaceClosedFor(db, request.params.board, role);
+    // Whether AI is on here for this reader (K-04, M4b-1), worked out afresh, as on every poll.
+    const ai = await boardAiFor(db, request.params.board, request.person);
     return snapshot && access
-      ? { ...snapshot, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}) }
+      ? { ...snapshot, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}), ...(ai ? { ai } : {}) }
       : reply.code(404).send({ reason: "not_found" });
   });
 
@@ -582,8 +605,10 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const closing = await closingFor(db, clock.now(), request.params.board);
     const space = await spaceShownTo(db, request.params.board, request.person);
     const spaceClosed = await spaceClosedFor(db, request.params.board, role);
+    // On every answer, so a switch turned anywhere reaches an open browser on its next poll (K-04, M4b-1).
+    const ai = await boardAiFor(db, request.params.board, request.person);
     return changes && access
-      ? { ...changes, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}) }
+      ? { ...changes, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}), ...(ai ? { ai } : {}) }
       : reply.code(404).send({ reason: "not_found" });
   });
 
@@ -617,6 +642,13 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     // A moment that isn't ahead is refused: Close now closes at once (Google Forms and Classroom take no past time).
     if (at && at.getTime() <= clock.now().getTime()) return reply.code(400).send({ reason: "invalid" });
     return answer(reply, await setClosingTime(services, request.params.board, request.person, at));
+  });
+
+  // The steelman's AI switch (K-04, M4b-1): a board setting, so the Owner's, and not once the board is closed.
+  app.put<{ Params: { board: string } }>("/api/boards/:board/ai", async (request, reply) => {
+    const body = aiSwitchInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setBoardAi(services, request.params.board, request.person, body.data.on));
   });
 
   // Report (M2-3): anyone who can read reports a wording, or withdraws their report.

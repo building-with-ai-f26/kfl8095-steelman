@@ -84,7 +84,7 @@ export async function markTourSeen(db: Db, clock: Clock, person: string): Promis
 export async function exportData(db: Db, clock: Clock, person: string) {
   const summary = await accountSummary(db, person);
   if (!summary) return null;
-  const { created_at: joined, suspended_at: suspended } = await db.selectFrom("account").select(["created_at", "suspended_at"]).where("id", "=", person).executeTakeFirstOrThrow();
+  const { created_at: joined, suspended_at: suspended, ai_on: ownAi } = await db.selectFrom("account").select(["created_at", "suspended_at", "ai_on"]).where("id", "=", person).executeTakeFirstOrThrow();
 
   const importance = await db
     .selectFrom("importance_vote")
@@ -222,6 +222,8 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     heldUsername: held,
     // When the builder suspended the account (J-06, M3d-36), or null.
     suspended: suspended?.toISOString() ?? null,
+    // Their own AI switch (K-04, M4b-1): off only when they turned it off.
+    ai: { on: ownAi },
     spaces: spaces.map((space) => ({
       space: space.space_id,
       role: space.role,

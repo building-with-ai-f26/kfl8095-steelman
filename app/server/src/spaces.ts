@@ -204,6 +204,25 @@ export async function updateSpaceSettings({ db, clock }: Services, spaceId: stri
 }
 
 /**
+ * An Admin or the Owner turns the space's AI on or off, and the two AI features it allows (K-04, M4b-1). Any of the
+ * three may be sent alone. The change row holds the three switches as they now stand; the same switches again are
+ * already done.
+ */
+export async function setSpaceAi({ db, clock }: Services, spaceId: string, person: string | null, next: { on?: boolean | undefined; checks?: boolean | undefined; drafts?: boolean | undefined }): Promise<SpaceWriteResult> {
+  return writeToSpace(db, spaceId, person, {
+    action: "space_edit",
+    load: async (trx) => (await trx.selectFrom("space").select(["ai_on", "ai_checks", "ai_drafts"]).where("id", "=", spaceId).executeTakeFirst()) ?? null,
+    async change(trx, now) {
+      const after = { on: next.on ?? now.ai_on, checks: next.checks ?? now.ai_checks, drafts: next.drafts ?? now.ai_drafts };
+      if (after.on === now.ai_on && after.checks === now.ai_checks && after.drafts === now.ai_drafts) return "already_done";
+      await trx.updateTable("space").set({ ai_on: after.on, ai_checks: after.checks, ai_drafts: after.drafts }).where("id", "=", spaceId).execute();
+      await logChange(trx, { space: spaceId, at: clock.now(), actor: person!, kind: "ai_changed", after });
+      return "done";
+    },
+  });
+}
+
+/**
  * Only the Owner changes who can find the space (G-03, G-07), as only a board's Owner changes General access. Making it
  * public (M3d-20) is refused when they own 3 public spaces already (security review F9), and stops sharing every board
  * in it that someone else owns, as setBoardSpace does on a move, so no one's board opens to strangers without its

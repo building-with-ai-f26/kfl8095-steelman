@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import { OPTIONS_PER_BOARD, commentBodyInput, contextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
+import type { BoardAi } from "./ai.ts";
 import type { Closing } from "./closing.ts";
 import type { BoardOrder } from "./order.ts";
 import { LINK_ROLES } from "./policy.ts";
@@ -157,6 +158,14 @@ export const newSpaceInput = z.strictObject({
 
 /** A space's settings (G-03): all three are always sent, as Share sends both its settings. */
 export const spaceSettingsInput = z.strictObject({ name: spaceNameInput, about: spaceAboutInput, canvas: z.enum(SPACE_CANVASES) });
+
+/** A steelman's AI switch, or a person's own (K-04, M4b-1): on or off. */
+export const aiSwitchInput = z.strictObject({ on: z.boolean() });
+
+/** A space's AI switch and the two features it allows (K-04, M4b-1): any of the three, and at least one. */
+export const spaceAiInput = z
+  .strictObject({ on: z.boolean().optional(), checks: z.boolean().optional(), drafts: z.boolean().optional() })
+  .refine((body) => body.on !== undefined || body.checks !== undefined || body.drafts !== undefined, { message: "Name at least one switch." });
 
 /** A space's visibility, which only its Owner sets (G-03, G-07). */
 export const spaceVisibilityInput = z.strictObject({ visibility: z.enum(SPACE_VISIBILITIES) });
@@ -593,6 +602,12 @@ export interface Standing {
    * shape.
    */
   spaceClosed?: true;
+  /**
+   * Whether AI is on here for this reader (K-04, M4b-1), worked out afresh on each answer as `closing` is, so a switch
+   * reaches an open browser on its next poll. Left out while the steelman's own switch is what keeps AI off, its
+   * default, so an ordinary answer keeps its shape.
+   */
+  ai?: BoardAi;
 }
 
 /**

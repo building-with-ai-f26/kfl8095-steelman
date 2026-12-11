@@ -27,6 +27,8 @@ export interface Database {
     tour_seen_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** When the builder suspended the account (J-06; migration 0021). Null when it isn't suspended. */
     suspended_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+    /** The person's own AI switch (K-04, M4b-1; migration 0022): on unless they turned it off. */
+    ai_on: Generated<boolean>;
   };
   /** A changed username's old name, kept from others until ends_at (L-04; migration 0015). */
   username_hold: { old_name: string; account_id: string; ends_at: Date };
@@ -42,6 +44,10 @@ export interface Database {
     created_by: string;
     created_at: Date;
     deleted_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+    /** The space's AI switch, off until its Owner or an Admin turns it on, and the two features it allows, both on (K-04, M4b-1; migration 0022). */
+    ai_on: Generated<boolean>;
+    ai_checks: Generated<boolean>;
+    ai_drafts: Generated<boolean>;
   };
   /**
    * A person's role in a space: "owner", "admin", or "member" (G-04; migration 0016), and how they came in:
@@ -84,6 +90,8 @@ export interface Database {
     deleted_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** The space the board is in, or null (G-05, M3d-18; migration 0017). */
     space_id: ColumnType<string | null, string | null | undefined, string | null>;
+    /** The steelman's AI switch, off until its Owner turns it on (K-04, M4b-1; migration 0022). */
+    ai_on: Generated<boolean>;
   };
   /** A person's role on a board, and whether they came by the link or were added by name (migration 0008). */
   board_member: { board_id: string; account_id: string; role: string; joined_via: string; joined_at: Date };

@@ -1,0 +1,79 @@
+// The AI switches (K-04, M4b-1; plans/ai-buildout.md §4, "Data", and §5,
+// "Turning it off"): a steelman's, a space's, and each person's own, kept as
+// columns on board, space, and account (migration 0022).
+//
+// aiOn reads the three rows and asks the shared rule (aiFor, shared/src/ai.ts).
+// Every AI action asks aiOn and nothing else, so the rule lives in one place.
+// It takes the database or a transaction, so a job's start can ask it inside
+// the transaction that spends the credits (M4c).
+//
+// A steelman's switch is a board setting: one write through the write path
+// with the `settings` action, the Owner's, safe to send twice (invariant 10),
+// with a change row that holds no text (invariant 7). A space's switch is in
+// spaces.ts (setSpaceAi), through writeToSpace. A person's own names no
+// account: it is always the asker's.
+
+import { aiFor, boardAiOf } from "@steelman/shared";
+import type { AiAnswer, AiFeature, AiSwitches, BoardAi } from "@steelman/shared";
+import type { Db } from "./db/database.ts";
+import { writeToBoard } from "./write-path.ts";
+import type { Services, WriteResult } from "./write-path.ts";
+
+/** The three switches for one steelman and one reader, or null when there's no such steelman. */
+async function readSwitches(db: Db, boardId: string, person: string | null): Promise<AiSwitches | null> {
+  const board = await db
+    .selectFrom("board as b")
+    .leftJoin("space as s", "s.id", "b.space_id")
+    .select(["b.ai_on as steelman", "s.id as space", "s.ai_on as spaceOn", "s.ai_checks as checks", "s.ai_drafts as drafts"])
+    .where("b.id", "=", boardId)
+    .executeTakeFirst();
+  if (!board) return null;
+  const reader = person === null ? undefined : await db.selectFrom("account").select("ai_on").where("id", "=", person).executeTakeFirst();
+  return {
+    steelman: board.steelman,
+    space: board.space === null ? null : { on: board.spaceOn ?? false, checks: board.checks ?? false, drafts: board.drafts ?? false },
+    reader: reader?.ai_on ?? null,
+  };
+}
+
+/**
+ * Whether AI is on for this steelman and person, and for one feature when it is named; when it is off, which switch
+ * turned it off. A steelman that isn't there has AI off by its own switch. Every AI action asks this and nothing else.
+ */
+export async function aiOn(db: Db, boardId: string, person: string | null, feature?: AiFeature): Promise<AiAnswer> {
+  const switches = await readSwitches(db, boardId, person);
+  return switches ? aiFor(switches, feature) : { on: false, offBy: "steelman" };
+}
+
+/** What the board's snapshot and change poll say about AI (Standing.ai), or undefined to leave it out. */
+export async function boardAiFor(db: Db, boardId: string, person: string | null): Promise<BoardAi | undefined> {
+  const switches = await readSwitches(db, boardId, person);
+  return switches ? boardAiOf(switches) : undefined;
+}
+
+/** The Owner turns the steelman's AI on or off. The setting it already has is already done. */
+export function setBoardAi({ db, clock }: Services, boardId: string, person: string | null, on: boolean): Promise<WriteResult> {
+  return writeToBoard(db, clock, boardId, person, {
+    action: "settings",
+    load: async (trx) => (await trx.selectFrom("board").select("ai_on").where("id", "=", boardId).executeTakeFirst()) ?? null,
+    async change(trx, board, seq) {
+      if (board.ai_on === on) return "already_done";
+      await trx.updateTable("board").set({ ai_on: on }).where("id", "=", boardId).execute();
+      await trx
+        .insertInto("change")
+        .values({ board_id: boardId, seq, at: clock.now(), actor_id: person!, kind: "ai_changed", subject_kind: "board", subject_id: boardId, after: JSON.stringify({ on }) })
+        .execute();
+      return "done";
+    },
+  });
+}
+
+/** A person turns their own AI on or off. "signed_out" when there's no such account, or it was deleted. */
+export async function setOwnAi(db: Db, person: string, on: boolean): Promise<"done" | "already_done" | "signed_out"> {
+  const account = await db.selectFrom("account").select("ai_on").where("id", "=", person).where("deleted_at", "is", null).executeTakeFirst();
+  if (!account) return "signed_out";
+  if (account.ai_on === on) return "already_done";
+  await db.updateTable("account").set({ ai_on: on }).where("id", "=", person).where("deleted_at", "is", null).execute();
+  return "done";
+}
+

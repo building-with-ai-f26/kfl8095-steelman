@@ -77,5 +77,8 @@ export { CASE_SIZE, rankLive, strongestCase } from "./strongest.ts";
 export { closedSince, closingOf } from "./closing.ts";
 export type { Closing } from "./closing.ts";
 export type { CaseItem, OptionCase } from "./strongest.ts";
+export { aiFor, boardAiOf } from "./ai.ts";
+export type { AiAnswer, AiFeature, AiOffBy, AiSwitches, BoardAi, SpaceAi } from "./ai.ts";
+export { aiSwitchInput, spaceAiInput } from "./api.ts";
 export { enqueue } from "./queue.ts";
 export type { QueuedAction } from "./queue.ts";
