@@ -81,9 +81,9 @@ describe("who may act as the deploy account", () => {
 });
 
 describe("what the deploy account may do", () => {
-  test("M2-13: it deploys and pushes images, and acts only as the service and the migrations; it reads no secret", () => {
+  test("M2-13, M4c-6: it deploys and pushes images, and acts only as the service, the migrations, and the runner; it reads no secret", () => {
     expect(resource("google_project_iam_member", "deploy")).toMatch(/for_each\s*=\s*toset\(concat\(\["roles\/run\.developer"\], var\.stop_database_nightly \? \["roles\/cloudsql\.editor"\] : \[\]\)\)/);
-    expect(resource("google_service_account_iam_member", "deploy_acts_as")).toMatch(/for_each\s*=\s*\{ service = google_service_account\.service\.name, migrate = google_service_account\.migrate\.name \}/);
+    expect(resource("google_service_account_iam_member", "deploy_acts_as")).toMatch(/for_each\s*=\s*\{ service = google_service_account\.service\.name, migrate = google_service_account\.migrate\.name, runner = google_service_account\.runner\.name \}/);
     const readers = /secret_readers = \{([^}]*)\}/.exec(MODULE)?.[1] ?? expect.fail("No secret_readers");
     expect([...readers.matchAll(/^\s*"(\w+)\//gm)].map((match) => match[1])).not.toContain("deploy");
 

@@ -168,32 +168,52 @@ This apply adds what AI jobs run on (decision record 010). It isn't applied yet,
   whose token is signed as that account.
 - **The service's new settings:** `APP_ENVIRONMENT`, `AI_QUEUE`, `AI_RUNNER_URL`, and `AI_TASKS_ACCOUNT`.
 
-Apply it on staging before the deploy workflow is changed to deploy `steelman-runner`, since the workflow can
-only update a service that exists. Start the database, then plan, read what it will add, and apply:
-
-```bash
-gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
-```
-```bash
-terraform -chdir=infra/staging plan -out=plan.tfplan
-```
-```bash
-terraform -chdir=infra/staging apply plan.tfplan
-```
-
-The runner becomes real when a deploy first sets its image and start command. A second pull request, after the
-staging apply, changes the deploy workflow to run this each time it deploys the runner:
+The runner becomes real when a deploy first sets its image and start command. A second pull request changes the
+staging deploy to run this each time, after the new version's smoke test and before anyone is sent to it:
 
 ```bash
 gcloud run deploy steelman-runner --image "$DIGEST" --command=node --args=server/dist/runner.mjs
 ```
 
-Terraform leaves the runner's image, command, and arguments to the deploy, so a later apply doesn't undo them.
+That pull request also lets the deploy account act as `steelman-runner` (Service Account User,
+`roles/iam.serviceAccountUser`, on that account only), which deploying the runner needs. The runner is private,
+so the deploy doesn't call it: the deploy fails when the runner's new version doesn't become ready, and the
+runner's startup checks refuse to start on a bad setting. Terraform leaves the runner's image, command, and
+arguments to the deploy, so a later apply doesn't undo them.
 
-Keep to this order on staging: merge the pull request that carries the runner's code, apply, merge the second
-pull request straight away, and start a test job only after its deploy has finished. Between the apply and that
-deploy the service already has its queue settings, and the sample image answers 200 to anything, so a test job
-started then is counted as delivered and stays queued until the sweep refunds it 30 minutes later.
+Keep to this order on staging. Between the apply and the second pull request's deploy, the service already has
+its queue settings and the sample image answers 200 to anything, so a test job started then is counted as
+delivered and stays queued until the sweep refunds it 30 minutes later.
+
+1. Merge pull request 206, which carries the runner's code. Its deploy doesn't touch the runner, which doesn't
+   exist yet.
+2. Check out the second pull request's branch, and plan and apply on staging from it. This one apply adds the
+   runner, the queue, and the deploy account's right to act as the runner. Start the database first, then read
+   what the plan will add before you apply it:
+
+   ```bash
+   git fetch origin && git switch m4c-deploy-runner
+   ```
+   ```bash
+   gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
+   ```
+   ```bash
+   terraform -chdir=infra/staging plan -out=plan.tfplan
+   ```
+   ```bash
+   terraform -chdir=infra/staging apply plan.tfplan
+   ```
+3. Merge the second pull request straight away. Its deploy puts the real image and start command on the runner.
+   Wait until the deploy has finished, and check that the runner runs Steelman's image:
+
+   ```bash
+   gcloud run services describe steelman-runner --project steelman-staging --region us-central1 --format='value(spec.template.spec.containers[0].image)'
+   ```
+4. Grant yourself credits, then start a test job on staging from the app:
+
+   ```bash
+   gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=grant-credits,<your username>,50 --wait
+   ```
 
 Production's apply can wait for M4e. The runner refuses to start with the fake gateway in production, so the
 release doesn't deploy it yet.

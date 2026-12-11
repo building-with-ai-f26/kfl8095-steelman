@@ -321,8 +321,10 @@ resource "google_artifact_registry_repository_iam_member" "deploy_push" {
   member     = "serviceAccount:${google_service_account.deploy.email}"
 }
 
+# The deploy runs the service, the migrations, and the AI job runner (M4c-6) as their own accounts, so it may act
+# as each. Its Cloud Run role is on the project, so the runner service needs no grant of its own.
 resource "google_service_account_iam_member" "deploy_acts_as" {
-  for_each           = { service = google_service_account.service.name, migrate = google_service_account.migrate.name }
+  for_each           = { service = google_service_account.service.name, migrate = google_service_account.migrate.name, runner = google_service_account.runner.name }
   service_account_id = each.value
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${google_service_account.deploy.email}"
