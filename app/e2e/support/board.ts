@@ -16,7 +16,14 @@ import type { IdSource } from "@steelman/shared";
 import { buildApp } from "../../server/src/app.ts";
 import type { Limits } from "../../server/src/limits.ts";
 import { createDatabase } from "../../server/src/db/database.ts";
+import type { Db } from "../../server/src/db/database.ts";
 import { seedDemoBoard } from "../../server/src/demo-board.ts";
+import { fakeGateway } from "../../server/src/runner/gateway.ts";
+import type { RecordedAnswer } from "../../server/src/runner/fake-answers.ts";
+import { inProcessQueue } from "../../server/src/runner/queue.ts";
+import { runJob } from "../../server/src/runner/run.ts";
+import type { Environment } from "../../server/src/runner/settings.ts";
+import { jobsWith } from "../../server/src/runner/start.ts";
 import type { DemoBoard, DemoPerson } from "../../server/src/demo-board.ts";
 import { TEMPLATE_DATABASE } from "./global-setup.ts";
 
@@ -44,6 +51,22 @@ export interface TestBoard {
   setRole(person: DemoPerson, role: "viewer" | "voter" | "contributor" | "editor" | "owner"): Promise<void>;
   /** Sets a space's visibility straight in the database, since no route makes a space public until M3d-20 (M3d-34). */
   setSpaceVisibility(space: string, visibility: string): Promise<void>;
+  /** Works straight in the test's database, for what no screen does yet, such as giving a person credits (M4b-4). */
+  inDatabase<T>(work: (db: Db) => Promise<T>): Promise<T>;
+  /** With `test.use({ jobs })`: lets the fake model answer the oldest step it is holding, and answers how many it held (M4c-5). */
+  releaseStep(): number;
+}
+
+/**
+ * `test.use({ jobs })` gives the service AI's jobs (M4c-5): an in-process queue and the fake model, in the named
+ * environment. `script` says how the fake model answers each of a job's steps: "steps" answers after `stepMs`
+ * (300 ms unless set), "hold" waits until the test calls releaseStep(), and "fail" answers the first step on time
+ * and fails the second.
+ */
+export interface JobsOption {
+  environment: Environment;
+  script?: "steps" | "hold" | "fail";
+  stepMs?: number;
 }
 
 export interface OpenOptions {
@@ -72,7 +95,9 @@ export interface Caller {
   delete(path: string): Promise<unknown>;
 }
 
-export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: Limits | undefined; tour: boolean }>({
+export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: Limits | undefined; tour: boolean; jobs: JobsOption | undefined }>({
+  // `test.use({ jobs })` gives the service AI's jobs with the fake model (M4c-5). Without it, as before, there are none.
+  jobs: [undefined, { option: true }],
   // `test.use({ analytics: true })` gives the service a PostHog key (M-08). Without it, as when deployed without one, analytics are off.
   analytics: [false, { option: true }],
   // `test.use({ limits })` gives the service its own rate limits, small enough to reach (M-12). Without it, the class trial's.
@@ -80,7 +105,7 @@ export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: 
   // `test.use({ tour: true })` leaves the demo people never shown the tour (L-02), so it opens on their first board.
   // Without it they've been shown it, so it doesn't cover the board a test is about.
   tour: [false, { option: true }],
-  board: async ({ browser, playwright, analytics, limits, tour }, use) => {
+  board: async ({ browser, playwright, analytics, limits, tour, jobs }, use) => {
     const databaseUrl = await copyTemplate();
     const clock = createFakeClock(NOON);
     const ids = createSeededIds(7);
@@ -89,7 +114,10 @@ export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: 
     if (!tour) await db.updateTable("account").set({ tour_seen_at: NOON }).execute();
     await db.destroy();
 
-    const app = buildApp({ clock, ids, database: createDatabase(databaseUrl.href), mode: "test", ...(analytics ? { analytics: TEST_POSTHOG } : {}), ...(limits ? { limits } : {}) });
+    const held: (() => void)[] = [];
+    const jobsDb = jobs ? createDatabase(databaseUrl.href) : undefined;
+    const jobsPiece = jobs && jobsDb ? testJobs(jobs, { db: jobsDb, clock, ids }, held) : undefined;
+    const app = buildApp({ clock, ids, database: createDatabase(databaseUrl.href), mode: "test", ...(analytics ? { analytics: TEST_POSTHOG } : {}), ...(limits ? { limits } : {}), ...(jobsPiece ? { jobs: jobsPiece } : {}) });
     serveWebApp(app);
     await app.listen({ port: 0, host: "127.0.0.1" });
     const address = app.server.address();
@@ -113,6 +141,18 @@ export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: 
         const spaces = createDatabase(databaseUrl.href);
         await spaces.updateTable("space").set({ visibility }).where("id", "=", space).execute();
         await spaces.destroy();
+      },
+      async inDatabase(work) {
+        const direct = createDatabase(databaseUrl.href);
+        try {
+          return await work(direct);
+        } finally {
+          await direct.destroy();
+        }
+      },
+      releaseStep() {
+        held.shift()?.();
+        return held.length;
       },
       api(person) {
         const header = { "x-steelman-test-user": demo.people[person] };
@@ -139,13 +179,30 @@ export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: 
 
     for (const context of browser.contexts()) await context.close();
     for (const request of requests) await request.dispose();
+    // A step the fake model still holds is left waiting: it never calls the database again.
     await app.close();
+    await jobsDb?.destroy();
     await dropDatabase(databaseUrl);
     expect(errors, "Console errors").toEqual([]);
   },
 });
 
 export { expect };
+
+/** AI's jobs for a test's service: the fake model, scripted as `option` says, run in process (M4c-5). */
+function testJobs(option: JobsOption, services: { db: Db; clock: FakeClock; ids: IdSource }, held: (() => void)[]) {
+  const stepMs = option.stepMs ?? 300;
+  const answer = (step: number, fails = false): RecordedAnswer => ({
+    delayMs: stepMs,
+    costUsd: 0.001,
+    outcome: fails ? { kind: "failure", reason: "The fake model failed this step." } : { kind: "answer", output: { step } },
+  });
+  const answers = { test: option.script === "fail" ? [answer(1), answer(2, true)] : [answer(1), answer(2), answer(3)] };
+  const wait = option.script === "hold" ? () => new Promise<void>((resolve) => held.push(resolve)) : (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  const gateway = fakeGateway({ answers, wait });
+  const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job)));
+  return jobsWith(services, queue, option.environment);
+}
 
 /** Opens the board in a new browser session, as the given test user. */
 async function openAs(browser: Browser, origin: string, demo: DemoBoard, person: DemoPerson, errors: string[], options: OpenOptions = {}): Promise<Page> {

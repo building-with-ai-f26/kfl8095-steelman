@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { AccountCredits, AccountJobs, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -145,6 +145,11 @@ export async function renameQuestion(board: string, question: string): Promise<A
 /** Closes the board now, or reopens it (M3b-6, I-05): the Owner's, in Settings. */
 export async function setClosed(board: string, closed: boolean): Promise<Answer> {
   return answerOf(await call(closed ? "PUT" : "DELETE", `boards/${board}/closed`));
+}
+
+/** Turns the steelman's AI on or off (K-04, M4b-2): the Owner's. */
+export async function setBoardAi(board: string, on: boolean): Promise<Answer> {
+  return answerOf(await call("PUT", `boards/${board}/ai`, { on }));
 }
 
 /** Sets the moment the board closes, or clears it with null. A moment that has passed is answered as invalid. */
@@ -415,6 +420,68 @@ export async function changeMyUsername(username: string): Promise<UsernameChange
   }
 }
 
+/** Your own AI switch (K-04, M4b-2), or null when it can't be read now. */
+export async function readMyAi(): Promise<{ on: boolean } | null> {
+  try {
+    const response = await call("GET", "account/ai");
+    return response.ok ? ((await response.json()) as { on: boolean }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Your credits (K-04, M4b-4): the balance and a page of your ledger rows, starting before the row `before` names. Null when they can't be read now. */
+export async function readMyCredits(before: string | null = null): Promise<AccountCredits | null> {
+  try {
+    const response = await call("GET", before === null ? "account/credits" : `account/credits?before=${encodeURIComponent(before)}`);
+    return response.ok ? ((await response.json()) as AccountCredits) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Your AI jobs (M4c-5): "signed_out" when the service says nobody is signed in, and null when it can't be reached. */
+export async function readMyJobs(): Promise<AccountJobs | "signed_out" | null> {
+  try {
+    const response = await call("GET", "account/jobs");
+    if (response.status === 401) return "signed_out";
+    return response.ok ? ((await response.json()) as AccountJobs) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stops one of your own AI jobs (M4c-5). */
+export async function stopMyJob(job: string): Promise<StopJobAnswer | "failed"> {
+  try {
+    const response = await call("POST", `account/jobs/${encodeURIComponent(job)}/stop`);
+    return response.ok ? ((await response.json()) as StopJobAnswer) : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+/** Starts a test job on a steelman (M4c-5): the job, or the refusal the service gave, or "unreachable". */
+export async function startTestJob(board: string): Promise<TestJobAnswer | "unreachable"> {
+  try {
+    const response = await call("POST", `boards/${board}/test-jobs`);
+    if (response.status === 404) return { status: "refused", reason: "no_access" };
+    const body = (await response.json()) as TestJobAnswer;
+    return body;
+  } catch {
+    return "unreachable";
+  }
+}
+
+/** Turns your own AI on or off (K-04, M4b-2). False when the service didn't take it. */
+export async function setMyAi(on: boolean): Promise<boolean> {
+  try {
+    return (await call("PUT", "account/ai", { on })).ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Delete account, confirmed by the username they typed. */
 export async function deleteMyAccount(username: string): Promise<"done" | "wrong_username" | "failed"> {
   try {
@@ -464,6 +531,21 @@ export function createSpace(space: { id: string; name: string; about: string; ca
 /** @param keepalive Lets the save finish after the page goes, for a canvas the arrow keys left waiting (SpaceSettings). */
 export function updateSpace(space: string, settings: { name: string; about: string; canvas: SpaceCanvas }, keepalive = false): Promise<SpaceAnswer> {
   return spaceAnswerOf(() => call("PUT", `spaces/${encodeURIComponent(space)}`, settings, keepalive));
+}
+
+/** A space's AI switches (K-04, M4b-2), which only its Owner and Admins read, or null when they can't be read now. */
+export async function readSpaceAi(space: string): Promise<SpaceAi | null> {
+  try {
+    const response = await call("GET", `spaces/${encodeURIComponent(space)}/ai`);
+    return response.ok ? ((await response.json()) as SpaceAi) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Turns a space's AI, or one AI feature it allows, on or off (K-04, M4b-2): an Admin's or the Owner's. */
+export function setSpaceAi(space: string, change: Partial<SpaceAi>): Promise<SpaceAnswer> {
+  return spaceAnswerOf(() => call("PUT", `spaces/${encodeURIComponent(space)}/ai`, change));
 }
 
 /**

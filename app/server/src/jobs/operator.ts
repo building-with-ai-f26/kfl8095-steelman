@@ -7,10 +7,16 @@
 //                            sessions, in one transaction, so the person is
 //                            signed out everywhere and can't sign back in;
 //   unsuspend <username>     clears it, so they can sign in again;
-//   make-private <space id>  makes a public space private (spaces.ts).
+//   make-private <space id>  makes a public space private (spaces.ts);
+//   grant-credits <username> <amount>
+//                            gives the person credits with one ledger row
+//                            caused by the `steelman` stand-in (K-04, M4b-5;
+//                            credits.ts).
 //
-// Each says one plain sentence and changes nothing when run twice. Only a name
-// or ID that matches nothing fails. What a suspended person wrote stays, and
+// Each says one plain sentence. All but grant-credits change nothing when run
+// twice; a grant run twice grants twice, and the usage line says so. Only a
+// name or ID that matches nothing fails, and a grant also fails for a bad
+// amount or a deleted or suspended account. What a suspended person wrote stays, and
 // Editors hide it with the tools they already have. The output names a
 // username or a space ID, never an email address.
 //
@@ -19,23 +25,42 @@
 import { sql } from "kysely";
 import type { Clock } from "@steelman/shared";
 import type { Db } from "../db/database.ts";
+import { OPERATOR_ACCOUNT } from "../account.ts";
+import { grantCredits } from "../credits.ts";
 import { makeSpacePrivate } from "../spaces.ts";
 
-export type OperatorCommand = { command: "suspend" | "unsuspend"; username: string } | { command: "make-private"; space: string };
+export type OperatorCommand =
+  | { command: "suspend" | "unsuspend"; username: string }
+  | { command: "make-private"; space: string }
+  | { command: "grant-credits"; username: string; amount: number };
 
 /** What a command did, before it's put in a sentence. `ended` is how many sessions a suspend deleted. */
 export type OperatorOutcome =
   | { command: "suspend"; result: "done" | "already"; username: string; ended: number }
   | { command: "unsuspend"; result: "done" | "already"; username: string }
   | { command: "suspend" | "unsuspend"; result: "unknown"; username: string }
-  | { command: "make-private"; result: "done" | "already" | "unknown"; space: string };
+  | { command: "make-private"; result: "done" | "already" | "unknown"; space: string }
+  | { command: "grant-credits"; result: "done"; username: string; before: number; after: number }
+  | { command: "grant-credits"; result: "unknown" | "deleted" | "suspended"; username: string };
 
-const USAGE = "Run one command: suspend <username>, unsuspend <username>, or make-private <space ID>.";
+const USAGE =
+  "Run one command: suspend <username>, unsuspend <username>, make-private <space ID>, or grant-credits <username> <amount>. Running grant-credits twice grants the credits twice.";
+
+/** The most credits one grant may give (M4b-5). */
+const MOST_GRANTED = 10_000;
+const AMOUNT = "The amount must be a whole number from 1 to 10,000.";
 
 /** The job's arguments, such as `--args=suspend,lin_zhao`, as a command. */
 export function parseOperatorArgs(args: readonly string[]): OperatorCommand | { error: string } {
   const words = args.map((word) => word.trim());
-  const [command, target] = words;
+  const [command, target, amount] = words;
+  if (command === "grant-credits") {
+    if (words.length !== 3 || !target) return { error: USAGE };
+    // Digits only, so "1.5", "1e3", and "10,000" are refused rather than read as some other number.
+    const credits = /^\d+$/.test(amount ?? "") ? Number(amount) : NaN;
+    if (!(credits >= 1 && credits <= MOST_GRANTED)) return { error: AMOUNT };
+    return { command, username: target, amount: credits };
+  }
   if (words.length !== 2 || !target) return { error: USAGE };
   if (command === "suspend" || command === "unsuspend") return { command, username: target };
   if (command === "make-private") return { command, space: target };
@@ -43,6 +68,7 @@ export function parseOperatorArgs(args: readonly string[]): OperatorCommand | { 
 }
 
 const sessions = (n: number) => `${n} ${n === 1 ? "session" : "sessions"}`;
+const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 
 /** The one sentence a command prints, and whether the job succeeded. */
 export function report(outcome: OperatorOutcome): { ok: boolean; sentence: string } {
@@ -50,11 +76,21 @@ export function report(outcome: OperatorOutcome): { ok: boolean; sentence: strin
     if (outcome.result === "unknown") return { ok: false, sentence: `No space has the ID ${outcome.space}.` };
     return { ok: true, sentence: outcome.result === "done" ? `Space ${outcome.space} is now private, and its members stay in it.` : `Space ${outcome.space} is already private.` };
   }
+  if (outcome.command === "grant-credits") return grantReport(outcome);
   const name = outcome.username;
   if (outcome.result === "unknown") return { ok: false, sentence: `No account has the username ${name}.` };
   if (outcome.command === "unsuspend") return { ok: true, sentence: outcome.result === "done" ? `${name} is no longer suspended and can sign in again.` : `${name} isn’t suspended.` };
   if (outcome.result === "done") return { ok: true, sentence: outcome.ended > 0 ? `${name} is now suspended, and Steelman signed them out of ${sessions(outcome.ended)}.` : `${name} is now suspended, and they had no sessions to end.` };
   return { ok: true, sentence: outcome.ended > 0 ? `${name} is already suspended, and Steelman signed them out of ${sessions(outcome.ended)}.` : `${name} is already suspended.` };
+}
+
+/** What a grant says. Only a grant that went through succeeds. */
+function grantReport(outcome: Extract<OperatorOutcome, { command: "grant-credits" }>): { ok: boolean; sentence: string } {
+  const name = outcome.username;
+  if (outcome.result === "done") return { ok: true, sentence: `${name} had ${credits(outcome.before)} and now has ${outcome.after}.` };
+  if (outcome.result === "deleted") return { ok: false, sentence: `The account ${name} is deleted, so Steelman granted no credits.` };
+  if (outcome.result === "suspended") return { ok: false, sentence: `${name} is suspended, so Steelman granted no credits.` };
+  return { ok: false, sentence: `No account has the username ${name}.` };
 }
 
 /** Runs one command against the database, at the clock's time. */
@@ -63,6 +99,7 @@ export async function runOperator(db: Db, clock: Clock, command: OperatorCommand
     const result = await makeSpacePrivate(db, clock, command.space);
     return report({ command: "make-private", result: result === "done" ? "done" : result === "already_private" ? "already" : "unknown", space: command.space });
   }
+  if (command.command === "grant-credits") return report(await grant(db, clock, command.username, command.amount));
   const { command: which, username: typed } = command;
   return report(
     await db.transaction().execute(async (trx): Promise<OperatorOutcome> => {
@@ -88,4 +125,34 @@ export async function runOperator(db: Db, clock: Clock, command: OperatorCommand
       return { command: which, result: account.suspended_at === null ? "done" : "already", username, ended: Number(ended.numDeletedRows) };
     }),
   );
+}
+
+/**
+ * Gives a person credits (K-04, M4b-5): one grant row caused by the `steelman` stand-in, which the first operator change
+ * makes, as make-private's does. The account row is locked first, as a deletion locks it, so a deletion running now
+ * waits or finishes first; credits.ts then locks the credit account row, in the order it documents. A deleted or
+ * suspended account gets nothing.
+ */
+async function grant(db: Db, clock: Clock, typed: string, amount: number): Promise<OperatorOutcome> {
+  return db.transaction().execute(async (trx): Promise<OperatorOutcome> => {
+    // Capitals don't count. A deleted account keeps its username while it is held, so it is found and named as deleted.
+    const account = await trx
+      .selectFrom("account")
+      .select(["id", "username", "suspended_at", "deleted_at"])
+      .where(sql<string>`lower(username)`, "=", typed.toLowerCase())
+      .forUpdate()
+      .executeTakeFirst();
+    if (!account) return { command: "grant-credits", result: "unknown", username: typed };
+    const username = account.username ?? typed;
+    if (account.deleted_at !== null) return { command: "grant-credits", result: "deleted", username };
+    if (account.suspended_at !== null) return { command: "grant-credits", result: "suspended", username };
+    const now = clock.now();
+    await trx
+      .insertInto("account")
+      .values({ id: OPERATOR_ACCOUNT, username: OPERATOR_ACCOUNT, created_at: now, deleted_at: now })
+      .onConflict((c) => c.column("id").doNothing())
+      .execute();
+    const { balance } = await grantCredits(trx, { account: account.id, amount, causedBy: OPERATOR_ACCOUNT, at: now });
+    return { command: "grant-credits", result: "done", username, before: balance - amount, after: balance };
+  });
 }

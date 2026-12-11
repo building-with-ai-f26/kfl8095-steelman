@@ -2,6 +2,11 @@ import { buildApp } from "./app.ts";
 import type { AppDependencies } from "./app.ts";
 import { createDatabase } from "./db/database.ts";
 import { resendEmail, terminalEmail } from "./email.ts";
+import { fakeGateway } from "./runner/gateway.ts";
+import { cloudTasksQueue, inProcessQueue } from "./runner/queue.ts";
+import { runJob } from "./runner/run.ts";
+import { readEnvironment, readQueueSettings } from "./runner/settings.ts";
+import { jobsWith } from "./runner/start.ts";
 import { systemClock, systemIds, throwawaySecret } from "./system.ts";
 
 // PORT is set by `npm run dev` locally and by the host when deployed.
@@ -22,6 +27,21 @@ if (deployed && needed.length > 0) {
   console.error(`Not starting: ${needed.join(", ")} not set (see app/.env.example).`);
   process.exit(1);
 }
+
+// AI's queue (M4c-4): the three settings are all set or all unset, and a deployed service that has them must name
+// its environment. With none of them, a deployed service starts as it did before M4c, with AI off.
+const queueSettings = readQueueSettings(process.env);
+if (!queueSettings.ok) {
+  console.error(queueSettings.sentence);
+  process.exit(1);
+}
+const environment = readEnvironment(process.env.APP_ENVIRONMENT, { deployed, needed: queueSettings.value !== undefined, who: "service" });
+if (!environment.ok) {
+  console.error(environment.sentence);
+  process.exit(1);
+}
+const queueSetUp = queueSettings.value;
+const environmentName = environment.value;
 
 // Sign-in. Locally, codes are printed to the terminal. Deployed, they're
 // emailed through Resend (M1-14a), and the service needs its address and a
@@ -63,6 +83,24 @@ function googleFor(): { google?: NonNullable<AppDependencies["signIn"]>["google"
 const posthogKey = process.env.POSTHOG_KEY;
 const analytics = posthogKey ? { key: posthogKey, host: process.env.POSTHOG_HOST || "https://us.i.posthog.com" } : undefined;
 
+const database = databaseUrl ? createDatabase(databaseUrl) : undefined;
+
+// AI's jobs (M4c-4). Deployed with the queue's settings, a job is added to Cloud Tasks, which calls the private runner.
+// Under `npm run dev`, and anywhere else that isn't deployed, the job runs in this same process with the fake model.
+// Deployed without the settings, there is no queue, and AI is off.
+function jobsFor(): AppDependencies["jobs"] {
+  if (!database) return undefined;
+  const services = { db: database, clock: systemClock, ids: systemIds };
+  if (!deployed) {
+    const gateway = fakeGateway();
+    const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job)));
+    return jobsWith(services, queue, environmentName ?? "local");
+  }
+  if (queueSetUp && environmentName) return jobsWith(services, cloudTasksQueue(queueSetUp), environmentName);
+  return undefined;
+}
+const jobs = jobsFor();
+
 const app = buildApp({
   clock: systemClock,
   ids: systemIds,
@@ -76,8 +114,9 @@ const app = buildApp({
   // and everyone would share one sign-in limit: this must change with it.
   ...(deployed ? { behindProxy: true } : {}),
   ...(analytics ? { analytics } : {}),
-  ...(databaseUrl ? { database: createDatabase(databaseUrl) } : {}),
+  ...(database ? { database } : {}),
   ...(signIn ? { signIn } : {}),
+  ...(jobs ? { jobs } : {}),
 });
 // In a container the service must listen on every address (HOST=0.0.0.0); on a laptop, only this machine.
 const host = process.env.HOST || "127.0.0.1";

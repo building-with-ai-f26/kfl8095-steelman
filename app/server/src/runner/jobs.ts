@@ -1,0 +1,438 @@
+// A job's whole life in the database (K-04, K-02, M4c-2; plans/ai-buildout.md
+// §4, "How it runs on what we have" and "Credits, step by step"). Every move
+// of an AI job is a plain function here, on the `ai_job` table (migration
+// 0024):
+//
+//   start   checks, in one transaction, that the person may, that AI is on,
+//           that their credits cover the price, that they have started
+//           fewer than 20 jobs in the last hour, and that today's dollars
+//           stay under the daily ceiling; then writes the spend and the
+//           queued job.
+//   claim   moves a queued job to running, which only one caller can do.
+//   step    names the step a running job is on.
+//   finish  records what a running job cost and which model ran it.
+//   fail, stop, and cancel end a job that is still queued or running and give
+//           its credit back through refundSpend, which refunds a spend once.
+//   sweep   fails and refunds a job that ran past its kind's time cap or
+//           waited in the queue too long. Nothing runs it on a timer: it runs
+//           when a person's list is read, before they start a job, and in the
+//           daily job, as a board's closing is found on the next read.
+//
+// A refusal is an answer, not a thrown error. Time always comes from the
+// app's clock.
+//
+// Both limits are counted from this table. A stopped, failed, or cancelled
+// job still counts toward the person's hourly limit. The daily ceiling adds
+// the dollars of the jobs started today (UTC) that have ended to the caps of
+// the jobs still queued or running, which may have started on another day.
+// A job that was claimed and ended with no cost recorded (stopped, swept, or
+// stopped by Delete account while it ran) counts its cap, since the model may
+// have spent up to it. A job that ended before it was claimed counts nothing,
+// because no model was called.
+//
+// The two alert lines (ai_job_failed_by_sweep and ai_daily_ceiling_reached)
+// go to an AlertLog that the caller may pass. By default it prints one JSON
+// line to standard output, as daily-cli.ts and database.ts print theirs, and
+// Cloud Logging reads that line's `event` for the alerts (M4c-6). Each is
+// written after its transaction commits, so a line never names a change that
+// was rolled back.
+//
+// THE LOCK ORDER. Every transaction that touches jobs takes its locks in this
+// order, and skips the ones it doesn't need, so no two of them can wait on
+// each other in a circle:
+//
+//   1. the person's account row: a start holds it FOR SHARE; Delete account
+//      holds it FOR UPDATE and a person's own AI switch updates it, so each
+//      waits for the other.
+//   2. the board's space row: a start holds it FOR SHARE; the space's AI
+//      switch holds it FOR UPDATE.
+//   3. the board row: a start holds it FOR SHARE; every board write, the
+//      steelman's AI switch among them, updates it when it takes its change
+//      number.
+//   4. job rows, FOR UPDATE, in ID order when there are several.
+//   5. the person's credit account row (credits.ts). A transaction that may
+//      refund several people's jobs (a steelman's or a space's AI switch)
+//      locks all of their credit accounts first, in account-ID order, before
+//      any refund. Delete account and a person's own switch lock one person's
+//      only, and the sweep takes one short transaction per job.
+//   6. the daily ceiling's advisory lock, which only a start takes, last.
+//
+// Steps 1 to 3 make a start and a switch take turns: a switch that turns AI
+// off waits for a start that has already read it on, and then cancels the job
+// that start queued; a start that comes after the switch reads it off. Step 6
+// is needed because two people's starts lock two different credit accounts,
+// so only one more lock that every start shares keeps two of them from both
+// passing the ceiling.
+
+import { sql } from "kysely";
+import { can, closedSince } from "@steelman/shared";
+import type { AiOffBy, IdSource, Refusal } from "@steelman/shared";
+import { entryTo, spaceShownTo } from "../access.ts";
+import { aiOn } from "../ai-switches.ts";
+import { lockCredits, refundSpend, spendCredits } from "../credits.ts";
+import type { Services, Trx } from "../write-path.ts";
+import { PRICE_LIST, isJobKind, priceOf } from "./prices.ts";
+import type { JobKind } from "./prices.ts";
+
+/** How many jobs one person may start in an hour, whatever became of them. */
+export const HOURLY_JOBS = 20;
+/** The most the whole service may spend on models in one day (UTC), in dollars. */
+export const DAILY_CEILING_USD = 5;
+/** How long a job may wait in the queue before the sweep calls it dead. */
+export const QUEUED_TOO_LONG_MINUTES = 30;
+/** The advisory lock every start takes before it counts the daily ceiling. Any fixed number no other code uses. */
+export const DAILY_CEILING_LOCK = 4_242_001;
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+/** A job's state. The database doesn't list these words (Q24). */
+export type JobState = "queued" | "running" | "done" | "failed" | "stopped" | "cancelled";
+const ACTIVE: JobState[] = ["queued", "running"];
+
+/** The wording's revision a job is about. */
+export interface Revision {
+  version: string;
+  rev: number;
+}
+
+/** A job as a later route can send it: plain values, with times as ISO strings. */
+export interface JobView {
+  job: string;
+  kind: string;
+  board: string;
+  revision: Revision | null;
+  state: JobState;
+  step: string | null;
+  endedReason: string | null;
+  price: number;
+  createdAt: string;
+  endedAt: string | null;
+}
+
+/** A person's running jobs (queued or running), and their last 10 ended ones, each newest first. */
+export interface JobList {
+  running: JobView[];
+  ended: JobView[];
+}
+
+/** What a start needs: the database and the clock that every move needs, and the app's ID source, which makes the job's ID. */
+export type JobServices = Services & { ids: IdSource };
+
+export type StartRefusal =
+  | { reason: "ai_off"; offBy: AiOffBy }
+  | { reason: "not_allowed"; because: Refusal | "account" }
+  | { reason: "not_found" }
+  | { reason: "short"; price: number; balance: number }
+  | { reason: "hourly_limit"; limit: number }
+  | { reason: "daily_ceiling" };
+
+export type StartResult = { status: "started"; job: JobView; balance: number } | ({ status: "refused" } & StartRefusal);
+export type ClaimResult = "claimed" | "not_queued";
+export type EndResult<Ended extends string> = { status: Ended } | { status: "already_ended" } | { status: "not_found" };
+
+/** The two lines the alerts match. */
+export type AlertLine = { event: "ai_job_failed_by_sweep"; job: string; kind: string; was: "queued" | "running" } | { event: "ai_daily_ceiling_reached"; kind: string };
+export type AlertLog = (line: AlertLine) => void;
+
+const ALERT_MESSAGES: Record<AlertLine["event"], string> = {
+  ai_job_failed_by_sweep: "The sweep failed an AI job and gave its credits back.",
+  ai_daily_ceiling_reached: "An AI job was refused because the daily ceiling is reached.",
+};
+
+/** Prints one alert as one JSON line, which names a job and its kind and no person. */
+export const printAlert: AlertLog = (line) => console.log(JSON.stringify({ severity: "WARNING", message: ALERT_MESSAGES[line.event], ...line }));
+
+type JobRow = {
+  id: string;
+  kind: string;
+  board_id: string;
+  version_id: string | null;
+  rev: number | null;
+  state: string;
+  step: string | null;
+  ended_reason: string | null;
+  price: number;
+  created_at: Date;
+  ended_at: Date | null;
+};
+const VIEW_COLUMNS = ["id", "kind", "board_id", "version_id", "rev", "state", "step", "ended_reason", "price", "created_at", "ended_at"] as const;
+
+function viewOf(row: JobRow): JobView {
+  return {
+    job: row.id,
+    kind: row.kind,
+    board: row.board_id,
+    revision: row.version_id === null || row.rev === null ? null : { version: row.version_id, rev: row.rev },
+    state: row.state as JobState,
+    step: row.step,
+    endedReason: row.ended_reason,
+    price: row.price,
+    createdAt: row.created_at.toISOString(),
+    endedAt: row.ended_at?.toISOString() ?? null,
+  };
+}
+
+/**
+ * Starts a job: runs the sweep for the person first, then checks and spends in one transaction (see the lock order
+ * above). The checks come in this order: the board is there, the person is there, the person may vote on the
+ * steelman and it isn't closed, AI is on, the revision is on the board, the credits cover the price, the hourly limit, and the
+ * daily ceiling.
+ */
+export async function startJob(
+  services: JobServices,
+  request: { kind: JobKind; board: string; person: string; revision?: Revision },
+  log: AlertLog = printAlert,
+): Promise<StartResult> {
+  const { db, clock, ids } = services;
+  const { kind, board, person, revision } = request;
+  const price = priceOf(kind);
+  await sweepJobs(services, { person }, log);
+
+  const answer = await db.transaction().execute(async (trx): Promise<StartResult> => {
+    const now = clock.now();
+    // 1. The person, held so their own switch and their deletion wait for this start.
+    const account = await trx.selectFrom("account").select("id").where("id", "=", person).where("deleted_at", "is", null).where("suspended_at", "is", null).forShare().executeTakeFirst();
+    if (!account) return { status: "refused", reason: "not_allowed", because: "account" };
+    // 2 and 3. The board's space, then the board, held so their switches wait for this start.
+    const found = await trx.selectFrom("board").select("space_id").where("id", "=", board).where("deleted_at", "is", null).executeTakeFirst();
+    if (!found) return { status: "refused", reason: "not_found" };
+    if (found.space_id !== null) await trx.selectFrom("space").select("id").where("id", "=", found.space_id).forShare().execute();
+    const held = await trx.selectFrom("board").select(["space_id", "closed_at", "closes_at", "deleted_at"]).where("id", "=", board).forShare().executeTakeFirstOrThrow();
+    if (held.deleted_at) return { status: "refused", reason: "not_found" };
+    // A board moved to another space between the two reads: hold that one too. Only a shared hold, which no space
+    // switch's waiting can be caught behind, since a space switch never waits on a board.
+    if (held.space_id !== null && held.space_id !== found.space_id) await trx.selectFrom("space").select("id").where("id", "=", held.space_id).forShare().execute();
+
+    // Entry and the role come before AI, so a person who may not start a job is told the same whatever AI's state.
+    // The same role lookup and rule a read uses, with the vote action: whoever may vote may start a test job (M4c).
+    // These reads, and aiOn's and spaceShownTo's, take no locks, so the lock order above doesn't change.
+    const { role } = await entryTo(trx, board, person);
+    const because = can(person, role, "vote", { closed: closedSince({ closedAt: held.closed_at, closesAt: held.closes_at }, now) !== null });
+    if (because) return { status: "refused", reason: "not_allowed", because };
+    const ai = await aiOn(trx, board, person);
+    if (!ai.on) {
+      // As boardAiFor tells the snapshot: a person the space isn't shown to hears the steelman turned AI off.
+      const offBy = ai.offBy === "space" && (await spaceShownTo(trx, board, person)) === null ? "steelman" : ai.offBy;
+      return { status: "refused", reason: "ai_off", offBy };
+    }
+    if (revision) {
+      const there = await trx.selectFrom("version_revision").select("rev").where("board_id", "=", board).where("version_id", "=", revision.version).where("rev", "=", revision.rev).executeTakeFirst();
+      if (!there) return { status: "refused", reason: "not_found" };
+    }
+
+    // 5. The credits, then the hourly limit, counted while the person's credit account is held.
+    const balance = await lockCredits(trx, person, now);
+    if (balance < price.credits) return { status: "refused", reason: "short", price: price.credits, balance };
+    const lastHour = await trx
+      .selectFrom("ai_job")
+      .select((eb) => eb.fn.countAll<string>().as("n"))
+      .where("asked_by", "=", person)
+      .where("created_at", ">", new Date(now.getTime() - HOUR))
+      .executeTakeFirstOrThrow();
+    if (Number(lastHour.n) >= HOURLY_JOBS) return { status: "refused", reason: "hourly_limit", limit: HOURLY_JOBS };
+
+    // 6. The daily ceiling, counted under its own lock, so two people's starts take turns here.
+    await sql`select pg_advisory_xact_lock(${DAILY_CEILING_LOCK})`.execute(trx);
+    const today = new Date(now);
+    today.setUTCHours(0, 0, 0, 0);
+    const ceiling = await sql<{ fits: boolean }>`
+      select coalesce(sum(case when state in ('queued', 'running') then cost_cap_usd
+                               when cost_usd is not null then cost_usd
+                               when claimed_at is not null then cost_cap_usd
+                               else 0 end), 0)
+               + ${String(price.costCapUsd)}::numeric <= ${String(DAILY_CEILING_USD)}::numeric as fits
+      from ai_job where state in ('queued', 'running') or created_at >= ${today}`.execute(trx);
+    if (!ceiling.rows[0]!.fits) return { status: "refused", reason: "daily_ceiling" };
+
+    // The job, then its spend, which names the job, then the job's link to its spend.
+    const id = ids.itemId();
+    await trx
+      .insertInto("ai_job")
+      .values({
+        id,
+        kind,
+        board_id: board,
+        version_id: revision?.version ?? null,
+        rev: revision?.rev ?? null,
+        asked_by: person,
+        price: price.credits,
+        price_version: PRICE_LIST.version,
+        cost_cap_usd: String(price.costCapUsd),
+        state: "queued" satisfies JobState,
+        created_at: now,
+      })
+      .execute();
+    const spent = await spendCredits(trx, { account: person, price: price.credits, job: id, at: now });
+    // The balance was read under the same lock, so the spend can't come up short.
+    if (spent.status !== "spent") throw new Error("The spend came up short after the balance covered it");
+    const row = await trx.updateTable("ai_job").set({ spend_entry: spent.entry }).where("id", "=", id).returning(VIEW_COLUMNS).executeTakeFirstOrThrow();
+    return { status: "started", job: viewOf(row), balance: spent.balance };
+  });
+  if (answer.status === "refused" && answer.reason === "daily_ceiling") log({ event: "ai_daily_ceiling_reached", kind });
+  return answer;
+}
+
+/** Claims a queued job for the runner, by moving it to running. One statement, so only one of two callers can. */
+export async function claimJob({ db, clock }: Services, job: string): Promise<ClaimResult> {
+  const claimed = await db.updateTable("ai_job").set({ state: "running" satisfies JobState, claimed_at: clock.now() }).where("id", "=", job).where("state", "=", "queued").executeTakeFirst();
+  return Number(claimed.numUpdatedRows) === 1 ? "claimed" : "not_queued";
+}
+
+/** Names the step a running job is on. */
+export async function setStep({ db }: Services, job: string, step: string): Promise<"set" | "not_running"> {
+  const set = await db.updateTable("ai_job").set({ step }).where("id", "=", job).where("state", "=", "running").executeTakeFirst();
+  return Number(set.numUpdatedRows) === 1 ? "set" : "not_running";
+}
+
+/** A running job finished: it records its cost and model. Nothing more is written to the ledger: the person paid the price. */
+export async function finishJob({ db, clock }: Services, job: string, done: { costUsd: number; model: string }): Promise<{ status: "done" } | { status: "not_running" }> {
+  const finished = await db
+    .updateTable("ai_job")
+    .set({ state: "done" satisfies JobState, cost_usd: String(done.costUsd), model: done.model, ended_at: clock.now() })
+    .where("id", "=", job)
+    .where("state", "=", "running")
+    .executeTakeFirst();
+  return { status: Number(finished.numUpdatedRows) === 1 ? "done" : "not_running" };
+}
+
+/**
+ * Ends a job that is in one of the `from` states, under its row's lock, and gives its spend back through refundSpend,
+ * which refunds a spend once. `person`, when given, must be the one who asked, or the job isn't there.
+ */
+async function endJob(
+  trx: Trx,
+  job: string,
+  end: { state: "failed" | "stopped" | "cancelled"; reason: string; at: Date; from: JobState[]; costUsd?: number | undefined; person?: string },
+): Promise<"ended" | "already_ended" | "not_found"> {
+  let query = trx.selectFrom("ai_job").select(["state", "spend_entry"]).where("id", "=", job);
+  if (end.person !== undefined) query = query.where("asked_by", "=", end.person);
+  const row = await query.forUpdate().executeTakeFirst();
+  if (!row) return "not_found";
+  if (!end.from.includes(row.state as JobState)) return "already_ended";
+  await trx
+    .updateTable("ai_job")
+    .set({ state: end.state, ended_reason: end.reason, ended_at: end.at, ...(end.costUsd === undefined ? {} : { cost_usd: String(end.costUsd) }) })
+    .where("id", "=", job)
+    .execute();
+  if (row.spend_entry !== null) await refundSpend(trx, { spend: row.spend_entry, note: end.reason, job, at: end.at });
+  return "ended";
+}
+
+/** A queued or running job failed, for `reason`, having cost `costUsd` when the runner knows it. Its credit comes back. */
+export async function failJob({ db, clock }: Services, job: string, reason: string, spent: { costUsd?: number } = {}): Promise<EndResult<"failed">> {
+  const ended = await db.transaction().execute((trx) => endJob(trx, job, { state: "failed", reason, at: clock.now(), from: ACTIVE, costUsd: spent.costUsd }));
+  return { status: ended === "ended" ? "failed" : ended };
+}
+
+/** The person stops their own queued or running job, and their credit comes back. Another person's job isn't there. */
+export async function stopJob({ db, clock }: Services, job: string, person: string): Promise<EndResult<"stopped">> {
+  const ended = await db.transaction().execute((trx) => endJob(trx, job, { state: "stopped", reason: "stopped_by_person", at: clock.now(), from: ACTIVE, person }));
+  return { status: ended === "ended" ? "stopped" : ended };
+}
+
+/** Which switch a cancel covers, named as aiOn names the switch that turned AI off. */
+export type SwitchScope = { board: string } | { space: string } | { person: string };
+
+/**
+ * Cancels and refunds the queued jobs a switch covers, inside the switch's own transaction, and answers how many. A
+ * running job is left to finish: the runner has already called the model. A space's switch covers the jobs on its
+ * boards, and a person's covers the jobs they asked for on any board. Turning off only a space's checks or drafts
+ * cancels nothing, because the only kind so far, the test job, belongs to neither feature.
+ */
+export async function cancelQueuedJobs(trx: Trx, scope: SwitchScope, at: Date): Promise<number> {
+  let query = trx.selectFrom("ai_job").select("id").where("state", "=", "queued");
+  let offBy: AiOffBy;
+  if ("board" in scope) {
+    query = query.where("board_id", "=", scope.board);
+    offBy = "steelman";
+  } else if ("space" in scope) {
+    query = query.where("board_id", "in", (eb) => eb.selectFrom("board").select("id").where("space_id", "=", scope.space));
+    offBy = "space";
+  } else {
+    query = query.where("asked_by", "=", scope.person);
+    offBy = "reader";
+  }
+  // All of them held first, in ID order, before any credit account (the lock order). Then every asker's credit account,
+  // in account order, before any refund: refunding in job order would lock two people's accounts in whatever order
+  // their jobs fell, and two switches turned off at once could each hold one and wait for the other.
+  const queued = await query.select("asked_by").orderBy("id").forUpdate().execute();
+  for (const asker of [...new Set(queued.map((job) => job.asked_by))].sort()) await lockCredits(trx, asker, at);
+  let cancelled = 0;
+  for (const { id } of queued) {
+    if ((await endJob(trx, id, { state: "cancelled", reason: `ai_off_${offBy}`, at, from: ["queued"] })) === "ended") cancelled++;
+  }
+  return cancelled;
+}
+
+/**
+ * Delete account stops the person's queued and running jobs and gives each one's credit back, before it writes off
+ * their balance, so the ledger still adds up. It runs as the deletion role, inside the deletion's transaction, which
+ * already holds the account and the boards, so the job rows and then the credit account come next in the lock order.
+ */
+export async function stopJobsOfDeletedAccount(trx: Trx, person: string, at: Date): Promise<number> {
+  const active = await trx.selectFrom("ai_job").select("id").where("asked_by", "=", person).where("state", "in", ACTIVE).orderBy("id").forUpdate().execute();
+  let stopped = 0;
+  for (const { id } of active) {
+    if ((await endJob(trx, id, { state: "stopped", reason: "account_deleted", at, from: ACTIVE })) === "ended") stopped++;
+  }
+  return stopped;
+}
+
+/** How long a job of this kind may run from its claim. A kind no longer on the list gets the queue's limit. */
+function timeCapMs(kind: string): number {
+  return (isJobKind(kind) ? priceOf(kind).timeCapMinutes : QUEUED_TOO_LONG_MINUTES) * MINUTE;
+}
+
+/** Whether a job has run past its cap or waited in the queue too long. */
+function overdue(job: { kind: string; state: string; created_at: Date; claimed_at: Date | null }, now: Date): boolean {
+  if (job.state === "queued") return now.getTime() - job.created_at.getTime() > QUEUED_TOO_LONG_MINUTES * MINUTE;
+  if (job.state === "running") return job.claimed_at !== null && now.getTime() - job.claimed_at.getTime() > timeCapMs(job.kind);
+  return false;
+}
+
+/**
+ * Fails and refunds every job, or one person's, that ran past its kind's time cap or waited in the queue longer than
+ * 30 minutes, and answers how many. Each job is checked again under its row's lock, as publishOrderIfDue checks again,
+ * so a job that ended meanwhile is left alone and a job is never failed twice. Each failure writes one alert line.
+ */
+export async function sweepJobs({ db, clock }: Services, scope: { person?: string } = {}, log: AlertLog = printAlert): Promise<number> {
+  const now = clock.now();
+  let query = db.selectFrom("ai_job").select(["id", "kind", "state", "created_at", "claimed_at"]).where("state", "in", ACTIVE);
+  if (scope.person !== undefined) query = query.where("asked_by", "=", scope.person);
+  const active = await query.orderBy("id").execute();
+  let failed = 0;
+  for (const candidate of active) {
+    if (!overdue(candidate, now)) continue;
+    const was = await db.transaction().execute(async (trx) => {
+      const row = await trx.selectFrom("ai_job").select(["kind", "state", "created_at", "claimed_at"]).where("id", "=", candidate.id).forUpdate().executeTakeFirst();
+      if (!row || !overdue(row, now)) return null;
+      const state = row.state as "queued" | "running";
+      await endJob(trx, candidate.id, { state: "failed", reason: state === "running" ? "ran_too_long" : "queued_too_long", at: now, from: ACTIVE });
+      return state;
+    });
+    if (was) {
+      failed++;
+      log({ event: "ai_job_failed_by_sweep", job: candidate.id, kind: candidate.kind, was });
+    }
+  }
+  return failed;
+}
+
+/** A person's jobs, after the sweep for them: their queued and running ones, and their last 10 that ended, newest first. */
+export async function jobsOf(services: Services, person: string, log: AlertLog = printAlert): Promise<JobList> {
+  await sweepJobs(services, { person }, log);
+  const { db } = services;
+  const running = await db.selectFrom("ai_job").select(VIEW_COLUMNS).where("asked_by", "=", person).where("state", "in", ACTIVE).orderBy("created_at", "desc").orderBy("id", "desc").execute();
+  const ended = await db
+    .selectFrom("ai_job")
+    .select(VIEW_COLUMNS)
+    .where("asked_by", "=", person)
+    .where("state", "not in", ACTIVE)
+    .orderBy("ended_at", "desc")
+    .orderBy("created_at", "desc")
+    .orderBy("id", "desc")
+    .limit(10)
+    .execute();
+  return { running: running.map(viewOf), ended: ended.map(viewOf) };
+}

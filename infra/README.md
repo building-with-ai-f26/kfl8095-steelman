@@ -147,6 +147,57 @@ gcloud sql instances patch steelman-staging --project=steelman-staging --activat
  Terraform leaves alone what other things change: the image (each deploy), and staging's
 database being stopped or started.
 
+## The AI job runner (M4c-6)
+
+This apply adds what AI jobs run on (decision record 010). It isn't applied yet, and staging comes first:
+
+- **Cloud Tasks' API and one queue,** `steelman-ai-jobs`. It tries a task at most 3 times, about 10 and then 20
+  seconds apart, and sends at most 8 at once. Its retries have no time limit (`max_retry_duration = "0s"`), since
+  Cloud Tasks stops retrying only once both the count and the duration are reached.
+- **Two accounts.** `steelman-runner` runs the jobs. `steelman-tasks` is the account Cloud Tasks signs each
+  task's token as.
+- **The runner,** `steelman-runner`: a second Cloud Run service. A request may last 30 minutes, an instance
+  takes 4 at a time, and there are at most 2 instances. It reaches the database, and it calls the fake model
+  gateway (`AI_GATEWAY=fake`). No member lets everyone call it. The apply creates it on Google's sample image
+  with no start command, because the sample can't run Node, so until the first deploy it answers nothing useful.
+- **Two alerts by email,** each on one JSON log line: `ai_job_failed_by_sweep` and `ai_daily_ceiling_reached`.
+- **New rights.** `steelman-runner` gets Cloud SQL Client (`roles/cloudsql.client`) on the project and Secret
+  Accessor on `database-url` only. `steelman-tasks` gets Cloud Run Invoker (`roles/run.invoker`) on
+  `steelman-runner` only. `steelman-service` gets Cloud Tasks Enqueuer (`roles/cloudtasks.enqueuer`) on the
+  queue, and Service Account User (`roles/iam.serviceAccountUser`) on `steelman-tasks`, so it may add tasks
+  whose token is signed as that account.
+- **The service's new settings:** `APP_ENVIRONMENT`, `AI_QUEUE`, `AI_RUNNER_URL`, and `AI_TASKS_ACCOUNT`.
+
+Apply it on staging before the deploy workflow is changed to deploy `steelman-runner`, since the workflow can
+only update a service that exists. Start the database, then plan, read what it will add, and apply:
+
+```bash
+gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
+```
+```bash
+terraform -chdir=infra/staging plan -out=plan.tfplan
+```
+```bash
+terraform -chdir=infra/staging apply plan.tfplan
+```
+
+The runner becomes real when a deploy first sets its image and start command. A second pull request, after the
+staging apply, changes the deploy workflow to run this each time it deploys the runner:
+
+```bash
+gcloud run deploy steelman-runner --image "$DIGEST" --command=node --args=server/dist/runner.mjs
+```
+
+Terraform leaves the runner's image, command, and arguments to the deploy, so a later apply doesn't undo them.
+
+Keep to this order on staging: merge the pull request that carries the runner's code, apply, merge the second
+pull request straight away, and start a test job only after its deploy has finished. Between the apply and that
+deploy the service already has its queue settings, and the sample image answers 200 to anything, so a test job
+started then is counted as delivered and stays queued until the sweep refunds it 30 minutes later.
+
+Production's apply can wait for M4e. The runner refuses to start with the fake gateway in production, so the
+release doesn't deploy it yet.
+
 ## Taking something down
 
 The `steelman-operator` job (M3d-36, `app/server/src/jobs/operator.ts`) suspends an account or makes a public
@@ -161,11 +212,18 @@ that matches nothing prints a sentence and fails the run.
 - `unsuspend <username>` lets them sign in again.
 - `make-private <space ID>` makes a public space private. Its members stay, and its change log credits the
   change to the `steelman` stand-in.
+- `grant-credits <username> <amount>` gives the person that many credits, a whole number from 1 to 10,000
+  (K-04, M4b-5). It adds one grant row to their ledger, credited to the `steelman` stand-in, and prints their
+  balance before and after. It refuses a deleted or suspended account. Unlike the other commands, it is not
+  safe to run twice: running it twice grants the credits twice.
 
 Why a job and not SQL by hand: finding F8 of `plans/reviews/public-spaces-security-review.md` says deleting
 someone's sessions alone lets them sign straight back in. Suspension has to be a mark on the account that
 sign-in checks, so it goes through the job. Running SQL by hand against staging or production is on the Ask
 me first list anyway.
+
+Each command except `grant-credits` changes nothing when it runs twice. Before running a grant again, read
+the log below to see whether the first run went through.
 
 The job starts on the placeholder image, as the daily job does, and gets Steelman's image from the next
 deploy (staging) or release (production). Check which image it has before the first run:
@@ -190,6 +248,9 @@ gcloud run jobs execute steelman-operator --project steelman-staging --region us
 ```
 ```bash
 gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=make-private,SPACE_ID --wait
+```
+```bash
+gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=grant-credits,lin_zhao,50 --wait
 ```
 
 The sentence the job printed is in its log:

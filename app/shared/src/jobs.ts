@@ -1,0 +1,10 @@
+// The steps of each kind of AI job, in order (M4c-4, K-02). The runner names
+// the step a job is on with one of these keys, and the web app turns each key
+// into the words a person reads (M4c-5), so the two agree on the same list.
+
+export const JOB_STEPS = {
+  test: ["first", "second", "third"],
+} as const satisfies Record<string, readonly string[]>;
+
+/** The key of one step of one kind of job. */
+export type JobStep = (typeof JOB_STEPS)[keyof typeof JOB_STEPS][number];

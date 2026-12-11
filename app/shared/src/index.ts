@@ -52,6 +52,13 @@ export type {
   BoardChanges,
   BoardList,
   AccountStatistics,
+  AccountCredits,
+  AccountJobs,
+  JobState,
+  JobView,
+  StopJobAnswer,
+  TestJobAnswer,
+  CreditRow,
   Profile,
   ProfileItem,
   BoardListing,
@@ -77,5 +84,10 @@ export { CASE_SIZE, rankLive, strongestCase } from "./strongest.ts";
 export { closedSince, closingOf } from "./closing.ts";
 export type { Closing } from "./closing.ts";
 export type { CaseItem, OptionCase } from "./strongest.ts";
+export { aiFor, boardAiOf } from "./ai.ts";
+export type { AiAnswer, AiFeature, AiOffBy, AiSwitches, BoardAi, SpaceAi } from "./ai.ts";
+export { aiSwitchInput, spaceAiInput } from "./api.ts";
 export { enqueue } from "./queue.ts";
 export type { QueuedAction } from "./queue.ts";
+export { JOB_STEPS } from "./jobs.ts";
+export type { JobStep } from "./jobs.ts";

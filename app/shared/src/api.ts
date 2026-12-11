@@ -4,10 +4,11 @@
 
 import { z } from "zod";
 import { OPTIONS_PER_BOARD, commentBodyInput, contextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
+import type { AiOffBy, BoardAi } from "./ai.ts";
 import type { Closing } from "./closing.ts";
 import type { BoardOrder } from "./order.ts";
 import { LINK_ROLES } from "./policy.ts";
-import type { Role, SpaceAction, SpaceRole } from "./policy.ts";
+import type { Refusal, Role, SpaceAction, SpaceRole } from "./policy.ts";
 
 /** A vote: +1, -1, or null to withdraw it. */
 export const voteInput = z.strictObject({ value: z.union([z.literal(1), z.literal(-1), z.null()]) });
@@ -157,6 +158,14 @@ export const newSpaceInput = z.strictObject({
 
 /** A space's settings (G-03): all three are always sent, as Share sends both its settings. */
 export const spaceSettingsInput = z.strictObject({ name: spaceNameInput, about: spaceAboutInput, canvas: z.enum(SPACE_CANVASES) });
+
+/** A steelman's AI switch, or a person's own (K-04, M4b-1): on or off. */
+export const aiSwitchInput = z.strictObject({ on: z.boolean() });
+
+/** A space's AI switch and the two features it allows (K-04, M4b-1): any of the three, and at least one. */
+export const spaceAiInput = z
+  .strictObject({ on: z.boolean().optional(), checks: z.boolean().optional(), drafts: z.boolean().optional() })
+  .refine((body) => body.on !== undefined || body.checks !== undefined || body.drafts !== undefined, { message: "Name at least one switch." });
 
 /** A space's visibility, which only its Owner sets (G-03, G-07). */
 export const spaceVisibilityInput = z.strictObject({ visibility: z.enum(SPACE_VISIBILITIES) });
@@ -425,6 +434,8 @@ export interface HistoryEntry {
     cleared?: true;
     /** A closing time that was set (M3b-3): the moment, as an ISO date and time. */
     closesAt?: string;
+    /** A steelman's AI switch (K-04, M4b-2): whether the Owner turned it on or off. */
+    on?: boolean;
   };
 }
 
@@ -521,6 +532,76 @@ export interface AccountStatistics {
 }
 
 /**
+ * One movement of your own credits (K-04, M4b-4), for the usage list on the account page and the export. It names no
+ * one: not who gave the credits, and no note but a refund's, which says why the credits came back.
+ */
+export interface CreditRow {
+  /** The ledger row's number, which the next page starts before. */
+  id: string;
+  reason: "grant" | "spend" | "refund" | "write_off";
+  /** Signed: above zero when credits came in, below zero when they went out. */
+  amount: number;
+  at: string;
+  /** Why a refund came back, when it says. */
+  note?: string;
+}
+
+/** Your credits (K-04, M4b-4): the balance, and your ledger rows newest first, 50 at a time, with whether there are more. */
+export interface AccountCredits {
+  balance: number;
+  rows: CreditRow[];
+  more: boolean;
+}
+
+/** An AI job's state (K-02, M4c-2). Queued and running are a job still going; the rest have ended. */
+export type JobState = "queued" | "running" | "done" | "failed" | "stopped" | "cancelled";
+
+/** One of your AI jobs, as your job list sends it (K-02, M4c-5), with times as ISO strings. */
+export interface JobView {
+  job: string;
+  /** The job's kind, such as "test". */
+  kind: string;
+  board: string;
+  revision: { version: string; rev: number } | null;
+  state: JobState;
+  /** The step a running job is on, a key of JOB_STEPS, or null before its first. */
+  step: string | null;
+  /** Why it ended, as a word such as "stopped_by_person", or null. */
+  endedReason: string | null;
+  price: number;
+  createdAt: string;
+  endedAt: string | null;
+}
+
+/**
+ * Your AI jobs (K-02, K-04, M4c-5; GET /api/account/jobs): those queued or running and your last 10 that ended,
+ * newest first; whether the test job can be started here (never in production); its price; your balance; and the
+ * service's time, which says how long ago a job ended whatever the browser's clock says.
+ */
+export interface AccountJobs {
+  running: JobView[];
+  ended: JobView[];
+  canTest: boolean;
+  testPrice: number;
+  balance: number;
+  now: string;
+}
+
+/** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */
+export type TestJobAnswer =
+  | { status: "started"; job: JobView; balance: number }
+  | { status: "refused"; reason: "ai_off"; offBy: AiOffBy }
+  | { status: "refused"; reason: "short"; price: number; balance: number }
+  | { status: "refused"; reason: "hourly_limit"; limit: number }
+  | { status: "refused"; reason: "daily_ceiling" }
+  | { status: "refused"; reason: Refusal }
+  /** The job started and the queue refused it, so it failed and its credit came back. */
+  | { status: "queue_refused"; job: string };
+
+/** The answer to Stop (POST /api/account/jobs/:job/stop) for one of your own jobs. */
+export type StopJobAnswer = { status: "stopped" } | { status: "already_ended" };
+
+/**
  * One thing a person wrote, on a profile (L-03, M3d-16): an argument, a wording, or a source, on a board where the
  * viewer has a role.
  */
@@ -593,6 +674,12 @@ export interface Standing {
    * shape.
    */
   spaceClosed?: true;
+  /**
+   * Whether AI is on here for this reader (K-04, M4b-1), worked out afresh on each answer as `closing` is, so a switch
+   * reaches an open browser on its next poll. Left out while the steelman's own switch is what keeps AI off, its
+   * default, so an ordinary answer keeps its shape.
+   */
+  ai?: BoardAi;
 }
 
 /**

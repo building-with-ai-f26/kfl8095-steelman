@@ -5,8 +5,8 @@
 // runs them at the right moments and tells React when something changed.
 
 import { enqueue, leaveOut, openView, pillCount, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
-import type { Access, BoardChanges, BoardOrder, BoardSpace, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
-import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable } from "../api.ts";
+import type { Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
+import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
 import { browserIds } from "../system.ts";
 import { accessAnnouncement } from "./spaceAccess.ts";
@@ -77,6 +77,11 @@ export interface SessionState {
    */
   spaceClosed: boolean;
   /**
+   * Whether AI is on here for this reader, and the steelman's own switch (K-04, M4b-2), as the service last said; null
+   * while the steelman's own switch is what keeps AI off, its default.
+   */
+  ai: BoardAi | null;
+  /**
    * What the service said of the comment the board's link points to (M3b-13), asked once, as the board opens, and only
    * when the board didn't send that comment; null otherwise.
    */
@@ -124,6 +129,7 @@ export class BoardSession {
     space: null,
     closing: null,
     spaceClosed: false,
+    ai: null,
     commentLink: null,
     stale: [],
     leftOut: [],
@@ -252,7 +258,7 @@ export class BoardSession {
       this.set({ phase: snapshot, view: null });
       return false;
     }
-    this.set({ phase: "ready", view: openView(snapshot), question: snapshot.board.question, access: snapshot.access, role: snapshot.role, space: snapshot.space ?? null, closing: snapshot.closing ?? null, spaceClosed: snapshot.spaceClosed === true });
+    this.set({ phase: "ready", view: openView(snapshot), question: snapshot.board.question, access: snapshot.access, role: snapshot.role, space: snapshot.space ?? null, closing: snapshot.closing ?? null, spaceClosed: snapshot.spaceClosed === true, ai: snapshot.ai ?? null });
     return true;
   }
 
@@ -485,6 +491,18 @@ export class BoardSession {
       this.closingOwn = false;
     }
     this.announce(closed ? "The board is closed." : "The board is open again.");
+    return true;
+  }
+
+  /**
+   * Turns the steelman's AI on or off (K-04, M4b-2): the Owner's, sent at once and not queued, as closing is. Once the
+   * service has it, the board is read again, so the row shows what the service says, and the status line says it.
+   */
+  async setAi(on: boolean): Promise<boolean> {
+    const answer = await this.ask(() => setBoardAi(this.board, on));
+    if (!answer) return false;
+    await this.refresh();
+    this.announce(on ? "AI is on for this steelman." : "AI is off for this steelman.");
     return true;
   }
 
@@ -1037,7 +1055,7 @@ export class BoardSession {
         }
         const wasClosed = this.state.closing?.closed ?? false;
         const closing = changes.closing ?? null;
-        this.set({ view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ...(accessSettled ? { access: changes.access, spaceClosed: changes.spaceClosed === true } : {}), ...(changes.question === undefined ? {} : { question: changes.question }) });
+        this.set({ view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ai: changes.ai ?? null, ...(accessSettled ? { access: changes.access, spaceClosed: changes.spaceClosed === true } : {}), ...(changes.question === undefined ? {} : { question: changes.question }) });
         // Said once, when it changes: the board closed, by hand or by its time, or opened again (M3b-5).
         if ((closing?.closed ?? false) !== wasClosed && !this.closingOwn) this.announce(closing?.closed ? "This board is closed." : "This board is open again.");
         // Reports are sent only to an Editor or the owner (M2-3): becoming one, or no longer being one, needs every wording again.

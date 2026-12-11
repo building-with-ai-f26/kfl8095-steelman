@@ -27,6 +27,8 @@ export interface Database {
     tour_seen_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** When the builder suspended the account (J-06; migration 0021). Null when it isn't suspended. */
     suspended_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+    /** The person's own AI switch (K-04, M4b-1; migration 0022): on unless they turned it off. */
+    ai_on: Generated<boolean>;
   };
   /** A changed username's old name, kept from others until ends_at (L-04; migration 0015). */
   username_hold: { old_name: string; account_id: string; ends_at: Date };
@@ -42,6 +44,10 @@ export interface Database {
     created_by: string;
     created_at: Date;
     deleted_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+    /** The space's AI switch, off until its Owner or an Admin turns it on, and the two features it allows, both on (K-04, M4b-1; migration 0022). */
+    ai_on: Generated<boolean>;
+    ai_checks: Generated<boolean>;
+    ai_drafts: Generated<boolean>;
   };
   /**
    * A person's role in a space: "owner", "admin", or "member" (G-04; migration 0016), and how they came in:
@@ -57,6 +63,53 @@ export interface Database {
     kind: string;
     before: ColumnType<unknown, string | undefined, never>;
     after: ColumnType<unknown, string | undefined, never>;
+  };
+  /**
+   * A person's credits (K-04; migration 0023), made the first time they move. The balance moves only when a ledger row
+   * is added, so the app never writes it; the app locks the row by setting updated_at.
+   */
+  credit_account: { account_id: string; balance: ColumnType<number, never, never>; created_at: Date; updated_at: Date };
+  /**
+   * One movement of a person's credits (K-04; migration 0023), never changed or deleted. The amount is signed and never
+   * zero. The reason is one of CreditReason (credits.ts). refund_of names the spend a refund gives back.
+   */
+  credit_ledger: {
+    id: ColumnType<string, never, never>;
+    account_id: string;
+    amount: number;
+    reason: string;
+    caused_by: ColumnType<string | null, string | null | undefined, never>;
+    note: ColumnType<string | null, string | null | undefined, never>;
+    refund_of: ColumnType<string | null, string | null | undefined, never>;
+    /** The job a spend or a refund is for (migration 0024). */
+    job_id: ColumnType<string | null, string | null | undefined, never>;
+    at: Date;
+  };
+  /**
+   * One AI action (K-04, K-02; migration 0024). Its state is one of JobState (runner/jobs.ts). The revision, when it has
+   * one, is the wording's three-part key with board_id. claimed_at is set once. Money columns are numeric, which reads
+   * back as a string.
+   */
+  ai_job: {
+    id: ColumnType<string, string, never>;
+    kind: ColumnType<string, string, never>;
+    board_id: ColumnType<string, string, never>;
+    version_id: ColumnType<string | null, string | null | undefined, never>;
+    rev: ColumnType<number | null, number | null | undefined, never>;
+    asked_by: ColumnType<string, string, never>;
+    price: ColumnType<number, number, never>;
+    price_version: ColumnType<string, string, never>;
+    spend_entry: ColumnType<string | null, never, string>;
+    cost_usd: ColumnType<string | null, never, string | number>;
+    cost_cap_usd: ColumnType<string, string | number, never>;
+    model: ColumnType<string | null, never, string>;
+    prompt_version: ColumnType<string | null, string | null | undefined, never>;
+    state: string;
+    ended_reason: ColumnType<string | null, never, string>;
+    step: ColumnType<string | null, never, string>;
+    created_at: ColumnType<Date, Date, never>;
+    claimed_at: ColumnType<Date | null, never, Date>;
+    ended_at: ColumnType<Date | null, never, Date>;
   };
   /** A person an Admin or the Owner removed from a space, kept out until invited back (G-04, G-07; migration 0020). */
   space_block: { space_id: string; account_id: string; blocked_by: string; at: Date };
@@ -84,6 +137,8 @@ export interface Database {
     deleted_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** The space the board is in, or null (G-05, M3d-18; migration 0017). */
     space_id: ColumnType<string | null, string | null | undefined, string | null>;
+    /** The steelman's AI switch, off until its Owner turns it on (K-04, M4b-1; migration 0022). */
+    ai_on: Generated<boolean>;
   };
   /** A person's role on a board, and whether they came by the link or were added by name (migration 0008). */
   board_member: { board_id: string; account_id: string; role: string; joined_via: string; joined_at: Date };

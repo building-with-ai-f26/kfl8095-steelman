@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account.tsx";
 import { Hints } from "./Hints.tsx";
 import { AnalyticsNotice } from "./AnalyticsNotice.tsx";
+import { JobCard } from "./jobs/JobCard.tsx";
 import { Board } from "./board/Board.tsx";
 import type { Zoom } from "./board/Board.tsx";
 import { Icon, Logo } from "./icons.tsx";
@@ -260,7 +261,11 @@ function SignedIn({ header, children }: { header: (signedIn: boolean) => React.R
     <>
       {header(ready)}
       {ready ? (
-        <ReaderContext.Provider value={who.kind === "signed in" ? who.me.id : chosenTestUser()}>{children}</ReaderContext.Provider>
+        <>
+          <ReaderContext.Provider value={who.kind === "signed in" ? who.me.id : chosenTestUser()}>{children}</ReaderContext.Provider>
+          {/* The progress card (M4c-5): on every page a signed-in person opens, beside the analytics notice. */}
+          <JobCard />
+        </>
       ) : (
         <NotYet who={who} ask={ask} retry={() => setWho({ kind: "asking" })} />
       )}

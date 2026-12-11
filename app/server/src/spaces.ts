@@ -45,6 +45,7 @@ import { PUBLIC_SPACES, canInSpace, itemIdInput, peopleIn } from "@steelman/shar
 import type { Clock, FoundSpace, MakePublicCounts, RefusalReason, SpaceAction, SpaceMember, SpaceRole, SpaceSummary, SpaceWriteAnswer } from "@steelman/shared";
 import { OPERATOR_ACCOUNT } from "./account.ts";
 import type { Db } from "./db/database.ts";
+import { cancelQueuedJobs } from "./runner/jobs.ts";
 import type { Services, Trx } from "./write-path.ts";
 
 export type SpaceWriteResult = SpaceWriteAnswer | { status: "not_found" };
@@ -198,6 +199,28 @@ export async function updateSpaceSettings({ db, clock }: Services, spaceId: stri
       if (changed.length === 0) return "already_done";
       await trx.updateTable("space").set({ name: next.name, about: next.about, canvas: next.canvas }).where("id", "=", spaceId).execute();
       await logChange(trx, { space: spaceId, at: clock.now(), actor: person!, kind: "space_edited", after: { changed } });
+      return "done";
+    },
+  });
+}
+
+/**
+ * An Admin or the Owner turns the space's AI on or off, and the two AI features it allows (K-04, M4b-1). Any of the
+ * three may be sent alone. The change row holds the three switches as they now stand; the same switches again are
+ * already done.
+ */
+export async function setSpaceAi({ db, clock }: Services, spaceId: string, person: string | null, next: { on?: boolean | undefined; checks?: boolean | undefined; drafts?: boolean | undefined }): Promise<SpaceWriteResult> {
+  return writeToSpace(db, spaceId, person, {
+    action: "space_edit",
+    load: async (trx) => (await trx.selectFrom("space").select(["ai_on", "ai_checks", "ai_drafts"]).where("id", "=", spaceId).executeTakeFirst()) ?? null,
+    async change(trx, now) {
+      const after = { on: next.on ?? now.ai_on, checks: next.checks ?? now.ai_checks, drafts: next.drafts ?? now.ai_drafts };
+      if (after.on === now.ai_on && after.checks === now.ai_checks && after.drafts === now.ai_drafts) return "already_done";
+      await trx.updateTable("space").set({ ai_on: after.on, ai_checks: after.checks, ai_drafts: after.drafts }).where("id", "=", spaceId).execute();
+      await logChange(trx, { space: spaceId, at: clock.now(), actor: person!, kind: "ai_changed", after });
+      // Turning the space's AI off cancels and refunds the queued AI jobs on its boards (M4c-2). Turning off only checks
+      // or drafts cancels nothing yet: the only kind of job, the test job, belongs to neither feature.
+      if (now.ai_on && !after.on) await cancelQueuedJobs(trx, { space: spaceId }, clock.now());
       return "done";
     },
   });
