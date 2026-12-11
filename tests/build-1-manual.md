@@ -3615,6 +3615,18 @@ The module now makes `stripe-secret-key` and `stripe-webhook-secret` the way it 
 | Needs the builder | Every step in the README section: the Stripe account in test mode, the restricted key and its exact permission names, the webhook endpoint and its events, both applies, filling both secrets, and the pull request that turns `payments_on` on for staging. The apply with `payments_on` on starts a new service version that takes the traffic without the deploy's smoke test. |
 | Not checked | What Google or Stripe holds: no plan or apply was run. Stripe's restricted-key permission names and dashboard menu names were not opened. Whether M4d-3's startup check accepts a restricted key (`rk_test_`) is not settled here. Whether the daily job, which M4d-6 says resends unanswered refunds, needs `STRIPE_SECRET_KEY`: this item gives it to the main service only, as ai-buildout.md §4 says. |
 
+## December 11 — Decision record 008: how payments are taken (M4d-1; K-04)
+
+The agent wrote `plans/decisions/008-payments.md` as a draft with "Status: proposed". It gives the three options, the builder's two choices of December 11 beside the agent's recommendations, how a purchase, the webhook, and a refund work, what Stripe is told about a person, what Stripe's pages said on December 11 with a link for each claim, what isn't confirmed, the steps of a test-mode purchase on staging, the settings the builder chooses in Stripe, and the open questions. The decision section is empty for the builder.
+
+| Check | Observed result |
+|---|---|
+| What was built | One document, `plans/decisions/008-payments.md`. No code, test, or other plan changed. |
+| Tests first | None, because it is a document. |
+| Checked by machine | `git diff --check` passed. The agent re-opened five pages on December 11 and confirmed four claims: `constructEvent`'s `receivedAt` in milliseconds and its 300-second tolerance (library source), Stripe's retries of an event (three days in live mode, three times in a sandbox), that no refund can be made outside an open dispute, and the restricted-business line about seller-maintained credits. The permissions reference confirmed the Checkout session and refund-update rows and has no row for creating a refund. |
+| Needs the builder | The decision, after a test-mode purchase and refund on staging, following the record's eight steps. The restricted key's real permission for creating a refund. The legal read on expiring credits and sales tax before live payments. |
+| Not checked | How long Stripe keeps an idempotency key (from memory, 24 hours), whether a dashboard refund sends the same events as an API refund, the `rk_test_` prefix, whether a reversal returns Stripe's fee, and Fastify's raw-body parser for one route. Nothing was run against Stripe. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
