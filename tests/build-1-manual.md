@@ -3477,6 +3477,19 @@ Build plan M4c-2. An AI job now has a row in the database and a set of plain fun
 | Needs the builder | The `schema-shape.test.ts` edit adds `ai_job` to its list of board tables, which also puts it in the exact list of tables, as the builder approved on December 10. **The deletion role gains two rights on `credit_ledger`,** `refund_of` and `job_id`, so that Delete account can give a job's credit back. That lets a role do more than before (AGENTS.md §5). **The numbers are proposals:** 20 jobs an hour, $5 a day, 30 minutes in the queue, and a test job's 1 credit, $0.01, and 2 minutes. |
 | Not checked | The full `npm run check`, including the browser tests, was left for the batch, as the builder asked. Nothing was checked on staging, because the batch hasn't deployed. No alert in Cloud Logging matches the two lines yet, since that is M4c-6. |
 
+## December 10 — The gateway with a fake model, and the queue behind one interface (M4c-3; K-02)
+
+The agent built the two modules a job will use and wired neither to anything yet. The gateway is the one interface a job calls for a model, and its only version is a fake that plays recorded answers. The queue is one interface with two versions, as email has: one adds a Cloud Tasks task with two plain requests, and the other runs the job in the same process. Neither imports the AI slice, the database, or the job table, so a later item connects them to jobs.
+
+| Check | Observed result |
+|---|---|
+| What was built | `server/src/runner/gateway.ts` defines `GatewayRequest`, `GatewayAnswer`, and `Gateway`, and `fakeGateway({ answers, wait })` plays each job's answers in order with their delays and costs under the model name "fake". A job that asks for more answers than were recorded gets a failed answer that cost nothing. `server/src/runner/fake-answers.ts` holds the recorded answers, and the test job has three answered steps of 8 seconds and $0.001 each. `server/src/runner/queue.ts` defines `JobQueue`. `cloudTasksQueue({ queue, runnerUrl, tasksAccount, fetch })` gets a token from the metadata server and then creates one unnamed task that calls `<runner>/jobs/<job>/run` by POST, with a deadline of 1800 seconds and a token signed as the tasks account for the runner's bare address. `inProcessQueue(run, { onError })` answers at once and runs the job on a later turn of the event loop. |
+| Tests first | The three new test files ran before the modules existed, and all three failed because the modules were missing. After the build they passed: `gateway.test.ts` has 6 tests, `queue.test.ts` has 10, and `runner-imports.test.ts` has 1, so 17 passed. |
+| Checked by machine | The new tests use an injected `fetch` and an injected `wait`, so they use no network and never sleep. `test/image-unchanged.test.ts` and `test/boundaries.test.ts` still pass (22 tests). `npm run typecheck` passes, and eslint passes on the new files. The whole suite was not run locally, and CI runs it. |
+| Departures from the design | The job's ID must have the shape of an app item ID (20 URL-safe characters, `itemIdInput`), and any other ID is refused before a request is sent. That assumes M4c-2 makes job IDs with `ids.itemId()`. A trailing slash on the runner's address is removed. The queue's answer type is also exported as `QueueAnswer`. |
+| Needs the builder | Nothing in this item. Whether Cloud Tasks accepts the request can only be seen on staging after M4c-6 is applied (record 010). |
+| Not checked | No request was ever sent to Cloud Tasks or to the metadata server. The request shapes were checked against Google's reference pages on December 10, and only staging can show that they work. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
