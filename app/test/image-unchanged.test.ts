@@ -18,7 +18,7 @@ const ENTRY_POINTS = {
 };
 const EXTERNAL = ["better-auth", "fastify", "kysely", "pg"];
 
-test("M4a-2, K-02: nothing the image runs imports the AI slice", async () => {
+test("M4a-2, M4e-5, K-02: nothing the image runs imports the AI slice beyond the request, the quote rule, and the limits", async () => {
   // The same entry points and packages as the real build, so a new entry point there fails here first.
   const buildScript = readFileSync(join(APP, "scripts", "build.mjs"), "utf8");
   for (const path of Object.values(ENTRY_POINTS)) expect(buildScript).toContain(`"${path}"`);
@@ -27,7 +27,11 @@ test("M4a-2, K-02: nothing the image runs imports the AI slice", async () => {
   const result = await build({ entryPoints: ENTRY_POINTS, absWorkingDir: APP, bundle: true, write: false, metafile: true, platform: "node", target: "node22", format: "esm", external: EXTERNAL, logLevel: "silent", outdir: "unused" });
   const inputs = Object.keys(result.metafile.inputs);
   expect(inputs.some((input) => input.startsWith("server/src/main.ts"))).toBe(true);
-  expect(inputs.filter((input) => input.startsWith("server/src/ai/") || input.startsWith("scripts/ai-") || input.includes("pdfjs-dist"))).toEqual([]);
+  // From M4e-5 the service runs the evidence check in its own process under `npm run dev`, so the four programs may take
+  // in M4a's request and answer reading (model.ts), the quote rule (quote.ts), and the reading limits (limits.ts), as the
+  // runner may. None of them opens the network, reads a page, or loads pdf.js: only the fetcher does (M4e-3's fetcher-build.test.ts).
+  const allowed = ["server/src/ai/model.ts", "server/src/ai/quote.ts", "server/src/ai/limits.ts"];
+  expect(inputs.filter((input) => (input.startsWith("server/src/ai/") && !allowed.includes(input)) || input.startsWith("scripts/ai-") || input.includes("pdfjs-dist"))).toEqual([]);
 }, 60_000);
 
 test("M4a-2, M4e-3, K-02: the PDF library is a run-time package of server alone, pinned to one version", () => {
