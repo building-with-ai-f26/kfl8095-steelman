@@ -147,6 +147,48 @@ gcloud sql instances patch steelman-staging --project=steelman-staging --activat
  Terraform leaves alone what other things change: the image (each deploy), and staging's
 database being stopped or started.
 
+## The AI job runner (M4c-6)
+
+This apply adds what AI jobs run on (decision record 010). It isn't applied yet, and staging comes first:
+
+- **Cloud Tasks' API and one queue,** `steelman-ai-jobs`. It tries a task at most 3 times within 5 minutes and
+  sends at most 8 at once.
+- **Two accounts.** `steelman-runner` runs the jobs. `steelman-tasks` is the account Cloud Tasks signs each
+  task's token as.
+- **The runner,** `steelman-runner`: a second Cloud Run service. A request may last 30 minutes, an instance
+  takes 4 at a time, and there are at most 2 instances. It reaches the database, and it calls the fake model
+  gateway (`AI_GATEWAY=fake`). No member lets everyone call it. The apply creates it on Google's sample image
+  with no start command, because the sample can't run Node, so until the first deploy it answers nothing useful.
+- **Two alerts by email,** each on one JSON log line: `ai_job_failed_by_sweep` and `ai_daily_ceiling_reached`.
+- **New rights.** `steelman-runner` gets Cloud SQL Client (`roles/cloudsql.client`) on the project and Secret
+  Accessor on `database-url` only. `steelman-tasks` gets Cloud Run Invoker (`roles/run.invoker`) on
+  `steelman-runner` only. `steelman-service` gets Cloud Tasks Enqueuer (`roles/cloudtasks.enqueuer`) on the
+  queue, and Service Account User (`roles/iam.serviceAccountUser`) on `steelman-tasks`, so it may add tasks
+  whose token is signed as that account.
+- **The service's new settings:** `APP_ENVIRONMENT`, `AI_QUEUE`, `AI_RUNNER_URL`, and `AI_TASKS_ACCOUNT`.
+
+Apply it on staging before the deploy workflow is changed to deploy `steelman-runner`, since the workflow can
+only update a service that exists. Start the database, then plan, read what it will add, and apply:
+
+```bash
+gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
+```
+```bash
+terraform -chdir=infra/staging plan -out=plan.tfplan
+```
+```bash
+terraform -chdir=infra/staging apply plan.tfplan
+```
+
+The runner becomes real when a deploy first sets its image and start command. A second pull request, after the
+staging apply, changes the deploy workflow to run this each time it deploys the runner:
+
+```bash
+gcloud run deploy steelman-runner --image "$DIGEST" --command=node --args=server/dist/runner.mjs
+```
+
+Terraform leaves the runner's image, command, and arguments to the deploy, so a later apply doesn't undo them.
+
 ## Taking something down
 
 The `steelman-operator` job (M3d-36, `app/server/src/jobs/operator.ts`) suspends an account or makes a public

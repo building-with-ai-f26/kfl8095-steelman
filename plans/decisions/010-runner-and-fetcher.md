@@ -21,7 +21,7 @@ M4c builds the runner with a fake model. M4e builds the fetcher, the only code o
 
 **The runner (M4c).**
 
-- `steelman-runner` is a second Cloud Run service on the image the service already uses, started with `node server/dist/runner.mjs`. No member lets everyone call it.
+- `steelman-runner` is a second Cloud Run service on the image the service already uses, started with `node server/dist/runner.mjs`. No member lets everyone call it. Terraform creates it on Google's placeholder image with no start command, because that image can't run Node, and the deploy sets the image and the start command each time.
 - The service adds a task to one Cloud Tasks queue. The task names the runner's address and the `tasks` account, and Cloud Tasks signs a token as that account. The `tasks` account's only right is to call the runner.
 - The runner's request limit is 30 minutes, which is also the longest deadline Cloud Tasks allows. It takes 4 requests at a time on an instance and has at most 2 instances.
 - The queue tries a task at most 3 times within 5 minutes. A job is claimed once in the database, so a second delivery does nothing. A job that dies is failed and refunded by the sweep and isn't run again by itself.
