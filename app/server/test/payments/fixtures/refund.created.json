@@ -1,0 +1,29 @@
+{
+  "id": "evt_1RefundCreated000000000",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1763298000,
+  "data": {
+    "object": {
+      "id": "re_test_0000000000000000",
+      "object": "refund",
+      "amount": 1000,
+      "balance_transaction": "txn_test_0000000000000000",
+      "charge": "ch_test_0000000000000000",
+      "created": 1763298000,
+      "currency": "usd",
+      "destination_details": { "card": { "type": "refund" }, "type": "card" },
+      "metadata": {},
+      "payment_intent": "pi_test_0000000000000000",
+      "reason": null,
+      "receipt_number": null,
+      "source_transfer_reversal": null,
+      "status": "succeeded",
+      "transfer_reversal": null
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": { "id": "req_test_0000000000", "idempotency_key": null },
+  "type": "refund.created"
+}

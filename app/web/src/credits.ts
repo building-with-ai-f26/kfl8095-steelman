@@ -22,8 +22,18 @@ export function creditSentence(row: Pick<CreditRow, "reason" | "amount">): strin
       return `Steelman gave ${size} back.`;
     case "write_off":
       return `Steelman wrote off ${size} when the account was deleted.`;
+    // Buying credits (M4d-7): a pack bought, credits taken back for money returned to the card (a refund or a
+    // dispute), a purchase's unused credits expiring, and credits given back (a refund that failed, a dispute won).
+    case "purchase":
+      return `You bought ${size}.`;
+    case "reversal":
+      return `Steelman took back ${size} because money went back to your card.`;
+    case "expiry":
+      return `${Math.abs(row.amount)} ${Math.abs(row.amount) === 1 ? "credit" : "credits"} you bought expired unused.`;
+    case "adjustment":
+      return `Steelman corrected your balance and gave back ${size}.`;
     default:
-      // A reason this page doesn't know yet (M4d adds purchases), said plainly rather than not at all.
+      // A reason this page doesn't know yet, said plainly rather than not at all.
       return row.amount > 0 ? `Your balance went up by ${size}.` : `Your balance went down by ${size}.`;
   }
 }

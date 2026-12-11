@@ -49,6 +49,7 @@ module "steelman" {
   billing_account = var.billing_account
   alert_email     = var.alert_email
   posthog_key     = var.posthog_key
+  payments_on     = false # true only after the builder fills Stripe's two secrets (infra/README.md)
 }
 
 output "dns_records" {

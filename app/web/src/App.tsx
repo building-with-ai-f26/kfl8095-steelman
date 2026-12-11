@@ -21,6 +21,7 @@ import { SignIn } from "./signIn/SignIn.tsx";
 import { chooseTestUser, chosenTestUser, listTestUsers } from "./testUser.ts";
 import type { TestUser } from "./testUser.ts";
 import { forgetPlaces } from "./places.ts";
+import { forgetSentToStripe } from "./purchases.ts";
 import { cameFromHome, cameFromList, forgetOpening, lastAddress, leavesQuietly, noteReturn, plainClick } from "./opening.ts";
 import { beforeZoom, holdBoard, putAway } from "./board/zoom.ts";
 import { watchPageChanges } from "./paging.ts";
@@ -304,8 +305,9 @@ function TestUserSwitch() {
         value={chosenTestUser() ?? ""}
         onChange={(event) => {
           chooseTestUser(event.target.value);
-          // Another person, so not the last one's way back (M3a-1).
+          // Another person, so not the last one's way back (M3a-1), nor the purchase they sent to Stripe (M4d-7).
           forgetPlaces();
+          forgetSentToStripe();
           window.location.reload();
         }}
       >

@@ -24,9 +24,10 @@
 
 import { sql } from "kysely";
 import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
-import type { Clock } from "@steelman/shared";
+import type { Clock, IdSource } from "@steelman/shared";
 import { exportCredits, writeOffCredits } from "./credits.ts";
 import type { Db } from "./db/database.ts";
+import { refundsForDeletion } from "./payments/refunds.ts";
 import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
 import type { Trx } from "./write-path.ts";
 import { heldUsername } from "./username.ts";
@@ -218,6 +219,24 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     .orderBy("b.space_id")
     .execute();
   const credits = await exportCredits(db, person);
+  // Their purchases of credits (K-04, M4d-7), oldest first, and each one's refunds and disputes: what was taken back,
+  // what was sent to the card, who started it, and how it stands. Stripe's own IDs stay out, as other services' IDs do.
+  const bought = await db
+    .selectFrom("credit_purchase")
+    .select(["id", "pack", "credits", "cents", "state", "created_at", "paid_at", "credits_expire_at"])
+    .where("buyer", "=", person)
+    .orderBy("created_at")
+    .orderBy("id")
+    .execute();
+  const refunds = bought.length
+    ? await db
+        .selectFrom("credit_refund")
+        .select(["purchase_id", "credits", "cents", "started_by", "state", "created_at"])
+        .where("purchase_id", "in", bought.map((purchase) => purchase.id))
+        .orderBy("created_at")
+        .orderBy("id")
+        .execute()
+    : [];
 
   return {
     exported: clock.now().toISOString(),
@@ -229,6 +248,19 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     ai: { on: ownAi },
     // Their credits (K-04, M4b-4): the balance, and every ledger row newest first, as the account page lists them.
     credits,
+    purchases: bought.map((purchase) => ({
+      purchase: purchase.id,
+      pack: purchase.pack,
+      credits: purchase.credits,
+      cents: purchase.cents,
+      state: purchase.state,
+      started: purchase.created_at.toISOString(),
+      paid: purchase.paid_at?.toISOString() ?? null,
+      creditsExpire: purchase.credits_expire_at?.toISOString() ?? null,
+      refunds: refunds
+        .filter((refund) => refund.purchase_id === purchase.id)
+        .map((refund) => ({ at: refund.created_at.toISOString(), credits: refund.credits, cents: refund.cents, startedBy: refund.started_by, state: refund.state })),
+    })),
     spaces: spaces.map((space) => ({
       space: space.space_id,
       role: space.role,
@@ -270,8 +302,12 @@ export async function exportData(db: Db, clock: Clock, person: string) {
 
 export type DeleteOutcome = "done" | "wrong_username" | "not_found";
 
-/** Delete account: the deletion table of architecture §2, in one transaction. `typed` is the username they typed to confirm. */
-export async function deleteAccount(db: Db, clock: Clock, person: string, typed: string): Promise<DeleteOutcome> {
+/**
+ * Delete account: the deletion table of architecture §2, in one transaction. `typed` is the username they typed to
+ * confirm. With `refunds` (buying is on, M4d-6), what is unused of each purchase Stripe will still refund is taken back
+ * for a refund first, and the caller sends those refunds after the commit (payments/refunds.ts).
+ */
+export async function deleteAccount(db: Db, clock: Clock, person: string, typed: string, refunds?: { ids: IdSource }): Promise<DeleteOutcome> {
   return db.transaction().execute(async (trx) => {
     await sql`set local role steelman_account_deletion`.execute(trx);
     // Locked, so a second deletion of the same account waits for this one, then finds it gone.
@@ -354,6 +390,11 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
     // runner that finishes later can't refund it again and the write-off below leaves a ledger that adds up. The job
     // rows are locked after the account and the boards and before the credit account (the lock order in runner/jobs.ts).
     await stopJobsOfDeletedAccount(trx, person, now);
+
+    // Their purchases (K-04, M4d-6; ai-buildout.md §7): with buying on, what is unused of each paid, undisputed purchase
+    // whose credits haven't expired, whatever its age, is taken back with a reversal row and an asked refund row, after
+    // the jobs' credits came back and before the write-off, so the write-off takes only what is left (granted credits).
+    if (refunds) await refundsForDeletion(trx, refunds.ids, person, now);
 
     // Their credits (K-04, M4b-3): what is left is written off with one ledger row, and the rows stay under their own
     // erased account. The account row above is locked first, then the credit account row, the order credits.ts keeps.

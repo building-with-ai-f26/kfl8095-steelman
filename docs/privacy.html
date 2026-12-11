@@ -52,6 +52,7 @@
       <h2>Accounts</h2>
       <p>The prototype has no real accounts: signing in, email links, and deleting an account are simulated. When Steelman has accounts, this page will say what they store. The plan: your email and username; what you write, which other people on the board see; and your votes and assessments, which count toward shared totals but aren't shown as yours. Deleting an account removes your email, votes, assessments, and comments. Arguments, wordings, and sources you wrote stay on their boards, credited to deleted_account, so other people's work keeps its context.</p>
       <p>The live app at steelman-argument.com has real accounts. It keeps your AI setting, your credit balance, and a record of each time your credits change.</p>
+      <p>Stripe takes payments for credits in the live app. Steelman never sees your card number, and it keeps what you bought, when, what you paid, any refund, and any dispute of the payment with your bank. It tells Stripe the pack, its price, and a random code for the purchase, but never your username or email, and Stripe's page asks for the email its receipt goes to. Steelman also keeps Stripe's reference for each payment, refund, and dispute, so that a refund goes back to the card that paid and a dispute is matched to its purchase.</p>
 
       <h2>Questions</h2>
       <p>Ask Kieran LaMee through the course, or open an issue on <a href="https://github.com/building-with-ai-f26/kfl8095-steelman/issues">GitHub</a>.</p>

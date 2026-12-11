@@ -538,7 +538,8 @@ export interface AccountStatistics {
 export interface CreditRow {
   /** The ledger row's number, which the next page starts before. */
   id: string;
-  reason: "grant" | "spend" | "refund" | "write_off";
+  /** A purchase, a reversal (credits taken back for money returned at Stripe), an expiry, and an adjustment (credits given back) came with M4d. */
+  reason: "grant" | "spend" | "refund" | "write_off" | "purchase" | "reversal" | "expiry" | "adjustment";
   /** Signed: above zero when credits came in, below zero when they went out. */
   amount: number;
   at: string;
@@ -585,6 +586,8 @@ export interface AccountJobs {
   testPrice: number;
   balance: number;
   now: string;
+  /** Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more. The service always sends it; a list without it says buying is off. */
+  canBuy?: boolean;
 }
 
 /** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */
@@ -600,6 +603,75 @@ export type TestJobAnswer =
 
 /** The answer to Stop (POST /api/account/jobs/:job/stop) for one of your own jobs. */
 export type StopJobAnswer = { status: "stopped" } | { status: "already_ended" };
+
+/** Buying a pack (K-04, M4d-3): its ID, and nothing else. What a pack costs and holds is the service's to say. */
+export const purchaseInput = z.strictObject({ pack: z.string() });
+
+/** A pack of credits on sale (K-04, M4d-3): its ID, its price in cents, and how many credits it holds. */
+export interface PackView {
+  id: string;
+  cents: number;
+  credits: number;
+}
+
+/** A purchase's state: started when the person left for Stripe's page, paid when Stripe said so, expired when the page lapsed unpaid. */
+export type PurchaseState = "started" | "paid" | "expired";
+
+/** One of your purchases (K-04, M4d-3), with times as ISO strings. */
+export interface PurchaseView {
+  purchase: string;
+  pack: string;
+  credits: number;
+  cents: number;
+  state: PurchaseState;
+  createdAt: string;
+  paidAt: string | null;
+  /** A paid purchase's credits that are unused (M4d-5): granted credits are spent first, then the oldest purchase's. */
+  unused?: number;
+  /** When a paid purchase's credits expire, 12 months after its payment. */
+  creditsExpireAt?: string | null;
+  /**
+   * Whether a paid purchase's unused credits can still be refunded: within 14 days of its payment, before they expire,
+   * and not disputed (M4d-6).
+   */
+  refundable?: boolean;
+  /**
+   * What refunds of this purchase took back and asked Stripe to return to the card (M4d-7), only when it has one that
+   * was asked for or sent. `unanswered` only while Stripe hasn't answered one of them yet.
+   */
+  refunded?: { credits: number; cents: number; unanswered?: true };
+  /** Only when a dispute was opened on the purchase's payment (M4d-7). */
+  disputed?: true;
+}
+
+/** Your purchases (GET /api/account/purchases): whether buying is on here, the packs on sale, and your purchases, newest first. */
+export interface AccountPurchases {
+  canBuy: boolean;
+  packs: PackView[];
+  purchases: PurchaseView[];
+}
+
+/**
+ * The answer to starting a purchase (POST /api/account/purchases): Stripe's page's address, a refusal, or Stripe
+ * failing, which leaves the purchase started with no credits.
+ */
+export type StartPurchaseAnswer =
+  | { status: "started"; purchase: string; url: string }
+  | { status: "refused"; reason: "unknown_pack" }
+  | { status: "refused"; reason: "hourly_limit"; limit: number }
+  | { status: "failed"; reason: "stripe_failed"; purchase: string };
+
+/**
+ * The answer to refunding a purchase (POST /api/account/purchases/:purchase/refund; K-04, M4d-6). Refunded: the unused
+ * credits taken back and the cents Stripe sends back to the card. Refused, with why. Failed: Stripe refused, and the
+ * credits came back (`stripe_failed`); or Stripe didn't answer, the credits stay taken, and the refund is finished
+ * later (`stripe_unanswered`).
+ */
+export type RefundPurchaseAnswer =
+  | { status: "refunded"; credits: number; cents: number }
+  | { status: "refused"; reason: "not_paid" | "disputed" | "too_late" | "nothing_unused" }
+  | { status: "refused"; reason: "hourly_limit"; limit: number }
+  | { status: "failed"; reason: "stripe_failed" | "stripe_unanswered"; credits: number };
 
 /**
  * One thing a person wrote, on a profile (L-03, M3d-16): an argument, a wording, or a source, on a board where the

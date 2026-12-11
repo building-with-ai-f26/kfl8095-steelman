@@ -614,7 +614,7 @@ From AGENTS.md's Ask first list and architecture.md §8:
 
 ## 13. The builder's decisions, and what's still open
 
-**Decided by the builder in an interview on December 10.** Where an answer overrules the audit, the table says so.
+**Decided by the builder in an interview on December 10,** and, for answers 23 and 24, on December 11. Where an answer overrules the audit or the agent, the table says so.
 
 | # | Question | The builder's answer | Where it lands |
 |---|---|---|---|
@@ -640,6 +640,8 @@ From AGENTS.md's Ask first list and architecture.md §8:
 | 20 | Do agents have their own rate limits? | **Yes.** Each agent has its own, counted inside its person's. | §6 |
 | 21 | How many pull requests? | **About seven.** A phase is one pull request, and small phases share one. *(The plan had one for each item, then one or two for each phase.)* | §10 |
 | 22 | What is built first? | **M3d-48** (the narrow view in the app), **then Phase 0.** | The build plan |
+| 23 | How does the app talk to Stripe? | **With Stripe's library,** a new run-time package. *(The agent recommended plain requests with no package. Decided December 11.)* | Record 008, and the build plan's M4d |
+| 24 | Who makes a refund of unused credits? | **The person, with a Refund button in the app,** within 14 days. *(The agent recommended that the builder refund by hand. Decided December 11.)* | §7, and the build plan's M4d |
 
 **Still open:**
 

@@ -19,9 +19,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { CHOSEN, analyticsStatus, chooseAnalytics, turnOnAnalytics } from "./analytics.ts";
 import type { AnalyticsStatus } from "./analytics.ts";
-import type { AccountCredits, AccountStatistics } from "@steelman/shared";
-import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyCredits, readMyStatistics, setMyAi } from "./api.ts";
+import type { AccountCredits, AccountPurchases, AccountStatistics } from "@steelman/shared";
+import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyCredits, readMyPurchases, readMyStatistics, setMyAi } from "./api.ts";
 import { CreditList } from "./Credits.tsx";
+import { BuyCredits, PurchaseList, returnSaid, useStripeReturn } from "./Purchases.tsx";
+import { forgetSentToStripe } from "./purchases.ts";
 import { useJobs } from "./jobs/store.ts";
 import { OnOffRow } from "./OnOffRow.tsx";
 import { Icon } from "./icons.tsx";
@@ -113,6 +115,7 @@ export function Account() {
     setSigningOut(false);
     forgetTestUser();
     forgetPlaces();
+    forgetSentToStripe();
     // A fresh page, so nothing of the account stays in memory; signed out, it shows Sign in.
     window.location.assign("/");
   };
@@ -252,22 +255,31 @@ function AnalyticsRow({ onChange }: { onChange(status: string): void }) {
 
 /**
  * Your own AI switch (K-04, M4b-2; plans/ai-buildout.md §5), in a group of its own, then your credits (M4b-4): the
- * balance in a row, and under it what moved it, newest first. No group until the switch and the credits have both been
- * read, so it's drawn once, at its full height, as the analytics row waits for its status.
+ * balance in a row, and under it what moved it, newest first. Where buying is on (M4d-7), the packs and Buy credits sit
+ * under the balance, and Purchases under the usage list (Purchases.tsx). No group until the switch, the credits, and
+ * the purchases have been read, so it's drawn once, at its full height, as the analytics row waits for its status.
  */
 function AiGroup({ onChange }: { onChange(status: string): void }) {
   const [ai, setAi] = useState<{ on: boolean } | null>(null);
   const [credits, setCredits] = useState<AccountCredits | "failed" | null>(null);
+  /** Null when they couldn't be read: then nothing about buying shows. */
+  const [purchases, setPurchases] = useState<AccountPurchases | null>(null);
+  const [buySaid, setBuySaid] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
   /** The first row Show more added, which takes the keyboard's place once Show more has gone. */
   const [firstAdded, setFirstAdded] = useState<string | null>(null);
   const sending = useRef(false);
   useEffect(() => {
-    void Promise.all([readMyAi(), readMyCredits()]).then(([mine, read]) => {
+    void Promise.all([readMyAi(), readMyCredits(), readMyPurchases()]).then(([mine, read, bought]) => {
       setCredits(read ?? "failed");
+      setPurchases(bought === "signed_out" ? null : bought);
       setAi(mine);
     });
   }, []);
+  const rereadCredits = () => readMyCredits().then((read) => void (read && setCredits(read)));
+  // Back from Stripe's page (M4d-7): what the page says until the purchase is paid, then the balance read again.
+  const back = useStripeReturn(purchases, setPurchases, () => void rereadCredits());
+  const said = buySaid || returnSaid(back);
   // A job that ends while the page is open gives its credit back, so the usage list reads its first page again (M4c-5).
   const endedJobs = useJobs()?.ended.map((job) => job.job).join(" ") ?? null;
   const seenEnded = useRef<string | null>(null);
@@ -309,7 +321,19 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
             <span className="sm-rrow-label">Credits</span>
             <span className="sm-rrow-value">{credits.balance}</span>
           </div>
+          {purchases?.canBuy ? <BuyCredits packs={purchases.packs} said={said} onSaid={setBuySaid} /> : null}
           <CreditList rows={credits.rows} more={credits.more} busy={loadingMore} focusId={firstAdded} onMore={() => void showMore()} />
+          {purchases ? (
+            <PurchaseList
+              list={purchases}
+              onChanged={async () => {
+                const [bought] = await Promise.all([readMyPurchases(), rereadCredits()]);
+                if (bought === "signed_out" || bought === null) return null;
+                setPurchases(bought);
+                return bought;
+              }}
+            />
+          ) : null}
         </div>
       ) : null}
     </section>

@@ -9,7 +9,7 @@ import { parseOperatorArgs, report } from "../src/jobs/operator.ts";
 // database: suspension.test.ts runs the commands.
 
 const USAGE =
-  "Run one command: suspend <username>, unsuspend <username>, make-private <space ID>, or grant-credits <username> <amount>. Running grant-credits twice grants the credits twice.";
+  "Run one command: suspend <username>, unsuspend <username>, make-private <space ID>, grant-credits <username> <amount>, or margin-report. Running grant-credits twice grants the credits twice.";
 
 describe("parsing the operator's commands", () => {
   test("J-06: suspend, unsuspend, and make-private each take one name or ID", () => {
@@ -23,7 +23,7 @@ describe("parsing the operator's commands", () => {
   });
 
   test("J-06: no command, an unknown one, or the wrong number of words says how to run it", () => {
-    for (const args of [[], ["suspend"], ["suspend", ""], ["suspend", "a", "b"], ["delete", "lin_zhao"], ["make-private"], ["make-private", "S1", "S2"], ["grant-credits", "lin_zhao"], ["grant-credits", "lin_zhao", "5", "6"]]) {
+    for (const args of [[], ["suspend"], ["suspend", ""], ["suspend", "a", "b"], ["delete", "lin_zhao"], ["make-private"], ["make-private", "S1", "S2"], ["grant-credits", "lin_zhao"], ["grant-credits", "lin_zhao", "5", "6"], ["margin-report", "extra"]]) {
       expect(parseOperatorArgs(args), JSON.stringify(args)).toEqual({ error: USAGE });
     }
   });
