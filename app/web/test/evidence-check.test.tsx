@@ -7,11 +7,13 @@ import {
   CHECK_NOT_ALLOWED,
   HIDDEN_TEXT,
   JUDGES_ONLY,
+  STALE,
   askerSentence,
   checkFace,
   checkRefusal,
   checkShown,
   firstFiveSentence,
+  modelSentence,
   sourceSentence,
   verdictSentence,
 } from "../src/board/check-words.ts";
@@ -30,7 +32,7 @@ test("M4e-8, K-02: each verdict is said in one sentence, and a check that couldn
   expect(verdictSentence(summary("supports"))).toBe("AI says the sources support this wording.");
   expect(verdictSentence(summary("partly"))).toBe("AI says the sources partly support this wording.");
   expect(verdictSentence(summary("doesnt"))).toBe("AI says the sources don’t support this wording.");
-  expect(verdictSentence(summary("unread", { sourcesUnread: 1 }))).toBe("AI couldn’t read any source, so the check cost nothing.");
+  expect(verdictSentence(summary("unread", { sourcesUnread: 1 }))).toBe("AI couldn’t judge any source, so the check cost nothing.");
   expect(verdictSentence(summary("supports", { outOfDate: true }))).toBe("The wording or its sources changed after this check, so it’s out of date.");
   expect(verdictSentence(summary("partly", { sourcesGiven: 3, sourcesUnread: 1 }))).toBe("AI says the sources partly support this wording. AI couldn’t read 1 of 3 sources.");
   expect(CHECKING).toBe("AI is checking this wording.");
@@ -88,9 +90,8 @@ test("M4e-8, K-02, C-02: each source's outcome is one sentence, and one AI could
 });
 
 test("M4e-8, K-02: the panel's closing lines are whole sentences that name the asker, the date, and the model", () => {
-  expect(askerSentence("lin.zhao", "2026-12-11T15:00:00.000Z", "Claude Haiku 5.5")).toBe("lin.zhao asked AI to check this wording on Dec 11, 2026, with Claude Haiku 5.5.");
-  // A check that read nothing called no model.
-  expect(askerSentence("lin.zhao", "2026-12-11T15:00:00.000Z", "")).toBe("lin.zhao asked AI to check this wording on Dec 11, 2026.");
+  expect(askerSentence("lin.zhao", "2026-12-11T15:00:00.000Z")).toBe("This check was asked for by lin.zhao on Dec 11, 2026.");
+  expect(modelSentence("Claude Haiku 5.5")).toBe("The model was Claude Haiku 5.5.");
   expect(JUDGES_ONLY).toBe("AI judges only what each source says, not whether the source is trustworthy.");
   expect(HIDDEN_TEXT).toBe("AI reads all of a page’s text, including text a browser may not show.");
   expect(firstFiveSentence(5, 7)).toBe("AI checked the first 5 of this wording’s 7 sources.");
@@ -98,10 +99,10 @@ test("M4e-8, K-02: the panel's closing lines are whole sentences that name the a
 });
 
 test("M4e-8, K-04: every answer to Check gets a true sentence, and anything else an honest one", () => {
-  expect(checkRefusal({ status: "refused", reason: "already_checking" })).toBe("Someone is already checking this wording. The result shows here when it’s done.");
+  expect(checkRefusal({ status: "refused", reason: "already_checking" })).toBe("Someone is already checking this wording. Its result shows beside the evidence meter when it’s done.");
   expect(checkRefusal({ status: "refused", reason: "not_allowed" })).toBe("Only people who can vote can ask for an AI check.");
   expect(checkRefusal({ status: "refused", reason: "short", price: 1, balance: 0 }, true)).toBe("You’re out of AI credits. You can buy more in your account.");
-  expect(checkRefusal({ status: "refused", reason: "new_buyer_limit", limit: 30 })).toBe("During your first week after buying credits, you can spend up to 30 credits a day. Try again tomorrow.");
+  expect(checkRefusal({ status: "refused", reason: "new_buyer_limit", limit: 30 })).toBe("In the week after your first purchase, you can spend up to 30 bought credits a day. Try again tomorrow.");
   expect(checkRefusal({ status: "queue_refused", job: "j1" })).toBe("Steelman couldn’t start the evidence check, and your credit came back.");
   const answers: Parameters<typeof checkRefusal>[0][] = [
     "unreachable",
@@ -145,13 +146,54 @@ test("M4e-8, K-02: the progress card names the evidence check, its steps, and ho
   expect(waitingSentence("test")).toBe("The test job is waiting to start.");
   expect(stopFailedSentence("check")).toBe("Steelman couldn’t stop the evidence check. Try again.");
   expect(outcomeSentence(job("done"))).toBe("The evidence check finished.");
-  expect(outcomeSentence(job("failed", "read_nothing"))).toBe("AI couldn’t read any source, so the check cost nothing, and your credit came back.");
+  expect(outcomeSentence(job("failed", "read_nothing"))).toBe("AI couldn’t judge any source, so your credit came back.");
   expect(outcomeSentence(job("failed", "wording_gone"))).toBe("The wording was deleted, so the check wasn’t saved, and your credit came back.");
   for (const reason of ["failed", "refused", "over_cap", "error", "ran_too_long"]) expect(outcomeSentence(job("failed", reason))).toBe("AI couldn’t check this wording, and your credit came back.");
   expect(outcomeSentence(job("stopped", "stopped_by_person"))).toBe("You stopped the evidence check, and your credit came back.");
 });
 
 test("M4e-8, K-04: the usage list says why a check's credit came back", () => {
-  expect(refundNote("read_nothing")).toBe("AI couldn’t read any source, so the check cost nothing.");
+  expect(refundNote("read_nothing")).toBe("AI couldn’t judge any source, so the check cost nothing.");
   expect(refundNote("wording_gone")).toBe("The wording was deleted, so the check wasn’t saved.");
+});
+
+// The second reader's fixes (M4e-8).
+
+test("M4e-8, K-02: a check with no verdict says AI couldn't judge any source, since it may have read them, and says the cost once", () => {
+  expect(verdictSentence(summary("unread", { sourcesUnread: 0 }))).toBe("AI couldn’t judge any source, so the check cost nothing.");
+  expect(outcomeSentence(job("failed", "read_nothing"))).toBe("AI couldn’t judge any source, so your credit came back.");
+  expect(refundNote("read_nothing")).toBe("AI couldn’t judge any source, so the check cost nothing.");
+  for (const each of [verdictSentence(summary("unread")), outcomeSentence(job("failed", "read_nothing")), refundNote("read_nothing")]) expect(each.match(/cost nothing|credit came back/g)).toHaveLength(1);
+});
+
+test("M4e-8, K-04: a check stopped by AI turned off, a hidden wording, or a lost right says so on the progress card and the usage list", () => {
+  expect(outcomeSentence(job("failed", "ai_turned_off"))).toBe("AI was turned off while the check ran, so it wasn’t saved, and your credit came back.");
+  expect(outcomeSentence(job("failed", "wording_hidden"))).toBe("The wording was hidden while the check ran, so it wasn’t saved, and your credit came back.");
+  expect(outcomeSentence(job("failed", "no_longer_allowed"))).toBe("You can no longer ask for checks on this steelman, so the check wasn’t saved, and your credit came back.");
+  expect(refundNote("ai_turned_off")).toBe("AI was turned off while the check ran, so it wasn’t saved.");
+  expect(refundNote("wording_hidden")).toBe("The wording was hidden while the check ran, so it wasn’t saved.");
+  expect(refundNote("no_longer_allowed")).toBe("You can no longer ask for checks on this steelman, so the check wasn’t saved.");
+});
+
+test("M4e-8, K-02: a source that timed out is true for a slow page and for a check that ran out of time", () => {
+  expect(sourceSentence("not_read", "timeout")).toBe("The site took too long to answer, or the check ran out of time, so AI couldn’t judge it. People with access can still assess it.");
+});
+
+test("M4e-8, K-02: the asker's line and the model's are whole sentences, a deleted asker reads as one, and the test model says it isn't real", () => {
+  expect(askerSentence("jordan_w", "2026-11-16T15:00:00.000Z")).toBe("This check was asked for by jordan_w on Nov 16, 2026.");
+  expect(askerSentence("deleted_account", "2026-11-16T15:00:00.000Z")).toBe("This check was asked for by a deleted account on Nov 16, 2026.");
+  expect(modelSentence("anthropic/claude-sonnet-5.5")).toBe("The model was anthropic/claude-sonnet-5.5.");
+  expect(modelSentence("fake")).toBe("Steelman’s test model answered, not a real AI model.");
+  // A check that read nothing called no model.
+  expect(modelSentence("")).toBeNull();
+  for (const each of [askerSentence("jordan_w", "2026-11-16T15:00:00.000Z"), askerSentence("deleted_account", "2026-11-16T15:00:00.000Z"), modelSentence("anthropic/claude-sonnet-5.5")!, modelSentence("fake")!, STALE]) expect(each).toMatch(sentence);
+});
+
+test("M4e-8, K-02, K-04: the smaller sentences say what is true", () => {
+  expect(sourceSentence("not_read", "too_many_redirects")).toBe("The link redirects too many times, so AI couldn’t read it. People with access can still assess it.");
+  expect(sourceSentence("not_read", "no_text_layer")).toBe("The file holds no text AI can read. It may be a scanned page. People with access can still assess it.");
+  expect(checkRefusal({ status: "refused", reason: "no_readable_source" })).toBe("None of this wording’s first five sources has a link AI can read.");
+  expect(checkRefusal({ status: "refused", reason: "new_buyer_limit", limit: 30 })).toBe("In the week after your first purchase, you can spend up to 30 bought credits a day. Try again tomorrow.");
+  expect(checkRefusal({ status: "refused", reason: "already_checking" })).toBe("Someone is already checking this wording. Its result shows beside the evidence meter when it’s done.");
+  expect(STALE).toBe("The wording or its sources changed after this check, so it’s out of date.");
 });

@@ -96,7 +96,7 @@ test.describe("with the fake model's answers held", () => {
   test.use({ jobs: checks([said("supports")], "hold") });
 
   for (const width of [1280, 375]) {
-    test(`M4e-8, K-02, K-04: at ${width} px, a Voter starts a check, the progress card shows its steps, and a second reader sees the dot after their next poll`, async ({ board }) => {
+    test(`M4e-8, K-02, K-04: at ${width} px, a Contributor starts a check, the progress card shows its steps, and a second reader sees the dot after their next poll`, async ({ board }) => {
       await ready(board, [SURVEY]);
       const page = await board.open("jordan_w", { width });
       const other = await board.open("tess.b", { width });
@@ -137,7 +137,8 @@ test.describe("with the fake model's answers held", () => {
       await expect(panel(page)).toContainText(`“${QUOTE}”`);
       await expect(panel(page)).toContainText("The survey asks residents about it.");
       await expect(panel(page)).toContainText("It covers one city.");
-      await expect(panel(page)).toContainText("jordan_w asked AI to check this wording on Nov 16, 2026, with fake.");
+      await expect(panel(page)).toContainText("This check was asked for by jordan_w on Nov 16, 2026.");
+      await expect(panel(page)).toContainText("Steelman’s test model answered, not a real AI model.");
       await expect(panel(page)).toContainText("AI judges only what each source says, not whether the source is trustworthy.");
       await expect(panel(page)).toContainText("AI reads all of a page’s text, including text a browser may not show.");
       // Nothing the model wrote is a link.
@@ -155,6 +156,24 @@ test.describe("with the fake model's answers held", () => {
       await expect(panel(page)).toHaveCount(0);
     });
   }
+
+  test("M4e-8, K-02: Check from the keyboard keeps the focus on the busy robot, hands it to the robot at the end, and the verdict is announced once", async ({ board }) => {
+    await ready(board, [SURVEY]);
+    const page = await board.open("jordan_w");
+    await openCard(page, 1280);
+    await tabTo(page, checkButton(page));
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await tick(page), await progress(page).locator('[data-state="now"]').textContent())).toBe("Checking each source");
+    await expect(robot(page)).toHaveClass(/sm-ai-busy/);
+    await expect(robot(page)).toBeFocused();
+
+    expect(board.releaseStep()).toBe(0);
+    await expect.poll(async () => (await tick(page), await progress(page).textContent())).toContain("The evidence check finished.");
+    await expect(robot(page)).toHaveAttribute("data-verdict", "supports");
+    await expect(robot(page)).toBeFocused();
+    await expect(page.getByRole("status").filter({ hasText: "The evidence check finished." })).toHaveCount(1);
+    await expect(page.getByRole("status").filter({ hasText: "AI says the sources support this wording." })).toHaveCount(1);
+  });
 });
 
 test.describe("with a source that partly supports", () => {
@@ -198,6 +217,19 @@ test.describe("with a source that doesn't support", () => {
     await expect(face(page)).toHaveAccessibleName("The wording or its sources changed after this check, so it’s out of date.");
     await expect(checkButton(page)).toHaveText("Check again · 1 credit");
   });
+
+  test("M4e-8, K-02: an out-of-date check's panel says so in its first line", async ({ board }) => {
+    await ready(board, [SURVEY]);
+    const page = await board.open("jordan_w");
+    await openCard(page, 1280);
+    await checkAndWait(page, "The evidence check finished.");
+    const { version, rev } = await find(board, LEAD);
+    await board.api("maya.chen").put(`versions/${version}`, { baseRev: rev, wording: LEAD, context: "Most of them work in shops." });
+    await poll(page);
+    await robot(page).click();
+    await expect(panel(page).locator(":scope > p").nth(1)).toHaveText("The wording or its sources changed after this check, so it’s out of date.");
+    await expect(panel(page)).toContainText("AI says this source doesn’t support the wording.");
+  });
 });
 
 test.describe("with a page AI can't read and a dead link", () => {
@@ -207,9 +239,9 @@ test.describe("with a page AI can't read and a dead link", () => {
     await ready(board, [PAYWALL], 1);
     const page = await board.open("jordan_w");
     await openCard(page, 1280);
-    await checkAndWait(page, "AI couldn’t read any source, so the check cost nothing, and your credit came back.");
+    await checkAndWait(page, "AI couldn’t judge any source, so your credit came back.");
     await expect(face(page)).toHaveAttribute("data-verdict", "unread");
-    await expect(face(page)).toHaveAccessibleName("AI couldn’t read any source, so the check cost nothing.");
+    await expect(face(page)).toHaveAccessibleName("AI couldn’t judge any source, so the check cost nothing.");
     await robot(page).click();
     await expect(panel(page)).toContainText("AI could read only a preview, which isn’t enough to judge. People with access can still assess it.");
     await expect(panel(page).getByRole("button")).toHaveCount(0);
@@ -235,6 +267,46 @@ test.describe("with a page AI can't read and a dead link", () => {
     await expect(face(page)).toHaveAttribute("data-verdict", "supports");
     await openCard(page, 1280, STAFF);
     await expect(evidence(page, STAFF).locator(".sm-source-row").filter({ hasText: "Source 2" }).locator("summary")).toContainText("Unavailable");
+  });
+
+  test("M4e-8, K-02: the open panel isn't read again, and keeps the focus, when the board changes elsewhere", async ({ board }) => {
+    await ready(board, [SURVEY, DEAD]);
+    const page = await board.open("jordan_w");
+    await openCard(page, 1280);
+    await checkAndWait(page, "The evidence check finished.");
+    let reads = 0;
+    page.on("request", (request) => {
+      if (request.method() === "GET" && /\/versions\/[^/]+\/check$/.test(new URL(request.url()).pathname)) reads++;
+    });
+    await robot(page).click();
+    const report = panel(page).getByRole("button", { name: "Can’t open it?" });
+    await report.focus();
+    expect(reads).toBe(1);
+    const { version: staff } = await find(board, STAFF);
+    await board.api("maya.chen").post(`versions/${staff}/sources`, { id: board.ids.itemId(), name: "Elsewhere", locator: SECOND, finding: "", backsUp: "", limits: "" });
+    // A poll brings the other wording's new source, and the board draws again.
+    await poll(page);
+    await expect(report).toBeFocused();
+    await expect(panel(page)).not.toContainText("Steelman is loading the check.");
+    expect(reads).toBe(1);
+  });
+
+  test("M4e-8, K-02: a check that ends before the job list is read shows its result at once, and Check isn't offered again", async ({ board }) => {
+    await ready(board, [SURVEY]);
+    const page = await board.open("jordan_w");
+    await openCard(page, 1280);
+    // The job list after the start answers only once the check has ended, as when a check ends quickly, and the
+    // browser's clock stands still, so no poll brings the result.
+    const states = () => board.inDatabase(async (db) => (await db.selectFrom("ai_job").select("state").execute()).map((row) => row.state));
+    await page.route("**/api/account/jobs", async (route) => {
+      // Before the start there is no job, and the list answers at once.
+      if ((await states()).length > 0) await expect.poll(states, { timeout: 10_000 }).toEqual(["done"]);
+      await route.continue();
+    });
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    await checkButton(page).click();
+    await expect(face(page)).toHaveAttribute("data-verdict", "supports");
+    await expect(checkButton(page)).toHaveCount(0);
   });
 });
 
@@ -326,6 +398,40 @@ test.describe("with checks ready", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll").toBe(true);
     });
   }
+
+  test("M4e-8, K-02: on a touch screen the robots and Check are a fingertip tall and the robots as wide, and a mouse keeps their size", async ({ board }) => {
+    await ready(board, [SURVEY, SECOND]);
+    const size = async (target: Locator) => (await target.boundingBox()) ?? { width: 0, height: 0 };
+    const phone = await board.open("jordan_w", { width: 375, touch: true });
+    await openCard(phone, 375);
+    expect((await size(checkButton(phone))).height).toBeGreaterThanOrEqual(44);
+    await checkAndWait(phone, "The evidence check finished.");
+    for (const target of [face(phone), robot(phone)]) {
+      const box = await size(target);
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+    const desk = await board.open("tess.b", { width: 1280 });
+    await poll(desk);
+    expect((await size(face(desk))).height).toBeLessThan(44);
+  });
+
+  test("M4e-8, K-02: a panel kept open doesn't open by itself when AI is turned off and on again", async ({ board }) => {
+    await ready(board, [SURVEY]);
+    const page = await board.open("jordan_w");
+    await openCard(page, 1280);
+    await checkAndWait(page, "The evidence check finished.");
+    await robot(page).click();
+    await expect(panel(page)).toBeVisible();
+    // The pointer moves off, so only the press could keep the panel open: hovering the robot opens it, as it should.
+    await page.mouse.move(0, 0);
+    await board.api("maya.chen").put("ai", { on: false });
+    await poll(page);
+    await expect(robot(page)).toHaveCount(0);
+    await board.api("maya.chen").put("ai", { on: true });
+    await poll(page);
+    await expect(robot(page)).toHaveAttribute("data-verdict", "supports");
+    await expect(panel(page)).toHaveCount(0);
+  });
 });
 
 test("M4e-8, K-02: with AI off, as every steelman starts, a card shows no robot and no Check", async ({ board }) => {

@@ -62,8 +62,13 @@ export function cardLabel(job: JobView): string {
 
 /** How a check that failed ended (M4e-8): its own reasons, or AI couldn't check it. */
 const CHECK_FAILED: Record<string, string> = {
-  read_nothing: "AI couldn’t read any source, so the check cost nothing, and your credit came back.",
+  // AI may have read the sources and judged none of them, so "judge", and the cost is said once.
+  read_nothing: "AI couldn’t judge any source, so your credit came back.",
   wording_gone: "The wording was deleted, so the check wasn’t saved, and your credit came back.",
+  // Asked again while it ran (server/src/runner/check.ts whyStop).
+  ai_turned_off: "AI was turned off while the check ran, so it wasn’t saved, and your credit came back.",
+  wording_hidden: "The wording was hidden while the check ran, so it wasn’t saved, and your credit came back.",
+  no_longer_allowed: "You can no longer ask for checks on this steelman, so the check wasn’t saved, and your credit came back.",
 };
 
 /** How a job ended, in one sentence. */
@@ -130,8 +135,11 @@ const NOTES: Record<string, string> = {
   queued_too_long: "The AI job waited too long to start.",
   account_deleted: "The account was deleted.",
   // The evidence check's own reasons (M4e-8).
-  read_nothing: "AI couldn’t read any source, so the check cost nothing.",
+  read_nothing: "AI couldn’t judge any source, so the check cost nothing.",
   wording_gone: "The wording was deleted, so the check wasn’t saved.",
+  ai_turned_off: "AI was turned off while the check ran, so it wasn’t saved.",
+  wording_hidden: "The wording was hidden while the check ran, so it wasn’t saved.",
+  no_longer_allowed: "You can no longer ask for checks on this steelman, so the check wasn’t saved.",
 };
 
 /** A refund's note on the usage list: the reason word as a sentence. A note already written as a sentence stays. */

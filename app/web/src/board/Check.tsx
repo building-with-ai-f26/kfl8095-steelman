@@ -31,7 +31,7 @@ import { jobStore, useJobs } from "../jobs/store.ts";
 import { useReader } from "../reader.ts";
 import { WHY } from "./display.ts";
 import type { EvidenceBoard } from "./Evidence.tsx";
-import { CHECKING, CHECK_NOT_ALLOWED, HIDDEN_TEXT, JUDGES_ONLY, askerSentence, checkFace, checkRefusal, checkShown, firstFiveSentence, sourceSentence, verdictSentence } from "./check-words.ts";
+import { CHECKING, CHECK_NOT_ALLOWED, HIDDEN_TEXT, JUDGES_ONLY, STALE, askerSentence, checkFace, checkRefusal, checkShown, firstFiveSentence, modelSentence, sourceSentence, verdictSentence } from "./check-words.ts";
 import type { CheckShown } from "./check-words.ts";
 import { shortSentence } from "../jobs/words.ts";
 
@@ -110,15 +110,73 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   const [hovered, setHovered] = useState(false);
   const panelId = useId();
   const noteId = useId();
+  const head = useRef<HTMLDivElement>(null);
   const check = board.checks ? version.check : undefined;
   const open = (pinned || hovered) && check !== undefined;
   const wasRunning = useRef(running);
+  /** The check the wording had when the reader's own check ended, while its result is awaited, so the new verdict is said once. */
+  const awaited = useRef<{ at: string | undefined } | null>(null);
+  /** Whether the keyboard focus follows the check's controls: from a press of Check until the run ends. */
+  const following = useRef(false);
+  // The board's callbacks are built anew on every render, so the effects below reach them through a ref.
+  const latest = useRef(board);
+  latest.current = board;
 
-  // When the reader's own check ends, the board is asked at once, so its result shows without waiting for the next poll.
+  /** The reader's own check ended: the board is asked at once, so its result shows without waiting for the next poll. */
+  const ended = () => {
+    awaited.current = { at: version.check?.at };
+    latest.current.checkEnded();
+  };
   useEffect(() => {
-    if (wasRunning.current && !running) board.checkEnded();
+    if (wasRunning.current && !running) ended();
     wasRunning.current = running;
-  }, [running, board]);
+  }, [running]);
+
+  // When the result of the reader's own check arrives with a verdict, it is said once, after the progress card's "The
+  // evidence check finished." A check with no verdict isn't said again: the progress card already said why.
+  const checkAt = version.check?.at;
+  useEffect(() => {
+    if (awaited.current === null || checkAt === awaited.current.at || !version.check) return;
+    awaited.current = null;
+    if (board.checks && version.check.verdict !== "unread") latest.current.announce(verdictSentence(version.check));
+  }, [checkAt, version.check, board.checks]);
+
+  // A sentence such as "Someone is already checking this wording." clears when the wording's check changes.
+  useEffect(() => setSaid(null), [checkAt]);
+
+  // With AI checks hidden, a pinned panel is forgotten, so it doesn't open by itself when they come back.
+  useEffect(() => {
+    if (board.checks) return;
+    setPinned(false);
+    setHovered(false);
+  }, [board.checks]);
+
+  // Pressing Check swaps it for the busy robot, so the focus moves with it, and to the robot or Check when the run
+  // ends, rather than falling to the page. If what it moved to goes too (Check, once a verdict arrives), the robot
+  // takes it. It moves only focus that was lost, so it never takes the focus from where the reader put it.
+  const busy = running || sending;
+  const handoff = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const within = head.current;
+    if (!within) return;
+    const active = document.activeElement;
+    const lost = active === null || active === document.body || !active.isConnected;
+    if (following.current) {
+      const target = within.querySelector<HTMLElement>(busy ? ".sm-ai-busy" : "button.sm-ai-glyph, .sm-ai-check");
+      if (!busy) following.current = false;
+      if (target && lost) {
+        target.focus();
+        if (!busy) handoff.current = target;
+      }
+      return;
+    }
+    const left = handoff.current;
+    if (left && !left.isConnected) {
+      handoff.current = null;
+      const next = within.querySelector<HTMLElement>("button.sm-ai-glyph, .sm-ai-check");
+      if (next && lost) next.focus();
+    }
+  });
 
   // Escape closes the panel without moving the pointer (WCAG 1.4.13), as "edited" does.
   useEffect(() => {
@@ -134,7 +192,6 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
 
   if (!board.checks) return <>{heading}</>;
 
-  const busy = running || sending;
   const cited = version.sourceIds.map((id) => board.sources[id]).filter((source) => source !== undefined);
   const offered = jobs !== null && !busy && hasReadableSource(cited) && checkMayBeAsked(version.check);
   const price = jobs?.checkPrice ?? 1;
@@ -144,19 +201,26 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
 
   const start = async () => {
     if (blocked || short || sending) return;
+    following.current = head.current?.contains(document.activeElement) ?? false;
     setSending(true);
     setSaid(null);
     const answer = await board.startCheck(version);
     await jobStore.refresh();
     setSending(false);
-    if (typeof answer === "object" && answer.status === "started") return;
+    if (typeof answer === "object" && answer.status === "started") {
+      // A check that ended before the job list was read is never seen running, so its end is taken from the list here.
+      const list = jobStore.get();
+      const stillGoing = list?.running.some((job) => job.job === answer.job.job && !list.ended.some((done) => done.job === answer.job.job)) ?? false;
+      if (!stillGoing) ended();
+      return;
+    }
     setSaid(checkRefusal(answer, jobStore.get()?.canBuy ?? false));
   };
 
   return (
     // The pointer can move from the robot onto the panel without it going (WCAG 1.4.13).
     <div className="sm-evcheck" onPointerLeave={(event) => event.pointerType === "mouse" && setHovered(false)}>
-      <div className="sm-evcheck-head">
+      <div className="sm-evcheck-head" ref={head}>
         {heading}
         {busy ? (
           <Busy />
@@ -216,21 +280,26 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
 function CheckPanel({ id, version, check, board }: { id: string; version: VersionRow; check: CheckSummary; board: EvidenceBoard }) {
   const reader = useReader();
   const [details, setDetails] = useState<CheckDetails | null | "loading">("loading");
-  const { readCheck } = board;
+  // The board's readCheck is built anew on every render (a poll, an Undo bar), so it is reached through a ref, and the
+  // panel reads again only when the wording's check changes, keeping the focus where it is.
+  const read = useRef(board.readCheck);
+  read.current = board.readCheck;
   const key = `${check.at}|${check.outOfDate}`;
   useEffect(() => {
     let current = true;
     setDetails("loading");
-    void readCheck(version.id).then((read) => current && setDetails(read));
+    void read.current(version.id).then((answer) => current && setDetails(answer));
     return () => {
       current = false;
     };
-  }, [readCheck, version.id, key]);
+  }, [version.id, key]);
   const mayReport = can(reader, board.role, "report", { closed: board.closed }) === null;
 
   return (
     <div className="sm-prev sm-evcheck-panel" id={id}>
       <p className="sm-prev-label">AI check</p>
+      {/* An out-of-date check says so first: its dot is dashed, as one that couldn't judge any source is (the prototype's aiDot). */}
+      {check.outOfDate ? <p>{STALE}</p> : null}
       {details === "loading" ? (
         <p>Steelman is loading the check.</p>
       ) : details === null ? (
@@ -279,7 +348,8 @@ function CheckPanel({ id, version, check, board }: { id: string; version: Versio
               );
             })}
           </ul>
-          <p className="ph-no-capture">{askerSentence(details.askedByName, details.at, details.model)}</p>
+          <p className="ph-no-capture">{askerSentence(details.askedByName, details.at)}</p>
+          {modelSentence(details.model) ? <p>{modelSentence(details.model)}</p> : null}
           <p>{JUDGES_ONLY}</p>
           <p>{HIDDEN_TEXT}</p>
         </>

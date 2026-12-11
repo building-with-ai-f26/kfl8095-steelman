@@ -780,6 +780,12 @@ body { margin:0; }
 #steelman-study .sm-ai-check svg { width:13px; height:13px; color:var(--sm-ai); }
 #steelman-study .sm-ai-check:not([aria-disabled]):hover { background:var(--sm-ai-hover); }
 #steelman-study .sm-ai-check[data-blocked] { opacity:.5; cursor:not-allowed; }
+/* Where the pointer is a finger, the robots that open something and Check are a fingertip tall and wide (44 px), as
+   .sm-card-comment is; a mouse keeps the prototype's sizes. */
+@media(pointer:coarse) {
+  #steelman-study button.sm-ai-glyph { min-width:44px; min-height:44px; justify-content:center; }
+  #steelman-study .sm-ai-check { min-height:44px; }
+}
 #steelman-study .sm-evcheck-said { margin:0; font-size:12px; line-height:1.45; color:var(--sm-ink); }
 #steelman-study .sm-evcheck-said:not(:empty) { margin-top:6px; }
 #steelman-study .sm-evcheck-panel { margin:8px 0 0; overflow-wrap:anywhere; }
