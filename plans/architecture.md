@@ -34,7 +34,7 @@ Grouped by the jobs the MVP has to do. Feature IDs are from `plans/features.csv`
 - Comment threads (D-01). Comments are in F11 and F12 only as link targets and as data to delete.
 - Invites by username or email, spaces, and public communities (H-01, G-01–G-07).
 - Scheduled closing (I-05), notifications by email (L-06, L-07).
-- The AI evidence check with credits per space (K-02, K-04): the first real model call.
+- The AI evidence check, paid from each person's own credits (K-02, K-04): the first real model call. A space holds no credits (the builder, December 10; [ai-buildout.md](ai-buildout.md) §13).
 
 ### How well it must do it (non-functional)
 
@@ -50,7 +50,7 @@ Grouped by the jobs the MVP has to do. Feature IDs are from `plans/features.csv`
 | **Data loss** | At most a few minutes of writes (point-in-time recovery) | Same |
 | **Restore time** | Same day | Within a few hours |
 | **Running cost** | Hosting and database paid by the builder: keep it as low as practical (single-digit to low tens of dollars a month) | Same rule; grows with use but stays small |
-| **AI cost** | Off by default on every board. No AI spend the builder absorbs | Paid by users through credit purchases, metered per space |
+| **AI cost** | Off by default on every board. No AI spend the builder absorbs | Paid by users through credit purchases, metered for each person ((M4b, approved Dec 10): a space holds no credits) |
 | **Privacy** | US hosting. Email is the only personal data we hold beyond what people write. No analytics on typed text. Export and deletion work for real | Same, plus the privacy page reviewed before public launch |
 | **Abuse** | Not a concern within one class | Rate limits per account and per IP; new-member holds are an option (permissions.md open question) |
 
@@ -132,7 +132,7 @@ Names follow the product, not the prototype: the prototype's `idea` is an **argu
 
 **On every row.** Each option, argument, version, source, and comment row also carries **`changed_seq`**: the board's change number when the row last changed, including a change to its counts. It's indexed with `board_id`, and it is what live updates read (step 3). Every table that belongs to a board carries `board_id`, and a row can only point at rows of the same board (the foreign keys include `board_id`). So "scoped to one board" is something the database checks, not only the code.
 
-**Later, not in the MVP:** `combine_suggestion` (A-11), `notification` (L-06), `ai_check` (K-02, attached to a version *revision*, like an assessment), and a `credit_ledger` per space (K-04). None of them changes the tables above; each adds a table. (`space`, `space_member`, and `board.space_id` moved into the table above in M3d; (M3d, approved Nov 24).)
+**Later, not in the MVP:** `combine_suggestion` (A-11), `notification` (L-06), `ai_check` (K-02, attached to a version *revision*, like an assessment), and a `credit_ledger` (K-04). None of them changes the tables above; each adds a table. ((M4b, approved Dec 10): the ledger is each person's, through a `credit_account` row, and the AI switches are columns on `board`, `space`, and `account`; M4c adds `ai_job`. The design is [ai-buildout.md](ai-buildout.md) §4, "Data".) (`space`, `space_member`, and `board.space_id` moved into the table above in M3d; (M3d, approved Nov 24).)
 
 Sources are text and links only. Uploading files isn't in the MVP; if it comes, the file goes to object storage and the `source` row keeps the link.
 
