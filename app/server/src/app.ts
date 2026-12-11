@@ -417,7 +417,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const body = aiSwitchInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
-    const outcome = await setOwnAi(db, request.person, body.data.on);
+    const outcome = await setOwnAi(services, request.person, body.data.on);
     if (outcome === "signed_out") return reply.code(401).send({ status: "refused", reason: "signed_out" });
     return { status: outcome };
   });

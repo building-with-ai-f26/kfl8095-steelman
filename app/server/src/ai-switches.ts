@@ -16,6 +16,7 @@
 import { aiFor, boardAiOf, canInSpace, itemIdInput } from "@steelman/shared";
 import type { AiAnswer, AiFeature, AiSwitches, BoardAi, SpaceAi } from "@steelman/shared";
 import type { Db } from "./db/database.ts";
+import { cancelQueuedJobs } from "./runner/jobs.ts";
 import { asSpaceRole } from "./spaces.ts";
 import { writeToBoard } from "./write-path.ts";
 import type { Services, WriteResult } from "./write-path.ts";
@@ -52,7 +53,10 @@ export async function boardAiFor(db: Db, boardId: string, person: string | null)
   return switches ? boardAiOf(switches) : undefined;
 }
 
-/** The Owner turns the steelman's AI on or off. The setting it already has is already done. */
+/**
+ * The Owner turns the steelman's AI on or off. The setting it already has is already done. Turning it off cancels and
+ * refunds the steelman's queued AI jobs in the same transaction (M4c-2), and leaves running ones to finish.
+ */
 export function setBoardAi({ db, clock }: Services, boardId: string, person: string | null, on: boolean): Promise<WriteResult> {
   return writeToBoard(db, clock, boardId, person, {
     action: "settings",
@@ -64,18 +68,26 @@ export function setBoardAi({ db, clock }: Services, boardId: string, person: str
         .insertInto("change")
         .values({ board_id: boardId, seq, at: clock.now(), actor_id: person!, kind: "ai_changed", subject_kind: "board", subject_id: boardId, after: JSON.stringify({ on }) })
         .execute();
+      if (!on) await cancelQueuedJobs(trx, { board: boardId }, clock.now());
       return "done";
     },
   });
 }
 
-/** A person turns their own AI on or off. "signed_out" when there's no such account, or it was deleted. */
-export async function setOwnAi(db: Db, person: string, on: boolean): Promise<"done" | "already_done" | "signed_out"> {
-  const account = await db.selectFrom("account").select("ai_on").where("id", "=", person).where("deleted_at", "is", null).executeTakeFirst();
-  if (!account) return "signed_out";
-  if (account.ai_on === on) return "already_done";
-  await db.updateTable("account").set({ ai_on: on }).where("id", "=", person).where("deleted_at", "is", null).execute();
-  return "done";
+/**
+ * A person turns their own AI on or off. "signed_out" when there's no such account, or it was deleted. Turning it off
+ * cancels and refunds their queued AI jobs in the same transaction (M4c-2). Their account row is held first, as a job's
+ * start and Delete account hold it (the lock order in runner/jobs.ts).
+ */
+export async function setOwnAi({ db, clock }: Services, person: string, on: boolean): Promise<"done" | "already_done" | "signed_out"> {
+  return db.transaction().execute(async (trx) => {
+    const account = await trx.selectFrom("account").select("ai_on").where("id", "=", person).where("deleted_at", "is", null).forNoKeyUpdate().executeTakeFirst();
+    if (!account) return "signed_out";
+    if (account.ai_on === on) return "already_done";
+    await trx.updateTable("account").set({ ai_on: on }).where("id", "=", person).where("deleted_at", "is", null).execute();
+    if (!on) await cancelQueuedJobs(trx, { person }, clock.now());
+    return "done";
+  });
 }
 
 /**

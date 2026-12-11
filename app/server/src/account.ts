@@ -27,6 +27,7 @@ import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
 import type { Clock } from "@steelman/shared";
 import { exportCredits, writeOffCredits } from "./credits.ts";
 import type { Db } from "./db/database.ts";
+import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
 import type { Trx } from "./write-path.ts";
 import { heldUsername } from "./username.ts";
 
@@ -348,6 +349,11 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
         .where(sql<string>`lower(identifier)`, "in", identifiers)
         .execute();
     }
+
+    // Their AI jobs (K-04, M4c-2): each one still queued or running is stopped and its credit given back first, so a
+    // runner that finishes later can't refund it again and the write-off below leaves a ledger that adds up. The job
+    // rows are locked after the account and the boards and before the credit account (the lock order in runner/jobs.ts).
+    await stopJobsOfDeletedAccount(trx, person, now);
 
     // Their credits (K-04, M4b-3): what is left is written off with one ledger row, and the rows stay under their own
     // erased account. The account row above is locked first, then the credit account row, the order credits.ts keeps.

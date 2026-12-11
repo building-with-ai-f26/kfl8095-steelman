@@ -42,21 +42,28 @@ function wholeAboveZero(value: number, what: string): void {
   if (!Number.isInteger(value) || value < 1) throw new Error(`A ${what} must be a whole number of credits above zero, not ${value}`);
 }
 
-/** Locks the person's credit account row, making it at zero first if they have none, and answers the balance. */
-async function lockAccount(trx: Trx, account: string, at: Date): Promise<number> {
+/**
+ * Locks the person's credit account row, making it at zero first if they have none, and answers the balance. It tries
+ * the lock first and makes the row only when there is none, so Delete account, whose role may not make one, can refund
+ * a job's spend through refundSpend (M4c-2): a person with a spend always has the row.
+ */
+export async function lockCredits(trx: Trx, account: string, at: Date): Promise<number> {
+  const lock = () => trx.updateTable("credit_account").set({ updated_at: at }).where("account_id", "=", account).returning("balance").executeTakeFirst();
+  const held = await lock();
+  if (held) return held.balance;
   await trx.insertInto("credit_account").values({ account_id: account, created_at: at, updated_at: at }).onConflict((c) => c.column("account_id").doNothing()).execute();
-  const row = await trx.updateTable("credit_account").set({ updated_at: at }).where("account_id", "=", account).returning("balance").executeTakeFirstOrThrow();
-  return row.balance;
+  return (await lock())!.balance;
 }
 
 /** Adds one ledger row; the database moves the balance in the same statement. */
 async function addRow(
   trx: Trx,
-  row: { account: string; amount: number; reason: CreditReason; causedBy: string | null; note: string | null; refundOf: string | null; at: Date },
+  row: { account: string; amount: number; reason: CreditReason; causedBy: string | null; note: string | null; refundOf: string | null; job?: string | undefined; at: Date },
 ): Promise<string> {
   const added = await trx
     .insertInto("credit_ledger")
-    .values({ account_id: row.account, amount: row.amount, reason: row.reason, caused_by: row.causedBy, note: row.note, refund_of: row.refundOf, at: row.at })
+    // The job is named only when there is one, so a row with none asks for no right to the column.
+    .values({ account_id: row.account, amount: row.amount, reason: row.reason, caused_by: row.causedBy, note: row.note, refund_of: row.refundOf, ...(row.job ? { job_id: row.job } : {}), at: row.at })
     .returning("id")
     .executeTakeFirstOrThrow();
   return added.id;
@@ -65,22 +72,25 @@ async function addRow(
 /** Gives a person credits. `causedBy` is who gave them: the operator stand-in for a builder's grant (M4b-5). */
 export async function grantCredits(trx: Trx, grant: { account: string; amount: number; causedBy: string | null; note?: string | null; at: Date }): Promise<Movement> {
   wholeAboveZero(grant.amount, "grant");
-  const before = await lockAccount(trx, grant.account, grant.at);
+  const before = await lockCredits(trx, grant.account, grant.at);
   const entry = await addRow(trx, { account: grant.account, amount: grant.amount, reason: "grant", causedBy: grant.causedBy, note: grant.note ?? null, refundOf: null, at: grant.at });
   return { entry, balance: before + grant.amount };
 }
 
-/** Takes the price from a person's credits, caused by that person, or refuses when their balance can't cover it. */
-export async function spendCredits(trx: Trx, spend: { account: string; price: number; note?: string | null; at: Date }): Promise<SpendResult> {
+/**
+ * Takes the price from a person's credits, caused by that person, or refuses when their balance can't cover it. `job`
+ * names the AI job the spend pays for (M4c-2).
+ */
+export async function spendCredits(trx: Trx, spend: { account: string; price: number; note?: string | null; job?: string; at: Date }): Promise<SpendResult> {
   wholeAboveZero(spend.price, "price");
-  const before = await lockAccount(trx, spend.account, spend.at);
+  const before = await lockCredits(trx, spend.account, spend.at);
   if (before < spend.price) return { status: "short", balance: before };
-  const entry = await addRow(trx, { account: spend.account, amount: -spend.price, reason: "spend", causedBy: spend.account, note: spend.note ?? null, refundOf: null, at: spend.at });
+  const entry = await addRow(trx, { account: spend.account, amount: -spend.price, reason: "spend", causedBy: spend.account, note: spend.note ?? null, refundOf: null, job: spend.job, at: spend.at });
   return { status: "spent", entry, balance: before - spend.price };
 }
 
-/** Gives a spend back, once. A second refund of the same spend does nothing and says so. */
-export async function refundSpend(trx: Trx, refund: { spend: string; causedBy?: string | null; note?: string | null; at: Date }): Promise<RefundResult> {
+/** Gives a spend back, once. A second refund of the same spend does nothing and says so. `job` names the AI job it is for. */
+export async function refundSpend(trx: Trx, refund: { spend: string; causedBy?: string | null; note?: string | null; job?: string; at: Date }): Promise<RefundResult> {
   // A ledger row never changes, so reading the spend before the lock is safe.
   const spend = await trx
     .selectFrom("credit_ledger")
@@ -89,7 +99,7 @@ export async function refundSpend(trx: Trx, refund: { spend: string; causedBy?: 
     .where("reason", "=", "spend")
     .executeTakeFirst();
   if (!spend) return { status: "not_a_spend" };
-  const before = await lockAccount(trx, spend.account_id, refund.at);
+  const before = await lockCredits(trx, spend.account_id, refund.at);
   const done = await trx.selectFrom("credit_ledger").select("id").where("refund_of", "=", refund.spend).executeTakeFirst();
   if (done) return { status: "already_refunded", balance: before };
   const entry = await addRow(trx, {
@@ -99,6 +109,7 @@ export async function refundSpend(trx: Trx, refund: { spend: string; causedBy?: 
     causedBy: refund.causedBy ?? null,
     note: refund.note ?? null,
     refundOf: refund.spend,
+    job: refund.job,
     at: refund.at,
   });
   return { status: "refunded", entry, balance: before - spend.amount };
@@ -118,7 +129,7 @@ export async function balanceOf(db: Kysely<Database>, account: string): Promise<
 export async function writeOffCredits(trx: Trx, account: string, at: Date): Promise<Movement | null> {
   const locked = await trx.updateTable("credit_account").set({ updated_at: at }).where("account_id", "=", account).returning("balance").executeTakeFirst();
   if (!locked || locked.balance === 0) return null;
-  // Written here, not through addRow, because the deletion role may not name a refund_of at all.
+  // Written here, not through addRow, naming only the columns a write-off needs.
   const added = await trx
     .insertInto("credit_ledger")
     .values({ account_id: account, amount: -locked.balance, reason: "write_off" satisfies CreditReason, at })

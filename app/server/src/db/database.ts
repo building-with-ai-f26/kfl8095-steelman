@@ -81,7 +81,35 @@ export interface Database {
     caused_by: ColumnType<string | null, string | null | undefined, never>;
     note: ColumnType<string | null, string | null | undefined, never>;
     refund_of: ColumnType<string | null, string | null | undefined, never>;
+    /** The job a spend or a refund is for (migration 0024). */
+    job_id: ColumnType<string | null, string | null | undefined, never>;
     at: Date;
+  };
+  /**
+   * One AI action (K-04, K-02; migration 0024). Its state is one of JobState (runner/jobs.ts). The revision, when it has
+   * one, is the wording's three-part key with board_id. claimed_at is set once. Money columns are numeric, which reads
+   * back as a string.
+   */
+  ai_job: {
+    id: ColumnType<string, string, never>;
+    kind: ColumnType<string, string, never>;
+    board_id: ColumnType<string, string, never>;
+    version_id: ColumnType<string | null, string | null | undefined, never>;
+    rev: ColumnType<number | null, number | null | undefined, never>;
+    asked_by: ColumnType<string, string, never>;
+    price: ColumnType<number, number, never>;
+    price_version: ColumnType<string, string, never>;
+    spend_entry: ColumnType<string | null, never, string>;
+    cost_usd: ColumnType<string | null, never, string | number>;
+    cost_cap_usd: ColumnType<string, string | number, never>;
+    model: ColumnType<string | null, never, string>;
+    prompt_version: ColumnType<string | null, string | null | undefined, never>;
+    state: string;
+    ended_reason: ColumnType<string | null, never, string>;
+    step: ColumnType<string | null, never, string>;
+    created_at: ColumnType<Date, Date, never>;
+    claimed_at: ColumnType<Date | null, never, Date>;
+    ended_at: ColumnType<Date | null, never, Date>;
   };
   /** A person an Admin or the Owner removed from a space, kept out until invited back (G-04, G-07; migration 0020). */
   space_block: { space_id: string; account_id: string; blocked_by: string; at: Date };

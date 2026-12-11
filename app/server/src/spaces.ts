@@ -45,6 +45,7 @@ import { PUBLIC_SPACES, canInSpace, itemIdInput, peopleIn } from "@steelman/shar
 import type { Clock, FoundSpace, MakePublicCounts, RefusalReason, SpaceAction, SpaceMember, SpaceRole, SpaceSummary, SpaceWriteAnswer } from "@steelman/shared";
 import { OPERATOR_ACCOUNT } from "./account.ts";
 import type { Db } from "./db/database.ts";
+import { cancelQueuedJobs } from "./runner/jobs.ts";
 import type { Services, Trx } from "./write-path.ts";
 
 export type SpaceWriteResult = SpaceWriteAnswer | { status: "not_found" };
@@ -217,6 +218,9 @@ export async function setSpaceAi({ db, clock }: Services, spaceId: string, perso
       if (after.on === now.ai_on && after.checks === now.ai_checks && after.drafts === now.ai_drafts) return "already_done";
       await trx.updateTable("space").set({ ai_on: after.on, ai_checks: after.checks, ai_drafts: after.drafts }).where("id", "=", spaceId).execute();
       await logChange(trx, { space: spaceId, at: clock.now(), actor: person!, kind: "ai_changed", after });
+      // Turning the space's AI off cancels and refunds the queued AI jobs on its boards (M4c-2). Turning off only checks
+      // or drafts cancels nothing yet: the only kind of job, the test job, belongs to neither feature.
+      if (now.ai_on && !after.on) await cancelQueuedJobs(trx, { space: spaceId }, clock.now());
       return "done";
     },
   });
