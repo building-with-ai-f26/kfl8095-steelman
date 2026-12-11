@@ -27,6 +27,7 @@ deploys. Until then the address shows Google's sample page.
 |---|---|
 | `database-url`, `migrate-database-url`, `service-database-password`, `better-auth-secret` | Terraform, at random. Their values are in Terraform's state, in the private, versioned bucket below |
 | `resend-api-key`, `google-client-secret` | The builder (step 6). Terraform gives them a placeholder only, so their values never pass through Terraform or a file |
+| `stripe-secret-key`, `stripe-webhook-secret` | The builder, as "Stripe for buying credits (M4d-9)" says. Terraform gives them a placeholder only, and only the service's account may read them |
 
 The service reads only its own secrets; the migration job only the database owner's login and the service
 login's password; the deploy account none.
@@ -197,6 +198,85 @@ started then is counted as delivered and stays queued until the sweep refunds it
 
 Production's apply can wait for M4e. The runner refuses to start with the fake gateway in production, so the
 release doesn't deploy it yet.
+
+## Stripe for buying credits (M4d-9)
+
+The module makes two secrets, `stripe-secret-key` and `stripe-webhook-secret`. Each starts with the placeholder
+`not-set-yet`, and the builder adds the real value as a newer version. Only `steelman-service` may read them: the
+runner, the tasks account, the migrations, and the deploy account can't. The module also adds two alerts by email,
+each on one JSON log line: `stripe_webhook_refused` and `credit_refund_failed`.
+
+The service gets the two settings, `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, only when `payments_on` is
+`true`. Both roots set it to `false`. The service refuses to start on the placeholder, so the switch stays off until
+both secrets hold real values. Every step below is the builder's, and staging comes first.
+
+1. Open a Stripe account, and stay in test mode or in a sandbox. Nothing in these steps needs live mode.
+
+2. Create a restricted key in Stripe's dashboard (Developers, API keys, "Create restricted key"). Give it write
+   access to Checkout Sessions and to Refunds, and nothing else. The agent couldn't open Stripe's dashboard, so
+   check the exact names of those two permissions there, and whether creating a refund also needs read access to
+   payments. A test-mode restricted key starts with `rk_test_`.
+
+3. Add a webhook endpoint in Stripe's dashboard (Developers, Webhooks) at this address:
+
+   ```text
+   https://staging.steelman-argument.com/api/stripe/webhook
+   ```
+
+   Choose these five events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `charge.refunded`, `charge.dispute.created`, and `charge.dispute.closed`. M4d-4 fixes the final list, so check
+   it against that item before you save. Stripe then shows the endpoint's signing secret, which starts with
+   `whsec_`.
+
+4. Apply once with `payments_on` still off. This creates the two secrets with the placeholder, lets the service's
+   account read them, and adds the two alerts. It doesn't change the running service. Start the database first:
+
+   ```bash
+   gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
+   ```
+   ```bash
+   terraform -chdir=infra/staging plan -out=plan.tfplan
+   ```
+   ```bash
+   terraform -chdir=infra/staging apply plan.tfplan
+   ```
+
+5. Put each value in its secret. Copy the value first, so it stays on the clipboard and out of your shell's history,
+   then run the command, which hands it to Secret Manager without the newline a paste would add. The restricted key
+   from step 2:
+
+   ```bash
+   pbpaste | tr -d '\r\n' | gcloud secrets versions add stripe-secret-key --project=steelman-staging --data-file=-
+   ```
+
+   The signing secret from step 3:
+
+   ```bash
+   pbpaste | tr -d '\r\n' | gcloud secrets versions add stripe-webhook-secret --project=steelman-staging --data-file=-
+   ```
+
+6. Change `payments_on = false` to `payments_on = true` in `infra/staging/main.tf`, in a pull request, as "Changing
+   it later" says. After it merges, start the database and apply again:
+
+   ```bash
+   gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
+   ```
+   ```bash
+   terraform -chdir=infra/staging plan -out=plan.tfplan
+   ```
+   ```bash
+   terraform -chdir=infra/staging apply plan.tfplan
+   ```
+
+7. This apply adds the two settings to the service, so Cloud Run starts a new version of the image that already
+   runs. Terraform leaves the image to the deploy, and each deploy sends all the traffic to the newest version, so
+   this version takes the traffic as soon as it starts, without the deploy's smoke test. If a secret still holds the
+   placeholder or a key of the wrong kind, the new version doesn't start, the old one keeps serving, and the apply
+   fails. The next deploy keeps the settings, so from then on the service starts with buying on. Buying appears only
+   once the image carries M4d's code: an older image ignores the two settings.
+
+Production's two secrets stay as the placeholder, and its `payments_on` stays off, until the gate in
+`plans/build-plan.md` that turns Stripe's live mode on at a release.
 
 ## Taking something down
 

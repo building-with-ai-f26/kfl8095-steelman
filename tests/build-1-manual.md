@@ -3602,6 +3602,19 @@ The app now has its three placeholder credit packs and the pricing rule of ai-bu
 | Needs the builder | The real packs and prices come from Phase 0's costs before production. The builder decides whether "15% more" in §7's table should read as dividing by the charged jobs. |
 | Not checked | The guard doesn't check that a kind's `source` names a result file that exists, because no kind has a measured cost yet. The full `npm run check` wasn't run locally. |
 
+## December 11 — Stripe's secrets and one alert in Terraform (M4d-9; K-04)
+
+The module now makes `stripe-secret-key` and `stripe-webhook-secret` the way it makes Resend's and Google's: the placeholder `not-set-yet` is the first version, and the builder adds the real one. Only `steelman-service` may read them. A new variable, `payments_on`, is off by default and set to `false` in both roots; only when it is on does the main service get `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. The log alerts gain `stripe_webhook_refused` and `credit_refund_failed`. `infra/README.md` gains the builder's seven steps. Nothing was applied.
+
+| Check | Observed result |
+|---|---|
+| What was built | `infra/modules/steelman/main.tf`: the two secrets join `builder_secrets`; two `secret_readers` entries for the service's account; a `payment_secrets` local, `var.payments_on ? {…} : {}`, merged into `service_secrets`, which only the main service uses; two entries in `ai_log_alerts`. `variables.tf`: `payments_on` (bool, default false). Both roots pass `payments_on = false`. `infra/README.md`: a row in the secrets table and the section "Stripe for buying credits (M4d-9)". New test `app/test/payments-terraform.test.ts` (9 tests). |
+| Tests first | Before the Terraform changed, 6 of the 9 new tests failed (secrets, readers, the variable, the switch, the roots, the alert). The two planted-snippet tests and the key-shape test passed, as they should on the old Terraform. After the change, all 9 pass. |
+| Checked by machine | The new file with `runner-ceilings`, `cost-ceilings`, `deploy-trust`, `staging-retention`, `email-sender`, `log-retention`, and `operator-job`: 8 files and 43 tests pass. `terraform fmt -check -recursive infra` passes. `terraform validate` passes for both roots in a throwaway copy initialised with `-backend=false`, and again with staging's `payments_on` set to `true`. |
+| Departures from the design | The build plan says "one more alert". The module writes one alert policy for each log line, as `ai_log` already does, so there are two new policies. The resource keeps the name `ai_log` so the two existing alerts aren't made again. |
+| Needs the builder | Every step in the README section: the Stripe account in test mode, the restricted key and its exact permission names, the webhook endpoint and its events, both applies, filling both secrets, and the pull request that turns `payments_on` on for staging. The apply with `payments_on` on starts a new service version that takes the traffic without the deploy's smoke test. |
+| Not checked | What Google or Stripe holds: no plan or apply was run. Stripe's restricted-key permission names and dashboard menu names were not opened. Whether M4d-3's startup check accepts a restricted key (`rk_test_`) is not settled here. Whether the daily job, which M4d-6 says resends unanswered refunds, needs `STRIPE_SECRET_KEY`: this item gives it to the main service only, as ai-buildout.md §4 says. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
