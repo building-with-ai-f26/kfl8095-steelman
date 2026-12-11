@@ -46,6 +46,30 @@ const isGrant = (type: string) => /_iam_(member|binding|policy)$/.test(type);
 const RUNNER = /google_cloud_run_v2_service\.runner\b|"steelman-runner"|"\$\{local\.name\}-runner"/;
 const EVERYONE = /allUsers|allAuthenticatedUsers/;
 
+// A role that would let its member add tasks, or act as or sign for another account.
+const RISKY_ROLE = /roles\/cloudtasks\.|roles\/iam\.serviceAccountUser|roles\/iam\.serviceAccountTokenCreator/;
+const RUNNER_ACCOUNT = /google_service_account\.runner\b|steelman-runner/;
+
+/**
+ * The names of the grants in this Terraform that give the runner's account a risky role: grants whose member (or
+ * members) names the runner's account, directly or through a for_each map that names it, and any risky grant that
+ * reads local.accounts, which holds the runner's account. A grant on the runner's account to another member gives
+ * the runner nothing, so it isn't one.
+ */
+function runnerGrantedRisky(source: string): string[] {
+  const grants = [...source.matchAll(/^resource "(\w+)" "(\w+)" \{/gm)].map((match) => ({ type: match[1]!, name: match[2]!, body: block(source, `resource "${match[1]!}" "${match[2]!}"`) }));
+  return grants
+    .filter((grant) => isGrant(grant.type) && RISKY_ROLE.test(grant.body))
+    .filter((grant) => {
+      if (/local\.accounts/.test(grant.body)) return true;
+      const members = [...grant.body.matchAll(/^\s*members?\s*=\s*(\[[\s\S]*?\]|.*)$/gm)].map((match) => match[1]!).join("\n");
+      if (RUNNER_ACCOUNT.test(members)) return true;
+      const forEach = /^\s*for_each\s*=\s*(\{[^}]*\}|.*)$/m.exec(grant.body)?.[1] ?? "";
+      return /\beach\./.test(members) && RUNNER_ACCOUNT.test(forEach);
+    })
+    .map((grant) => grant.name);
+}
+
 describe("the runner's ceilings", () => {
   test("M4c-6, K-02: the runner runs at most two instances, from a variable that neither environment overrides", () => {
     const runner = resource("google_cloud_run_v2_service", "runner");
@@ -118,13 +142,55 @@ describe("who may call the runner", () => {
 describe("what the runner and tasks accounts may do", () => {
   test("M4c-6, K-02: the runner account may not add tasks or act as any other account", () => {
     expect(MODULE).toMatch(/resource "google_service_account" "runner" \{/);
-    const risky = resources().filter((r) => /roles\/cloudtasks\.|roles\/iam\.serviceAccountUser|roles\/iam\.serviceAccountTokenCreator/.test(r.body));
+    const risky = resources().filter((r) => RISKY_ROLE.test(r.body));
 
     expect(risky.length).toBeGreaterThan(0);
-    for (const grant of risky) {
-      expect(grant.body, `${grant.type}.${grant.name}`).not.toMatch(/google_service_account\.runner\b/);
-      expect(grant.body, `${grant.type}.${grant.name}`).not.toMatch(/local\.accounts/);
-    }
+    expect(runnerGrantedRisky(MODULE)).toEqual([]);
+  });
+
+  test("M4c-6, K-02: the runner-account check finds a planted grant that lets the runner act as an account or add tasks", () => {
+    const planted = `
+resource "google_service_account_iam_member" "runner_acts_as_service" {
+  service_account_id = google_service_account.service.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:\${google_service_account.runner.email}"
+}
+
+resource "google_service_account_iam_member" "runner_acts_as_tasks" {
+  service_account_id = google_service_account.tasks.name
+  role               = "roles/iam.serviceAccountTokenCreator"
+  member             = "serviceAccount:\${google_service_account.runner.email}"
+}
+
+resource "google_cloud_tasks_queue_iam_member" "runner_adds_tasks" {
+  name   = google_cloud_tasks_queue.ai_jobs.name
+  role   = "roles/cloudtasks.enqueuer"
+  member = "serviceAccount:\${google_service_account.runner.email}"
+}
+
+resource "google_service_account_iam_member" "through_a_map" {
+  for_each           = { runner = google_service_account.runner.email }
+  service_account_id = google_service_account.service.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:\${each.value}"
+}
+
+resource "google_cloud_tasks_queue_iam_member" "through_the_accounts" {
+  name   = google_cloud_tasks_queue.ai_jobs.name
+  role   = "roles/cloudtasks.enqueuer"
+  member = "serviceAccount:\${local.accounts["runner"]}"
+}
+
+# The runner's account is the one acted as here, so this grant gives the runner nothing.
+resource "google_service_account_iam_member" "deploy_acts_as" {
+  for_each           = { service = google_service_account.service.name, runner = google_service_account.runner.name }
+  service_account_id = each.value
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:\${google_service_account.deploy.email}"
+}
+`;
+
+    expect(runnerGrantedRisky(planted)).toEqual(["runner_acts_as_service", "runner_acts_as_tasks", "runner_adds_tasks", "through_a_map", "through_the_accounts"]);
   });
 
   test("M4c-6, K-02: the tasks account holds no project role, and its only right is to call the runner", () => {
