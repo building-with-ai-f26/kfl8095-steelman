@@ -83,6 +83,15 @@ jobs:
         working-directory: app
         run: npx tsx server/src/smoke-cli.ts "$CANDIDATE"
 
+      # The AI job runner (M4c-6, K-02; plans/decisions/010-runner-and-fetcher.md) runs the same image with its own
+      # start command. It goes here, after the new version passed its smoke test and before anyone is sent to it:
+      # a version that fails its smoke test never reaches the runner, and a runner that fails to deploy stops the
+      # run before the traffic moves, so the service and the runner stay on the image they had. The runner is
+      # private and the deploy account may not call it, so this step is its smoke test: `gcloud run deploy` fails
+      # when the new version doesn't become ready, and the runner's startup checks refuse to start on a bad setting.
+      - name: Deploy the AI job runner from the same image, before anyone is sent to the new version
+        run: gcloud run deploy steelman-runner --project "$PROJECT" --region "$REGION" --image "$DIGEST" --command=node --args=server/dist/runner.mjs --quiet
+
       - name: Send everyone to the new version, and give the daily and operator jobs their image
         run: |
           gcloud run services update-traffic steelman --project "$PROJECT" --region "$REGION" --to-latest --quiet
