@@ -3589,6 +3589,19 @@ Build plan M4d-3, in M4d. The agent added Stripe's library and the first half of
 | Needs the builder | The Stripe account in test mode and both secrets, which only the builder creates (ai-buildout.md §12). The edit to `schema-shape.test.ts`'s table list, which the builder approved on December 11. |
 | Not checked | No request reached Stripe, and no test-mode purchase was made. Whether the restricted key's permissions are enough, and how Stripe's page looks, wait for staging. The full `npm run check` was left for the batch, and CI runs it. |
 
+## December 11 — The packs, the pricing rule, and the price guard (M4d-2; K-04)
+
+The app now has its three placeholder credit packs and the pricing rule of ai-buildout.md §7 as small plain functions. Each kind on the runner's price list carries its measured cost, and only the test job may have none. A new test inside `npm run check` runs the rule on the packs and the price list as committed, so a pull request that breaks the rule fails.
+
+| Check | Observed result |
+|---|---|
+| What was built | `server/src/payments/packs.ts` holds the $10, $25, and $50 packs with 90, 235, and 495 credits, in whole cents, under the version "2026-12-11-placeholder". `server/src/payments/pricing.ts` holds the rule's constants and functions, and `checkPriceList` returns each problem as one sentence that names the pack or the kind. `server/src/runner/prices.ts` gives each kind a `measured` cost, and its type allows none only for the test job. |
+| Tests first | The price guard and the unit tests were written first, and their first run failed because the two modules did not exist yet. |
+| Checked by machine | `app/test/price-guard.test.ts` has 10 tests and `app/server/test/payments/pricing.test.ts` has 10, and all 20 pass. The guard passes on the committed files and fails on copies with a pack under 10¢ a credit, a $25 or $50 pack outside its bonus range on either side, a cap above what the credits bring in, a price under 3 times the loaded cost, a cap under the 95th percentile, and a kind other than the test job with no measured cost. The worked example of §7 comes out as the plan's table says. `ai-jobs.test.ts`, `feature-tests.test.ts`, and `runner-imports.test.ts` still pass, and the typecheck and lint pass. |
+| Departures from the design | The table's "15% more for jobs we don't charge for" is a multiplier of 1.15, while the rule divides by the charged jobs, which adds 17.6% when 15% aren't charged. The functions follow the rule, and the tests reproduce the table with a not-charged share of 0.15 / 1.15. With a share of 15%, the loaded costs are 11.2¢, 6.2¢, and 0.3¢, and the list prices stay 39¢, 22¢, and 10¢. The guard also fails a cap under the measured 95th percentile, which §9 asks for and the build plan's row leaves out. |
+| Needs the builder | The real packs and prices come from Phase 0's costs before production. The builder decides whether "15% more" in §7's table should read as dividing by the charged jobs. |
+| Not checked | The guard doesn't check that a kind's `source` names a result file that exists, because no kind has a measured cost yet. The full `npm run check` wasn't run locally. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
