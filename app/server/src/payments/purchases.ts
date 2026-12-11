@@ -26,6 +26,7 @@ import { canStillRefund, lotsOf } from "./expiry.ts";
 import { PACK_LIST, packById } from "./packs.ts";
 import type { Services } from "../write-path.ts";
 import type { CheckoutAnswer, Payments } from "./stripe.ts";
+import { withOpenDisputes } from "./refunds.ts";
 import type { RefundAlertLog } from "./refunds.ts";
 import type { WebhookAlertLog } from "./webhook.ts";
 
@@ -117,6 +118,8 @@ export async function purchasesOf(services: Pick<Services, "db" | "clock">, pers
     .execute();
   const lots = rows.some((row) => row.state === "paid") ? await lotsOf(services.db, person) : null;
   const refunded = await refundedOf(services.db, rows.filter((row) => row.state === "paid").map((row) => row.id));
+  // Disputed only while a dispute is open (refunds.ts); disputed_at stays as the record of when one opened.
+  const disputed = lots === null ? new Set<string>() : await withOpenDisputes(services.db, rows.filter((row) => row.state === "paid").map((row) => row.id));
   const now = services.clock.now();
   return rows.map((row) => {
     const view: PurchaseView = {
@@ -135,10 +138,10 @@ export async function purchasesOf(services: Pick<Services, "db" | "clock">, pers
       ...view,
       unused,
       creditsExpireAt: row.credits_expire_at?.toISOString() ?? null,
-      refundable: canStillRefund({ paidAt: row.paid_at, unused, creditsExpireAt: row.credits_expire_at, disputedAt: row.disputed_at }, now),
-      // What refunds sent back (M4d-7), and a dispute, only when there is one, so a purchase without keeps its shape.
+      refundable: canStillRefund({ paidAt: row.paid_at, unused, creditsExpireAt: row.credits_expire_at, disputedAt: disputed.has(row.id) ? (row.disputed_at ?? now) : null }, now),
+      // What refunds sent back (M4d-7), and an open dispute, only when there is one, so a purchase without keeps its shape.
       ...(back ? { refunded: back } : {}),
-      ...(row.disputed_at !== null ? { disputed: true as const } : {}),
+      ...(disputed.has(row.id) ? { disputed: true as const } : {}),
     };
   });
 }

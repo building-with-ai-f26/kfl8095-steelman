@@ -80,6 +80,13 @@ function signInFor(): AppDependencies["signIn"] {
 }
 const signIn = databaseUrl ? signInFor() : undefined;
 
+// Stripe's settings with no sign-in (or no database) would serve with buying off and no webhook route, so Stripe's
+// events would go unanswered. A service handed Stripe's settings must be able to take payments, so it doesn't start.
+if (paymentsSetUp && !signIn) {
+  console.error("Stripe's settings are set, but sign-in isn't set up, and nobody can buy credits or reach Stripe's webhook without it, so the service doesn't start.");
+  process.exit(1);
+}
+
 // Google sign-in, when both of its settings are there. Locally, the staging
 // OAuth client, which lists http://localhost:5173 (plans/build-plan.md, M1).
 function googleFor(): { google?: NonNullable<AppDependencies["signIn"]>["google"] } {

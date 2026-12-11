@@ -203,8 +203,10 @@ release doesn't deploy it yet.
 
 The module makes two secrets, `stripe-secret-key` and `stripe-webhook-secret`. Each starts with the placeholder
 `not-set-yet`, and the builder adds the real value as a newer version. Only `steelman-service` may read them: the
-runner, the tasks account, the migrations, and the deploy account can't. The module also adds two alerts by email,
-each on one JSON log line: `stripe_webhook_refused` and `credit_refund_failed`.
+runner, the tasks account, the migrations, and the deploy account can't. The module also adds four alerts by email,
+each on one JSON log line: `stripe_webhook_refused`, `credit_refund_failed` (a refund was marked failed),
+`credit_refund_unanswered` (Stripe couldn't be asked about a refund for more than a day), and
+`credit_refund_after_deletion` (a payment came after its account was deleted, and all of it is being refunded).
 
 The service gets the two settings, `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, only when `payments_on` is
 `true`. Both roots set it to `false`. The service refuses to start on the placeholder, so the switch stays off until

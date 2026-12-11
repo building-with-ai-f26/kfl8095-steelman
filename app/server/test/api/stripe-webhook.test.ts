@@ -375,7 +375,7 @@ describe("refunds and disputes the app didn't start", () => {
     expect(await deliver(dispute(b, "charge.dispute.closed", "du_test_quin", { status: "lost" }))).toEqual(OK);
 
     expect(await balanceOf(b.person)).toBe(0);
-    expect(await refundsOf(b.purchase)).toMatchObject([{ credits: 90, stripe_dispute: "du_test_quin", state: "open", returned: false }]);
+    expect(await refundsOf(b.purchase)).toMatchObject([{ credits: 90, stripe_dispute: "du_test_quin", state: "lost", returned: false }]);
   });
 
   test("M4d-4, K-04: a dispute that names only its charge finds the payment by asking Stripe for the charge", async () => {

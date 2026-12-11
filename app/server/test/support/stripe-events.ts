@@ -21,12 +21,16 @@ let made = 0;
 
 /**
  * An event's body as Stripe sends it: the fixture, with a fresh event ID unless one is given, `type` when it should
- * differ from the fixture's, and the object's fields replaced by `object`.
+ * differ from the fixture's, and the object's fields replaced by `object`. The event says when Stripe made it only when
+ * `created` is given: the fixtures' own time is a year before the tests' clock, and the webhook counts a payment from
+ * when its event was made (M4d-4), so without `created` the event has none and the webhook takes its own clock.
  */
-export function stripeEvent(kind: FixtureKind, changes: { id?: string; type?: string; livemode?: boolean; object?: Record<string, unknown> } = {}): string {
+export function stripeEvent(kind: FixtureKind, changes: { id?: string; type?: string; livemode?: boolean; created?: Date; object?: Record<string, unknown> } = {}): string {
   const event = fixture(kind);
   made += 1;
   event.id = changes.id ?? `evt_test_${String(made).padStart(8, "0")}`;
+  if (changes.created) event.created = Math.floor(changes.created.getTime() / 1000);
+  else delete event.created;
   if (changes.type) event.type = changes.type;
   if (changes.livemode !== undefined) {
     event.livemode = changes.livemode;

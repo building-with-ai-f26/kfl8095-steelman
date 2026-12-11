@@ -102,3 +102,20 @@ describe("the deletion role and refunds", () => {
     await expect(asDeletion("insert into stripe_event (id, type, received_at) values ('evt_test_rg', 'x', $1)", [NOON])).rejects.toMatchObject(DENIED);
   });
 });
+
+describe("the app's role and a payment after a deletion", () => {
+  test("M4d-4, K-04: it can lock the account to read whether it was deleted, and write the deletion's refund with its reversal, so no new grant is needed", async () => {
+    const { person, purchase } = await bought("rg_dot");
+
+    expect((await asApp("select deleted_at from account where id = $1 for share", [person])).rows).toEqual([{ deleted_at: null }]);
+    const taken = await asApp("insert into credit_ledger (account_id, amount, reason, purchase_id, at) values ($1, -90, 'reversal', $2, $3) returning id", [person, purchase, NOON]);
+    await asApp("insert into credit_refund (id, purchase_id, credits, cents, started_by, state, taken_by, created_at, updated_at) values ($1, $2, 90, 1000, 'deletion', 'asked', $3, $4, $4)", [
+      ids.itemId(),
+      purchase,
+      taken.rows[0].id,
+      NOON,
+    ]);
+
+    expect((await db.client.query("select started_by, state from credit_refund where purchase_id = $1 and started_by = 'deletion'", [purchase])).rows).toEqual([{ started_by: "deletion", state: "asked" }]);
+  });
+});

@@ -11,7 +11,15 @@
 //             checkout.session.async_payment_succeeded, paid, for the
 //             session the purchase was given, for the cents and currency it
 //             was written with, in the mode the key is for: the purchase is
-//             marked paid and its credits added with one `purchase` row.
+//             marked paid and its credits added with one `purchase` row. It
+//             counts as paid from when Stripe made the event (its `created`,
+//             inside the signed body), or the app's clock when that is
+//             earlier, so a webhook that came late stretches neither the 14
+//             days of refunds nor the 12 months of expiry. A payment for an
+//             account that was deleted adds its credits and takes them back
+//             at once, writes a refund of all of it started by the deletion,
+//             sends it after the commit, and prints the alert line
+//             credit_refund_after_deletion.
 //   expiry    checkout.session.expired marks a started purchase expired.
 //   refund    refund.created and refund.updated, for a refund the app
 //             didn't start: a `reversal` row takes the same share of the
@@ -25,12 +33,17 @@
 //             of the app's own refund rows (M4d-6) only records Stripe's ID
 //             on that row, since its credits were taken when it was asked.
 //             refund.failed, or an update to failed or canceled, for one of
-//             the app's own refunds gives its credits back once (refunds.ts)
-//             and prints the alert line credit_refund_failed.
+//             the app's own refunds, or for one made in Stripe's dashboard
+//             that took credits, gives its credits back once (refunds.ts)
+//             and prints the alert line credit_refund_failed. While the
+//             purchase has an open dispute, the credits stay taken instead.
 //   dispute   charge.dispute.created takes back what is left of the
 //             purchase's credits and marks it disputed.
 //             charge.dispute.closed with the status won gives them back with
-//             one `adjustment` row. Any other closing changes nothing.
+//             one `adjustment` row, and gives back too the credits of any
+//             refund that failed while the dispute was open. Closed lost,
+//             the dispute's row is marked lost and nothing comes back. Any
+//             other closing changes nothing.
 //
 // Each change is one transaction that first locks the buyer's credit account
 // row, as every write to credits does (credits.ts), and writes the event's
@@ -45,16 +58,19 @@
 // session, the amount, the currency, or the mode) also prints the alert. An
 // event for a payment the app hasn't seen paid yet answers 503, so Stripe
 // sends it again later: for up to three days in live mode, and only three
-// times over a few hours in test mode. The route answers 503 too when the
-// database can't be reached.
+// times over a few hours in test mode. That lasts only while the event is
+// under a day old by its own `created` time: after that it answers 200 and
+// prints the alert, so an event for another product or environment stops
+// coming. The route answers 503 too when the database can't be reached.
 //
-// The lock order is credits.ts's: the credit account row, then the purchase
-// and its refunds. Nothing here locks an account row.
+// The lock order is credits.ts's: the account row (FOR SHARE, only for a
+// payment, so a payment and Delete account take turns), then the credit
+// account row, then the purchase and its refunds.
 
 import type { IdSource } from "@steelman/shared";
 import { lockCredits, movePurchaseCredits } from "../credits.ts";
 import { creditsExpireAt } from "./expiry.ts";
-import { giveBackIn, printRefundAlert, refundFailedAlert } from "./refunds.ts";
+import { giveBackIn, printRefundAlert, refundAfterDeletionAlert, refundFailedAlert, returnHeldRefunds, sendRefund } from "./refunds.ts";
 import type { RefundAlertLog } from "./refunds.ts";
 import type { Services, Trx } from "../write-path.ts";
 import type { Payments, StripeEvent } from "./stripe.ts";
@@ -87,12 +103,16 @@ type HandledType = (typeof WEBHOOK_EVENTS)[number];
 export type RefundStarter = "person" | "stripe" | "dispute" | "deletion";
 /**
  * A refund's state: asked (the app wrote it and Stripe hasn't answered; M4d-6), sent, or failed (its credits came
- * back). A dispute's: open, or won (its credits came back).
+ * back, or stay taken for an erased account or an open dispute). A dispute's: open, won (its credits came back), or
+ * lost. Only a dispute's row is ever open.
  */
-export type RefundState = "asked" | "sent" | "failed" | "open" | "won";
+export type RefundState = "asked" | "sent" | "failed" | "open" | "won" | "lost";
 
 /** A refund's statuses at Stripe under which the money is going back, so the credits go too. */
 const MONEY_GOING_BACK = new Set(["succeeded", "pending", "requires_action"]);
+
+/** How long after Stripe made an event the app keeps asking Stripe to send it again (503) for a payment it doesn't know. */
+export const RETRY_FOR_MS = 24 * 60 * 60_000;
 
 /** The alert line: the event's ID and type when its signature checked out, and the reason. Never the body. */
 export interface WebhookAlert {
@@ -135,10 +155,19 @@ export async function receiveStripeEvent(services: WebhookServices, delivery: { 
   }
   const event = checked.event;
   if (!(WEBHOOK_EVENTS as readonly string[]).includes(event.type)) return { status: 200 };
-  const outcome = event.livemode !== (services.stripe.mode === "live") ? mismatch("wrong_mode") : await handle(services, event, event.type as HandledType);
+  let outcome = event.livemode !== (services.stripe.mode === "live") ? mismatch("wrong_mode") : await handle(services, event, event.type as HandledType);
+  // Sent again only while the event is under a day old: after that it is for a payment the app will never know.
+  if (outcome.kind === "retry" && event.created !== null && services.clock.now().getTime() - event.created * 1000 >= RETRY_FOR_MS) outcome = mismatch(`${outcome.reason}_after_a_day`);
   if (outcome.kind === "mismatch") services.alert({ event: "stripe_webhook_refused", stripeEvent: event.id, stripeType: event.type, reason: outcome.reason });
   if (outcome.kind === "retry") return { status: 503, reason: outcome.reason };
   return { status: 200 };
+}
+
+/** When a payment counts from: when Stripe made its event, or `now` when that is later or unknown. Never a time in the future. */
+export function paidAtOf(event: Pick<StripeEvent, "created">, now: Date): Date {
+  if (event.created === null) return now;
+  const made = event.created * 1000;
+  return made < now.getTime() ? new Date(made) : now;
 }
 
 function handle(services: WebhookServices, event: StripeEvent, type: HandledType): Promise<Outcome> {
@@ -173,8 +202,13 @@ async function seen(trx: Trx, event: StripeEvent): Promise<boolean> {
 }
 const recordEvent = (trx: Trx, event: StripeEvent, at: Date) => trx.insertInto("stripe_event").values({ id: event.id, type: event.type, received_at: at }).execute();
 
-/** A paid Checkout session: the purchase is marked paid and its credits added, once. */
-async function payment({ db, clock }: WebhookServices, event: StripeEvent): Promise<Outcome> {
+/**
+ * A paid Checkout session: the purchase is marked paid and its credits added, once. For an account that was deleted,
+ * the credits are added and taken back in the same transaction, a refund of all of it is written, and it is sent after
+ * the commit.
+ */
+async function payment(services: WebhookServices, event: StripeEvent): Promise<Outcome> {
+  const { db, clock, ids } = services;
   const session = event.object;
   const reference = text(session.client_reference_id);
   const found = reference ? await db.selectFrom("credit_purchase").select(PURCHASE_COLUMNS).where("id", "=", reference).executeTakeFirst() : undefined;
@@ -187,23 +221,52 @@ async function payment({ db, clock }: WebhookServices, event: StripeEvent): Prom
   const paymentId = text(session.payment_intent);
   if (!paymentId) return mismatch("no_payment");
 
-  return db.transaction().execute(async (trx) => {
+  const done = await db.transaction().execute(async (trx): Promise<Outcome | { kind: "refund"; refund: string; cents: number }> => {
     const now = clock.now();
+    // The account first, as Delete account locks it: a deletion and a payment take turns, so the deletion either sees
+    // the purchase paid and refunds it, or this sees the account deleted.
+    const account = await trx.selectFrom("account").select("deleted_at").where("id", "=", found.buyer).forShare().executeTakeFirstOrThrow();
     await lockCredits(trx, found.buyer, now);
     if (await seen(trx, event)) return NOTHING;
     const purchase = await trx.selectFrom("credit_purchase").select(PURCHASE_COLUMNS).where("id", "=", found.id).executeTakeFirstOrThrow();
     // Paid already, by another delivery or the other payment event. An expired session can't be paid, but if Stripe
     // says the money came, the credits come too.
     if (purchase.state === "paid") return NOTHING;
+    const paidAt = paidAtOf(event, now);
     await trx
       .updateTable("credit_purchase")
-      .set({ state: "paid", stripe_payment: paymentId, paid_at: now, credits_expire_at: creditsExpireAt(now), ...(purchase.stripe_session === null ? { stripe_session: String(session.id) } : {}) })
+      .set({ state: "paid", stripe_payment: paymentId, paid_at: paidAt, credits_expire_at: creditsExpireAt(paidAt), ...(purchase.stripe_session === null ? { stripe_session: String(session.id) } : {}) })
       .where("id", "=", purchase.id)
       .execute();
     await movePurchaseCredits(trx, { account: purchase.buyer, purchase: purchase.id, reason: "purchase", credits: purchase.credits, at: now });
     await recordEvent(trx, event, now);
-    return DONE;
+    if (account.deleted_at === null) return DONE;
+    // The account was deleted before the money came. Its credits are taken back at once, so the ledger shows the
+    // purchase and its reversal and nothing is left to spend, and all of it is refunded as Delete account refunds.
+    const taken = await movePurchaseCredits(trx, { account: purchase.buyer, purchase: purchase.id, reason: "reversal", credits: purchase.credits, at: now });
+    const refund = ids.itemId();
+    await trx
+      .insertInto("credit_refund")
+      .values({
+        id: refund,
+        purchase_id: purchase.id,
+        credits: purchase.credits,
+        cents: purchase.cents,
+        started_by: "deletion" satisfies RefundStarter,
+        state: "asked" satisfies RefundState,
+        taken_by: taken,
+        created_at: now,
+        updated_at: now,
+      })
+      .execute();
+    return { kind: "refund", refund, cents: purchase.cents };
   });
+  if (done.kind !== "refund") return done;
+  const alerts = services.refundAlert ?? printRefundAlert;
+  alerts(refundAfterDeletionAlert(done.refund));
+  // After the commit, as the deletion's refunds are sent. One that isn't answered is finished at the next start.
+  await sendRefund({ db, clock }, { stripe: services.stripe, refundAlerts: alerts }, { refund: done.refund, payment: paymentId, cents: done.cents });
+  return DONE;
 }
 
 /** A Checkout session that lapsed unpaid: a started purchase is marked expired. */
@@ -240,16 +303,17 @@ async function purchaseOfPayment({ db, stripe }: WebhookServices, object: Record
 const isOutcome = (value: PurchaseRow | Outcome): value is Outcome => "kind" in value;
 
 /**
- * The credits already gone from a purchase that money at Stripe can't take again: those taken back by its refunds that
- * haven't failed (the person's own, asked or sent, included), by its disputes still open, and by its expiry. The caller
- * holds the buyer's credit account row.
+ * The credits already gone from a purchase that money at Stripe can't take again: those taken back by its refunds and
+ * disputes and not given back (the person's own, asked or sent, a refund that failed while a dispute was open, and a
+ * dispute open or lost), and by its expiry. The caller holds the buyer's credit account row.
  *
  * Spent credits are not counted here, on purpose. A refund or a dispute returns money for them too, so it takes them
  * back as a debt, which is why this is not creditLots (lots.ts), whose answer is what is left unspent.
  */
 export async function creditsTakenBack(trx: Trx, purchase: string): Promise<number> {
-  const rows = await trx.selectFrom("credit_refund").select(["credits", "started_by", "state"]).where("purchase_id", "=", purchase).execute();
-  const taken = rows.filter((row) => (row.started_by === "dispute" ? row.state === "open" : row.state !== "failed")).reduce((sum, row) => sum + row.credits, 0);
+  // A row's credits are gone until a row gives them back (returned_by): a refund that failed, or a dispute won.
+  const rows = await trx.selectFrom("credit_refund").select(["credits", "returned_by"]).where("purchase_id", "=", purchase).execute();
+  const taken = rows.filter((row) => row.returned_by === null).reduce((sum, row) => sum + row.credits, 0);
   const expired = await trx.selectFrom("credit_ledger").select("amount").where("purchase_id", "=", purchase).where("reason", "=", "expiry").executeTakeFirst();
   return taken + (expired ? -expired.amount : 0);
 }
@@ -287,7 +351,7 @@ async function refund(services: WebhookServices, event: StripeEvent): Promise<Ou
       });
       if (gave === null) return NOTHING;
       if ("kind" in gave) return gave;
-      (services.refundAlert ?? printRefundAlert)(refundFailedAlert(own, reason, gave.returned));
+      (services.refundAlert ?? printRefundAlert)(refundFailedAlert(own, reason, gave.gave));
       return DONE;
     }
     return db.transaction().execute(async (trx) => {
@@ -304,7 +368,9 @@ async function refund(services: WebhookServices, event: StripeEvent): Promise<Ou
     });
   }
 
-  if (!MONEY_GOING_BACK.has(String(object.status))) return NOTHING;
+  const status = String(object.status);
+  if (event.type === "refund.failed" || status === "failed" || status === "canceled") return dashboardRefundFailed(services, event, refundId, text(object.failure_reason) ?? status);
+  if (!MONEY_GOING_BACK.has(status)) return NOTHING;
   if (object.currency !== "usd") return mismatch("wrong_currency");
   const found = await purchaseOfPayment(services, object);
   if (isOutcome(found)) return found;
@@ -328,6 +394,52 @@ async function refund(services: WebhookServices, event: StripeEvent): Promise<Ou
         started_by: "stripe" satisfies RefundStarter,
         state: "sent" satisfies RefundState,
         taken_by: taken,
+        created_at: now,
+        updated_at: now,
+      })
+      .execute();
+    await recordEvent(trx, event, now);
+    return DONE;
+  });
+}
+
+/**
+ * A refund made in Stripe's dashboard that failed or was canceled. One that took credits gives them back once, and is
+ * marked failed with the alert, unless the purchase has an open dispute (giveBackIn). One the app never saw take credits
+ * is recorded as failed with none, so its earlier event, if it comes late, takes nothing.
+ */
+async function dashboardRefundFailed(services: WebhookServices, event: StripeEvent, refundId: string, reason: string): Promise<Outcome> {
+  const { db, clock, ids } = services;
+  const known = await db.selectFrom("credit_refund").select(["id", "started_by"]).where("stripe_refund", "=", refundId).executeTakeFirst();
+  if (known && known.started_by !== "stripe") return mismatch("wrong_refund");
+  if (known) {
+    const gave = await db.transaction().execute(async (trx) => {
+      const now = clock.now();
+      const done = await giveBackIn(trx, known.id, now);
+      if (!(await seen(trx, event))) await recordEvent(trx, event, now);
+      return done;
+    });
+    if (gave === null) return NOTHING;
+    (services.refundAlert ?? printRefundAlert)(refundFailedAlert(known.id, reason, gave.gave));
+    return DONE;
+  }
+  const found = await purchaseOfPayment(services, event.object);
+  if (isOutcome(found)) return found;
+  return db.transaction().execute(async (trx) => {
+    const now = clock.now();
+    await lockCredits(trx, found.buyer, now);
+    if (await seen(trx, event)) return NOTHING;
+    if (await trx.selectFrom("credit_refund").select("id").where("stripe_refund", "=", refundId).executeTakeFirst()) return NOTHING;
+    await trx
+      .insertInto("credit_refund")
+      .values({
+        id: ids.itemId(),
+        purchase_id: found.id,
+        credits: 0,
+        cents: cents(event.object.amount) ?? 0,
+        stripe_refund: refundId,
+        started_by: "stripe" satisfies RefundStarter,
+        state: "failed" satisfies RefundState,
         created_at: now,
         updated_at: now,
       })
@@ -374,12 +486,16 @@ async function disputeOpened(services: WebhookServices, event: StripeEvent): Pro
   });
 }
 
-/** A dispute closed: won, the credits it took come back once; closed any other way, nothing changes. */
+/**
+ * A dispute closed. Won: the credits it took come back once, and so do those of the purchase's refunds that failed while
+ * it was open. Lost: its row is marked lost, and nothing comes back. Closed any other way, nothing changes.
+ */
 async function disputeClosed(services: WebhookServices, event: StripeEvent): Promise<Outcome> {
   const { db, clock } = services;
   const disputeId = text(event.object.id);
   if (!disputeId) return mismatch("invalid_dispute");
-  if (event.object.status !== "won") return NOTHING;
+  const status = event.object.status;
+  if (status !== "won" && status !== "lost") return NOTHING;
   const found = await purchaseOfPayment(services, event.object);
   if (isOutcome(found)) return found;
 
@@ -391,12 +507,19 @@ async function disputeClosed(services: WebhookServices, event: StripeEvent): Pro
     // The dispute's opening hasn't been handled yet: Stripe sends this again after it.
     if (!row) return retry("dispute_not_seen");
     if (row.state !== "open") return NOTHING;
+    if (status === "lost") {
+      await trx.updateTable("credit_refund").set({ state: "lost" satisfies RefundState, updated_at: now }).where("id", "=", row.id).execute();
+      await recordEvent(trx, event, now);
+      return DONE;
+    }
     const returned = row.credits > 0 ? await movePurchaseCredits(trx, { account: found.buyer, purchase: found.id, reason: "adjustment", credits: row.credits, at: now }) : null;
     await trx
       .updateTable("credit_refund")
       .set({ state: "won" satisfies RefundState, updated_at: now, ...(returned ? { returned_by: returned } : {}) })
       .where("id", "=", row.id)
       .execute();
+    // The dispute no longer holds back the credits of a refund that failed while it was open.
+    await returnHeldRefunds(trx, found, now);
     await recordEvent(trx, event, now);
     return DONE;
   });

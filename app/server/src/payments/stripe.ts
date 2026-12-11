@@ -50,11 +50,15 @@ export interface CheckoutRequest {
 /** The session and its page's address, or a failure with a short reason, such as Stripe's error type. */
 export type CheckoutAnswer = { status: "created"; session: string; url: string } | { status: "failed"; reason: string };
 
-/** One of Stripe's events after its signature checked out: its ID, its type, whether it is live, and its object. */
+/**
+ * One of Stripe's events after its signature checked out: its ID, its type, whether it is live, when Stripe made it
+ * (in seconds, as Stripe's `created` gives it, or null when the event has none), and its object.
+ */
 export interface StripeEvent {
   id: string;
   type: string;
   livemode: boolean;
+  created: number | null;
   object: Record<string, unknown>;
 }
 
@@ -120,13 +124,15 @@ function verifyWith(secret: string | undefined, body: Uint8Array, signature: str
 /** The few fields the app reads from a checked event, or a refusal when it doesn't have the shape of one. */
 function readEvent(value: unknown): CheckedEvent {
   if (typeof value !== "object" || value === null) return { status: "refused", reason: "invalid_payload" };
-  const event = value as { id?: unknown; type?: unknown; livemode?: unknown; data?: { object?: unknown } };
+  const event = value as { id?: unknown; type?: unknown; livemode?: unknown; created?: unknown; data?: { object?: unknown } };
   const object = event.data?.object;
   if (typeof event.id !== "string" || typeof event.type !== "string" || typeof object !== "object" || object === null) return { status: "refused", reason: "invalid_payload" };
   const fields = object as Record<string, unknown>;
   // The object's own mode, which Stripe's object pages document, and the event's when the object has none.
   const livemode = typeof fields.livemode === "boolean" ? fields.livemode : event.livemode === true;
-  return { status: "verified", event: { id: event.id, type: event.type, livemode, object: fields } };
+  // When Stripe made the event, which is inside the signed body (M4d-4: when a payment counts from).
+  const created = typeof event.created === "number" && Number.isInteger(event.created) && event.created > 0 ? event.created : null;
+  return { status: "verified", event: { id: event.id, type: event.type, livemode, created, object: fields } };
 }
 
 /** An error's short reason: its type, never its message, which may quote what was sent. */

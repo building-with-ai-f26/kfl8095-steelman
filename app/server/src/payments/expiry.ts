@@ -45,7 +45,7 @@ export type RefundRefusal = "disputed" | "too_late" | "nothing_unused";
 
 /**
  * Why a paid purchase can't be refunded, or null: it is disputed (Stripe allows no refund while a dispute is open, and
- * the dispute already took its credits), it was paid 14 days ago or more or its credits have expired, or nothing of it
+ * the dispute already took its credits; `disputedAt` is when its open dispute was opened, or null when none is open), it was paid 14 days ago or more or its credits have expired, or nothing of it
  * is unused. The app's clock says when now is.
  */
 export function refundRefusal(purchase: { paidAt: Date; unused: number; creditsExpireAt: Date | null; disputedAt: Date | null }, now: Date): RefundRefusal | null {

@@ -171,6 +171,13 @@ describe("the alert and the keys", () => {
     expect(policy).toContain("notification_channels = [google_monitoring_notification_channel.email.id]");
   });
 
+  test("M4d-6, K-04: the refund alerts name every refund alert line, and no alert's name says Stripe refused a refund", () => {
+    const alerts = block(MODULE, "ai_log_alerts =");
+
+    for (const event of ["credit_refund_failed", "credit_refund_unanswered", "credit_refund_after_deletion"]) expect(alerts).toMatch(new RegExp(`^\\s*${event}\\s*=\\s*"`, "m"));
+    expect(alerts).not.toMatch(/refused a refund/i);
+  });
+
   test("M4d-9, K-04: no output, variable default, or other Terraform file holds a key-shaped value", () => {
     const keyShaped = /\b(sk|rk|pk)_(test|live)_|\bwhsec_/;
     const outputs = [OUTPUTS, ...ROOTS.map((root) => root.terraform)].flatMap((source) => [...source.matchAll(/^output "(\w+)"/gm)].map((match) => block(source, `output "${match[1]!}"`)));

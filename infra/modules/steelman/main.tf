@@ -938,10 +938,12 @@ resource "google_monitoring_alert_policy" "down" {
 # two alerts that exist already are kept rather than made again.
 locals {
   ai_log_alerts = {
-    ai_job_failed_by_sweep   = "The sweep failed an AI job"
-    ai_daily_ceiling_reached = "AI jobs reached the daily ceiling"
-    stripe_webhook_refused   = "Steelman refused a call to Stripe's webhook"
-    credit_refund_failed     = "Stripe refused a refund of credits"
+    ai_job_failed_by_sweep       = "The sweep failed an AI job"
+    ai_daily_ceiling_reached     = "AI jobs reached the daily ceiling"
+    stripe_webhook_refused       = "Steelman refused a call to Stripe's webhook"
+    credit_refund_failed         = "A refund of credits failed"
+    credit_refund_unanswered     = "Stripe couldn't be asked about a refund of credits for a day"
+    credit_refund_after_deletion = "A payment came after its account was deleted and is refunded"
   }
 }
 

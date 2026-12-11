@@ -111,6 +111,18 @@ describe("the service's start with Stripe's settings", () => {
     }, 30_000);
   }
 
+  test("M4d-4, K-04: with both of Stripe's settings valid but sign-in not set up, it exits with one sentence and prints no key", async () => {
+    // Not deployed and not under `npm run dev`, with no sign-in settings: sign-in is off, so buying could never be on.
+    const answer = await refused({ DATABASE_URL: db.url, STRIPE_SECRET_KEY: TEST_KEY, STRIPE_WEBHOOK_SECRET: WEBHOOK });
+
+    expect(answer.code).toBe(1);
+    expect(answer.stdout).toBe("");
+    expect(answer.stderr.split("\n").at(-1)).toBe(
+      "Stripe's settings are set, but sign-in isn't set up, and nobody can buy credits or reach Stripe's webhook without it, so the service doesn't start.",
+    );
+    for (const secret of [TEST_KEY, WEBHOOK]) expect(answer.stderr).not.toContain(secret.slice(-16));
+  }, 30_000);
+
   test("M4d-3, K-04: with neither setting, it starts as it does today and answers /api/health", async () => {
     const port = await freePort();
     const child = spawn(TSX, [SERVICE], { cwd: APP, env: envWith({ DATABASE_URL: db.url, PORT: String(port) }), stdio: ["ignore", "pipe", "pipe"] });

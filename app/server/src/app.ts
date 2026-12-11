@@ -470,7 +470,10 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
       try {
         await finishUnansweredRefunds(services, payments, { person: request.person });
       } catch (error) {
-        request.log.warn({ route: request.routeOptions.url, error: error instanceof Error ? error.message : String(error) }, "credit_refund_finish_failed");
+        request.log.warn(
+          { event: "credit_refund_finish_failed", route: request.routeOptions.url, error: error instanceof Error ? error.message : String(error) },
+          "Steelman couldn't finish this person's refunds left unanswered, and tries again when they next open their purchases.",
+        );
       }
     }
     return { canBuy: payments !== undefined, packs: payments ? packsOnSale() : [], purchases: await purchasesOf(services, request.person) } satisfies AccountPurchases;
@@ -491,7 +494,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
         return { status: "started", purchase: result.purchase, url: result.url } satisfies StartPurchaseAnswer;
       case "failed":
         // Stripe's reason goes to the log, which names only the route, and not to the browser.
-        request.log.warn({ route: request.routeOptions.url, stripe: result.reason }, "stripe_checkout_failed");
+        request.log.warn({ event: "stripe_checkout_failed", route: request.routeOptions.url, stripe: result.reason }, "Stripe didn't make a Checkout page, so the purchase stays started with no credits.");
         return reply.code(502).send({ status: "failed", reason: "stripe_failed", purchase: result.purchase } satisfies StartPurchaseAnswer);
       case "refused":
         if (result.reason === "signed_out") return reply.code(401).send({ status: "refused", reason: "signed_out" });
@@ -514,7 +517,10 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
         return { status: "refunded", credits: result.credits, cents: result.cents } satisfies RefundPurchaseAnswer;
       case "failed":
         // Which refund it was goes to the log, which names only the route, and not to the browser.
-        request.log.warn({ route: request.routeOptions.url, refund: result.refund, reason: result.reason }, "credit_refund_not_sent");
+        request.log.warn(
+          { event: "credit_refund_not_sent", route: request.routeOptions.url, refund: result.refund, reason: result.reason },
+          "Stripe refused or didn't answer a refund that a person asked for, and the reason says which.",
+        );
         return reply.code(502).send({ status: "failed", reason: result.reason, credits: result.credits } satisfies RefundPurchaseAnswer);
       case "refused":
         switch (result.reason) {
@@ -546,7 +552,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
           const answer = await receiveStripeEvent(webhook, { body, signature: typeof signature === "string" ? signature : undefined });
           if (answer.status === 400) return reply.code(400).send({ reason: "bad_signature" });
           if (answer.status === 503) {
-            request.log.warn({ route: STRIPE_WEBHOOK_PATH, reason: answer.reason }, "stripe_webhook_later");
+            request.log.warn({ event: "stripe_webhook_later", route: STRIPE_WEBHOOK_PATH, reason: answer.reason }, "Steelman asked Stripe to send a webhook event again later.");
             return reply.code(503).send({ reason: "try_again" });
           }
           return { received: true };
@@ -594,7 +600,10 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
       try {
         await sendDeletionRefunds(services, payments, request.person);
       } catch (error) {
-        request.log.warn({ route: request.routeOptions.url, error: error instanceof Error ? error.message : String(error) }, "credit_refund_send_failed");
+        request.log.warn(
+          { event: "credit_refund_send_failed", route: request.routeOptions.url, error: error instanceof Error ? error.message : String(error) },
+          "Steelman couldn't send the refunds of a deleted account, and finishes them at its next start.",
+        );
       }
     }
     return { status: "done" };
