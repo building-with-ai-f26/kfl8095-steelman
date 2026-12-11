@@ -62,6 +62,21 @@ async function queued(cited: Cited[]): Promise<{ b: CheckBoard; job: string }> {
   return { b, job: await queuedCheck(services, b) };
 }
 
+/**
+ * As queued, for one source: a source with no web link, or one marked unavailable, takes that state after the check
+ * started, since a check of a wording with no source AI can read is refused at its start (M4e-6).
+ */
+async function queuedOne(cited: Cited): Promise<{ b: CheckBoard; job: string }> {
+  if (typeof cited === "string") return queued([cited]);
+  const { b, job } = await queued([link(1)]);
+  await write(db.client, b.board, (seq) =>
+    "text" in cited
+      ? db.client.query("update source set locator = $2, changed_seq = $3 where id = $1", [b.source, cited.text, seq])
+      : db.client.query("update source set unavailable_at = $2, unavailable_by = $3, changed_seq = $4 where id = $1", [b.source, NOON, b.ana, seq]),
+  );
+  return { b, job };
+}
+
 /** Runs the check with this reader and these recorded answers, and answers the run, the gateway's calls, and the log lines. */
 async function run(job: string, reader: Reader, answers?: RecordedAnswer[]) {
   const lines: CheckLine[] = [];
@@ -295,7 +310,7 @@ describe("a check with no verdict", () => {
   ];
   for (const source of unread) {
     test(`M4e-5, K-02, K-04: ${source.name} as the only source saves the result with no verdict, fails the job with read_nothing, refunds it, and calls no model`, async () => {
-      const { b, job } = await queued([source.cited]);
+      const { b, job } = await queuedOne(source.cited);
       const reader = savedPages(source.answer ? { [link(1)]: source.answer(link(1)) } : {});
 
       const { result, calls } = await run(job, reader, [said("supports")]);

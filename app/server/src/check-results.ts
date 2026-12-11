@@ -10,6 +10,8 @@
 //                     A check whose wording or steelman was deleted meanwhile
 //                     isn't saved, and uses up no change number.
 //   readCheckDetails  the newest check of a wording, in full, for its panel.
+//   newestCheckOf     the newest check of a wording, in brief, for the start
+//                     of the next one (M4e-6).
 //
 // The board's answers carry each wording's newest check in brief (read.ts).
 // Both ask checkOutOfDate (shared/src/check.ts), the one rule for "out of
@@ -151,6 +153,33 @@ export async function saveCheckResult(trx: Trx, result: NewCheckResult): Promise
   await trx.updateTable("version").set({ changed_seq: String(seq) }).where("id", "=", result.version).execute();
   await sql`release savepoint save_check_result`.execute(trx);
   return { saved: true, seq };
+}
+
+/**
+ * A wording's newest check in brief, its verdict and whether it is out of date, or undefined when it has none, whatever
+ * the reader may see. The start of a check (runner/jobs.ts) asks checkMayBeAsked of it.
+ */
+export async function newestCheckOf(db: Kysely<Database>, boardId: string, versionId: string): Promise<{ verdict: CheckVerdict; outOfDate: boolean } | undefined> {
+  const found = await db
+    .selectFrom("ai_result as r")
+    .innerJoin("version as v", (join) => join.onRef("v.id", "=", "r.version_id").onRef("v.board_id", "=", "r.board_id"))
+    .select(["r.job_id", "r.rev", "r.verdict", "v.current_rev"])
+    .where("r.board_id", "=", boardId)
+    .where("r.version_id", "=", versionId)
+    .orderBy("r.changed_seq", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  if (!found) return undefined;
+  const sources = await db
+    .selectFrom("ai_result_source as rs")
+    .innerJoin("source as s", (join) => join.onRef("s.id", "=", "rs.source_id").onRef("s.board_id", "=", "rs.board_id"))
+    .select(["rs.outcome", "s.unavailable_at"])
+    .where("rs.job_id", "=", found.job_id)
+    .execute();
+  return {
+    verdict: found.verdict as CheckVerdict,
+    outOfDate: checkOutOfDate({ checkedRev: found.rev, currentRev: found.current_rev, sources: sources.map((source) => ({ outcome: source.outcome, unavailable: source.unavailable_at !== null })) }),
+  };
 }
 
 /**

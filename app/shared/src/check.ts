@@ -10,6 +10,13 @@
 // (sources.ts editSource), so the revision rule covers it. Clearing a mark
 // makes the check current again. The board's answers and the check's panel
 // both ask checkOutOfDate, and nothing else decides it.
+//
+// Whether Check is offered for a wording (M4e-6) rests on two more rules
+// here, which the start of a check (server/src/runner/jobs.ts) asks and the
+// browser can ask of the board's answer: hasReadableSource, and
+// checkMayBeAsked.
+
+import { webLink } from "./inputs.ts";
 
 /** A check's verdict on a wording: supported, partly, not supported, or no source read. */
 export type CheckVerdict = "supports" | "partly" | "doesnt" | "unread";
@@ -32,4 +39,26 @@ export interface CheckFreshness {
 /** Whether a check no longer describes the wording as it stands. */
 export function checkOutOfDate({ checkedRev, currentRev, sources }: CheckFreshness): boolean {
   return currentRev !== checkedRev || sources.some((source) => source.unavailable && checkRead(source.outcome));
+}
+
+/** The most sources one check reads, for its 1 credit whatever the number: the first ones in the order the board lists them, by the source's ID. */
+export const MAX_CHECK_SOURCES = 5;
+
+/**
+ * Whether a check of a wording would have a source to read: one of the first 5 sources its revision cites, by ID, has
+ * a web link and isn't marked unavailable. A check reads no other source, so Check isn't offered without one.
+ */
+export function hasReadableSource(cited: readonly { id: string; locator: string; unavailable: boolean }[]): boolean {
+  const first = [...cited].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).slice(0, MAX_CHECK_SOURCES);
+  return first.some((source) => !source.unavailable && webLink(source.locator.trim()) !== null);
+}
+
+/**
+ * Whether a check of a wording may be asked for, given its newest check: when it has none, when that one has no verdict
+ * (it read nothing, or every source it read was not enough to judge), or when it is out of date. A current check with
+ * a verdict isn't asked for again, so nobody pays twice for the same reading. A check that failed saves no result, so
+ * the newest check is the one before it.
+ */
+export function checkMayBeAsked(newest: { verdict: CheckVerdict; outOfDate: boolean } | undefined): boolean {
+  return newest === undefined || newest.verdict === "unread" || newest.outOfDate;
 }

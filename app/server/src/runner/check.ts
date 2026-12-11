@@ -31,7 +31,7 @@
 // Each check logs one line with its job, its counts, and its cost. The line
 // never holds a wording, an address, a quote, or a source's text (§8).
 
-import { webLink } from "@steelman/shared";
+import { MAX_CHECK_SOURCES, webLink } from "@steelman/shared";
 import type { CheckOutcome, CheckVerdict } from "@steelman/shared";
 import { MAX_BASIS_CHARS, MAX_LIMITS_CHARS, MAX_QUOTE_CHARS, VERDICTS } from "../ai/model.ts";
 import type { Verdict } from "../ai/model.ts";
@@ -47,8 +47,8 @@ import type { Reader } from "./reader.ts";
 import { failRun, plus } from "./run.ts";
 import type { KindRun, RunFailure, RunResult } from "./run.ts";
 
-/** The most sources one check reads, for its 1 credit whatever the number. */
-export const MAX_CHECK_SOURCES = 5;
+/** The most sources one check reads, for its 1 credit whatever the number. The start (jobs.ts) asks the same rule. */
+export { MAX_CHECK_SOURCES };
 
 /** How long a page that was read may be reused by a later check of the same source and link. */
 export const SNAPSHOT_REUSE_DAYS = 30;

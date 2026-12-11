@@ -9,6 +9,7 @@ import {
   assessmentInput,
   boardIdInput,
   can,
+  checkInput,
   deleteAccountInput,
   usernameChangeInput,
   posthogAssetsHost,
@@ -40,7 +41,7 @@ import {
   purchaseInput,
   spaceAiInput,
 } from "@steelman/shared";
-import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer } from "@steelman/shared";
+import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
@@ -458,7 +459,20 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   app.post<{ Params: { board: string } }>("/api/boards/:board/test-jobs", async (request, reply) => {
     if (!jobs || !canTest) return reply.code(404).send({ reason: "not_found" });
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
-    return testJobReply(reply, await jobs.startAndQueue({ kind: "test", board: request.params.board, person: request.person }));
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "test", board: request.params.board, person: request.person }));
+  });
+
+  // Asking AI to check a wording (K-02, K-04, M4e-6): of the revision the reader saw, by whoever may check, for its
+  // price. Without a queue there is nothing to run it, so the route isn't there. Each refusal carries its reason and
+  // its numbers (jobStartReply); an old revision answers revision_changed, so the browser refreshes.
+  app.post<{ Params: { board: string; version: string } }>("/api/boards/:board/versions/:version/checks", async (request, reply) => {
+    if (!jobs) return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const { board, version } = request.params;
+    if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(version).success) return reply.code(404).send({ reason: "not_found" });
+    const body = checkInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "check", board, person: request.person, revision: { version, rev: body.data.rev } }));
   });
 
   // Your purchases of credits (K-04, M4d-3): whether buying is on here, the packs, and your own purchases, newest first.
@@ -1146,14 +1160,15 @@ function answer(reply: FastifyReply, result: WriteResult | SpaceWriteResult, onS
 }
 
 /**
- * A test job's start as the service answers it (M4c-5). The statuses follow the app's: a role that may not is 403 and
- * a closed board 409 (STATUS_FOR); AI off and too few credits are conflicts with how things stand, 409; the hourly
- * limit and the daily ceiling are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't
- * be handed on and its credit came back.
+ * A job's start as the service answers it, for the test job (M4c-5) and a check (M4e-6). The statuses follow the app's:
+ * a role that may not is 403 and a closed board 409 (STATUS_FOR); AI off, too few credits, and a check's refusals for
+ * the wording's state are conflicts with how things stand, 409; the hourly limit, the daily ceiling, and the new buyer's
+ * limit are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
+ * credit came back.
  */
-function testJobReply(reply: FastifyReply, result: StartAndQueueResult): FastifyReply {
-  if (result.status === "started") return reply.code(200).send({ status: "started", job: result.job, balance: result.balance } satisfies TestJobAnswer);
-  if (result.status === "queue_refused") return reply.code(503).send({ status: "queue_refused", job: result.job } satisfies TestJobAnswer);
+function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): FastifyReply {
+  if (result.status === "started") return reply.code(200).send({ status: "started", job: result.job, balance: result.balance } satisfies CheckStartAnswer);
+  if (result.status === "queue_refused") return reply.code(503).send({ status: "queue_refused", job: result.job } satisfies CheckStartAnswer);
   switch (result.reason) {
     case "not_found":
       return reply.code(404).send({ reason: "not_found" });
@@ -1170,5 +1185,14 @@ function testJobReply(reply: FastifyReply, result: StartAndQueueResult): Fastify
       return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies TestJobAnswer);
     case "daily_ceiling":
       return reply.code(429).send({ status: "refused", reason: "daily_ceiling" } satisfies TestJobAnswer);
+    case "new_buyer_limit":
+      return reply.code(429).send({ status: "refused", reason: "new_buyer_limit", limit: result.limit } satisfies TestJobAnswer);
+    case "version_deleted":
+    case "version_hidden":
+    case "revision_changed":
+    case "no_readable_source":
+    case "already_checking":
+    case "already_checked":
+      return reply.code(409).send({ status: "refused", reason: result.reason } satisfies CheckStartAnswer);
   }
 }

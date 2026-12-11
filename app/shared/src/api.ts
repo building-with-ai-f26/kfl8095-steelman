@@ -630,9 +630,25 @@ export type TestJobAnswer =
   | { status: "refused"; reason: "short"; price: number; balance: number }
   | { status: "refused"; reason: "hourly_limit"; limit: number }
   | { status: "refused"; reason: "daily_ceiling" }
+  /** A new buyer has spent the most bought credits a day allows in their first week (M4e-6). */
+  | { status: "refused"; reason: "new_buyer_limit"; limit: number }
   | { status: "refused"; reason: Refusal }
   /** The job started and the queue refused it, so it failed and its credit came back. */
   | { status: "queue_refused"; job: string };
+
+/** Asking AI to check a wording (K-02, M4e-6): the revision the reader saw. */
+export const checkInput = z.strictObject({ rev: z.number().int().min(1) });
+
+/**
+ * The answer to asking for a check (POST /api/boards/:board/versions/:version/checks): the job, or a refusal with its
+ * reason and numbers. Besides every refusal a test job can get, a check is refused when the reader saw an old revision
+ * (revision_changed, so the browser refreshes), when the wording is deleted or hidden, when none of its first 5 sources
+ * has a web link that isn't marked unavailable, when a check of it is already queued or running, and when its newest
+ * check is current and has a verdict.
+ */
+export type CheckStartAnswer =
+  | TestJobAnswer
+  | { status: "refused"; reason: "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" };
 
 /** The answer to Stop (POST /api/account/jobs/:job/stop) for one of your own jobs. */
 export type StopJobAnswer = { status: "stopped" } | { status: "already_ended" };
