@@ -632,6 +632,9 @@ async function deleteBoard(trx: Trx, boardId: string, now: Date, seq: number): P
   await trx.updateTable("version_revision").set({ wording: null, context: null }).where("board_id", "=", boardId).execute();
   await trx.updateTable("source").set({ name: "", locator: "", finding: "", backs_up: "", limits: "", changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("comment").set({ body: null, deleted_at: sql`coalesce(deleted_at, ${now})`, changed_seq: seq } as never).where("board_id", "=", boardId).execute();
+  // Its evidence checks, each result's sources with it, and then what the fetcher saved of its sources (K-02, M4e-2).
+  await trx.deleteFrom("ai_result").where("board_id", "=", boardId).execute();
+  await trx.deleteFrom("source_snapshot").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("importance_vote").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("combine_vote").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("articulation_vote").where("board_id", "=", boardId).execute();

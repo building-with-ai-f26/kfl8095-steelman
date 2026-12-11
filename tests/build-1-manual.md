@@ -3732,6 +3732,19 @@ Record 010's fetcher section now describes what M4e builds instead of "built lat
 | Waits for the builder | The decision itself, after real checks on staging. The `pdfjs-dist` run-time package. The connector question. The record and `architecture.md` are under `plans/`, so the pull request needs the builder's label. |
 | Not checked | Google's VPC pricing page didn't load on December 11, so the connector's monthly cost (roughly $12 to $15 for each project) is from memory and is marked so. No page says that a Cloud Run service with no VPC setting reaches the internet in so many words, or how Cloud Run's metadata server is reached through a firewall. The firewall page that was opened speaks of virtual machines. Nothing was run on Google Cloud. |
 
+## December 11 — The check's tables, and what erases them (M4e-2; K-02, M-07)
+
+Migration `0029_check_results` adds the evidence check's three tables and gives `ai_job` a unique key on its ID, board, and revision. `source_snapshot` holds what the fetcher saw of one source, `ai_result` holds one finished check keyed by its job, and `ai_result_source` holds one row for each source the check was given. Deleting a wording now deletes its results in the same transaction, deleting a steelman with its owner's account deletes its results and snapshots, and the daily job clears snapshot text older than 30 days and reports the count as `sourceTextsCleared`.
+
+| Check | Observed result |
+|---|---|
+| What was built | The migration adds the three tables, their indexes, a trigger that lets a snapshot change only by clearing its text, the board's change-number rule on a result and its sources, and column-by-column grants for `steelman_app` and `steelman_account_deletion`. `database.ts` gains the three tables' types. `writing.ts` `deleteWording` and `account.ts` `deleteBoard` delete the results, and `deleteBoard` also deletes the snapshots. `daily.ts` gains `clearOldSourceText`, which `dailyRun` calls. `shared/src/periods.ts` gains `SOURCE_TEXT_KEPT_DAYS = 30` for the daily job and, later, the privacy page. |
+| Tests first | `server/test/database/check-results.test.ts` (9 tests) and `server/test/api/check-results-erasing.test.ts` (3 tests) were written first, and all 12 failed because the migration didn't exist. All 12 pass now. |
+| Checked by machine | With the waiting patch applied, `schema-shape`, `migrations`, the database `ai-jobs` and `service-login` tests, and the API `daily`, `ai-jobs`, `account`, and `sources` tests pass (127 tests). `npm run typecheck` and eslint on the changed files pass. |
+| Departures from the design | A result's source names its snapshot together with its source, so the database also refuses a snapshot of a different source on the same board. A result's sources go with the result through `on delete cascade`. A result and its sources must be written under the board's change number, as every board write is. The daily job's count goes in `dailyRun` and not `dailyCleanUp`, because `daily.test.ts` pins the clean-up's report exactly. |
+| Waits for the builder | `app/server/test/database/schema-shape.test.ts` line 14: `BOARD_TABLES` gains `source_snapshot`, `ai_result`, and `ai_result_source`. Without that edit, the test "M-01: every table the plan lists exists" fails because it finds three tables it doesn't list. The edit is in `waiting-M4e-2.patch`. |
+| Not checked | Nothing writes a result yet, so the runner's own write of a result is checked by M4e-5. The privacy page doesn't state the 30 days yet, which M4e-7 adds. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
