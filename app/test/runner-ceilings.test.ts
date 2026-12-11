@@ -7,7 +7,8 @@ import { describe, expect, test } from "vitest";
 // runner is a private Cloud Run service that only Cloud Tasks may call, as the
 // tasks account. Its ceilings are what the Terraform sets: at most two
 // instances, a 30-minute request, and four requests at a time. The queue tries
-// a task at most three times. Read from the Terraform as written, so a change
+// a task at most three times, with no time limit on retries, since Cloud
+// Tasks stops only once both its count and its duration are reached. Read from the Terraform as written, so a change
 // that loosens one fails here and has to be argued for. Nothing here proves
 // what Google holds: that is checked on staging after the apply.
 
@@ -41,7 +42,8 @@ function resources(): { type: string; name: string; body: string }[] {
 }
 
 const isGrant = (type: string) => /_iam_(member|binding|policy)$/.test(type);
-const RUNNER = /google_cloud_run_v2_service\.runner\b/;
+// A grant names the runner by its resource, or by the service's name as a string.
+const RUNNER = /google_cloud_run_v2_service\.runner\b|"steelman-runner"|"\$\{local\.name\}-runner"/;
 const EVERYONE = /allUsers|allAuthenticatedUsers/;
 
 describe("the runner's ceilings", () => {
@@ -78,6 +80,15 @@ describe("the runner's ceilings", () => {
 
   test("M4c-6, K-02: the queue tries a task at most three times", () => {
     expect(resource("google_cloud_tasks_queue", "ai_jobs")).toMatch(/^\s*max_attempts\s*=\s*3\s*$/m);
+  });
+
+  test("M4c-6, K-02: the queue sets no time limit on retries, so the count alone ends them, and three tries span about a minute", () => {
+    const queue = resource("google_cloud_tasks_queue", "ai_jobs");
+
+    // Cloud Tasks stops retrying only once both the count and the duration are reached, and a duration of 0s has no limit.
+    expect(queue).toMatch(/^\s*max_retry_duration\s*=\s*"0s"\s*$/m);
+    expect(queue).toMatch(/^\s*min_backoff\s*=\s*"10s"\s*$/m);
+    expect(queue).toMatch(/^\s*max_backoff\s*=\s*"60s"\s*$/m);
   });
 });
 

@@ -25,6 +25,10 @@
 // job still counts toward the person's hourly limit. The daily ceiling adds
 // the dollars of the jobs started today (UTC) that have ended to the caps of
 // the jobs still queued or running, which may have started on another day.
+// A job that was claimed and ended with no cost recorded (stopped, swept, or
+// stopped by Delete account while it ran) counts its cap, since the model may
+// have spent up to it. A job that ended before it was claimed counts nothing,
+// because no model was called.
 //
 // The two alert lines (ai_job_failed_by_sweep and ai_daily_ceiling_reached)
 // go to an AlertLog that the caller may pass. By default it prints one JSON
@@ -46,7 +50,11 @@
 //      steelman's AI switch among them, updates it when it takes its change
 //      number.
 //   4. job rows, FOR UPDATE, in ID order when there are several.
-//   5. the person's credit account row (credits.ts).
+//   5. the person's credit account row (credits.ts). A transaction that may
+//      refund several people's jobs (a steelman's or a space's AI switch)
+//      locks all of their credit accounts first, in account-ID order, before
+//      any refund. Delete account and a person's own switch lock one person's
+//      only, and the sweep takes one short transaction per job.
 //   6. the daily ceiling's advisory lock, which only a start takes, last.
 //
 // Steps 1 to 3 make a start and a switch take turns: a switch that turns AI
@@ -223,7 +231,10 @@ export async function startJob(
     const today = new Date(now);
     today.setUTCHours(0, 0, 0, 0);
     const ceiling = await sql<{ fits: boolean }>`
-      select coalesce(sum(case when state in ('queued', 'running') then cost_cap_usd else coalesce(cost_usd, 0) end), 0)
+      select coalesce(sum(case when state in ('queued', 'running') then cost_cap_usd
+                               when cost_usd is not null then cost_usd
+                               when claimed_at is not null then cost_cap_usd
+                               else 0 end), 0)
                + ${String(price.costCapUsd)}::numeric <= ${String(DAILY_CEILING_USD)}::numeric as fits
       from ai_job where state in ('queued', 'running') or created_at >= ${today}`.execute(trx);
     if (!ceiling.rows[0]!.fits) return { status: "refused", reason: "daily_ceiling" };
@@ -336,8 +347,11 @@ export async function cancelQueuedJobs(trx: Trx, scope: SwitchScope, at: Date): 
     query = query.where("asked_by", "=", scope.person);
     offBy = "reader";
   }
-  // All of them held first, in ID order, before any credit account (the lock order).
-  const queued = await query.orderBy("id").forUpdate().execute();
+  // All of them held first, in ID order, before any credit account (the lock order). Then every asker's credit account,
+  // in account order, before any refund: refunding in job order would lock two people's accounts in whatever order
+  // their jobs fell, and two switches turned off at once could each hold one and wait for the other.
+  const queued = await query.select("asked_by").orderBy("id").forUpdate().execute();
+  for (const asker of [...new Set(queued.map((job) => job.asked_by))].sort()) await lockCredits(trx, asker, at);
   let cancelled = 0;
   for (const { id } of queued) {
     if ((await endJob(trx, id, { state: "cancelled", reason: `ai_off_${offBy}`, at, from: ["queued"] })) === "ended") cancelled++;

@@ -5,10 +5,12 @@ import { grantCredits } from "../../src/credits.ts";
 import { createDatabase } from "../../src/db/database.ts";
 import type { Db } from "../../src/db/database.ts";
 import { DAILY_CEILING_LOCK, DAILY_CEILING_USD, claimJob, startJob } from "../../src/runner/jobs.ts";
+import { setSpaceAi } from "../../src/spaces.ts";
 import type { AlertLine, ClaimResult, JobServices, StartResult } from "../../src/runner/jobs.ts";
-import { NOON, seedBoard } from "../support/board.ts";
+import { NOON, addMember, seedBoard } from "../support/board.ts";
 import type { SeededBoard } from "../support/board.ts";
 import { useTestDatabase } from "../support/database.ts";
+import { addSpace } from "../support/space.ts";
 
 // Jobs under races (K-04, K-02, M4c-2; plans/ai-buildout.md §4, "Credits,
 // step by step"). As credit-races.test.ts does, each test holds a lock from
@@ -16,7 +18,10 @@ import { useTestDatabase } from "../support/database.ts";
 // it go. Two starts racing for a person's last credit end with one job. Two
 // claims of one job end with one claim. Two different people's starts, which
 // lock different credit accounts, still can't both pass the daily ceiling,
-// because each takes the ceiling's own lock before it counts.
+// because each takes the ceiling's own lock before it counts. Two spaces'
+// switches turned off at once, whose queued jobs belong to the same two
+// people in opposite orders, both finish, because each holds the people's
+// credit accounts in account order before it refunds any job.
 
 const db = useTestDatabase({ migrated: true });
 const ids = createSeededIds(2451);
@@ -112,5 +117,63 @@ describe("jobs under races", () => {
     expect(answers.map((answer) => answer.status).sort()).toEqual(["refused", "started"]);
     expect(answers.find((answer) => answer.status === "refused")).toEqual({ status: "refused", reason: "daily_ceiling" });
     expect(alerts).toEqual([{ event: "ai_daily_ceiling_reached", kind: "test" }]);
+  });
+
+  test("M4c-2, K-04: two spaces' AI switches turned off at once, with the same two people's queued jobs in opposite orders, both finish with every job refunded once", async () => {
+    // A new day in UTC, so the test before this one, which spent today's dollars, leaves room for four jobs.
+    clock.advance(24 * 60 * 60_000);
+    const one = await world(5);
+    const two = await seedBoard(db.client, ids);
+    const [ana, ben] = [one.ana, one.ben];
+    for (const person of [ana, ben]) await addMember(db.client, two.board, person, "contributor");
+    const spaces = [await addSpace(db.client, ids, ana), await addSpace(db.client, ids, ana)];
+    await db.client.query("update space set ai_on = true where id = any($1)", [spaces]);
+    await db.client.query("update board set ai_on = true, space_id = $2 where id = $1", [one.board, spaces[0]]);
+    await db.client.query("update board set ai_on = true, space_id = $2 where id = $1", [two.board, spaces[1]]);
+
+    // Four job IDs in the database's own order, handed out so space 1's jobs are Ana's then Ben's, and space 2's are
+    // Ben's then Ana's: refunded one by one in job order, the two switches would lock the two credit accounts in
+    // opposite orders.
+    const made = [ids.itemId(), ids.itemId(), ids.itemId(), ids.itemId()];
+    const ordered: string[] = (await db.client.query("select id from unnest($1::text[]) as id order by id", [made])).rows.map((row) => row.id);
+    const handOut = [...ordered];
+    const inOrder: JobServices = { ...services, ids: { ...ids, itemId: () => handOut.shift()! } };
+    const plan = [
+      [one, ana],
+      [two, ben],
+      [one, ben],
+      [two, ana],
+    ] as const;
+    for (const [b, person] of plan) {
+      const answer = await startJob(inOrder, { kind: "test", board: b.board, person }, log);
+      if (answer.status !== "started") throw new Error(`The start was refused: ${JSON.stringify(answer)}`);
+    }
+    expect((await db.client.query("select id from ai_job where id = any($1) order by id", [ordered])).rows.map((row) => row.id)).toEqual(ordered);
+
+    // The test holds both credit accounts, so each switch has its jobs locked and waits on its first refund; then it lets go.
+    const results = await (async () => {
+      await db.client.query("begin");
+      let started: Promise<unknown>[];
+      try {
+        await db.client.query("select 1 from credit_account where account_id = any($1) for update", [[ana, ben]]);
+        started = spaces.map((space) => setSpaceAi({ db: appDb, clock }, space, ana, { on: false }));
+        await untilWaiting(2);
+      } finally {
+        await db.client.query("rollback");
+      }
+      return Promise.allSettled(started);
+    })();
+
+    expect(results.map((result) => (result.status === "rejected" ? String(result.reason) : "done"))).toEqual(["done", "done"]);
+    expect((await db.client.query("select ai_on from space where id = any($1)", [spaces])).rows).toEqual([{ ai_on: false }, { ai_on: false }]);
+    const jobs = await db.client.query(
+      "select j.state, (select count(*)::int from credit_ledger l where l.job_id = j.id and l.reason = 'refund') as refunds from ai_job j where j.id = any($1)",
+      [ordered],
+    );
+    expect(jobs.rows).toEqual(ordered.map(() => ({ state: "cancelled", refunds: 1 })));
+    for (const person of [ana, ben]) {
+      const sums = (await db.client.query("select balance, (select sum(amount)::int from credit_ledger where account_id = $1) as sum from credit_account where account_id = $1", [person])).rows[0];
+      expect(sums).toEqual({ balance: 5, sum: 5 });
+    }
   });
 });

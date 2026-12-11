@@ -3527,6 +3527,17 @@ The second reader found three problems in M4b, and the agent fixed each one afte
 | Checked by machine | After the fix, `server/test/api/ai-switch-matrix.test.ts` passed all 40 tests. `e2e/ai-switches.spec.ts` and `e2e/privacy.spec.ts` passed all 18 tests. `npm run typecheck` passes, and eslint passes on the changed files. |
 | Not checked | An Owner who isn't a member of their steelman's space now sees the steelman's own switch in Settings while the space keeps AI off, and the agent didn't change that screen. Nothing ran on staging. |
 
+## December 11 — The second reader's fixes for M4c (M4c-2, M4c-6; K-04, K-02)
+
+The second reader found three problems in M4c, and the agent fixed each one after a test showed it. Two switches turned off at once could deadlock, a job stopped while it ran counted nothing toward the daily ceiling, and the queue would retry a failing task for five minutes and not three times.
+
+| Check | Observed result |
+|---|---|
+| What was fixed | `cancelQueuedJobs` in `server/src/runner/jobs.ts` now locks every asker's credit account in account-ID order after it locks the jobs and before any refund, and the lock-order comment says so. Delete account and a person's own switch lock one person's credit account only, and the sweep takes one short transaction per job, so neither changed. The daily ceiling now counts a job that was claimed and ended with no cost recorded at its cap, and a job that ended before its claim still counts nothing. The queue in `infra/modules/steelman/main.tf` now has `max_retry_duration = "0s"`, `min_backoff = "10s"`, and `max_backoff = "60s"` with `max_attempts = 3`, because Google's queue page says retrying stops only once both limits are reached and that 0s means no time limit. `infra/README.md` says the same. |
+| Tests first | A new simulation in `server/test/simulation/ai-job-races.test.ts` held both people's credit accounts while two spaces' switches turned off, and one switch failed with "deadlock detected". A new test in `server/test/api/ai-jobs.test.ts` let a start through after a job was claimed and then stopped, when it should have been refused. A new test in `test/runner-ceilings.test.ts` failed on the queue's retry duration and backoffs. The runner-grant check now also matches a grant that names `"steelman-runner"` as a string, and a planted grant of that kind failed it, where the old check passed. |
+| Checked by machine | After the fixes, `server/test/api/ai-jobs.test.ts` passed 17 tests, `server/test/simulation/ai-job-races.test.ts` passed 4, `test/runner-ceilings.test.ts` passed 10, and `server/test/api/ai-switch-matrix.test.ts` passed 40. `terraform fmt -check -recursive infra` passes. `npm run typecheck` passes, and eslint passes on the changed files. |
+| Not checked | Nothing was applied, and no `terraform plan` ran, so whether Google accepts the new retry settings is unconfirmed until staging. The full `npm run check` was left for the batch. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

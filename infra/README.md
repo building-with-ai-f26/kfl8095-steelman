@@ -151,8 +151,9 @@ database being stopped or started.
 
 This apply adds what AI jobs run on (decision record 010). It isn't applied yet, and staging comes first:
 
-- **Cloud Tasks' API and one queue,** `steelman-ai-jobs`. It tries a task at most 3 times within 5 minutes and
-  sends at most 8 at once.
+- **Cloud Tasks' API and one queue,** `steelman-ai-jobs`. It tries a task at most 3 times, about 10 and then 20
+  seconds apart, and sends at most 8 at once. Its retries have no time limit (`max_retry_duration = "0s"`), since
+  Cloud Tasks stops retrying only once both the count and the duration are reached.
 - **Two accounts.** `steelman-runner` runs the jobs. `steelman-tasks` is the account Cloud Tasks signs each
   task's token as.
 - **The runner,** `steelman-runner`: a second Cloud Run service. A request may last 30 minutes, an instance

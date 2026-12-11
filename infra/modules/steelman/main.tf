@@ -622,7 +622,10 @@ resource "google_cloud_run_v2_job" "operator" {
 # a token signed as the tasks account, and Cloud Run checks that token before the request reaches the runner
 # (M4c-6; decision record 010). A job is claimed once in the database, so a second delivery does nothing.
 
-# A task is tried at most 3 times within 5 minutes. A job that dies after that is failed and refunded by the sweep.
+# A task is tried at most 3 times, 10 seconds and then 20 seconds apart. Cloud Tasks stops retrying only once both
+# max_attempts and max_retry_duration are reached, and a duration of 0s has no limit, so the count alone ends the
+# retries (Google's "Configure Cloud Tasks queues" page and its RetryConfig reference, read December 11, 2026). A job
+# that dies after that is failed and refunded by the sweep.
 resource "google_cloud_tasks_queue" "ai_jobs" {
   project  = var.project_id
   name     = "${local.name}-ai-jobs"
@@ -634,7 +637,9 @@ resource "google_cloud_tasks_queue" "ai_jobs" {
 
   retry_config {
     max_attempts       = 3
-    max_retry_duration = "300s"
+    max_retry_duration = "0s"
+    min_backoff        = "10s"
+    max_backoff        = "60s"
   }
 
   depends_on = [google_project_service.apis]

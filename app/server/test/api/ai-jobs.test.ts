@@ -132,6 +132,51 @@ describe("starting a job", () => {
     expect((await start(b, b.ben)).status).toBe("started");
   });
 
+  test("M4c-2, K-04: a job stopped after its claim counts its cap toward the daily ceiling, and a job stopped before its claim counts nothing", async () => {
+    const b = await world();
+    const today = new Date(api.clock.now());
+    today.setUTCHours(0, 0, 0, 0);
+    // Today's dollars as the ceiling counts them, leaving out the jobs named, so the test can set the room left exactly.
+    const counted = async (leaveOut: string[]): Promise<number> =>
+      Number(
+        (
+          await db.client.query(
+            `select coalesce(sum(case when state in ('queued', 'running') then cost_cap_usd when cost_usd is not null then cost_usd
+                                      when claimed_at is not null then cost_cap_usd else 0 end), 0) as usd
+             from ai_job where (state in ('queued', 'running') or created_at >= $1) and id <> all($2)`,
+            [today, leaveOut],
+          )
+        ).rows[0].usd,
+      );
+    // The model may have spent up to the cap by the time a running job is stopped, and no cost is recorded.
+    const claimedThenStopped = await started(b, b.ben);
+    expect(await claimJob(services, claimedThenStopped)).toBe("claimed");
+    expect(await stopJob(services, claimedThenStopped, b.ben)).toEqual({ status: "stopped" });
+    // No model was called for a job stopped while it was still queued.
+    const stoppedInQueue = await started(b, b.ben);
+    expect(await stopJob(services, stoppedInQueue, b.ben)).toEqual({ status: "stopped" });
+    expect((await jobRow(claimedThenStopped)).cost_usd).toBeNull();
+
+    // A finished job's dollars leave 0.015 under the ceiling before the two stopped jobs: room for one test job's 0.01 cap,
+    // unless the job stopped after its claim counts its own 0.01.
+    const filler = ids.itemId();
+    const base = await counted([claimedThenStopped, stoppedInQueue]);
+    await db.client.query(
+      "insert into ai_job (id, kind, board_id, asked_by, price, price_version, cost_cap_usd, cost_usd, state, created_at, ended_at) values ($1, 'test', $2, $3, 1, 'v1', 0.01, $4, 'done', $5, $5)",
+      [filler, b.board, b.ana, (DAILY_CEILING_USD - base - 0.015).toFixed(3), api.clock.now()],
+    );
+    try {
+      expect(await start(b, b.ben)).toEqual({ status: "refused", reason: "daily_ceiling" });
+
+      // With 0.015 left after the job stopped after its claim, the job stopped in the queue takes none of it.
+      await db.client.query("update ai_job set cost_usd = $2 where id = $1", [filler, (DAILY_CEILING_USD - base - 0.01 - 0.015).toFixed(3)]);
+      expect((await start(b, b.ben)).status).toBe("started");
+    } finally {
+      // The tests after this one share today's dollars, so the finished job gives its room back.
+      await db.client.query("update ai_job set cost_usd = 0 where id = $1", [filler]);
+    }
+  });
+
   test("M4c-2, K-04: a stopped job is refunded and still counts, so the twenty-first start in an hour is refused with its reason", async () => {
     const b = await world(HOURLY_JOBS + 5);
     for (let count = 0; count < HOURLY_JOBS; count++) {
