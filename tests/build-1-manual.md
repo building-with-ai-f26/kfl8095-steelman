@@ -3397,6 +3397,17 @@ Build plan M4a-3, the third item of M4a, "AI: the risky slice". It adds the hard
 | Needs the builder | The labels: one person's verdict on each pair, the builder's unless a second labeler is found, including confirming the fifteen designed labels. The run itself, since it spends money. The decision to go on, change course, or stop, and each feature's model, written into record 007. The record and the plan's answers are under `plans/`, so the pull request needs the `builder-approved` label. |
 | Not checked | No model was called, no key was read, and no real page was fetched, by design. So whether a model is moved by any of the injection pages is unmeasured until the paid run. The Cloud Run metadata server and Node's permission model and the network are taken from the reviewer's memory and weren't checked. The full `npm run check`, including the browser tests and the database suites, was left for the batch, as AGENTS.md §4 says. |
 
+## December 11 — Gemini 4 Hydrogen joins the slice's models (M4a-2; K-02)
+
+The builder asked on December 11 to compare Google's Gemini 4 Hydrogen with Claude Sonnet 5.5 in the slice. The script runs only models that have a price in its table, so this change adds one row to that table. An existing test named the five models and their prices exactly, so a sixth row broke it. The builder approved loosening it on December 11 in these words: "Adjust the test to allow for more flexibility. This list will change frequently." No model was called.
+
+| Check | Observed result |
+|---|---|
+| What was built | `MODELS` in `app/server/src/ai/model.ts` gains `google/gemini-4-hydrogen` ("Gemini 4 Hydrogen") at $1.50 in and $7.50 out per million tokens, with no long-prompt tier. The price comes from OpenRouter's public model list saved on December 11, which gives no `overrides` tier for it. The list says the model supports `structured_outputs`, `response_format`, `reasoning`, `reasoning_effort`, and `max_tokens`, so the slice's request, which requires those parameters, should find a route. The effort is one setting for every model, so the new model needs no setting of its own. The test that pinned the five models now checks what must hold for any list: there is at least one model, each id is unique and has OpenRouter's `maker/model` shape, and each model has a name, a source for its price, positive prices, and tiers with positive prices and rising thresholds. |
+| Tests first | The new test was written before the row and failed because the table had no such model. The rewritten test passed against both the old table and the new one. |
+| Checked by machine | The new test in `model-answer.test.ts` checks that the table holds the model at $1.50 and $7.50 with no tier, and that a spending limit just under one check's output cap at its price sends nothing and leaves the row not run. `model-answer.test.ts`, `spending.test.ts`, `slice-cli-process.test.ts`, and `slice-table.test.ts` ran on Node 22 with no network and no key, and all 39 tests passed. `npm run typecheck` passed, and eslint passed on the two changed source files. |
+| Not checked | No model was called and no key was read. So whether a provider serves this model with `data_collection: "deny"` and the strict schema stays unconfirmed until the builder's next run. The price check against OpenRouter's live list wasn't run, since it needs the network. The full `npm run check` was left for the batch. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
