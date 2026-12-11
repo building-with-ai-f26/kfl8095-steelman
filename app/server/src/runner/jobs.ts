@@ -49,7 +49,9 @@
 //   3. the board row: a start holds it FOR SHARE; every board write, the
 //      steelman's AI switch among them, updates it when it takes its change
 //      number.
-//   4. job rows, FOR UPDATE, in ID order when there are several.
+//   4. job rows, FOR UPDATE, in ID order when there are several. A check's
+//      save (check.ts) takes the board's change number first, which locks the
+//      board row, and then its job row, so it keeps this order too.
 //   5. the person's credit account row (credits.ts). A transaction that may
 //      refund several people's jobs (a steelman's or a space's AI switch)
 //      locks all of their credit accounts first, in account-ID order, before
@@ -294,6 +296,23 @@ export async function finishJob({ db, clock }: Services, job: string, done: { co
     .where("state", "=", "running")
     .executeTakeFirst();
   return { status: Number(finished.numUpdatedRows) === 1 ? "done" : "not_running" };
+}
+
+/**
+ * A running job finished, inside the caller's transaction: as finishJob, under the job row's lock, so a check's result
+ * and its job's end commit together. Answers not_running, having written nothing, when the job ended meanwhile.
+ */
+export async function finishJobIn(trx: Trx, job: string, done: { costUsd: number; model: string }, at: Date): Promise<"done" | "not_running"> {
+  const row = await trx.selectFrom("ai_job").select("state").where("id", "=", job).forUpdate().executeTakeFirst();
+  if (row?.state !== "running") return "not_running";
+  await trx.updateTable("ai_job").set({ state: "done" satisfies JobState, cost_usd: String(done.costUsd), model: done.model, ended_at: at }).where("id", "=", job).execute();
+  return "done";
+}
+
+/** A queued or running job failed, inside the caller's transaction: as failJob, so a check's result and its refund commit together. */
+export async function failJobIn(trx: Trx, job: string, reason: string, at: Date, costUsd?: number): Promise<"failed" | "already_ended" | "not_found"> {
+  const ended = await endJob(trx, job, { state: "failed", reason, at, from: ACTIVE, costUsd });
+  return ended === "ended" ? "failed" : ended;
 }
 
 /**

@@ -16,6 +16,9 @@
 //   OPENROUTER_API_KEY  needed only when AI_GATEWAY is openrouter.
 //   AI_QUEUE, AI_RUNNER_URL, AI_TASKS_ACCOUNT  all unset means AI's queue
 //                    isn't set up, and the service starts as it does today.
+//   AI_FETCHER_URL   the fetcher's address, for the runner (M4e-5). A
+//                    deployed runner must have it (Terraform sets it).
+//                    Locally, unset means the dev fetcher on this machine.
 //
 // The existing keys (Resend's, Google's) keep their own checks in main.ts.
 // Refusing their placeholder could stop a service that starts today, so that
@@ -96,4 +99,15 @@ export function readQueueSettings(settings: Partial<Record<(typeof QUEUE_NAMES)[
     return { ok: false, sentence: `AI_QUEUE, AI_RUNNER_URL, and AI_TASKS_ACCOUNT must all be set or all be unset, but only ${names} set, so the service doesn't start.` };
   }
   return { ok: true, value: { queue: given(settings.AI_QUEUE)!, runnerUrl: given(settings.AI_RUNNER_URL)!, tasksAccount: given(settings.AI_TASKS_ACCOUNT)! } };
+}
+
+/** Reads AI_FETCHER_URL for the runner: the fetcher's bare address with any trailing slash dropped, or undefined locally when it is unset. */
+export function readFetcherUrl(raw: string | undefined, { deployed }: { deployed: boolean }): Checked<string | undefined> {
+  const url = given(raw);
+  if (url === undefined) {
+    if (!deployed) return { ok: true, value: undefined };
+    return { ok: false, sentence: "AI_FETCHER_URL isn't set, and a deployed runner needs it to reach the fetcher that reads sources, so the runner doesn't start." };
+  }
+  if (!/^https?:\/\/[^\s/]+\/*$/i.test(url)) return { ok: false, sentence: "AI_FETCHER_URL must be the fetcher's bare web address with no path, so the runner doesn't start." };
+  return { ok: true, value: url.replace(/\/+$/, "") };
 }
