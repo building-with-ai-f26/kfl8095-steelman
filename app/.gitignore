@@ -4,3 +4,7 @@ server/test/simulation/.planted/
 # Mutation testing: its report and its working copies (npm run test:mutation)
 reports/
 .stryker-tmp/
+
+# The builder's file of pairs for the AI slice (M4a-2): real wordings and
+# sources from the class boards, which stay on the builder's machine.
+eval/private/

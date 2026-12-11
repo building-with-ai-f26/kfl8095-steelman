@@ -1,0 +1,7 @@
+{
+  "_note": "Hand-written for the M4a-2 tests in the shape OpenRouter documents. It is not a recording of a real answer.",
+  "status": 402,
+  "json": {
+    "error": { "code": 402, "message": "This key has reached its credit limit.", "metadata": { "limit_source": "openrouter_key_limit" } }
+  }
+}

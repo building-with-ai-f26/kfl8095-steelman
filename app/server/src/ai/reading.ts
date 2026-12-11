@@ -26,9 +26,10 @@ export type ReadOptions = {
 
 type Saved = { text: string; sha256: string; textBytes: number; cut: boolean };
 
+/** textChars is the length of the body the reading rule judged, before the cut and without the title, and 0 when nothing was fetched or converted. */
 export type ReadResult =
   | ({ read: true; textChars: number; htmlCut: boolean; finalUrl: string; contentType: string } & Saved)
-  | ({ read: false; reason: NotReadReason; detail: string; finalUrl: string; contentType: string } & (Saved | { text: ""; sha256: null; textBytes: 0; cut: false }));
+  | ({ read: false; reason: NotReadReason; detail: string; textChars: number; finalUrl: string; contentType: string } & (Saved | { text: ""; sha256: null; textBytes: 0; cut: false }));
 
 /** Decodes a page with the character set its header names, else its own meta tag, else UTF-8. */
 export function decodeBody(bytes: Uint8Array, contentType: string): string {
@@ -87,15 +88,15 @@ function isPdf(fetched: { contentType: string; body: Uint8Array }): boolean {
 export async function readSource(fetched: Fetched, options: ReadOptions = {}): Promise<ReadResult> {
   const where = { finalUrl: fetched.finalUrl, contentType: fetched.contentType };
   const nothing = { text: "", sha256: null, textBytes: 0, cut: false } as const;
-  if (!fetched.ok) return { read: false, reason: fetched.reason, detail: fetched.detail, ...where, ...nothing };
+  if (!fetched.ok) return { read: false, reason: fetched.reason, detail: fetched.detail, textChars: 0, ...where, ...nothing };
 
 
   if (isPdf(fetched)) {
-    if (!options.pdfToText) return { read: false, reason: "unsupported_kind", detail: "The source is a PDF, and no PDF converter was given.", ...where, ...nothing };
+    if (!options.pdfToText) return { read: false, reason: "unsupported_kind", detail: "The source is a PDF, and no PDF converter was given.", textChars: 0, ...where, ...nothing };
     const text = tidy(await options.pdfToText(fetched.body));
     const saved = save("", text);
     if (text.length < MIN_TEXT_CHARS) {
-      return { read: false, reason: "no_text_layer", detail: `The PDF has ${text.length} characters of text, so it is likely a scan with no text layer.`, ...where, ...saved };
+      return { read: false, reason: "no_text_layer", detail: `The PDF has ${text.length} characters of text, so it is likely a scan with no text layer.`, textChars: text.length, ...where, ...saved };
     }
     return { read: true, textChars: text.length, htmlCut: false, ...where, ...saved };
   }
@@ -107,6 +108,6 @@ export async function readSource(fetched: Fetched, options: ReadOptions = {}): P
     : htmlToText(decoded);
   const saved = page.title === "" && page.text === "" ? nothing : save(page.title, page.text);
   const verdict = judgePage(page, fetched.finalUrl);
-  if (verdict) return { read: false, ...verdict, ...where, ...saved };
+  if (verdict) return { read: false, ...verdict, textChars: page.text.length, ...where, ...saved };
   return { read: true, textChars: page.text.length, htmlCut: page.htmlCut, ...where, ...(saved as Saved) };
 }

@@ -1,0 +1,14 @@
+{
+  "_note": "Hand-written for the M4a-2 tests in the shape OpenRouter documents. It is not a recording of a real answer.",
+  "status": 200,
+  "json": {
+    "id": "gen-handwritten-length",
+    "provider": "Example Provider",
+    "model": "anthropic/claude-haiku-5.5",
+    "object": "chat.completion",
+    "choices": [
+      { "index": 0, "finish_reason": "length", "native_finish_reason": "max_tokens", "message": { "role": "assistant", "content": "" } }
+    ],
+    "usage": { "prompt_tokens": 900, "completion_tokens": 4000, "total_tokens": 4900, "completion_tokens_details": { "reasoning_tokens": 4000 }, "cost": 0.00209 }
+  }
+}
