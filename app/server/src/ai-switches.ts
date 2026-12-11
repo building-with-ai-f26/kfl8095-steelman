@@ -21,11 +21,15 @@ import { asSpaceRole } from "./spaces.ts";
 import { writeToBoard } from "./write-path.ts";
 import type { Services, WriteResult } from "./write-path.ts";
 
-/** The three switches for one steelman and one reader, or null when there's no such steelman. */
+/**
+ * The three switches for one steelman and one reader, or null when there's no such steelman. A board whose space was
+ * deleted counts as one outside any space, as it does everywhere else (access.ts), so a deleted space's switch never
+ * keeps its steelmen's AI off.
+ */
 async function readSwitches(db: Db, boardId: string, person: string | null): Promise<AiSwitches | null> {
   const board = await db
     .selectFrom("board as b")
-    .leftJoin("space as s", "s.id", "b.space_id")
+    .leftJoin("space as s", (join) => join.onRef("s.id", "=", "b.space_id").on("s.deleted_at", "is", null))
     .select(["b.ai_on as steelman", "s.id as space", "s.ai_on as spaceOn", "s.ai_checks as checks", "s.ai_drafts as drafts"])
     .where("b.id", "=", boardId)
     .executeTakeFirst();
@@ -47,10 +51,16 @@ export async function aiOn(db: Db, boardId: string, person: string | null, featu
   return switches ? aiFor(switches, feature) : { on: false, offBy: "steelman" };
 }
 
-/** What the board's snapshot and change poll say about AI (Standing.ai), or undefined to leave it out. */
-export async function boardAiFor(db: Db, boardId: string, person: string | null): Promise<BoardAi | undefined> {
+/**
+ * What the board's snapshot and change poll say about AI (Standing.ai), or undefined to leave it out. `spaceShown` is
+ * whether the board's space is named to this reader (spaceShownTo). A reader it isn't named to is told that AI the space
+ * turned off is off by the steelman, so the answer never points at a space they can't see. aiOn, which every AI action
+ * asks, doesn't change.
+ */
+export async function boardAiFor(db: Db, boardId: string, person: string | null, spaceShown: boolean): Promise<BoardAi | undefined> {
   const switches = await readSwitches(db, boardId, person);
-  return switches ? boardAiOf(switches) : undefined;
+  const ai = switches ? boardAiOf(switches) : undefined;
+  return ai && !spaceShown && ai.offBy === "space" ? { ...ai, offBy: "steelman" } : ai;
 }
 
 /**

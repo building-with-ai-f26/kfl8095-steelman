@@ -616,8 +616,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const space = await spaceShownTo(db, request.params.board, request.person);
     // Told to the Owner alone, while no one can open the board through its space (M3d-40).
     const spaceClosed = await spaceClosedFor(db, request.params.board, role);
-    // Whether AI is on here for this reader (K-04, M4b-1), worked out afresh, as on every poll.
-    const ai = await boardAiFor(db, request.params.board, request.person);
+    // Whether AI is on here for this reader (K-04, M4b-1), worked out afresh, as on every poll. A space they aren't shown isn't named.
+    const ai = await boardAiFor(db, request.params.board, request.person, space !== null);
     return snapshot && access
       ? { ...snapshot, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}), ...(ai ? { ai } : {}) }
       : reply.code(404).send({ reason: "not_found" });
@@ -637,7 +637,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const space = await spaceShownTo(db, request.params.board, request.person);
     const spaceClosed = await spaceClosedFor(db, request.params.board, role);
     // On every answer, so a switch turned anywhere reaches an open browser on its next poll (K-04, M4b-1).
-    const ai = await boardAiFor(db, request.params.board, request.person);
+    const ai = await boardAiFor(db, request.params.board, request.person, space !== null);
     return changes && access
       ? { ...changes, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}), ...(ai ? { ai } : {}) }
       : reply.code(404).send({ reason: "not_found" });

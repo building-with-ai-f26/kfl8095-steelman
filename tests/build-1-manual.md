@@ -3516,6 +3516,17 @@ Build plan M4c-4, in M4c. The agent built the runner, which is the service's ima
 | Needs the builder | **The health key.** The builder either lets `health.test.ts` allow the new key or keeps the health route as it is. **Production's runner will refuse to start** as M4c-6's Terraform sets it up, because that Terraform sets `AI_GATEWAY` to `fake` everywhere, so the release shouldn't deploy the runner to production until a real gateway exists. **The existing keys' placeholder** stays unchecked, as record 010 says. |
 | Not checked | Nothing ran on Cloud Run. No task was added to Cloud Tasks, and the private runner was never called with a real token. The in-process queue under `npm run dev` wasn't given a job, because no route starts one until M4c-5. The whole suite was not run locally, and CI runs it. |
 
+## December 11 — The second reader's fixes for M4b (M4b-1, M4b-4; K-04)
+
+The second reader found three problems in M4b, and the agent fixed each one after a test showed it. A space that was deleted could keep its steelmen's AI off for good, a board's `ai` answer named a space that the reader isn't shown, and the privacy page's new sentence sat in a paragraph about the prototype's plans.
+
+| Check | Observed result |
+|---|---|
+| What was fixed | `readSwitches` in `server/src/ai-switches.ts` now joins only a space that isn't deleted, so a board in a deleted space passes the space's switch, as `access.ts` already treats it. `boardAiFor` now takes whether the board's space is shown to the reader, and a reader it isn't shown to is told that AI the space turned off is off by the steelman. `aiOn`, which every AI action asks, doesn't change. The web reads `offBy` only in the Owner's Settings, where `"steelman"` shows the steelman's own switch. On `docs/privacy.html`, the sentence about the AI setting and credits now has its own paragraph, which says it is about the live app at steelman-argument.com. `app/web/src/Privacy.tsx` already listed it with what the app keeps about an account, so it is unchanged. |
+| Tests first | Two new tests in `server/test/api/ai-switch-matrix.test.ts` failed before the fix. After a space with AI off was deleted, the steelman still answered `offBy: "space"`. A link reader and a board Voter who aren't in the space received `offBy: "space"`. The existing poll test there now makes its second reader a member of the space, so it still checks that a member is told the space. |
+| Checked by machine | After the fix, `server/test/api/ai-switch-matrix.test.ts` passed all 40 tests. `e2e/ai-switches.spec.ts` and `e2e/privacy.spec.ts` passed all 18 tests. `npm run typecheck` passes, and eslint passes on the changed files. |
+| Not checked | An Owner who isn't a member of their steelman's space now sees the steelman's own switch in Settings while the space keeps AI off, and the agent didn't change that screen. Nothing ran on staging. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

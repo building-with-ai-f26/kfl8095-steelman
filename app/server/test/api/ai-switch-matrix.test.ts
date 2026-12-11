@@ -222,6 +222,8 @@ describe("a switch reaches an open browser on its next poll", () => {
   test("M4b-1, K-04: a second reader's poll shows ai change after the Owner turns it on, after the space turns it off, and not at all for another person's own switch", async () => {
     const c = await cast();
     const reader = c.person.contributor!;
+    // The reader is in the space, so the answer may name it (a reader who isn't is told the steelman: see below).
+    await addSpaceMember(db.client, c.space, reader, "member");
     const poll = async () => (await api.get(`/api/boards/${c.board}/changes?after=0`, { as: reader })).body;
     const snapshot = async () => (await api.get(`/api/boards/${c.board}`, { as: reader })).body;
     // The space allows AI to begin with, so only the steelman's own switch keeps it off: the answers keep their shape.
@@ -259,6 +261,40 @@ describe("a switch reaches an open browser on its next poll", () => {
 
     await db.client.query("update board set space_id = null where id = $1", [c.board]);
     expect((await api.get(`/api/boards/${c.board}`, { as: c.person.voter })).body.ai).toEqual({ steelman: true, on: true, checks: true, drafts: true });
+  });
+});
+
+describe("a space the reader can't see", () => {
+  test("M4b-1, K-04: once a space with AI off is deleted, its steelman passes the space's switch, as a steelman outside a space does", async () => {
+    const c = await cast();
+    await api.put(`/api/boards/${c.board}/ai`, { as: c.person.owner, body: { on: true } });
+    expect((await api.get(`/api/boards/${c.board}`, { as: c.person.owner })).body.ai).toMatchObject({ on: false, offBy: "space" });
+
+    // Its Owner deleted their account with no heir: the space is soft-deleted, and its boards keep space_id.
+    await db.client.query("update space set deleted_at = $2 where id = $1", [c.space, "2026-11-16T11:00:00Z"]);
+    const on = { steelman: true, on: true, checks: true, drafts: true };
+    expect((await api.get(`/api/boards/${c.board}`, { as: c.person.voter })).body.ai).toEqual(on);
+    expect((await api.get(`/api/boards/${c.board}/changes?after=0`, { as: c.person.owner })).body.ai).toEqual(on);
+  });
+
+  test("M4b-1, K-04: a link reader who isn't in the space is told AI is off by the steelman, never by the space, and a member is told the space", async () => {
+    const c = await cast();
+    await api.put(`/api/boards/${c.board}/ai`, { as: c.person.owner, body: { on: true } });
+    await db.client.query("update board set general_access = 'link', link_role = 'voter' where id = $1", [c.board]);
+    const linkReader = await addAccount(db.client, ids, "lin", { confirmed: true });
+    const answers = async (as: string) => [(await api.get(`/api/boards/${c.board}`, { as })).body, (await api.get(`/api/boards/${c.board}/changes?after=0`, { as })).body];
+
+    for (const as of [linkReader, c.person.voter!]) {
+      for (const body of await answers(as)) {
+        expect(body).not.toHaveProperty("space");
+        expect(body.ai).toEqual({ steelman: true, on: false, offBy: "steelman", checks: false, drafts: false });
+      }
+    }
+    // The board's Owner is a Member of the space, so the space is named to them.
+    for (const body of await answers(c.person.owner!)) {
+      expect(body.space).toMatchObject({ id: c.space });
+      expect(body.ai).toEqual({ steelman: true, on: false, offBy: "space", checks: false, drafts: false });
+    }
   });
 });
 
