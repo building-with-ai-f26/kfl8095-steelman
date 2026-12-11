@@ -532,6 +532,28 @@ export interface AccountStatistics {
 }
 
 /**
+ * One movement of your own credits (K-04, M4b-4), for the usage list on the account page and the export. It names no
+ * one: not who gave the credits, and no note but a refund's, which says why the credits came back.
+ */
+export interface CreditRow {
+  /** The ledger row's number, which the next page starts before. */
+  id: string;
+  reason: "grant" | "spend" | "refund" | "write_off";
+  /** Signed: above zero when credits came in, below zero when they went out. */
+  amount: number;
+  at: string;
+  /** Why a refund came back, when it says. */
+  note?: string;
+}
+
+/** Your credits (K-04, M4b-4): the balance, and your ledger rows newest first, 50 at a time, with whether there are more. */
+export interface AccountCredits {
+  balance: number;
+  rows: CreditRow[];
+  more: boolean;
+}
+
+/**
  * One thing a person wrote, on a profile (L-03, M3d-16): an argument, a wording, or a source, on a board where the
  * viewer has a role.
  */

@@ -59,6 +59,7 @@ export function Privacy() {
         <li>If you sign in with Google, we also keep the ID that Google gives your account, but not your name or picture.</li>
         <li>One email address has one Steelman account, so signing in with Google opens the account that already uses your Google email.</li>
         <li>We keep when you made your account and whether you have seen the tour.</li>
+        <li>Steelman keeps your AI setting, your credit balance, and a record of each time your credits change.</li>
         <li>We keep the arguments, wordings, context, and sources that you write on the steelmen you join.</li>
         <li>We keep your importance votes, your wording votes, your assessments of whether a wording’s evidence holds up, and your reports.</li>
         <li>We keep the comments you write on steelmen, until you delete them.</li>

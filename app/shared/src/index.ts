@@ -52,6 +52,8 @@ export type {
   BoardChanges,
   BoardList,
   AccountStatistics,
+  AccountCredits,
+  CreditRow,
   Profile,
   ProfileItem,
   BoardListing,

@@ -67,6 +67,7 @@ import { addOption, deleteOption, renameOption, restoreOption } from "./options.
 import { renameQuestion } from "./settings.ts";
 import { closeBoard, closingFor, reopenBoard, setClosingTime } from "./closing.ts";
 import { boardAiFor, readOwnAi, readSpaceAi, setBoardAi, setOwnAi } from "./ai-switches.ts";
+import { readOwnCredits } from "./credits.ts";
 import { readHistory } from "./history.ts";
 import { combinePreview, combineWording, separateWording, undoStructure } from "./structure.ts";
 import { addSource, citeSource, clearUnavailable, editSource, reportUnavailable, unciteSource } from "./sources.ts";
@@ -400,6 +401,15 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   app.get("/api/account/ai", async (request, reply) => {
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     return (await readOwnAi(db, request.person)) ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
+  });
+
+  // Your credits (K-04, M4b-4): the balance and your ledger rows, newest first, 50 at a time; `before` names the last
+  // row read, and the next page starts below it. The request names no account: it is always the asker's.
+  app.get<{ Querystring: { before?: string } }>("/api/account/credits", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const before = request.query.before ?? null;
+    if (before !== null && !/^[1-9][0-9]{0,17}$/.test(before)) return reply.code(400).send({ reason: "invalid" });
+    return (await readOwnCredits(db, request.person, before)) ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
   });
 
   // Your own AI switch (K-04, M4b-1). The request names no account: it is always the asker's.

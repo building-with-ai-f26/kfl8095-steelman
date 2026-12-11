@@ -19,6 +19,7 @@
 // row goes on to lock an account row.
 
 import type { Kysely } from "kysely";
+import type { AccountCredits, CreditRow } from "@steelman/shared";
 import type { Database } from "./db/database.ts";
 import type { Trx } from "./write-path.ts";
 
@@ -124,4 +125,39 @@ export async function writeOffCredits(trx: Trx, account: string, at: Date): Prom
     .returning("id")
     .executeTakeFirstOrThrow();
   return { entry: added.id, balance: 0 };
+}
+
+/** How many of a person's ledger rows the account page reads at once (M4b-4). */
+export const CREDIT_PAGE = 50;
+
+/** A ledger row as its person reads it: what happened, by how much, and when, naming no one. */
+function asCreditRow(row: { id: string; reason: string; amount: number; at: Date; note: string | null }): CreditRow {
+  return {
+    id: String(row.id),
+    reason: row.reason as CreditRow["reason"],
+    amount: row.amount,
+    at: row.at.toISOString(),
+    // Only a refund's note is sent, since it says why the credits came back. A grant's is the builder's own.
+    ...(row.reason === "refund" && row.note !== null ? { note: row.note } : {}),
+  };
+}
+
+/**
+ * A person's own credits, for the account page (K-04, M4b-4): the balance and their ledger rows newest first, a page at
+ * a time, starting before the row numbered `before` when it's given. Null when there's no such account, or it was
+ * deleted. The ledger's index on (account_id, id) keeps each page a short read.
+ */
+export async function readOwnCredits(db: Kysely<Database>, account: string, before: string | null): Promise<AccountCredits | null> {
+  const person = await db.selectFrom("account").select("id").where("id", "=", account).where("deleted_at", "is", null).executeTakeFirst();
+  if (!person) return null;
+  let query = db.selectFrom("credit_ledger").select(["id", "reason", "amount", "at", "note"]).where("account_id", "=", account);
+  if (before !== null) query = query.where("id", "<", before);
+  const rows = await query.orderBy("id", "desc").limit(CREDIT_PAGE + 1).execute();
+  return { balance: await balanceOf(db, account), rows: rows.slice(0, CREDIT_PAGE).map(asCreditRow), more: rows.length > CREDIT_PAGE };
+}
+
+/** Every one of a person's ledger rows, newest first, and their balance, for Download your data (M4b-4). */
+export async function exportCredits(db: Kysely<Database>, account: string): Promise<{ balance: number; rows: CreditRow[] }> {
+  const rows = await db.selectFrom("credit_ledger").select(["id", "reason", "amount", "at", "note"]).where("account_id", "=", account).orderBy("id", "desc").execute();
+  return { balance: await balanceOf(db, account), rows: rows.map(asCreditRow) };
 }

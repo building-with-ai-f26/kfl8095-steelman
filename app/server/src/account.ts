@@ -25,7 +25,7 @@
 import { sql } from "kysely";
 import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
 import type { Clock } from "@steelman/shared";
-import { writeOffCredits } from "./credits.ts";
+import { exportCredits, writeOffCredits } from "./credits.ts";
 import type { Db } from "./db/database.ts";
 import type { Trx } from "./write-path.ts";
 import { heldUsername } from "./username.ts";
@@ -216,6 +216,7 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     .orderBy("b.at")
     .orderBy("b.space_id")
     .execute();
+  const credits = await exportCredits(db, person);
 
   return {
     exported: clock.now().toISOString(),
@@ -225,6 +226,8 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     suspended: suspended?.toISOString() ?? null,
     // Their own AI switch (K-04, M4b-1): off only when they turned it off.
     ai: { on: ownAi },
+    // Their credits (K-04, M4b-4): the balance, and every ledger row newest first, as the account page lists them.
+    credits,
     spaces: spaces.map((space) => ({
       space: space.space_id,
       role: space.role,

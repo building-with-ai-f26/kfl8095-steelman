@@ -16,6 +16,7 @@ import type { IdSource } from "@steelman/shared";
 import { buildApp } from "../../server/src/app.ts";
 import type { Limits } from "../../server/src/limits.ts";
 import { createDatabase } from "../../server/src/db/database.ts";
+import type { Db } from "../../server/src/db/database.ts";
 import { seedDemoBoard } from "../../server/src/demo-board.ts";
 import type { DemoBoard, DemoPerson } from "../../server/src/demo-board.ts";
 import { TEMPLATE_DATABASE } from "./global-setup.ts";
@@ -44,6 +45,8 @@ export interface TestBoard {
   setRole(person: DemoPerson, role: "viewer" | "voter" | "contributor" | "editor" | "owner"): Promise<void>;
   /** Sets a space's visibility straight in the database, since no route makes a space public until M3d-20 (M3d-34). */
   setSpaceVisibility(space: string, visibility: string): Promise<void>;
+  /** Works straight in the test's database, for what no screen does yet, such as giving a person credits (M4b-4). */
+  inDatabase<T>(work: (db: Db) => Promise<T>): Promise<T>;
 }
 
 export interface OpenOptions {
@@ -113,6 +116,14 @@ export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: 
         const spaces = createDatabase(databaseUrl.href);
         await spaces.updateTable("space").set({ visibility }).where("id", "=", space).execute();
         await spaces.destroy();
+      },
+      async inDatabase(work) {
+        const direct = createDatabase(databaseUrl.href);
+        try {
+          return await work(direct);
+        } finally {
+          await direct.destroy();
+        }
       },
       api(person) {
         const header = { "x-steelman-test-user": demo.people[person] };

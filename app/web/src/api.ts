@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { AccountCredits, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -425,6 +425,16 @@ export async function readMyAi(): Promise<{ on: boolean } | null> {
   try {
     const response = await call("GET", "account/ai");
     return response.ok ? ((await response.json()) as { on: boolean }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Your credits (K-04, M4b-4): the balance and a page of your ledger rows, starting before the row `before` names. Null when they can't be read now. */
+export async function readMyCredits(before: string | null = null): Promise<AccountCredits | null> {
+  try {
+    const response = await call("GET", before === null ? "account/credits" : `account/credits?before=${encodeURIComponent(before)}`);
+    return response.ok ? ((await response.json()) as AccountCredits) : null;
   } catch {
     return null;
   }

@@ -48,6 +48,22 @@
 #steelman-study .sm-account .sm-stat > span { min-width:0; overflow-wrap:break-word; }
 #steelman-study .sm-account .sm-stat[data-zero] { color:var(--sm-quiet); }
 
+/* Your credits (K-04, M4b-4), under the AI row: the balance as a row, then the usage list, one line a movement, ruled
+   as the rows are: the date, the sentence (a refund's reason under it, quieter), and the signed amount at the right.
+   On a phone the sentence wraps, so nothing scrolls sideways. */
+#steelman-study .sm-account .sm-credits > .sm-rrow { min-height:56px; padding:12px 0; border-top:1px solid var(--sm-soft); font-size:14px; }
+#steelman-study .sm-account .sm-credit-list { margin:0; padding:0; list-style:none; }
+#steelman-study .sm-account .sm-credit { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:baseline; gap:4px 14px; padding:12px 0; border-top:1px solid var(--sm-soft); font-size:14px; line-height:1.45; color:var(--sm-ink); }
+#steelman-study .sm-account .sm-credit:focus-visible { outline:2px solid var(--sm-ink); outline-offset:2px; }
+#steelman-study .sm-account .sm-credit > time { font-size:12px; color:var(--sm-muted); white-space:nowrap; }
+#steelman-study .sm-account .sm-credit-what { display:grid; gap:2px; min-width:0; overflow-wrap:break-word; }
+#steelman-study .sm-account .sm-credit-what small { font-size:12px; color:var(--sm-muted); }
+#steelman-study .sm-account .sm-credit-amount { font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap; }
+#steelman-study .sm-account .sm-credit-empty { margin:0; padding:12px 0 14px; border-top:1px solid var(--sm-soft); font-size:14px; line-height:1.45; color:var(--sm-muted); }
+#steelman-study .sm-account .sm-credit-more { display:flex; justify-content:center; padding:4px 0 14px; }
+#steelman-study .sm-account .sm-credit-more .sm-button { min-height:36px; padding:0 14px; font-size:13px; }
+#steelman-study .sm-account .sm-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
 /* Sign out and Delete account stand under the cards, on the page. Opened, Delete account's question is a card of
    its own, edged in red. */
 #steelman-study .sm-account-end { display:grid; justify-items:center; gap:14px; margin-top:8px; }

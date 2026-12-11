@@ -19,8 +19,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { CHOSEN, analyticsStatus, chooseAnalytics, turnOnAnalytics } from "./analytics.ts";
 import type { AnalyticsStatus } from "./analytics.ts";
-import type { AccountStatistics } from "@steelman/shared";
-import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyStatistics, setMyAi } from "./api.ts";
+import type { AccountCredits, AccountStatistics } from "@steelman/shared";
+import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyCredits, readMyStatistics, setMyAi } from "./api.ts";
+import { CreditList } from "./Credits.tsx";
 import { OnOffRow } from "./OnOffRow.tsx";
 import { Icon } from "./icons.tsx";
 import { signOut } from "./signIn/account.ts";
@@ -249,14 +250,33 @@ function AnalyticsRow({ onChange }: { onChange(status: string): void }) {
 }
 
 /**
- * Your own AI switch (K-04, M4b-2; plans/ai-buildout.md §5), in a group of its own, where M4b-4 adds Credits. No group
- * until the switch has been read, as the analytics row waits for its status.
+ * Your own AI switch (K-04, M4b-2; plans/ai-buildout.md §5), in a group of its own, then your credits (M4b-4): the
+ * balance in a row, and under it what moved it, newest first. No group until the switch and the credits have both been
+ * read, so it's drawn once, at its full height, as the analytics row waits for its status.
  */
 function AiGroup({ onChange }: { onChange(status: string): void }) {
   const [ai, setAi] = useState<{ on: boolean } | null>(null);
+  const [credits, setCredits] = useState<AccountCredits | "failed" | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  /** The first row Show more added, which takes the keyboard's place once Show more has gone. */
+  const [firstAdded, setFirstAdded] = useState<string | null>(null);
   const sending = useRef(false);
-  useEffect(() => void readMyAi().then(setAi), []);
+  useEffect(() => {
+    void Promise.all([readMyAi(), readMyCredits()]).then(([mine, read]) => {
+      setCredits(read ?? "failed");
+      setAi(mine);
+    });
+  }, []);
   if (ai === null) return null;
+  const showMore = async () => {
+    if (credits === null || credits === "failed" || loadingMore) return;
+    setLoadingMore(true);
+    const next = await readMyCredits(credits.rows.at(-1)?.id ?? null);
+    setLoadingMore(false);
+    if (!next) return onChange("Steelman couldn’t read more of your credits. Try again.");
+    setFirstAdded(next.rows[0]?.id ?? null);
+    setCredits({ balance: next.balance, rows: [...credits.rows, ...next.rows], more: next.more });
+  };
   const change = async (on: boolean) => {
     if (sending.current) return;
     sending.current = true;
@@ -270,6 +290,18 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
     <section className="sm-rgroup" aria-labelledby="sm-account-ai-title">
       <h2 id="sm-account-ai-title">AI</h2>
       <OnOffRow label="AI" hint="While AI is off, Steelman shows you no AI tools or checks, and you can’t spend credits." on={ai.on} what="AI for your account" onChange={(on) => void change(on)} />
+      {/* ph-no-capture: what you spent is yours alone, so screen replays leave it out, as Your statistics. */}
+      {credits === "failed" ? (
+        <p className="sm-credit-empty">Steelman couldn’t read your credits. Reload the page to try again.</p>
+      ) : credits !== null ? (
+        <div className="sm-credits ph-no-capture">
+          <div className="sm-rrow">
+            <span className="sm-rrow-label">Credits</span>
+            <span className="sm-rrow-value">{credits.balance}</span>
+          </div>
+          <CreditList rows={credits.rows} more={credits.more} busy={loadingMore} focusId={firstAdded} onMore={() => void showMore()} />
+        </div>
+      ) : null}
     </section>
   );
 }
