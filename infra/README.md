@@ -161,11 +161,18 @@ that matches nothing prints a sentence and fails the run.
 - `unsuspend <username>` lets them sign in again.
 - `make-private <space ID>` makes a public space private. Its members stay, and its change log credits the
   change to the `steelman` stand-in.
+- `grant-credits <username> <amount>` gives the person that many credits, a whole number from 1 to 10,000
+  (K-04, M4b-5). It adds one grant row to their ledger, credited to the `steelman` stand-in, and prints their
+  balance before and after. It refuses a deleted or suspended account. Unlike the other commands, it is not
+  safe to run twice: running it twice grants the credits twice.
 
 Why a job and not SQL by hand: finding F8 of `plans/reviews/public-spaces-security-review.md` says deleting
 someone's sessions alone lets them sign straight back in. Suspension has to be a mark on the account that
 sign-in checks, so it goes through the job. Running SQL by hand against staging or production is on the Ask
 me first list anyway.
+
+Each command except `grant-credits` changes nothing when it runs twice. Before running a grant again, read
+the log below to see whether the first run went through.
 
 The job starts on the placeholder image, as the daily job does, and gets Steelman's image from the next
 deploy (staging) or release (production). Check which image it has before the first run:
@@ -190,6 +197,9 @@ gcloud run jobs execute steelman-operator --project steelman-staging --region us
 ```
 ```bash
 gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=make-private,SPACE_ID --wait
+```
+```bash
+gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=grant-credits,lin_zhao,50 --wait
 ```
 
 The sentence the job printed is in its log:

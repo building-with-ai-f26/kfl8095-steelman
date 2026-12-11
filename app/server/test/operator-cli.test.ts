@@ -8,7 +8,8 @@ import { parseOperatorArgs, report } from "../src/jobs/operator.ts";
 // name or ID that matches nothing fails, so the job exits with an error. No
 // database: suspension.test.ts runs the commands.
 
-const USAGE = "Run one command: suspend <username>, unsuspend <username>, or make-private <space ID>.";
+const USAGE =
+  "Run one command: suspend <username>, unsuspend <username>, make-private <space ID>, or grant-credits <username> <amount>. Running grant-credits twice grants the credits twice.";
 
 describe("parsing the operator's commands", () => {
   test("J-06: suspend, unsuspend, and make-private each take one name or ID", () => {
@@ -22,7 +23,7 @@ describe("parsing the operator's commands", () => {
   });
 
   test("J-06: no command, an unknown one, or the wrong number of words says how to run it", () => {
-    for (const args of [[], ["suspend"], ["suspend", ""], ["suspend", "a", "b"], ["delete", "lin_zhao"], ["make-private"]]) {
+    for (const args of [[], ["suspend"], ["suspend", ""], ["suspend", "a", "b"], ["delete", "lin_zhao"], ["make-private"], ["make-private", "S1", "S2"], ["grant-credits", "lin_zhao"], ["grant-credits", "lin_zhao", "5", "6"]]) {
       expect(parseOperatorArgs(args), JSON.stringify(args)).toEqual({ error: USAGE });
     }
   });

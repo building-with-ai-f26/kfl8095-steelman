@@ -16,7 +16,8 @@ const run = promisify(execFile);
 const APP = join(import.meta.dirname, "..", "..");
 const TSX = join(APP, "node_modules", ".bin", "tsx");
 const CLI = join(APP, "server", "src", "jobs", "operator-cli.ts");
-const USAGE = "Run one command: suspend <username>, unsuspend <username>, or make-private <space ID>.";
+const USAGE =
+  "Run one command: suspend <username>, unsuspend <username>, make-private <space ID>, or grant-credits <username> <amount>. Running grant-credits twice grants the credits twice.";
 
 const db = useTestDatabase({ migrated: true });
 const ids = createSeededIds(3603);
