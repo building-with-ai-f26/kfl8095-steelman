@@ -4,10 +4,19 @@
 //
 // It reads each file of pairs, opens each source under M4a-1's rules, asks
 // each model for a verdict through OpenRouter with a plain HTTPS request, and
-// writes table.csv, table.md, run.json, and each saved text to a new folder
+// writes table.csv, table.md, run.json, each saved text, and the summary of
+// the four numbers (summary.md and summary.json, M4a-3) to a new folder
 // under reports/ai-slice/. The key comes from OPENROUTER_API_KEY and nothing
 // else; the script stops before its first request when the key is missing,
 // and it stops sending once its own spending would pass --limit.
+//
+// A file of pairs needs the columns pair_id, wording, and source, and may
+// have label, label_by, kind, and hard_kind. The label is one of supports,
+// partly, doesn't support, or not enough to judge. A label_by left empty on
+// the builder's pairs counts as the builder's. The kind column says preview,
+// paywall, or sign_in for a source the builder knows is one, so the summary
+// counts it in number 3 even when the reader misses it, and "sign-in" or
+// "Paywall" count the same.
 //
 // It sends real wordings and source text to OpenRouter and each model's
 // maker, so only the builder runs it, with pairs the builder chose
@@ -41,6 +50,7 @@ import {
 } from "../server/src/ai/model.ts";
 import { nodeConnect, nodeLocalAddresses, nodeResolve } from "../server/src/ai/node-network.ts";
 import { parsePairs, runSlice, withSavedPages, writeRun, type Pair } from "../server/src/ai/slice.ts";
+import { summarize, writeSummary } from "../server/src/ai/summary.ts";
 import { pdfToText } from "./ai-pdf.ts";
 
 const APP = resolve(import.meta.dirname, "..");
@@ -167,6 +177,8 @@ const outDir = resolve(values.out ?? join(APP, "reports", "ai-slice", runId));
 const realNetwork = { resolve: nodeResolve, connect: nodeConnect, localAddresses: nodeLocalAddresses() };
 const net = values.pages ? withSavedPages(resolve(values.pages), realNetwork) : realNetwork;
 
+// On the laptop the address rule is the only guard (plans/ai-buildout.md §6, the review of December 10).
+say("This run opens every source from this machine, so run it on a home or tethered connection, off any VPN and off campus or company networks, and read every address in the file of pairs before it starts.");
 say(`Reading ${new Set(pairs.map((pair) => pair.source)).size} sources for ${pairs.length} pairs, then asking ${models.length} models, with a limit of $${limitUsd}.`);
 const result = await runSlice({
   pairs,
@@ -204,6 +216,7 @@ writeRun(outDir, result, {
   reading: { fetchLimits: FETCH_LIMITS, maxTries: MAX_TRIES, maxHtmlChars: MAX_HTML_CHARS, minTextChars: MIN_TEXT_CHARS, maxTextBytes: MAX_TEXT_BYTES, minQuoteWords: MIN_QUOTE_WORDS, maxQuoteWords: MAX_QUOTE_WORDS, userAgent: USER_AGENT },
   limitUsd,
 });
+writeSummary(outDir, summarize(result.rows));
 
 const spent = `$${result.spentUsd.toFixed(4)}`;
 process.stdout.write(
