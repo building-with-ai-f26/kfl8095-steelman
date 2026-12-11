@@ -3719,6 +3719,19 @@ The second reader found gaps in the account page's buying, purchases, and Refund
 | Needs the builder | The privacy wording and the README's permission names in Stripe's dashboard. The "Refunding" label and the deeper red on hover, which are new looks. |
 | Not checked | A real browser's back-forward cache, and Stripe's real page. A screen reader wasn't used. The full `npm run check` was not run locally, and CI runs it. |
 
+## December 11 — Decision record 010's fetcher half, and the architecture's third service (M4e-1; K-02)
+
+Record 010's fetcher section now describes what M4e builds instead of "built later". It names the start command and the one route, the account with no roles, the runner as the only caller until M4h, the ceilings, pdf.js in a child process with no environment, and M4a's own HTML reader. It gives the answers to findings 5, 8, and 9 of ai-buildout.md §6, marked as chosen for the builder to confirm, and it says what a VPC connector with a firewall would add and cost. The record stays a draft and ends with a list of what the builder decides. `plans/architecture.md` names the fetcher as a third service in its "AI (T3)" row and points to it from the "Sources" row.
+
+| Check | Observed result |
+|---|---|
+| What was built | The fetcher section of `plans/decisions/010-runner-and-fetcher.md` was rewritten, and the record gained three sections: the answers to findings 5, 8, and 9, a network guard and what it costs, and what only staging can show. It also gained an open question on the fetcher's memory and a closing list of six things the builder decides. Two rows of `plans/architecture.md` §4 changed. |
+| Tests first | No test applies, because this is a document. No test in `app/` reads record 010 or `architecture.md`; a search found only comments that name them, and `feature-tests.test.ts` reads only `build-plan.md`. |
+| Checked by machine | `git diff --check` passes. Each statement about existing code was checked against `app/server/src/ai/` (address rule, limits, fetch, reading, HTML reader, network), `app/scripts/ai-pdf.ts` and `ai-pdf-child.mjs`, `app/server/src/runner/queue.ts`, `app/package.json`, `app/Dockerfile`, and `infra/modules/steelman/main.tf`. Statements about what M4e builds name the item that builds it. |
+| Departures from the design | None. The record notes one risk the backlog didn't name: 8 PDF children with a 256 MB heap each could pass the fetcher's 1 GiB, and M4e-3 doesn't limit how many run at once. It is listed as an open question for the builder. |
+| Waits for the builder | The decision itself, after real checks on staging. The `pdfjs-dist` run-time package. The connector question. The record and `architecture.md` are under `plans/`, so the pull request needs the builder's label. |
+| Not checked | Google's VPC pricing page didn't load on December 11, so the connector's monthly cost (roughly $12 to $15 for each project) is from memory and is marked so. No page says that a Cloud Run service with no VPC setting reaches the internet in so many words, or how Cloud Run's metadata server is reached through a firewall. The firewall page that was opened speaks of virtual machines. Nothing was run on Google Cloud. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
