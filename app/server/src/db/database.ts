@@ -64,6 +64,25 @@ export interface Database {
     before: ColumnType<unknown, string | undefined, never>;
     after: ColumnType<unknown, string | undefined, never>;
   };
+  /**
+   * A person's credits (K-04; migration 0023), made the first time they move. The balance moves only when a ledger row
+   * is added, so the app never writes it; the app locks the row by setting updated_at.
+   */
+  credit_account: { account_id: string; balance: ColumnType<number, never, never>; created_at: Date; updated_at: Date };
+  /**
+   * One movement of a person's credits (K-04; migration 0023), never changed or deleted. The amount is signed and never
+   * zero. The reason is one of CreditReason (credits.ts). refund_of names the spend a refund gives back.
+   */
+  credit_ledger: {
+    id: ColumnType<string, never, never>;
+    account_id: string;
+    amount: number;
+    reason: string;
+    caused_by: ColumnType<string | null, string | null | undefined, never>;
+    note: ColumnType<string | null, string | null | undefined, never>;
+    refund_of: ColumnType<string | null, string | null | undefined, never>;
+    at: Date;
+  };
   /** A person an Admin or the Owner removed from a space, kept out until invited back (G-04, G-07; migration 0020). */
   space_block: { space_id: string; account_id: string; blocked_by: string; at: Date };
   // Sign-in's own tables (migration 0007). Better Auth reads and writes

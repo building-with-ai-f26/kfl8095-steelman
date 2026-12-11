@@ -25,6 +25,7 @@
 import { sql } from "kysely";
 import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
 import type { Clock } from "@steelman/shared";
+import { writeOffCredits } from "./credits.ts";
 import type { Db } from "./db/database.ts";
 import type { Trx } from "./write-path.ts";
 import { heldUsername } from "./username.ts";
@@ -344,6 +345,10 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
         .where(sql<string>`lower(identifier)`, "in", identifiers)
         .execute();
     }
+
+    // Their credits (K-04, M4b-3): what is left is written off with one ledger row, and the rows stay under their own
+    // erased account. The account row above is locked first, then the credit account row, the order credits.ts keeps.
+    await writeOffCredits(trx, person, now);
 
     // The person: email erased, marked deleted. The username is held (releaseHeldUsernames). An old name held after
     // a username change (L-04) keeps its hold until it ends: username_hold isn't touched, so no one takes it at once.
