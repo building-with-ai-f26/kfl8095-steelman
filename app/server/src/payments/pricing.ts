@@ -44,6 +44,19 @@ export function centsPerCredit(pack: Pack): number {
   return pack.cents / pack.credits;
 }
 
+/** Stripe's fee on one payment of `cents`, estimated from its published rate (2.9% and 30¢), in cents (M4d-8). */
+export function stripeFeeCents(cents: number): number {
+  return cents * STRIPE_SHARE + STRIPE_FIXED_CENTS;
+}
+
+/**
+ * What one credit of a real purchase brought in, in cents: what was paid less Stripe's estimated fee, over its credits
+ * (M4d-8). The 2% allowance isn't taken out, because the margin report lists the real refunds and disputes instead.
+ */
+export function purchaseNetCentsPerCredit(purchase: { cents: number; credits: number }): number {
+  return (purchase.cents - stripeFeeCents(purchase.cents)) / purchase.credits;
+}
+
 /** What one credit in a pack brings in after Stripe's fee and the allowance, in dollars. */
 export function creditNetValueUsd(pack: Pack): number {
   const netCents = pack.cents - (pack.cents * STRIPE_SHARE + STRIPE_FIXED_CENTS) - pack.cents * ALLOWANCE_SHARE;

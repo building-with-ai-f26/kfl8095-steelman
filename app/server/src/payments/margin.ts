@@ -1,0 +1,246 @@
+// The weekly margin report (K-04, M4d-8; plans/ai-buildout.md §7, "What
+// keeps it true after launch"; plans/build-plan.md, M4d, "Stripe's fee in the
+// report"). The operator job's `margin-report` command prints it.
+//
+// For the last 7 days and for all time, for each kind of job, it gives:
+//   * the jobs started, and those charged for (their spend wasn't refunded);
+//   * the credits spent on the charged jobs, split into granted and bought;
+//   * the dollars those credits brought in: a bought credit is worth what its
+//     purchase paid, less Stripe's estimated fee, over the purchase's credits,
+//     and a granted credit is worth nothing (creditLots says which purchase
+//     each spent credit came from);
+//   * the provider dollars of every job of the kind, charged or not;
+//   * the margin with granted credits counted at nothing, and the margin over
+//     bought credits alone, where the bought credits bear their share of the
+//     kind's cost.
+// Then the week's purchases, refunds by who started them, disputes, expired
+// credits, and granted credits.
+//
+// A job is counted in the period it was started. Stripe's fee is estimated
+// from its published rate, not read from Stripe, and the 2% allowance for
+// refunds and disputes is left out of what credits brought in, because the
+// week's real refunds and disputes are listed. The report is plain numbers:
+// it names no person, account, purchase, or job.
+
+import type { Kysely } from "kysely";
+import type { Database } from "../db/database.ts";
+import { creditLots } from "./lots.ts";
+import type { LedgerRow, SpendSource } from "./lots.ts";
+import { STRIPE_FIXED_CENTS, STRIPE_SHARE, purchaseNetCentsPerCredit, stripeFeeCents } from "./pricing.ts";
+
+/** How many days the report's week is. */
+export const REPORT_DAYS = 7;
+const DAY = 24 * 60 * 60_000;
+
+/** One kind of job over one period. */
+export interface KindMargin {
+  kind: string;
+  /** Every job of the kind started in the period. */
+  jobs: number;
+  /** The jobs whose spend wasn't refunded. */
+  charged: number;
+  /** The credits spent on the charged jobs, and how many of them were granted and how many bought. */
+  credits: number;
+  grantedCredits: number;
+  boughtCredits: number;
+  /** What the spent credits brought in, in dollars, with granted credits at nothing. */
+  broughtInUsd: number;
+  /** The provider dollars of every job of the kind, charged or not. */
+  costUsd: number;
+  /** What was brought in, less the cost. */
+  marginUsd: number;
+  /** What was brought in, less the bought credits' share of the cost, or null when no bought credit was spent. */
+  boughtMarginUsd: number | null;
+}
+
+/** A count of refunds or disputes and the cents they gave back. */
+export interface MoneyBack {
+  count: number;
+  cents: number;
+}
+
+export interface MarginReport {
+  now: Date;
+  days: number;
+  /** Each kind's line for the last 7 days, and for all time, in the kinds' order. */
+  week: KindMargin[];
+  allTime: KindMargin[];
+  /** The week's paid purchases, what they paid, and Stripe's estimated fee on them. */
+  purchases: { count: number; cents: number; feeCents: number };
+  /** The week's refunds that didn't fail, by who started them. */
+  refunds: { person: MoneyBack; stripe: MoneyBack; deletion: MoneyBack };
+  /** The week's disputes. */
+  disputes: MoneyBack;
+  /** The credits that expired in the week, and those granted in it. */
+  expiredCredits: number;
+  grantedCredits: number;
+}
+
+interface Job {
+  kind: string;
+  createdAt: Date;
+  costUsd: number;
+  /** Where the job's credits came from, or null when it wasn't charged for. */
+  paid: SpendSource | null;
+}
+
+/** Works the report out from the database, as of `now`. It reads and locks nothing else. */
+export async function marginReport(db: Kysely<Database>, { now }: { now: Date }): Promise<MarginReport> {
+  const weekStart = new Date(now.getTime() - REPORT_DAYS * DAY);
+  const inWeek = (at: Date | null) => at !== null && at > weekStart && at <= now;
+
+  const [ledger, purchases, jobRows, refundRows] = await Promise.all([
+    db.selectFrom("credit_ledger").select(["id", "account_id", "amount", "reason", "refund_of", "purchase_id", "at"]).orderBy("account_id").orderBy("id").execute(),
+    db.selectFrom("credit_purchase").select(["id", "cents", "credits", "state", "paid_at"]).execute(),
+    db.selectFrom("ai_job").select(["kind", "spend_entry", "cost_usd", "created_at"]).where("created_at", "<=", now).execute(),
+    db.selectFrom("credit_refund").select(["cents", "started_by", "state", "created_at"]).execute(),
+  ]);
+
+  // Each person's spends, with where their credits came from, read from their own ledger in order.
+  const sources = new Map<string, SpendSource>();
+  const byPerson = new Map<string, LedgerRow[]>();
+  for (const row of ledger) {
+    if (row.at > now) continue;
+    const rows = byPerson.get(row.account_id) ?? [];
+    rows.push({ id: String(row.id), amount: row.amount, reason: row.reason, refundOf: row.refund_of === null ? null : String(row.refund_of), purchase: row.purchase_id });
+    byPerson.set(row.account_id, rows);
+  }
+  for (const rows of byPerson.values()) for (const spend of creditLots(rows).spends) sources.set(spend.spend, spend);
+
+  const netCents = new Map(purchases.map((purchase) => [purchase.id, purchaseNetCentsPerCredit(purchase)]));
+  const jobs: Job[] = jobRows.map((row) => {
+    const source = row.spend_entry === null ? undefined : sources.get(String(row.spend_entry));
+    return { kind: row.kind, createdAt: row.created_at, costUsd: row.cost_usd === null ? 0 : Number(row.cost_usd), paid: source && !source.refunded ? source : null };
+  });
+  const lines = (period: Job[]) => kindLines(period, netCents);
+
+  const weekRefunds = refundRows.filter((row) => inWeek(row.created_at));
+  const back = (startedBy: string): MoneyBack => {
+    const rows = weekRefunds.filter((row) => row.started_by === startedBy && row.state !== "failed");
+    return { count: rows.length, cents: rows.reduce((sum, row) => sum + row.cents, 0) };
+  };
+  const paid = purchases.filter((purchase) => purchase.state === "paid" && inWeek(purchase.paid_at));
+  const weekLedger = ledger.filter((row) => inWeek(row.at));
+  const credits = (reason: string) => weekLedger.filter((row) => row.reason === reason).reduce((sum, row) => sum + Math.abs(row.amount), 0);
+
+  return {
+    now,
+    days: REPORT_DAYS,
+    week: lines(jobs.filter((job) => inWeek(job.createdAt))),
+    allTime: lines(jobs),
+    purchases: {
+      count: paid.length,
+      cents: paid.reduce((sum, purchase) => sum + purchase.cents, 0),
+      feeCents: Math.round(paid.reduce((sum, purchase) => sum + stripeFeeCents(purchase.cents), 0)),
+    },
+    refunds: { person: back("person"), stripe: back("stripe"), deletion: back("deletion") },
+    disputes: { count: weekRefunds.filter((row) => row.started_by === "dispute").length, cents: weekRefunds.filter((row) => row.started_by === "dispute").reduce((sum, row) => sum + row.cents, 0) },
+    expiredCredits: credits("expiry"),
+    grantedCredits: credits("grant"),
+  };
+}
+
+/** Each kind's line over these jobs, in the kinds' alphabetical order. */
+function kindLines(jobs: readonly Job[], netCents: ReadonlyMap<string, number>): KindMargin[] {
+  const kinds = [...new Set(jobs.map((job) => job.kind))].sort();
+  return kinds.map((kind) => {
+    const ofKind = jobs.filter((job) => job.kind === kind);
+    let charged = 0;
+    let grantedCredits = 0;
+    let boughtCredits = 0;
+    let broughtInCents = 0;
+    for (const { paid } of ofKind) {
+      if (!paid) continue;
+      charged += 1;
+      grantedCredits += paid.granted;
+      for (const from of paid.purchases) {
+        boughtCredits += from.credits;
+        broughtInCents += from.credits * (netCents.get(from.purchase) ?? 0);
+      }
+    }
+    const credits = grantedCredits + boughtCredits;
+    const costUsd = ofKind.reduce((sum, job) => sum + job.costUsd, 0);
+    const broughtInUsd = broughtInCents / 100;
+    return {
+      kind,
+      jobs: ofKind.length,
+      charged,
+      credits,
+      grantedCredits,
+      boughtCredits,
+      broughtInUsd,
+      costUsd,
+      marginUsd: broughtInUsd - costUsd,
+      boughtMarginUsd: boughtCredits === 0 ? null : broughtInUsd - costUsd * (boughtCredits / credits),
+    };
+  });
+}
+
+// The words.
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const dollars = (usd: number) => `$${Math.abs(Math.round(usd * 100) / 100).toFixed(2)}`;
+const cents = (n: number) => dollars(n / 100);
+/** "a margin of $0.10", or "a loss of $0.03" when it rounds below zero. */
+const margin = (usd: number) => (Math.round(usd * 100) < 0 ? `a loss of ${dollars(usd)}` : `a margin of ${dollars(usd)}`);
+const dayOf = (at: Date) => at.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+
+/** One kind's sentences over a period that starts with `when`, such as "In the 7 days to December 11". */
+function kindText(when: string, line: KindMargin): string {
+  const kind = line.kind.replaceAll("_", " ");
+  const jobs = (n: number) => plural(n, `${kind} job`);
+  if (line.charged === 0) {
+    const started = line.jobs === 1 ? `${when}, people started 1 ${kind} job, and it wasn't charged for.` : `${when}, people started ${jobs(line.jobs)}, and none was charged for.`;
+    return `${started} ${line.jobs === 1 ? "That job" : "Those jobs"} cost ${dollars(line.costUsd)}, which is ${margin(line.marginUsd)}.`;
+  }
+  const sentences = [`${when}, people spent ${plural(line.credits, "credit")} on ${jobs(line.charged)}.`];
+  if (line.grantedCredits > 0) sentences.push(`${line.grantedCredits} of those credits ${line.grantedCredits === 1 ? "was" : "were"} granted and brought in nothing.`);
+  const cost = line.jobs === line.charged ? (line.jobs === 1 ? "the job cost" : "the jobs cost") : `all ${jobs(line.jobs)}, charged or not, cost`;
+  sentences.push(`Those credits brought in ${dollars(line.broughtInUsd)}, and ${cost} ${dollars(line.costUsd)}.`);
+  const bought =
+    line.boughtMarginUsd === null
+      ? "no bought credit was spent on these jobs, so there is no margin over bought credits alone"
+      : `${margin(line.boughtMarginUsd)} over bought credits alone`;
+  sentences.push(`That leaves ${margin(line.marginUsd)} with granted credits counted at nothing, and ${bought}.`);
+  return sentences.join(" ");
+}
+
+/** The lines the operator command prints: whole plain sentences, with dollars to the cent. */
+export function reportText(report: MarginReport): string[] {
+  const day = dayOf(report.now);
+  const week = `In the ${report.days} days to ${day}`;
+  const lines = [`This is Steelman's margin report for the ${report.days} days to ${day}, ${report.now.getUTCFullYear()}.`];
+
+  const { purchases, refunds, disputes } = report;
+  const quiet =
+    report.week.length === 0 &&
+    purchases.count === 0 &&
+    refunds.person.count + refunds.stripe.count + refunds.deletion.count + disputes.count === 0 &&
+    report.expiredCredits === 0 &&
+    report.grantedCredits === 0;
+  if (quiet) {
+    lines.push(`Nothing happened in the ${report.days} days to ${day}: nobody started an AI job, paid for credits, was refunded, or opened a dispute, and no credits were granted or expired.`);
+  } else {
+    if (report.week.length === 0) lines.push(`${week}, nobody started an AI job.`);
+    for (const line of report.week) lines.push(kindText(week, line));
+    lines.push(
+      purchases.count === 0
+        ? `In those ${report.days} days, nobody paid for a purchase.`
+        : `In those ${report.days} days, people paid for ${plural(purchases.count, "purchase")} worth ${cents(purchases.cents)}, and Stripe's fee on ${purchases.count === 1 ? "it" : "them"} is about ${cents(purchases.feeCents)}.`,
+    );
+    if (refunds.person.count > 0) lines.push(`People asked for ${plural(refunds.person.count, "refund")} of unused credits, worth ${cents(refunds.person.cents)}.`);
+    if (refunds.stripe.count > 0) lines.push(`Stripe sent ${plural(refunds.stripe.count, "refund")} that the app didn't ask for, worth ${cents(refunds.stripe.cents)}.`);
+    if (refunds.deletion.count > 0) lines.push(`Deleting accounts led to ${plural(refunds.deletion.count, "refund")}, worth ${cents(refunds.deletion.cents)}.`);
+    if (refunds.person.count + refunds.stripe.count + refunds.deletion.count === 0) lines.push(`Nobody was refunded in those ${report.days} days.`);
+    lines.push(disputes.count === 0 ? "Nobody opened a dispute." : `People opened ${plural(disputes.count, "dispute")}, worth ${cents(disputes.cents)}.`);
+    const expired = report.expiredCredits === 0 ? "No credits expired" : `${plural(report.expiredCredits, "credit")} expired`;
+    lines.push(`${expired}, and the builder granted ${report.grantedCredits === 0 ? "none" : plural(report.grantedCredits, "credit")}.`);
+  }
+
+  if (report.allTime.length === 0) lines.push("Since Steelman began, nobody has started an AI job.");
+  for (const line of report.allTime) lines.push(kindText("Since Steelman began", line));
+  lines.push(
+    `Stripe's fee is an estimate from its published rate of ${(STRIPE_SHARE * 100).toFixed(1)}% and ${STRIPE_FIXED_CENTS}¢ a purchase. What credits brought in has that fee taken out but not the 2% allowance for refunds and disputes, because the week's real ones are listed instead.`,
+  );
+  return lines;
+}

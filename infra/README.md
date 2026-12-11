@@ -296,6 +296,11 @@ that matches nothing prints a sentence and fails the run.
   (K-04, M4b-5). It adds one grant row to their ledger, credited to the `steelman` stand-in, and prints their
   balance before and after. It refuses a deleted or suspended account. Unlike the other commands, it is not
   safe to run twice: running it twice grants the credits twice.
+- `margin-report` prints the weekly margin report (K-04, M4d-8), several lines of plain sentences instead of
+  one. For the last 7 days and for all time, it gives each kind of job's credits spent, the dollars they
+  brought in after Stripe's estimated fee (granted credits bring in nothing), and the dollars the jobs cost,
+  charged or not, with the margin with granted credits and without them. Then it gives the week's purchases,
+  refunds, disputes, expired credits, and granted credits. It names no person and changes nothing.
 
 Why a job and not SQL by hand: finding F8 of `plans/reviews/public-spaces-security-review.md` says deleting
 someone's sessions alone lets them sign straight back in. Suspension has to be a mark on the account that
@@ -331,6 +336,9 @@ gcloud run jobs execute steelman-operator --project steelman-staging --region us
 ```
 ```bash
 gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=grant-credits,lin_zhao,50 --wait
+```
+```bash
+gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=margin-report --wait
 ```
 
 The sentence the job printed is in its log:
