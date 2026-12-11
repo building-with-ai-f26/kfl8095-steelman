@@ -141,7 +141,7 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
             Sharing and access
           </button>
         </div>
-        <AiGroup board={board} ai={ai} closed={closed} session={session} />
+        <AiGroup board={board} ai={ai} closed={closed} session={session} onStarted={onClose} />
         {/* Closing comes last, as GitHub's settings keep such actions last (M3b-6). */}
         <Timing closing={closing} session={session} />
       </div>
@@ -155,7 +155,7 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
  * nobody on the steelman can turn the space's back on. The row shows the steelman's own switch otherwise, even when
  * the Owner's own AI is off, which is theirs and not the steelman's.
  */
-function AiGroup({ board, ai, closed, session }: { board: string; ai: BoardAi | null; closed: boolean; session: BoardSession }) {
+function AiGroup({ board, ai, closed, session, onStarted }: { board: string; ai: BoardAi | null; closed: boolean; session: BoardSession; onStarted(): void }) {
   /** A change on its way, so a second press doesn't send another. */
   const sending = useRef(false);
   const offBySpace = ai?.offBy === "space";
@@ -178,7 +178,8 @@ function AiGroup({ board, ai, closed, session }: { board: string; ai: BoardAi | 
         onChange={(on) => void change(on)}
       />
       {/* Outside production, while AI is on for the Owner here, the test job (M4c-5). */}
-      {ai?.on ? <TestJobRow board={board} /> : null}
+      {/* A start that worked closes the drawer, so the progress card shows. */}
+      {ai?.on ? <TestJobRow board={board} onStarted={onStarted} /> : null}
     </section>
   );
 }

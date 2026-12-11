@@ -12,7 +12,10 @@ const NAMES: Record<string, string> = { test: "Test job" };
 const STEPS: Record<string, Record<string, string>> = { test: { first: "First step", second: "Second step", third: "Third step" } };
 
 /** What a queued job shows in place of its steps. */
-export const WAITING = "Waiting to start.";
+export const WAITING = "The test job is waiting to start.";
+
+/** What the card says when the service didn't take a Stop. */
+export const STOP_FAILED = "Steelman couldn’t stop the test job. Try again.";
 
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 

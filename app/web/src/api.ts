@@ -440,11 +440,11 @@ export async function readMyCredits(before: string | null = null): Promise<Accou
   }
 }
 
-/** Turns your own AI on or off (K-04, M4b-2). False when the service didn't take it. */
-/** Your AI jobs (M4c-5), or null when signed out or the service can't be reached. */
-export async function readMyJobs(): Promise<AccountJobs | null> {
+/** Your AI jobs (M4c-5): "signed_out" when the service says nobody is signed in, and null when it can't be reached. */
+export async function readMyJobs(): Promise<AccountJobs | "signed_out" | null> {
   try {
     const response = await call("GET", "account/jobs");
+    if (response.status === 401) return "signed_out";
     return response.ok ? ((await response.json()) as AccountJobs) : null;
   } catch {
     return null;
@@ -473,6 +473,7 @@ export async function startTestJob(board: string): Promise<TestJobAnswer | "unre
   }
 }
 
+/** Turns your own AI on or off (K-04, M4b-2). False when the service didn't take it. */
 export async function setMyAi(on: boolean): Promise<boolean> {
   try {
     return (await call("PUT", "account/ai", { on })).ok;

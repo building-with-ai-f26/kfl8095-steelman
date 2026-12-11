@@ -3,7 +3,7 @@
 // of an AI job is a plain function here, on the `ai_job` table (migration
 // 0024):
 //
-//   start   checks, in one transaction, that AI is on, that the person may,
+//   start   checks, in one transaction, that the person may, that AI is on,
 //           that their credits cover the price, that they have started
 //           fewer than 20 jobs in the last hour, and that today's dollars
 //           stay under the daily ceiling; then writes the spend and the
@@ -67,7 +67,7 @@
 import { sql } from "kysely";
 import { can, closedSince } from "@steelman/shared";
 import type { AiOffBy, IdSource, Refusal } from "@steelman/shared";
-import { entryTo } from "../access.ts";
+import { entryTo, spaceShownTo } from "../access.ts";
 import { aiOn } from "../ai-switches.ts";
 import { lockCredits, refundSpend, spendCredits } from "../credits.ts";
 import type { Services, Trx } from "../write-path.ts";
@@ -175,8 +175,8 @@ function viewOf(row: JobRow): JobView {
 
 /**
  * Starts a job: runs the sweep for the person first, then checks and spends in one transaction (see the lock order
- * above). The checks come in this order: the board is there, the person is there, AI is on, the person may vote on the
- * steelman and it isn't closed, the revision is on the board, the credits cover the price, the hourly limit, and the
+ * above). The checks come in this order: the board is there, the person is there, the person may vote on the
+ * steelman and it isn't closed, AI is on, the revision is on the board, the credits cover the price, the hourly limit, and the
  * daily ceiling.
  */
 export async function startJob(
@@ -204,12 +204,18 @@ export async function startJob(
     // switch's waiting can be caught behind, since a space switch never waits on a board.
     if (held.space_id !== null && held.space_id !== found.space_id) await trx.selectFrom("space").select("id").where("id", "=", held.space_id).forShare().execute();
 
-    const ai = await aiOn(trx, board, person);
-    if (!ai.on) return { status: "refused", reason: "ai_off", offBy: ai.offBy };
+    // Entry and the role come before AI, so a person who may not start a job is told the same whatever AI's state.
     // The same role lookup and rule a read uses, with the vote action: whoever may vote may start a test job (M4c).
+    // These reads, and aiOn's and spaceShownTo's, take no locks, so the lock order above doesn't change.
     const { role } = await entryTo(trx, board, person);
     const because = can(person, role, "vote", { closed: closedSince({ closedAt: held.closed_at, closesAt: held.closes_at }, now) !== null });
     if (because) return { status: "refused", reason: "not_allowed", because };
+    const ai = await aiOn(trx, board, person);
+    if (!ai.on) {
+      // As boardAiFor tells the snapshot: a person the space isn't shown to hears the steelman turned AI off.
+      const offBy = ai.offBy === "space" && (await spaceShownTo(trx, board, person)) === null ? "steelman" : ai.offBy;
+      return { status: "refused", reason: "ai_off", offBy };
+    }
     if (revision) {
       const there = await trx.selectFrom("version_revision").select("rev").where("board_id", "=", board).where("version_id", "=", revision.version).where("rev", "=", revision.rev).executeTakeFirst();
       if (!there) return { status: "refused", reason: "not_found" };

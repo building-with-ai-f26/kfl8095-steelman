@@ -26,7 +26,7 @@ const job = (state: JobView["state"], endedReason: string | null = null, step: s
 test("M4c-5, K-02: the test job's name and its steps' words", () => {
   expect(jobName("test")).toBe("Test job");
   expect(["first", "second", "third"].map((step) => stepWords("test", step))).toEqual(["First step", "Second step", "Third step"]);
-  expect(WAITING).toBe("Waiting to start.");
+  expect(WAITING).toBe("The test job is waiting to start.");
   expect(cardLabel(job("running", null, "second"))).toBe("The test job is on the second step.");
   expect(cardLabel(job("queued"))).toBe("The test job is waiting to start.");
 });
@@ -129,6 +129,31 @@ test("M4c-5, K-02: a refresh after a start begins the asking again, and never le
   await store.refresh();
   await store.refresh();
   expect(clock.waiting.length).toBe(1);
+});
+
+test("M4c-5, K-02: signing out while a job is going clears the list and stops the asking", async () => {
+  const clock = handScheduler();
+  let next: AccountJobs | "signed_out" | null = answer([job("running", null, "first")]);
+  const store = createJobStore({ read: async () => next, schedule: clock.schedule });
+  await store.refresh();
+  expect(clock.waiting.length).toBe(1);
+
+  next = "signed_out";
+  await clock.next();
+  expect(store.get()).toBeNull();
+  expect(clock.waiting).toEqual([]);
+});
+
+test("M4c-5, K-02: a service that can't be reached while a job is going keeps the list and asks again", async () => {
+  const clock = handScheduler();
+  let next: AccountJobs | "signed_out" | null = answer([job("running", null, "first")]);
+  const store = createJobStore({ read: async () => next, schedule: clock.schedule });
+  await store.refresh();
+
+  next = null;
+  await clock.next();
+  expect(store.get()?.running.length).toBe(1);
+  expect(clock.waiting.map((entry) => entry.ms)).toEqual([3000]);
 });
 
 test("M4c-5, K-02: signed out, or when the list can't be read, the store holds nothing and asks no more", async () => {

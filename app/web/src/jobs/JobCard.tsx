@@ -19,7 +19,7 @@ import type { JobView } from "@steelman/shared";
 import { stopMyJob } from "../api.ts";
 import { Icon } from "../icons.tsx";
 import { jobStore, useJobs } from "./store.ts";
-import { WAITING, cardLabel, jobName, outcomeSentence, stepWords } from "./words.ts";
+import { STOP_FAILED, WAITING, cardLabel, jobName, outcomeSentence, stepWords } from "./words.ts";
 
 /** How long an ended job stays on the card, unless it's closed first. */
 export const ENDED_SHOWN_MS = 10 * 60_000;
@@ -50,16 +50,22 @@ export function JobCard() {
   const jobs = useJobs();
   const [closed, setClosed] = useState<string[]>(readClosed);
   const [stopping, setStopping] = useState<string | null>(null);
+  /** The job whose last Stop the service didn't take. */
+  const [stopFailed, setStopFailed] = useState<string | null>(null);
   const now = jobs ? Date.parse(jobs.now) : 0;
   const ended = (jobs?.ended ?? []).filter(
     (job) => job.endedAt !== null && now - Date.parse(job.endedAt) <= ENDED_SHOWN_MS && !closed.includes(job.job) && job.endedReason !== "account_deleted",
   );
   const shown = [...(jobs?.running ?? []), ...ended];
-  const said = shown.map((job) => (job.state === "queued" || job.state === "running" ? cardLabel(job) : outcomeSentence(job))).join(" ");
+  const going = (job: JobView) => job.state === "queued" || job.state === "running";
+  const failedStop = shown.some((job) => job.job === stopFailed && going(job)) ? stopFailed : null;
+  const said = [...shown.map((job) => (going(job) ? cardLabel(job) : outcomeSentence(job))), ...(failedStop ? [STOP_FAILED] : [])].join(" ");
 
   const stop = async (job: string) => {
     setStopping(job);
-    await stopMyJob(job);
+    setStopFailed(null);
+    const answer = await stopMyJob(job);
+    if (answer === "failed") setStopFailed(job);
     await jobStore.refresh();
     setStopping(null);
   };
@@ -75,13 +81,13 @@ export function JobCard() {
         {said}
       </p>
       {shown.map((job) => (
-        <JobRow key={job.job} job={job} stopping={stopping === job.job} onStop={() => void stop(job.job)} onClose={() => close(job.job)} />
+        <JobRow key={job.job} job={job} stopping={stopping === job.job} stopFailed={failedStop === job.job} onStop={() => void stop(job.job)} onClose={() => close(job.job)} />
       ))}
     </div>
   );
 }
 
-function JobRow({ job, stopping, onStop, onClose }: { job: JobView; stopping: boolean; onStop(): void; onClose(): void }) {
+function JobRow({ job, stopping, stopFailed, onStop, onClose }: { job: JobView; stopping: boolean; stopFailed: boolean; onStop(): void; onClose(): void }) {
   const going = job.state === "queued" || job.state === "running";
   const name = jobName(job.kind);
   const steps = stepsOf(job.kind);
@@ -109,6 +115,8 @@ function JobRow({ job, stopping, onStop, onClose }: { job: JobView; stopping: bo
           })}
         </ol>
       )}
+      {/* The status line above says it to a screen reader. */}
+      {stopFailed ? <p className="sm-job-outcome">{STOP_FAILED}</p> : null}
       <div className="sm-card-meta">
         <span />
         {going ? (

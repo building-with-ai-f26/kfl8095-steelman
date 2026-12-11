@@ -9,14 +9,16 @@
 // shows the prototype's lock over it (`data-locked`: on hover or keyboard
 // focus, and always on a touch screen), with what's short in its hint. It stays
 // reachable by keyboard and its click starts nothing. A refused start says
-// why in one sentence under the label, where the person pressed.
+// why in one sentence under the label, where the person pressed. A start that
+// worked closes the drawer (`onStarted`), so the progress card, which sits
+// under drawers, shows at every width.
 
 import { useId, useRef, useState } from "react";
 import { startTestJob } from "../api.ts";
 import { jobStore, useJobs } from "./store.ts";
 import { refusalSentence, shortSentence, startFace } from "./words.ts";
 
-export function TestJobRow({ board }: { board: string }) {
+export function TestJobRow({ board, onStarted }: { board: string; onStarted(): void }) {
   const jobs = useJobs();
   const [said, setSaid] = useState<string | null>(null);
   const sending = useRef(false);
@@ -32,7 +34,7 @@ export function TestJobRow({ board }: { board: string }) {
     const answer = await startTestJob(board);
     sending.current = false;
     await jobStore.refresh();
-    if (answer !== "unreachable" && answer.status === "started") return;
+    if (answer !== "unreachable" && answer.status === "started") return onStarted();
     setSaid(refusalSentence(answer));
   };
 

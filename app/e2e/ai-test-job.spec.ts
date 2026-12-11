@@ -110,6 +110,47 @@ test.describe("on staging, with the fake model's steps held", () => {
     });
   }
 
+  for (const width of [1280, 375]) {
+    test(`M4c-5, K-02: at ${width} px, Start closes the drawer so the card shows, and the card sits under the drawer when it opens again`, async ({ board }) => {
+      // One credit, so the drawer opens again with no credits left and the card open, and the scan covers both.
+      await ready(board, 1);
+      const page = await board.open("maya.chen", { width });
+      await openSettings(page);
+      await startButton(page).click();
+      await expect(drawer(page)).toHaveCount(0);
+      await expect(card(page)).toBeVisible();
+      await expect(step(page, "now")).toHaveText("First step");
+      // On a phone the card sits at the bottom of the screen, clear of the question.
+      const question = (await page.locator(".sm-head").boundingBox())!;
+      const box = (await card(page).boundingBox())!;
+      expect(box.y >= question.y + question.height || box.y + box.height <= question.y, "the card covers the question").toBe(true);
+
+      await openSettings(page);
+      const controls = drawer(page).locator("button, input, select, textarea, a[href]");
+      for (const control of [drawer(page).getByRole("button", { name: "Close settings" }), controls.last()]) {
+        await control.scrollIntoViewIfNeeded();
+        const at = (await control.boundingBox())!;
+        const onTop = await drawer(page).evaluate((element, [x, y]) => element.contains(document.elementFromPoint(x!, y!)), [at.x + at.width / 2, at.y + at.height / 2]);
+        expect(onTop, "the drawer's control is on top").toBe(true);
+      }
+      await expect(startButton(page)).toHaveAttribute("data-locked", "");
+      await expectCleanScan(page);
+    });
+  }
+
+  test("M4c-5, K-02: a Stop the service doesn't take says so on the card", async ({ board }) => {
+    await ready(board, 3);
+    await board.api("maya.chen").post("test-jobs", {});
+    const page = await board.open("maya.chen");
+    await page.route("**/api/account/jobs/*/stop", (route) => route.fulfill({ status: 500, body: "" }));
+    await expect(step(page, "now")).toHaveText("First step");
+    await card(page).getByRole("button", { name: "Stop the test job" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Steelman couldn’t stop the test job. Try again." })).toHaveCount(1);
+    await expect(card(page)).toContainText("Steelman couldn’t stop the test job. Try again.");
+    // The browser logs the 500 itself; this test expects it.
+    board.errors.length = 0;
+  });
+
   test("M4c-5, K-04: with no credits the button fades, shows the lock, takes the keyboard's focus, and starts nothing", async ({ board }) => {
     await ready(board, 0);
     const page = await board.open("maya.chen");

@@ -167,6 +167,38 @@ describe("the test job's refusals", () => {
     expect(await balance(b.ana)).toBe(5);
   });
 
+  test("M4c-5, K-04: a person with no role on a board in a private space gets the same refusal whether the space's AI is on or off", async () => {
+    const b = await world();
+    await db.client.query("update board set general_access = 'invited' where id = $1", [b.board]);
+    const space = await addSpace(db.client, ids, b.ana);
+    await db.client.query("update board set space_id = $2 where id = $1", [b.board, space]);
+    const stranger = await addAccount(db.client, ids, "route_stranger", { confirmed: true });
+    await direct.transaction().execute((trx) => grantCredits(trx, { account: stranger, amount: 5, causedBy: null, at: clock.now() }));
+
+    await db.client.query("update space set ai_on = true where id = $1", [space]);
+    const withAiOn = await startTest(b.board, stranger);
+    await db.client.query("update space set ai_on = false where id = $1", [space]);
+    const withAiOff = await startTest(b.board, stranger);
+    expect(withAiOff).toEqual(withAiOn);
+    expect(withAiOn.status).toBe(403);
+    expect(await balance(stranger)).toBe(5);
+  });
+
+  test("M4c-5, K-04: AI the space turned off is said to be off by the steelman to a board Voter outside the space, and by the space to a member", async () => {
+    const b = await world();
+    const space = await addSpace(db.client, ids, b.ana);
+    await db.client.query("update board set space_id = $2 where id = $1", [b.board, space]);
+    await db.client.query("update space set ai_on = false where id = $1", [space]);
+    const outsider = await addAccount(db.client, ids, "route_outsider", { confirmed: true });
+    await addMember(db.client, b.board, outsider, "voter");
+    const member = await addAccount(db.client, ids, "route_member", { confirmed: true });
+    await addMember(db.client, b.board, member, "voter");
+    await addSpaceMember(db.client, space, member, "member");
+
+    expect(await startTest(b.board, outsider)).toEqual({ status: 409, body: { status: "refused", reason: "ai_off", offBy: "steelman" } });
+    expect(await startTest(b.board, member)).toEqual({ status: 409, body: { status: "refused", reason: "ai_off", offBy: "space" } });
+  });
+
   test("M4c-5, K-04: the hourly limit and the daily ceiling each answer 429 with their own reason", async () => {
     const b = await world();
     for (let count = 0; count < HOURLY_JOBS; count++) {

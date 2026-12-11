@@ -1,8 +1,13 @@
 import { execFile, spawn } from "node:child_process";
+import { createHmac } from "node:crypto";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
+import { createSeededIds } from "@steelman/shared/testing";
+import { NOON, addAccount, seedBoard } from "../support/board.ts";
 import { useTestDatabase } from "../support/database.ts";
 
 // The two start commands as processes (M4c-4, K-02). A deploy that starts
@@ -49,7 +54,12 @@ async function freePort(): Promise<number> {
 }
 
 /** Starts an entry file, waits for `path` to answer on its port, answers the body, and stops the process. */
-async function startedAnswer(entry: string, settings: Record<string, string>, path: string): Promise<unknown> {
+function startedAnswer(entry: string, settings: Record<string, string>, path: string): Promise<unknown> {
+  return startedThen(entry, settings, path, async (_base, first) => first);
+}
+
+/** Starts an entry file, waits for `path` to answer on its port, then runs `ask` against it, and stops the process. */
+async function startedThen<T>(entry: string, settings: Record<string, string>, path: string, ask: (base: string, first: { status: number; body: unknown }) => Promise<T>): Promise<T> {
   const port = await freePort();
   const child = spawn(TSX, [entry], { cwd: APP, env: envWith({ ...settings, PORT: String(port) }), stdio: ["ignore", "pipe", "pipe"] });
   let printed = "";
@@ -59,7 +69,7 @@ async function startedAnswer(entry: string, settings: Record<string, string>, pa
     for (let tries = 0; tries < 100; tries++) {
       if (child.exitCode !== null) throw new Error(`It exited with ${child.exitCode}: ${printed}`);
       const response = await fetch(`http://127.0.0.1:${port}${path}`).catch(() => null);
-      if (response) return { status: response.status, body: await response.json() };
+      if (response) return await ask(`http://127.0.0.1:${port}`, { status: response.status, body: await response.json() });
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
     throw new Error(`It never answered: ${printed}`);
@@ -123,7 +133,45 @@ describe("the service's start", () => {
     );
   }, 30_000);
 
-  test("M4c-4, K-02: it starts with none of them, as it does today", async () => {
+  test("M4c-4, K-02: not deployed, with none of them, it starts and answers /api/health", async () => {
     expect(await startedAnswer(SERVICE, { DATABASE_URL: db.url }, "/api/health")).toMatchObject({ status: 200, body: { status: "ok" } });
+  }, 40_000);
+
+  test("M4c-4, K-02: deployed with none of them, it starts with no jobs: the list can't test, and the test job's route isn't there", async () => {
+    const ids = createSeededIds(6401);
+    const b = await seedBoard(db.client, ids);
+    const person = await addAccount(db.client, ids, "deployed_owner", { confirmed: true });
+    // A session written straight to the table, and its cookie signed as Better Auth signs it, since a deployed
+    // service sends its codes through Resend, which this test doesn't reach.
+    const secret = "a-test-secret-that-is-long-enough-for-better-auth";
+    const token = "deployed-session-token";
+    await db.client.query("insert into sign_in.session (id, account_id, token, expires_at, created_at, updated_at) values ($1, $2, $3, $4, $5, $5)", [
+      ids.itemId(),
+      person,
+      token,
+      new Date(Date.now() + 60 * 60_000),
+      NOON,
+    ]);
+    const cookie = `better-auth.session_token=${encodeURIComponent(`${token}.${createHmac("sha256", secret).update(token).digest("base64")}`)}`;
+    // The container's built web app, which only has to be there.
+    const web = await mkdtemp(join(tmpdir(), "steelman-web-"));
+    await writeFile(join(web, "index.html"), "<!doctype html><title>Steelman</title>");
+    const settings = {
+      DATABASE_URL: db.url,
+      NODE_ENV: "production",
+      WEB_DIRECTORY: web,
+      APP_ORIGIN: "http://127.0.0.1",
+      BETTER_AUTH_SECRET: secret,
+      RESEND_API_KEY: "re_not_used",
+      EMAIL_FROM: "Steelman <codes@steelman.test>",
+    };
+    const answers = await startedThen(SERVICE, settings, "/api/health", async (base, health) => {
+      const list = await fetch(`${base}/api/account/jobs`, { headers: { cookie } });
+      const start = await fetch(`${base}/api/boards/${b.board}/test-jobs`, { method: "POST", headers: { cookie, origin: "http://127.0.0.1" } });
+      return { health, list: { status: list.status, body: await list.json() }, start: { status: start.status, body: await start.json() } };
+    });
+    expect(answers.health).toMatchObject({ status: 200, body: { status: "ok" } });
+    expect(answers.list).toMatchObject({ status: 200, body: { canTest: false, running: [], ended: [] } });
+    expect(answers.start).toEqual({ status: 404, body: { reason: "not_found" } });
   }, 40_000);
 });
