@@ -37,9 +37,10 @@ import {
   spaceSettingsInput,
   spaceVisibilityInput,
   aiSwitchInput,
+  purchaseInput,
   spaceAiInput,
 } from "@steelman/shared";
-import type { AccountJobs, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer } from "@steelman/shared";
+import type { AccountJobs, AccountPurchases, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
@@ -77,6 +78,8 @@ import type { WriteResult } from "./write-path.ts";
 import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
 import { priceOf } from "./runner/prices.ts";
+import { packsOnSale, purchasesOf, startPurchase } from "./payments/purchases.ts";
+import type { PaymentsDependencies } from "./payments/purchases.ts";
 
 /**
  * - production: what a deployed service runs as. The test-user switch is off.
@@ -118,6 +121,11 @@ export interface AppDependencies {
    * queue isn't set up. M4c-5's routes use it.
    */
   jobs?: JobsDependencies;
+  /**
+   * Buying credits (K-04, M4d-3): Stripe and the site's own address. Without it, buying is off: starting a purchase
+   * isn't there, and the purchase list says so.
+   */
+  payments?: PaymentsDependencies;
 }
 
 /**
@@ -223,7 +231,7 @@ declare module "fastify" {
  * Builds the Steelman service without starting it, so tests can call its
  * routes directly and main.ts can listen on a port.
  */
-export function buildApp({ clock, ids, database, mode = "production", signIn: signInDependencies, analytics, webDirectory, logs, behindProxy = false, limits = LIMITS, sendEvent, jobs }: AppDependencies): FastifyInstance {
+export function buildApp({ clock, ids, database, mode = "production", signIn: signInDependencies, analytics, webDirectory, logs, behindProxy = false, limits = LIMITS, sendEvent, jobs, payments }: AppDependencies): FastifyInstance {
   // Fastify's own per-request lines are off (they hold the address and the IP); ours are below.
   const app = Fastify({ logger: logs ? cloudLogging(logs, clock) : false, logController: new LogController({ disableRequestLogging: true }) });
   if (logs) {
@@ -445,6 +453,37 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (!jobs || !canTest) return reply.code(404).send({ reason: "not_found" });
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     return testJobReply(reply, await jobs.startAndQueue({ kind: "test", board: request.params.board, person: request.person }));
+  });
+
+  // Your purchases of credits (K-04, M4d-3): whether buying is on here, the packs, and your own purchases, newest first.
+  // The request names no account: it is always the asker's.
+  app.get("/api/account/purchases", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    return { canBuy: payments !== undefined, packs: payments ? packsOnSale() : [], purchases: await purchasesOf(services, request.person) } satisfies AccountPurchases;
+  });
+
+  // Buying a pack (K-04, M4d-3): the purchase is written as started, and the answer is the address of Stripe's page.
+  // Without Stripe's settings the route isn't there. Stripe failing is 502, as a gateway that failed is; the purchase
+  // stays started, with no credits. The hourly limit is counted in Postgres (payments/purchases.ts) and answered as
+  // the AI job's is.
+  app.post("/api/account/purchases", async (request, reply) => {
+    if (!payments) return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const body = purchaseInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    const result = await startPurchase({ db, clock, ids }, payments, { person: request.person, pack: body.data.pack });
+    switch (result.status) {
+      case "started":
+        return { status: "started", purchase: result.purchase, url: result.url } satisfies StartPurchaseAnswer;
+      case "failed":
+        // Stripe's reason goes to the log, which names only the route, and not to the browser.
+        request.log.warn({ route: request.routeOptions.url, stripe: result.reason }, "stripe_checkout_failed");
+        return reply.code(502).send({ status: "failed", reason: "stripe_failed", purchase: result.purchase } satisfies StartPurchaseAnswer);
+      case "refused":
+        if (result.reason === "signed_out") return reply.code(401).send({ status: "refused", reason: "signed_out" });
+        if (result.reason === "unknown_pack") return reply.code(400).send({ status: "refused", reason: "unknown_pack" } satisfies StartPurchaseAnswer);
+        return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies StartPurchaseAnswer);
+    }
   });
 
   // Your own AI switch (K-04, M4b-1). The request names no account: it is always the asker's.

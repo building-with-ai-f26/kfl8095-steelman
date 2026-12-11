@@ -54,6 +54,11 @@ export type {
   AccountStatistics,
   AccountCredits,
   AccountJobs,
+  AccountPurchases,
+  PackView,
+  PurchaseState,
+  PurchaseView,
+  StartPurchaseAnswer,
   JobState,
   JobView,
   StopJobAnswer,
@@ -86,7 +91,7 @@ export type { Closing } from "./closing.ts";
 export type { CaseItem, OptionCase } from "./strongest.ts";
 export { aiFor, boardAiOf } from "./ai.ts";
 export type { AiAnswer, AiFeature, AiOffBy, AiSwitches, BoardAi, SpaceAi } from "./ai.ts";
-export { aiSwitchInput, spaceAiInput } from "./api.ts";
+export { aiSwitchInput, purchaseInput, spaceAiInput } from "./api.ts";
 export { enqueue } from "./queue.ts";
 export type { QueuedAction } from "./queue.ts";
 export { JOB_STEPS } from "./jobs.ts";

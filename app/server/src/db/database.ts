@@ -83,7 +83,29 @@ export interface Database {
     refund_of: ColumnType<string | null, string | null | undefined, never>;
     /** The job a spend or a refund is for (migration 0024). */
     job_id: ColumnType<string | null, string | null | undefined, never>;
+    /** The purchase a row is for (migration 0025): the row that adds its credits, at most one, and those that take them back. */
+    purchase_id: ColumnType<string | null, string | null | undefined, never>;
     at: Date;
+  };
+  /**
+   * One time a person started to buy a pack of credits (K-04, M4d-3; migration 0025). The buyer, the pack, its credits
+   * and cents, the list's version, and the start time are written once and never changed. The state is one of
+   * PurchaseState (payments/purchases.ts). Stripe's session and payment IDs are each unique.
+   */
+  credit_purchase: {
+    id: ColumnType<string, string, never>;
+    buyer: ColumnType<string, string, never>;
+    pack: ColumnType<string, string, never>;
+    credits: ColumnType<number, number, never>;
+    cents: ColumnType<number, number, never>;
+    price_version: ColumnType<string, string, never>;
+    stripe_session: ColumnType<string | null, never, string>;
+    stripe_payment: ColumnType<string | null, never, string>;
+    state: string;
+    created_at: ColumnType<Date, Date, never>;
+    paid_at: ColumnType<Date | null, never, Date>;
+    expired_at: ColumnType<Date | null, never, Date>;
+    credits_expire_at: ColumnType<Date | null, never, Date>;
   };
   /**
    * One AI action (K-04, K-02; migration 0024). Its state is one of JobState (runner/jobs.ts). The revision, when it has
