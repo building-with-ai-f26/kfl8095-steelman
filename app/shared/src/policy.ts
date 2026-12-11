@@ -18,7 +18,7 @@ export const ROLES: readonly Role[] = ["viewer", "voter", "contributor", "editor
 /** The roles a board's link can give. Editor and Owner never come by the link. */
 export const LINK_ROLES = ["viewer", "voter", "contributor"] as const satisfies readonly Role[];
 
-export type Action = "read" | "vote" | "assess" | "add" | "edit" | "delete" | "uncite" | "share" | "report" | "unreport" | "hide" | "structure" | "settings" | "close" | "comment" | "uncomment";
+export type Action = "read" | "vote" | "assess" | "add" | "edit" | "delete" | "uncite" | "share" | "report" | "unreport" | "hide" | "structure" | "settings" | "close" | "comment" | "uncomment" | "check";
 
 interface Rule {
   /** The least role that may do it. */
@@ -78,6 +78,8 @@ export const POLICY: Record<Action, Rule> = {
   comment: { least: "viewer", openBoard: false, authorOnly: false },
   /** Deleting your own comment (D-01, M3b-8): its author only. Allowed on a closed board, so a person can always take their own words back. */
   uncomment: { least: "viewer", openBoard: false, authorOnly: true },
+  /** Asking AI to check a wording's evidence (K-02, M4e-6; ai-buildout.md §13, answer 18): a Voter and every role above, not once the board is closed. */
+  check: { least: "voter", openBoard: true, authorOnly: false },
 };
 
 /**

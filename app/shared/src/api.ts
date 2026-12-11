@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { OPTIONS_PER_BOARD, commentBodyInput, contextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
 import type { AiOffBy, BoardAi } from "./ai.ts";
+import type { CheckOutcome, CheckVerdict } from "./check.ts";
 import type { Closing } from "./closing.ts";
 import type { BoardOrder } from "./order.ts";
 import { LINK_ROLES } from "./policy.ts";
@@ -336,6 +337,38 @@ export interface VersionRow {
   myReport: ReportReason | null;
   /** Its open reports, by reason: only for an Editor or the Owner, and null when there are none. Never who made them. */
   reports: { count: number; reasons: Partial<Record<ReportReason, number>>; notes: string[] } | null;
+  /**
+   * Its newest AI evidence check (K-02, M4e-7). Left out when it has none, when AI or the space's checks are off for the
+   * reader, and when its text is hidden from them, so an ordinary answer keeps its shape.
+   */
+  check?: CheckSummary;
+}
+
+/** A wording's newest check, as its row carries it (K-02, M4e-7). */
+export interface CheckSummary {
+  verdict: CheckVerdict;
+  /** When the check was saved. */
+  at: string;
+  /** How many sources it was given, and how many of those it couldn't read. */
+  sourcesGiven: number;
+  sourcesUnread: number;
+  /** Whether the wording or a source it read has changed since (checkOutOfDate). */
+  outOfDate: boolean;
+}
+
+/**
+ * A wording's newest check in full, as GET /api/boards/:board/versions/:version/check answers it (K-02, M4e-7): to
+ * anyone who may read the wording's text, while AI and the space's checks are on for them. Every field is plain text.
+ */
+export interface CheckDetails extends CheckSummary {
+  version: string;
+  /** The revision it read. */
+  rev: number;
+  /** Who asked for it: "deleted_account" once they have deleted their account. */
+  askedByName: string;
+  model: string;
+  /** Each source it was given, in order: what it found, the reason word for one it didn't read, and the quote, basis, and limits. */
+  sources: { source: string; name: string; outcome: CheckOutcome; reason: string | null; quote: string | null; basis: string | null; limits: string | null }[];
 }
 
 export interface SourceRow {
@@ -588,6 +621,8 @@ export interface AccountJobs {
   now: string;
   /** Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more. The service always sends it; a list without it says buying is off. */
   canBuy?: boolean;
+  /** What an evidence check costs (M4e-8), for the Check button's face. The service always sends it. */
+  checkPrice?: number;
 }
 
 /** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */
@@ -597,9 +632,25 @@ export type TestJobAnswer =
   | { status: "refused"; reason: "short"; price: number; balance: number }
   | { status: "refused"; reason: "hourly_limit"; limit: number }
   | { status: "refused"; reason: "daily_ceiling" }
+  /** A new buyer has spent the most bought credits a day allows in their first week (M4e-6). */
+  | { status: "refused"; reason: "new_buyer_limit"; limit: number }
   | { status: "refused"; reason: Refusal }
   /** The job started and the queue refused it, so it failed and its credit came back. */
   | { status: "queue_refused"; job: string };
+
+/** Asking AI to check a wording (K-02, M4e-6): the revision the reader saw. */
+export const checkInput = z.strictObject({ rev: z.number().int().min(1) });
+
+/**
+ * The answer to asking for a check (POST /api/boards/:board/versions/:version/checks): the job, or a refusal with its
+ * reason and numbers. Besides every refusal a test job can get, a check is refused when the reader saw an old revision
+ * (revision_changed, so the browser refreshes), when the wording is deleted or hidden, when none of its first 5 sources
+ * has a web link that isn't marked unavailable, when a check of it is already queued or running, and when its newest
+ * check is current and has a verdict.
+ */
+export type CheckStartAnswer =
+  | TestJobAnswer
+  | { status: "refused"; reason: "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" };
 
 /** The answer to Stop (POST /api/account/jobs/:job/stop) for one of your own jobs. */
 export type StopJobAnswer = { status: "stopped" } | { status: "already_ended" };

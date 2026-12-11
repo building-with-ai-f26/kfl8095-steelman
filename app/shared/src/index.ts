@@ -34,7 +34,7 @@ export {
   wordingInput,
 } from "./inputs.ts";
 export type { SourceInput } from "./inputs.ts";
-export { CODE_LASTS_MINUTES, SESSION_LASTS_DAYS, SIGN_IN_CODES_COUNTED_HOURS, SIGN_IN_EMAILS_KEPT_HOURS, USERNAME_HELD_DAYS, USERNAME_HOLD_DAYS } from "./periods.ts";
+export { CODE_LASTS_MINUTES, SESSION_LASTS_DAYS, SIGN_IN_CODES_COUNTED_HOURS, SIGN_IN_EMAILS_KEPT_HOURS, SOURCE_TEXT_KEPT_DAYS, USERNAME_HELD_DAYS, USERNAME_HOLD_DAYS } from "./periods.ts";
 export { LINK_ROLES, POLICY, ROLES, can } from "./policy.ts";
 export type { Action, Refusal, Role } from "./policy.ts";
 export { SPACE_POLICY, SPACE_ROLES, canInSpace } from "./policy.ts";
@@ -42,7 +42,7 @@ export type { SpaceAction, SpaceRole } from "./policy.ts";
 export { GRADIENT_CANVASES, NEW_SPACE_VISIBILITIES, PALE_CANVASES, PUBLIC_SPACES, SPACE_CANVASES, SPACE_MEMBER_ROLES, SPACE_VISIBILITIES, newSpaceInput, spaceInviteInput, spaceRoleInput, spaceSettingsInput, spaceVisibilityInput } from "./api.ts";
 export type { BoardSpace, FoundSpace, FoundSpaces, MakePublicCounts, PaleCanvas, SpaceCanvas, SpaceList, SpaceMember, SpaceSummary, SpaceVisibility, SpaceWriteAnswer } from "./api.ts";
 export { PUBLIC_SPACES_MOST, SPACE_ADMINS_POST, peopleIn, postingIn, posthogAssetsHost, tooManyMessage } from "./api.ts";
-export { MEMBER_ROLES, REPORT_REASONS, accessInput, assessmentInput, boardSpaceInput, changesQuery, deleteAccountInput, usernameChangeInput, editInput, hideInput, memberRoleInput, newArgumentInput, newBoardInput, newCommentInput, newOptionInput, newSourceInput, newWordingInput, renameOptionInput, renameQuestionInput, closingInput, inviteInput, reportInput, voteInput, combineInput, separateInput } from "./api.ts";
+export { MEMBER_ROLES, REPORT_REASONS, accessInput, assessmentInput, boardSpaceInput, changesQuery, deleteAccountInput, usernameChangeInput, editInput, hideInput, memberRoleInput, newArgumentInput, newBoardInput, newCommentInput, newOptionInput, newSourceInput, newWordingInput, renameOptionInput, renameQuestionInput, closingInput, inviteInput, reportInput, voteInput, combineInput, separateInput, checkInput } from "./api.ts";
 export type {
   Access,
   ArgumentRow,
@@ -63,6 +63,7 @@ export type {
   JobState,
   JobView,
   StopJobAnswer,
+  CheckStartAnswer,
   TestJobAnswer,
   CreditRow,
   Profile,
@@ -80,6 +81,8 @@ export type {
   Standing,
   UsernameChangeAnswer,
   VersionRow,
+  CheckSummary,
+  CheckDetails,
   WriteAnswer,
 } from "./api.ts";
 export { leaveOut, openView, pillCount, pressUpdate, putBack, receive, showMoved } from "./sync.ts";
@@ -93,6 +96,8 @@ export type { CaseItem, OptionCase } from "./strongest.ts";
 export { aiFor, boardAiOf } from "./ai.ts";
 export type { AiAnswer, AiFeature, AiOffBy, AiSwitches, BoardAi, SpaceAi } from "./ai.ts";
 export { aiSwitchInput, purchaseInput, spaceAiInput } from "./api.ts";
+export { CHECK_READ_OUTCOMES, MAX_CHECK_SOURCES, checkMayBeAsked, checkOutOfDate, checkRead, hasReadableSource } from "./check.ts";
+export type { CheckFreshness, CheckOutcome, CheckVerdict } from "./check.ts";
 export { enqueue } from "./queue.ts";
 export type { QueuedAction } from "./queue.ts";
 export { JOB_STEPS } from "./jobs.ts";

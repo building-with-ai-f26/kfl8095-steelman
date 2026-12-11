@@ -8,8 +8,12 @@
 import type { JobView, TestJobAnswer } from "@steelman/shared";
 import { WHY } from "../board/display.ts";
 
-const NAMES: Record<string, string> = { test: "Test job" };
-const STEPS: Record<string, Record<string, string>> = { test: { first: "First step", second: "Second step", third: "Third step" } };
+const NAMES: Record<string, string> = { test: "Test job", check: "Evidence check" };
+const STEPS: Record<string, Record<string, string>> = {
+  test: { first: "First step", second: "Second step", third: "Third step" },
+  // The evidence check (M4e-8): its steps are things it does, so the card says "is reading the sources".
+  check: { read: "Reading the sources", judge: "Checking each source", save: "Saving the result" },
+};
 
 /** What a queued job shows in place of its steps. */
 export const WAITING = "The test job is waiting to start.";
@@ -34,17 +38,43 @@ export function stepWords(kind: string, step: string): string {
   return STEPS[kind]?.[step] ?? "Next step";
 }
 
-/** The card's name for a screen reader while the job runs: "The test job is on the second step." */
-export function cardLabel(job: JobView): string {
-  const name = named(job.kind);
-  const opening = name.charAt(0).toUpperCase() + name.slice(1);
-  if (job.state === "queued" || job.step === null) return `${opening} is waiting to start.`;
-  return `${opening} is on the ${stepWords(job.kind, job.step).toLowerCase()}.`;
+const opening = (kind: string) => {
+  const name = named(kind);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
+/** What a queued job shows in place of its steps: "The evidence check is waiting to start." */
+export function waitingSentence(kind: string): string {
+  return `${opening(kind)} is waiting to start.`;
 }
+
+/** What the card says when the service didn't take a Stop. */
+export function stopFailedSentence(kind: string): string {
+  return `Steelman couldn’t stop ${named(kind)}. Try again.`;
+}
+
+/** The card's name for a screen reader while the job runs: "The test job is on the second step.", "The evidence check is reading the sources." */
+export function cardLabel(job: JobView): string {
+  if (job.state === "queued" || job.step === null) return waitingSentence(job.kind);
+  const step = stepWords(job.kind, job.step).toLowerCase();
+  return job.kind === "check" ? `${opening(job.kind)} is ${step}.` : `${opening(job.kind)} is on the ${step}.`;
+}
+
+/** How a check that failed ended (M4e-8): its own reasons, or AI couldn't check it. */
+const CHECK_FAILED: Record<string, string> = {
+  // AI may have read the sources and judged none of them, so "judge", and the cost is said once.
+  read_nothing: "AI couldn’t judge any source, so your credit came back.",
+  wording_gone: "The wording was deleted, so the check wasn’t saved, and your credit came back.",
+  // Asked again while it ran (server/src/runner/check.ts whyStop).
+  ai_turned_off: "AI was turned off while the check ran, so it wasn’t saved, and your credit came back.",
+  wording_hidden: "The wording was hidden while the check ran, so it wasn’t saved, and your credit came back.",
+  no_longer_allowed: "You can no longer ask for checks on this steelman, so the check wasn’t saved, and your credit came back.",
+};
 
 /** How a job ended, in one sentence. */
 export function outcomeSentence(job: JobView): string {
   const name = named(job.kind);
+  if (job.kind === "check" && job.state === "failed") return (job.endedReason !== null && Object.hasOwn(CHECK_FAILED, job.endedReason) ? CHECK_FAILED[job.endedReason] : undefined) ?? "AI couldn’t check this wording, and your credit came back.";
   if (job.state === "done") return `${name.charAt(0).toUpperCase() + name.slice(1)} finished.`;
   if (job.state === "stopped" && job.endedReason === "stopped_by_person") return `You stopped ${name}, and your credit came back.`;
   if (job.state === "cancelled") return `AI was turned off, so ${name} didn’t run, and your credit came back.`;
@@ -104,6 +134,12 @@ const NOTES: Record<string, string> = {
   ran_too_long: "The AI job ran too long.",
   queued_too_long: "The AI job waited too long to start.",
   account_deleted: "The account was deleted.",
+  // The evidence check's own reasons (M4e-8).
+  read_nothing: "AI couldn’t judge any source, so the check cost nothing.",
+  wording_gone: "The wording was deleted, so the check wasn’t saved.",
+  ai_turned_off: "AI was turned off while the check ran, so it wasn’t saved.",
+  wording_hidden: "The wording was hidden while the check ran, so it wasn’t saved.",
+  no_longer_allowed: "You can no longer ask for checks on this steelman, so the check wasn’t saved.",
 };
 
 /** A refund's note on the usage list: the reason word as a sentence. A note already written as a sentence stays. */

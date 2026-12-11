@@ -218,9 +218,10 @@ export async function setSpaceAi({ db, clock }: Services, spaceId: string, perso
       if (after.on === now.ai_on && after.checks === now.ai_checks && after.drafts === now.ai_drafts) return "already_done";
       await trx.updateTable("space").set({ ai_on: after.on, ai_checks: after.checks, ai_drafts: after.drafts }).where("id", "=", spaceId).execute();
       await logChange(trx, { space: spaceId, at: clock.now(), actor: person!, kind: "ai_changed", after });
-      // Turning the space's AI off cancels and refunds the queued AI jobs on its boards (M4c-2). Turning off only checks
-      // or drafts cancels nothing yet: the only kind of job, the test job, belongs to neither feature.
+      // Turning the space's AI off cancels and refunds the queued AI jobs on its boards (M4c-2). Turning off only its
+      // checks cancels and refunds its queued checks (M4e-5), in the same lock order. Drafts have no job yet.
       if (now.ai_on && !after.on) await cancelQueuedJobs(trx, { space: spaceId }, clock.now());
+      else if (now.ai_checks && !after.checks) await cancelQueuedJobs(trx, { space: spaceId }, clock.now(), "check");
       return "done";
     },
   });

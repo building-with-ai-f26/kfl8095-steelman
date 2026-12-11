@@ -161,6 +161,59 @@ export interface Database {
     claimed_at: ColumnType<Date | null, never, Date>;
     ended_at: ColumnType<Date | null, never, Date>;
   };
+  /**
+   * What the fetcher saw of one source (K-02, M-07; migration 0029). Its only change is clearing its text, which the
+   * daily job does 30 days after fetched_at, keeping the hash. The ID is the database's, so it reads back as a string.
+   */
+  source_snapshot: {
+    id: ColumnType<string, never, never>;
+    board_id: ColumnType<string, string, never>;
+    source_id: ColumnType<string, string, never>;
+    asked_url: ColumnType<string, string, never>;
+    final_url: ColumnType<string | null, string | null | undefined, never>;
+    fetched_at: ColumnType<Date, Date, never>;
+    status: ColumnType<number | null, number | null | undefined, never>;
+    content_type: ColumnType<string | null, string | null | undefined, never>;
+    size_bytes: ColumnType<number | null, number | null | undefined, never>;
+    read: ColumnType<boolean, boolean, never>;
+    not_read_reason: ColumnType<string | null, string | null | undefined, never>;
+    text_hash: ColumnType<string | null, string | null | undefined, never>;
+    text: ColumnType<string | null, string | null | undefined, null>;
+  };
+  /**
+   * One finished evidence check, keyed by its job and on that job's own revision (K-02; migration 0029). Saved under
+   * the board's change number, and deleted, never changed. The verdict is supports, partly, doesnt, or unread.
+   */
+  ai_result: {
+    job_id: ColumnType<string, string, never>;
+    board_id: ColumnType<string, string, never>;
+    version_id: ColumnType<string, string, never>;
+    rev: ColumnType<number, number, never>;
+    verdict: ColumnType<string, string, never>;
+    sources_given: ColumnType<number, number, never>;
+    sources_unread: ColumnType<number, number, never>;
+    model: ColumnType<string, string, never>;
+    prompt_fingerprint: ColumnType<string, string, never>;
+    created_at: ColumnType<Date, Date, never>;
+    changed_seq: ColumnType<string, number | string, never>;
+  };
+  /**
+   * One source a check was given, in order (K-02; migration 0029). The snapshot is a snapshot of this source, or null
+   * when it wasn't fetched. The outcome is supports, partly, doesnt, not_enough, dead_link, not_read, unavailable, or
+   * quote_dropped.
+   */
+  ai_result_source: {
+    job_id: ColumnType<string, string, never>;
+    board_id: ColumnType<string, string, never>;
+    position: ColumnType<number, number, never>;
+    source_id: ColumnType<string, string, never>;
+    snapshot_id: ColumnType<string | null, number | string | null | undefined, never>;
+    outcome: ColumnType<string, string, never>;
+    not_read_reason: ColumnType<string | null, string | null | undefined, never>;
+    quote: ColumnType<string | null, string | null | undefined, never>;
+    basis: ColumnType<string | null, string | null | undefined, never>;
+    limits: ColumnType<string | null, string | null | undefined, never>;
+  };
   /** A person an Admin or the Owner removed from a space, kept out until invited back (G-04, G-07; migration 0020). */
   space_block: { space_id: string; account_id: string; blocked_by: string; at: Date };
   // Sign-in's own tables (migration 0007). Better Auth reads and writes

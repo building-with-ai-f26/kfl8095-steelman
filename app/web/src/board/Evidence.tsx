@@ -32,13 +32,14 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { LIMITS, can, cleanText, webLink } from "@steelman/shared";
-import type { QueuedAction, Role, SourceRow, VersionRow } from "@steelman/shared";
+import type { CheckDetails, CheckStartAnswer, QueuedAction, Role, SourceRow, VersionRow } from "@steelman/shared";
 import { Icon } from "../icons.tsx";
 import { useReader } from "../reader.ts";
 import { browserIds } from "../system.ts";
 import { shortDate } from "../when.ts";
 import { assessmentShown, blockedProps, isLiveVersion, whyNot } from "./display.ts";
 import type { Blocked } from "./display.ts";
+import { CheckControls } from "./Check.tsx";
 
 /** What the evidence needs from the board. */
 export interface EvidenceBoard {
@@ -61,6 +62,14 @@ export interface EvidenceBoard {
   clearSourceReport(sourceId: string, own: boolean): Promise<boolean>;
   act(action: QueuedAction): void;
   announce(text: string): void;
+  /** Whether AI evidence checks are on for the reader here (M4e-8): the board's answer's `ai.checks`. */
+  checks: boolean;
+  /** Asks AI to check the wording's revision as the reader sees it (M4e-8). */
+  startCheck(version: VersionRow): Promise<CheckStartAnswer | "not_found" | "invalid" | "unreachable">;
+  /** Reads a wording's newest check in full, for its panel, or null. */
+  readCheck(versionId: string): Promise<CheckDetails | null>;
+  /** Asks the service for the board's changes now, once the reader's own check has ended. */
+  checkEnded(): void;
 }
 
 interface Draft {
@@ -244,7 +253,8 @@ export function Evidence({ version, board }: { version: VersionRow; board: Evide
             This wording changed; take another look.
           </p>
         ) : null}
-        <h4 id={`${version.id}-assess`}>Does the evidence back this wording?</h4>
+        {/* The AI check sits beside the question (M4e-8). */}
+        <CheckControls version={version} board={board} heading={<h4 id={`${version.id}-assess`}>Does the evidence back this wording?</h4>} />
         <div className="sm-assess-actions" role="group" aria-labelledby={`${version.id}-assess`}>
           <button type="button" className="sm-button cursor-interaction" data-key="assess-yes" aria-pressed={version.myAssessment === true} disabled={!voteBlocked && (!canBackUp || sourcesChanging)} {...blockedProps(voteBlocked)} onClick={() => voteBlocked || assess(true)}>
             <Icon name="check" />

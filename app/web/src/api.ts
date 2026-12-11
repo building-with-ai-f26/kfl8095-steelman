@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { AccountCredits, AccountJobs, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -470,6 +470,33 @@ export async function startTestJob(board: string): Promise<TestJobAnswer | "unre
     return body;
   } catch {
     return "unreachable";
+  }
+}
+
+/**
+ * Asks AI to check a wording (K-02, M4e-8): of the revision the reader saw. The job, or the refusal the service gave;
+ * "not_found" when the service has no such wording or no queue, "invalid" when it couldn't read the request, and
+ * "unreachable" when it couldn't be reached.
+ */
+export async function startCheck(board: string, version: string, rev: number): Promise<CheckStartAnswer | "not_found" | "invalid" | "unreachable"> {
+  try {
+    const response = await call("POST", `boards/${board}/versions/${encodeURIComponent(version)}/checks`, { rev });
+    if (response.status === 404) return "not_found";
+    if (response.status === 400) return "invalid";
+    // An answer that isn't the service's JSON gets the honest default: the check didn't start.
+    return ((await response.json().catch(() => null)) as CheckStartAnswer | null) ?? "invalid";
+  } catch {
+    return "unreachable";
+  }
+}
+
+/** A wording's newest check in full, for its panel (K-02, M4e-8), or null when it can't be read. */
+export async function readCheck(board: string, version: string): Promise<CheckDetails | null> {
+  try {
+    const response = await call("GET", `boards/${board}/versions/${encodeURIComponent(version)}/check`);
+    return response.ok ? ((await response.json()) as CheckDetails) : null;
+  } catch {
+    return null;
   }
 }
 

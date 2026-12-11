@@ -1,0 +1,99 @@
+// The evidence check's model, and the fingerprint that ties it to an
+// evaluation (M4e-4, K-02; plans/ai-buildout.md §9, "In CI", and record 007).
+//
+// The model's name is empty until record 007 names it, and no default model is
+// written anywhere else. While it is empty, the OpenRouter gateway doesn't
+// start (runner/settings.ts) and the guard (app/test/eval-fingerprint.test.ts)
+// has nothing to check.
+//
+// The fingerprint is the hash of the check's whole request with no wording and
+// no source in it: the prompt, the answer's schema, the model, the effort, the
+// token cap (model.ts's MAX_OUTPUT_TOKENS), and the routing. A job records it
+// as its prompt version. The slice (scripts/ai-slice.ts) works it out the same
+// way for each model it runs and writes it into summary.json, so that summary,
+// committed as evals/results/<fingerprint>.json, is the check's result file.
+
+import { EFFORT, MODELS, buildCheckRequest, sha256, type Effort } from "../ai/model.ts";
+
+/** The check's model as OpenRouter names it, empty until record 007 names one. */
+const MODEL: string = "";
+
+/** Works out the fingerprint of the check's request for a model and an effort. */
+export function checkFingerprint(model: string, effort: Effort = EFFORT): string {
+  const template = buildCheckRequest({ model, wording: "", sourceText: "", finalUrl: "", effort, tag: "" });
+  return `check-${sha256(JSON.stringify(template)).slice(0, 16)}`;
+}
+
+/** The evidence check as committed: its model, its effort, and the prompt version a check job records. */
+export const CHECK = { model: MODEL, effort: EFFORT, promptVersion: checkFingerprint(MODEL, EFFORT) } as const satisfies { model: string; effort: Effort; promptVersion: string };
+
+/** The name of a model's result file in evals/results/. */
+export function resultFileName(model: string, effort: Effort = EFFORT): string {
+  return `${checkFingerprint(model, effort)}.json`;
+}
+
+const FINGERPRINT = /^check-[0-9a-f]{16}$/;
+/** A model as OpenRouter names it: its maker, a slash, and its name. The maker has no dot, so an address doesn't pass. */
+const MODEL_ID = /^[a-z0-9-]+\/[a-z0-9._:-]+$/;
+/** A kind of source, as the summary or the builder's kind column names it. It has no dot, slash, or colon. */
+const KIND = /^[A-Za-z][A-Za-z_ -]{0,29}$/;
+/** A key in one of the summary's counts, such as a reason or a verdict. */
+const KEY = /^[A-Za-z0-9_'() -]{1,40}$/;
+
+/** Whether a string at this place in a summary is one a result file may hold. Every other string is refused. */
+function allowedText(path: string[], text: string): boolean {
+  const at = path.map((part) => (/^\d+$/.test(part) ? "#" : part)).join(".");
+  if (at === "models.#" || at === "sets.#.models.#.model") return MODEL_ID.test(text);
+  if (at === "sets.#.set") return text === "real" || text === "hard";
+  if (at === "sets.#.read.byKind.#.kind") return KIND.test(text);
+  if (path.length === 2 && path[0] === "fingerprints") return FINGERPRINT.test(text);
+  return false;
+}
+
+/** Collects the places in a result file that hold text it may not hold. */
+function textPlaces(value: unknown, path: string[], found: string[]): void {
+  if (typeof value === "string") {
+    if (!allowedText(path, value)) found.push(path.join("."));
+  } else if (Array.isArray(value)) {
+    value.forEach((item, index) => textPlaces(item, [...path, String(index)], found));
+  } else if (value !== null && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      const keyAllowed = path.length === 1 && path[0] === "fingerprints" ? MODEL_ID.test(key) : KEY.test(key);
+      if (!keyAllowed) found.push([...path, key].join("."));
+      else textPlaces(item, [...path, key], found);
+    }
+  }
+}
+
+/**
+ * The guard's rule. With no model named there is nothing to check. Once one is named, it must have a price in model.ts,
+ * and its result file must exist, list its fingerprint, and hold only counts, costs, and fingerprints. `file` is the
+ * result file's text, or undefined when it isn't there.
+ */
+export function evalResultProblems(model: string, file: string | undefined, effort: Effort = EFFORT): string[] {
+  if (model === "") return [];
+  const problems: string[] = [];
+  if (!MODELS.some((priced) => priced.id === model)) {
+    problems.push(`The evidence check names ${model}, which has no price in server/src/ai/model.ts, so the gateway can't work out a check's worst case.`);
+  }
+  const name = `evals/results/${resultFileName(model, effort)}`;
+  if (file === undefined) {
+    problems.push(`The evidence check names ${model}, but ${name} isn't there. Run the evaluation with this prompt and model, and commit its summary.json under that name.`);
+    return problems;
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(file);
+  } catch {
+    return [...problems, `${name} isn't JSON.`];
+  }
+  const fingerprint = checkFingerprint(model, effort);
+  const listed = (json as { fingerprints?: Record<string, unknown> } | null)?.fingerprints;
+  if (listed === null || typeof listed !== "object" || listed[model] !== fingerprint) {
+    problems.push(`${name} doesn't list the fingerprint ${fingerprint} for ${model}, so it comes from another prompt or model.`);
+  }
+  const places: string[] = [];
+  textPlaces(json, [], places);
+  for (const place of places) problems.push(`${name} holds text at ${place}, and a result file may hold only counts, costs, and fingerprints.`);
+  return problems;
+}

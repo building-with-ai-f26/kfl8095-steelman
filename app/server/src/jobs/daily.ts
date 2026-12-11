@@ -2,7 +2,7 @@
 // the retention table says goes after a while. Cloud Scheduler runs it once a
 // day as a Cloud Run job (daily-cli.ts), with the service's own database role.
 
-import { SIGN_IN_EMAILS_KEPT_HOURS } from "@steelman/shared";
+import { SIGN_IN_EMAILS_KEPT_HOURS, SOURCE_TEXT_KEPT_DAYS } from "@steelman/shared";
 import type { Clock } from "@steelman/shared";
 import { releaseHeldUsernames } from "../account.ts";
 import type { Db } from "../db/database.ts";
@@ -32,13 +32,30 @@ export async function dailyCleanUp(db: Db, clock: Pick<Clock, "now">): Promise<{
 }
 
 /**
- * The whole daily call: the clean-up above, then the AI jobs' sweep for everyone (K-04, M4c-2), the backstop for a job
- * that died while nobody read its person's list, and then expiry of purchases' credits (M4d-5). The sweep prints one
- * alert line for each job it fails (`log`).
+ * Clears the text the fetcher saved of each source once it is more than SOURCE_TEXT_KEPT_DAYS old, keeping its hash
+ * (K-02, M-07, M4e-2; plans/ai-buildout.md §8).
+ *
+ * @returns How many snapshots had their text cleared.
  */
-export async function dailyRun(db: Db, clock: Clock, log?: AlertLog): Promise<Awaited<ReturnType<typeof dailyCleanUp>> & { aiJobsFailed: number; creditsExpired: number }> {
+export async function clearOldSourceText(db: Db, clock: Pick<Clock, "now">): Promise<number> {
+  const before = new Date(clock.now().getTime() - SOURCE_TEXT_KEPT_DAYS * 86_400_000);
+  const cleared = await db.updateTable("source_snapshot").set({ text: null }).where("fetched_at", "<", before).where("text", "is not", null).executeTakeFirst();
+  return Number(cleared.numUpdatedRows);
+}
+
+/**
+ * The whole daily call: the clean-up above, then the AI jobs' sweep for everyone (K-04, M4c-2), the backstop for a job
+ * that died while nobody read its person's list, then expiry of purchases' credits (M4d-5), and then clearing source
+ * text older than 30 days (M4e-2). The sweep prints one alert line for each job it fails (`log`).
+ */
+export async function dailyRun(
+  db: Db,
+  clock: Clock,
+  log?: AlertLog,
+): Promise<Awaited<ReturnType<typeof dailyCleanUp>> & { aiJobsFailed: number; creditsExpired: number; sourceTextsCleared: number }> {
   const cleaned = await dailyCleanUp(db, clock);
   const aiJobsFailed = await sweepJobs({ db, clock }, {}, log);
   // Purchases whose credits expired, each given one expiry row for what was left (K-04, M4d-5).
-  return { ...cleaned, aiJobsFailed, creditsExpired: await expireCredits({ db, clock }) };
+  const creditsExpired = await expireCredits({ db, clock });
+  return { ...cleaned, aiJobsFailed, creditsExpired, sourceTextsCleared: await clearOldSourceText(db, clock) };
 }

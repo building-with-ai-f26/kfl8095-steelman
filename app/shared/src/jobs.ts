@@ -4,6 +4,8 @@
 
 export const JOB_STEPS = {
   test: ["first", "second", "third"],
+  // The evidence check (M4e-5): read the sources, ask the model about each, save the result.
+  check: ["read", "judge", "save"],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The key of one step of one kind of job. */

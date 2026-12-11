@@ -9,6 +9,7 @@ import {
   assessmentInput,
   boardIdInput,
   can,
+  checkInput,
   deleteAccountInput,
   usernameChangeInput,
   posthogAssetsHost,
@@ -40,7 +41,7 @@ import {
   purchaseInput,
   spaceAiInput,
 } from "@steelman/shared";
-import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer } from "@steelman/shared";
+import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
@@ -58,6 +59,7 @@ import { listBoards } from "./list.ts";
 import { accountStatistics } from "./statistics.ts";
 import { PROFILE_NAME, readProfile } from "./profiles.ts";
 import { readChanges, readSnapshot } from "./read.ts";
+import { readCheckDetails } from "./check-results.ts";
 import { inviteByUsername, listPeople, removeMember, setAccess, setBoardSpace, setRole } from "./sharing.ts";
 import { createSpace, findSpaces, inviteToSpace, joinSpace, listSpacePeople, listSpaces, readMakePublicCounts, readSpace, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpaceSettings } from "./spaces.ts";
 import type { SpaceWriteResult } from "./spaces.ts";
@@ -441,7 +443,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const list = jobs ? await jobsOf(services, person) : { running: [], ended: [] };
     // Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more.
-    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString(), canBuy: payments !== undefined } satisfies AccountJobs;
+    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString(), canBuy: payments !== undefined, checkPrice: priceOf("check").credits } satisfies AccountJobs;
   });
 
   // Stop (K-02, M4c-5): one of your own jobs. Another person's job, or one that doesn't exist, isn't there.
@@ -457,7 +459,20 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   app.post<{ Params: { board: string } }>("/api/boards/:board/test-jobs", async (request, reply) => {
     if (!jobs || !canTest) return reply.code(404).send({ reason: "not_found" });
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
-    return testJobReply(reply, await jobs.startAndQueue({ kind: "test", board: request.params.board, person: request.person }));
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "test", board: request.params.board, person: request.person }));
+  });
+
+  // Asking AI to check a wording (K-02, K-04, M4e-6): of the revision the reader saw, by whoever may check, for its
+  // price. Without a queue there is nothing to run it, so the route isn't there. Each refusal carries its reason and
+  // its numbers (jobStartReply); an old revision answers revision_changed, so the browser refreshes.
+  app.post<{ Params: { board: string; version: string } }>("/api/boards/:board/versions/:version/checks", async (request, reply) => {
+    if (!jobs) return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const { board, version } = request.params;
+    if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(version).success) return reply.code(404).send({ reason: "not_found" });
+    const body = checkInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "check", board, person: request.person, revision: { version, rev: body.data.rev } }));
   });
 
   // Your purchases of credits (K-04, M4d-3): whether buying is on here, the packs, and your own purchases, newest first.
@@ -768,15 +783,16 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     await publishOrderIfDue(db, clock, request.params.board);
     // One moment for the whole answer, so its board.closed and its closing can't disagree.
     const now = clock.now();
-    const snapshot = await readSnapshot(db, request.params.board, request.person, moderates(role), now);
-    const access = await accessOf(db, request.params.board);
-    const closing = await closingFor(db, now, request.params.board);
     // The board's space, named only to its members (M3d-18).
     const space = await spaceShownTo(db, request.params.board, request.person);
+    // Whether AI is on here for this reader (K-04, M4b-1), worked out afresh, as on every poll. A space they aren't shown isn't named.
+    // Its wordings carry their checks only while the checks are on for them (K-02, M4e-7).
+    const ai = await boardAiFor(db, request.params.board, request.person, space !== null);
+    const snapshot = await readSnapshot(db, request.params.board, request.person, moderates(role), now, ai?.checks ?? false);
+    const access = await accessOf(db, request.params.board);
+    const closing = await closingFor(db, now, request.params.board);
     // Told to the Owner alone, while no one can open the board through its space (M3d-40).
     const spaceClosed = await spaceClosedFor(db, request.params.board, role);
-    // Whether AI is on here for this reader (K-04, M4b-1), worked out afresh, as on every poll. A space they aren't shown isn't named.
-    const ai = await boardAiFor(db, request.params.board, request.person, space !== null);
     return snapshot && access
       ? { ...snapshot, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}), ...(ai ? { ai } : {}) }
       : reply.code(404).send({ reason: "not_found" });
@@ -788,18 +804,36 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const role = await letIn(request.params.board, request.person, reply);
     if (!role) return reply;
     await publishOrderIfDue(db, clock, request.params.board);
-    const changes = await readChanges(db, request.params.board, request.person, query.data.after, moderates(role));
+    const space = await spaceShownTo(db, request.params.board, request.person);
+    // On every answer, so a switch turned anywhere reaches an open browser on its next poll (K-04, M4b-1).
+    const ai = await boardAiFor(db, request.params.board, request.person, space !== null);
+    const changes = await readChanges(db, request.params.board, request.person, query.data.after, moderates(role), ai?.checks ?? false);
     const access = await accessOf(db, request.params.board);
     // On every answer while the board is closed or has a closing time, so a reader learns the time has passed
     // although nothing was written when it did (M3b-3).
     const closing = await closingFor(db, clock.now(), request.params.board);
-    const space = await spaceShownTo(db, request.params.board, request.person);
     const spaceClosed = await spaceClosedFor(db, request.params.board, role);
-    // On every answer, so a switch turned anywhere reaches an open browser on its next poll (K-04, M4b-1).
-    const ai = await boardAiFor(db, request.params.board, request.person, space !== null);
     return changes && access
       ? { ...changes, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}), ...(ai ? { ai } : {}) }
       : reply.code(404).send({ reason: "not_found" });
+  });
+
+  // A wording's newest AI evidence check in full, for its panel (K-02, M4e-7): to anyone who may read the wording's
+  // text, while AI and the space's checks are on for them. Not found otherwise, as for a wording with no check, and
+  // to someone who may not read the board, so the route says nothing about it. Reading it records no one as a member:
+  // the board's own route does that.
+  app.get<{ Params: { board: string; version: string } }>("/api/boards/:board/versions/:version/check", async (request, reply) => {
+    const { board: boardId, version } = request.params;
+    const board =
+      boardIdInput.safeParse(boardId).success && itemIdInput.safeParse(version).success
+        ? await db.selectFrom("board").select(["closed_at", "closes_at"]).where("id", "=", boardId).where("deleted_at", "is", null).executeTakeFirst()
+        : undefined;
+    const { role } = board ? await entryTo(db, boardId, request.person) : { role: null };
+    const readable = board && can(request.person, role, "read", { closed: closedSince({ closedAt: board.closed_at, closesAt: board.closes_at }, clock.now()) !== null }) === null;
+    const space = readable ? await spaceShownTo(db, boardId, request.person) : null;
+    const ai = readable ? await boardAiFor(db, boardId, request.person, space !== null) : undefined;
+    const details = ai?.checks && role !== null ? await readCheckDetails(db, boardId, version, moderates(role)) : null;
+    return details ?? reply.code(404).send({ reason: "not_found" });
   });
 
   app.put<{ Params: { board: string } }>("/api/boards/:board/access", async (request, reply) => {
@@ -1126,14 +1160,15 @@ function answer(reply: FastifyReply, result: WriteResult | SpaceWriteResult, onS
 }
 
 /**
- * A test job's start as the service answers it (M4c-5). The statuses follow the app's: a role that may not is 403 and
- * a closed board 409 (STATUS_FOR); AI off and too few credits are conflicts with how things stand, 409; the hourly
- * limit and the daily ceiling are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't
- * be handed on and its credit came back.
+ * A job's start as the service answers it, for the test job (M4c-5) and a check (M4e-6). The statuses follow the app's:
+ * a role that may not is 403 and a closed board 409 (STATUS_FOR); AI off, too few credits, and a check's refusals for
+ * the wording's state are conflicts with how things stand, 409; the hourly limit, the daily ceiling, and the new buyer's
+ * limit are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
+ * credit came back.
  */
-function testJobReply(reply: FastifyReply, result: StartAndQueueResult): FastifyReply {
-  if (result.status === "started") return reply.code(200).send({ status: "started", job: result.job, balance: result.balance } satisfies TestJobAnswer);
-  if (result.status === "queue_refused") return reply.code(503).send({ status: "queue_refused", job: result.job } satisfies TestJobAnswer);
+function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): FastifyReply {
+  if (result.status === "started") return reply.code(200).send({ status: "started", job: result.job, balance: result.balance } satisfies CheckStartAnswer);
+  if (result.status === "queue_refused") return reply.code(503).send({ status: "queue_refused", job: result.job } satisfies CheckStartAnswer);
   switch (result.reason) {
     case "not_found":
       return reply.code(404).send({ reason: "not_found" });
@@ -1150,5 +1185,14 @@ function testJobReply(reply: FastifyReply, result: StartAndQueueResult): Fastify
       return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies TestJobAnswer);
     case "daily_ceiling":
       return reply.code(429).send({ status: "refused", reason: "daily_ceiling" } satisfies TestJobAnswer);
+    case "new_buyer_limit":
+      return reply.code(429).send({ status: "refused", reason: "new_buyer_limit", limit: result.limit } satisfies TestJobAnswer);
+    case "version_deleted":
+    case "version_hidden":
+    case "revision_changed":
+    case "no_readable_source":
+    case "already_checking":
+    case "already_checked":
+      return reply.code(409).send({ status: "refused", reason: result.reason } satisfies CheckStartAnswer);
   }
 }

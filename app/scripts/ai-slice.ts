@@ -6,7 +6,8 @@
 // each model for a verdict through OpenRouter with a plain HTTPS request, and
 // writes table.csv, table.md, run.json, each saved text, and the summary of
 // the four numbers (summary.md and summary.json, M4a-3) to a new folder
-// under reports/ai-slice/. The key comes from OPENROUTER_API_KEY and nothing
+// under reports/ai-slice/. summary.json also lists each model's fingerprint,
+// so it can be committed as that model's result file (M4e-4). The key comes from OPENROUTER_API_KEY and nothing
 // else; the script stops before its first request when the key is missing,
 // and it stops sending once its own spending would pass --limit.
 //
@@ -50,6 +51,7 @@ import {
 } from "../server/src/ai/model.ts";
 import { nodeConnect, nodeLocalAddresses, nodeResolve } from "../server/src/ai/node-network.ts";
 import { parsePairs, runSlice, withSavedPages, writeRun, type Pair } from "../server/src/ai/slice.ts";
+import { checkFingerprint } from "../server/src/runner/check-model.ts";
 import { summarize, writeSummary } from "../server/src/ai/summary.ts";
 import { pdfToText } from "./ai-pdf.ts";
 
@@ -216,7 +218,9 @@ writeRun(outDir, result, {
   reading: { fetchLimits: FETCH_LIMITS, maxTries: MAX_TRIES, maxHtmlChars: MAX_HTML_CHARS, minTextChars: MIN_TEXT_CHARS, maxTextBytes: MAX_TEXT_BYTES, minQuoteWords: MIN_QUOTE_WORDS, maxQuoteWords: MAX_QUOTE_WORDS, userAgent: USER_AGENT },
   limitUsd,
 });
-writeSummary(outDir, summarize(result.rows));
+// Each model's fingerprint goes in summary.json, so the summary can be committed as that model's result file
+// (evals/results/<fingerprint>.json), which the guard in test/eval-fingerprint.test.ts asks for (M4e-4).
+writeSummary(outDir, { ...summarize(result.rows), fingerprints: Object.fromEntries(models.map((model) => [model.id, checkFingerprint(model.id, effort)])) });
 
 const spent = `$${result.spentUsd.toFixed(4)}`;
 process.stdout.write(

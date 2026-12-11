@@ -4,8 +4,12 @@
 // before the sweep calls it dead. A job records the list's version when it
 // starts, so a later price change never changes what an old job cost.
 //
-// The only kind so far is `test`, a job with a fake model that exists outside
-// production only (M4c). Its numbers are placeholders that M4d replaces.
+// `test` is a job with a fake model that exists outside production only (M4c).
+// Its numbers are placeholders. `check` is the evidence check (M4e-5): 1
+// credit, a cost cap of 5¢, and a time cap of 10 minutes. Until record 007's
+// evaluation run, its measured cost is §7's estimate for the cheapest model,
+// marked as an estimate: the price guard accepts it, and the OpenRouter
+// gateway doesn't start on it, so no real check runs on a guessed price.
 //
 // Each kind also carries its measured cost from an evaluation run (M4d-2;
 // ai-buildout.md §9, "Cost"), which the price guard checks against the packs
@@ -20,8 +24,10 @@ export interface MeasuredCost {
   p95Usd: number;
   /** The share of the kind's jobs that weren't charged for, from 0 up to but not including 1. */
   notChargedShare: number;
-  /** The evaluation result file the numbers come from. */
+  /** The evaluation result file the numbers come from, or where the estimate comes from. */
   source: string;
+  /** True while the numbers are an estimate that no evaluation run has measured yet. */
+  estimate?: boolean;
 }
 
 export interface Price {
@@ -40,10 +46,18 @@ type PriceKinds<T> = { [K in keyof T]: K extends "test" ? Price : Price & { meas
 
 const KINDS = {
   test: { credits: 1, costCapUsd: 0.01, timeCapMinutes: 2, measured: null },
+  // §7's estimate for a check on the cheapest model is 0.25¢, and its worked example assumes 15% of jobs aren't
+  // charged for. The 95th percentile is taken as twice the mean until the evaluation measures it.
+  check: {
+    credits: 1,
+    costCapUsd: 0.05,
+    timeCapMinutes: 10,
+    measured: { meanUsd: 0.0025, p95Usd: 0.005, notChargedShare: 0.15, source: "plans/ai-buildout.md §7", estimate: true },
+  },
 } as const;
 
 export const PRICE_LIST = {
-  version: "2026-12-10-placeholder",
+  version: "2026-12-11-check-estimate",
   kinds: KINDS satisfies PriceKinds<typeof KINDS>,
 } as const satisfies { version: string; kinds: Record<string, Price> };
 

@@ -237,6 +237,28 @@ export async function exportData(db: Db, clock: Clock, person: string) {
         .orderBy("id")
         .execute()
     : [];
+  // The AI jobs they asked for (K-02, K-04, M-07, M4e-7), oldest first: each one's kind, steelman, wording and revision,
+  // state, price, times, and why it ended, and for a check that saved a result, its verdict and each source's outcome.
+  // A job outlives its wording, and a deleted wording's check goes with it.
+  const jobs = await db
+    .selectFrom("ai_job")
+    .select(["id", "kind", "board_id", "version_id", "rev", "state", "price", "created_at", "claimed_at", "ended_at", "ended_reason"])
+    .where("asked_by", "=", person)
+    .orderBy("created_at")
+    .orderBy("id")
+    .execute();
+  const results = jobs.length
+    ? await db.selectFrom("ai_result").select(["job_id", "verdict"]).where("job_id", "in", jobs.map((job) => job.id)).execute()
+    : [];
+  const resultSources = results.length
+    ? await db
+        .selectFrom("ai_result_source")
+        .select(["job_id", "source_id", "outcome"])
+        .where("job_id", "in", results.map((result) => result.job_id))
+        .orderBy("job_id")
+        .orderBy("position")
+        .execute()
+    : [];
 
   return {
     exported: clock.now().toISOString(),
@@ -261,6 +283,30 @@ export async function exportData(db: Db, clock: Clock, person: string) {
         .filter((refund) => refund.purchase_id === purchase.id)
         .map((refund) => ({ at: refund.created_at.toISOString(), credits: refund.credits, cents: refund.cents, startedBy: refund.started_by, state: refund.state })),
     })),
+    aiJobs: jobs.map((job) => {
+      const result = results.find((row) => row.job_id === job.id);
+      return {
+        job: job.id,
+        kind: job.kind,
+        board: job.board_id,
+        version: job.version_id,
+        rev: job.rev,
+        state: job.state,
+        price: job.price,
+        started: job.created_at.toISOString(),
+        claimed: job.claimed_at?.toISOString() ?? null,
+        ended: job.ended_at?.toISOString() ?? null,
+        endedReason: job.ended_reason,
+        ...(result
+          ? {
+              check: {
+                verdict: result.verdict,
+                sources: resultSources.filter((row) => row.job_id === job.id).map((row) => ({ source: row.source_id, outcome: row.outcome })),
+              },
+            }
+          : {}),
+      };
+    }),
     spaces: spaces.map((space) => ({
       space: space.space_id,
       role: space.role,
@@ -632,6 +678,9 @@ async function deleteBoard(trx: Trx, boardId: string, now: Date, seq: number): P
   await trx.updateTable("version_revision").set({ wording: null, context: null }).where("board_id", "=", boardId).execute();
   await trx.updateTable("source").set({ name: "", locator: "", finding: "", backs_up: "", limits: "", changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("comment").set({ body: null, deleted_at: sql`coalesce(deleted_at, ${now})`, changed_seq: seq } as never).where("board_id", "=", boardId).execute();
+  // Its evidence checks, each result's sources with it, and then what the fetcher saved of its sources (K-02, M4e-2).
+  await trx.deleteFrom("ai_result").where("board_id", "=", boardId).execute();
+  await trx.deleteFrom("source_snapshot").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("importance_vote").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("combine_vote").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("articulation_vote").where("board_id", "=", boardId).execute();

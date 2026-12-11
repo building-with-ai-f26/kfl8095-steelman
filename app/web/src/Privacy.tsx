@@ -108,6 +108,8 @@ export function Privacy() {
         <li>Everyone who can open a steelman sees the usernames of everyone on it, whether they were invited or came by its link.</li>
         <li>Everyone who can open a steelman sees its history. The history shows who did what there and when, including when you added each argument and wording. It never shows your votes.</li>
         <li>When you report that a source can’t be opened, everyone who can open that steelman sees that you reported it. The steelman’s history keeps a record of your report even after the report is cleared.</li>
+        {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
+        <li>Everyone who can see a wording sees its AI check, including who asked for it.</li>
         <li>No one but you sees your email.</li>
         <li>Steelman shows you counts of what you wrote, worked out from what it already keeps, and no one else sees them.</li>
       </ul>
@@ -128,6 +130,10 @@ export function Privacy() {
         </li>
         <li>
           <b>Google Fonts</b> serves the page’s fonts. Your browser asks Google for them, so Google sees your IP address.
+        </li>
+        {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
+        <li>
+          When you ask for an AI evidence check, Steelman sends the wording and the text of its sources to OpenRouter, which passes them to the company that makes the AI model. Neither receives your email or your account details.
         </li>
         <li>
           <b>Cloudflare</b> manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.
@@ -165,6 +171,8 @@ export function Privacy() {
         </li>
         <li>Google Cloud keeps request logs, which hold your IP address, your browser, and the address of each page you visit, for 30 days. It keeps Steelman’s own log for 30 days too.</li>
         <li>We keep what you write, and the record of changes to a steelman, for as long as the steelman exists.</li>
+        {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
+        <li>Steelman opens the links people cite from its own servers, keeps the text it read for 30 days, and then keeps only a fingerprint of it.</li>
         <li>When two arguments are combined, we keep your earlier importance votes on them for as long as the steelman exists, so the combine can be undone.</li>
         <li>
           We keep daily backups of the database for 14 days and weekly backups for 8 weeks. Something deleted stays in a backup until it expires. The

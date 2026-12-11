@@ -28,6 +28,7 @@ deploys. Until then the address shows Google's sample page.
 | `database-url`, `migrate-database-url`, `service-database-password`, `better-auth-secret` | Terraform, at random. Their values are in Terraform's state, in the private, versioned bucket below |
 | `resend-api-key`, `google-client-secret` | The builder (step 6). Terraform gives them a placeholder only, so their values never pass through Terraform or a file |
 | `stripe-secret-key`, `stripe-webhook-secret` | The builder, as "Stripe for buying credits (M4d-9)" says. Terraform gives them a placeholder only, and only the service's account may read them |
+| `openrouter-api-key` | The builder, as "The fetcher and the OpenRouter key (M4e-9)" says. Terraform gives it a placeholder only, and only the runner's account may read it |
 
 The service reads only its own secrets; the migration job only the database owner's login and the service
 login's password; the deploy account none.
@@ -282,6 +283,111 @@ both secrets hold real values. Every step below is the builder's, and staging co
 
 Production's two secrets stay as the placeholder, and its `payments_on` stays off, until the gate in
 `plans/build-plan.md` that turns Stripe's live mode on at a release.
+
+## The fetcher and the OpenRouter key (M4e-9)
+
+This apply adds what the evidence check reads sources and calls the model with (decision record 010). Nothing here
+has been applied, and staging comes first.
+
+- **One account with no rights.** `steelman-fetcher` holds no role on the project, no secret, and no right on any
+  other resource. The fetcher opens addresses that somebody else supplied, so a trick address that reaches the
+  metadata server gets a token that opens nothing of ours.
+- **The fetcher,** `steelman-fetcher`: a third Cloud Run service on the same image. A request may last 2 minutes, an
+  instance takes 8 at a time, and there are at most 2 instances (`fetcher_max_instances`, which neither root sets),
+  each with 1 CPU and 1 GiB. Its only setting is `APP_ENVIRONMENT`. It has no secret, no `DATABASE_URL`, no Cloud
+  SQL volume, and no network connector. The apply creates it on Google's sample image with no start command, and
+  the deploy sets the image and `node server/dist/fetcher.mjs`.
+- **One new right.** `steelman-runner` gets Cloud Run Invoker (`roles/run.invoker`) on `steelman-fetcher` only. No
+  member lets everyone call the fetcher, and the main service can't call it until M4h.
+- **The runner's new setting,** `AI_FETCHER_URL`, the fetcher's address. Adding it starts a new version of the
+  runner on the image it already runs.
+- **A secret,** `openrouter-api-key`, which starts as the placeholder `not-set-yet`. Only `steelman-runner` may
+  read it: the service, the tasks account, the migrations, the deploy account, and the fetcher can't.
+- **A switch,** `ai_model_on`, which both roots set to `false`. Only when it is `true` does the runner get the key
+  as `OPENROUTER_API_KEY` and `AI_GATEWAY=openrouter`. Until then it keeps the fake gateway.
+
+The deploy edits wait for the builder's yes in a second pull request: the staging deploy deploys `steelman-fetcher`
+from the same digest, and the deploy account may act as the fetcher's account. The release doesn't change (see
+"Production waits" below). Every step below is the builder's, in this order.
+
+**Pull request 207 merges first.** Nothing on M4e's branch deploys the runner on staging: that step is in pull
+request 207 (branch `m4c-deploy-runner`), which deploys `steelman-runner` from the same digest and lets the deploy
+account act as the runner's account. The deploy edits for the fetcher go on top of it, and its staging deploy must
+then deploy both services, the runner and then the fetcher, before the traffic moves. The waiting patch made before
+207 adds only the fetcher at the same lines as 207, so it doesn't apply after 207. A second version, made against a
+tree with 207's change, is the one to use. No invoker grant in the Terraform names the deploy account, so neither
+deploy step calls its service: each step's smoke test is that `gcloud run deploy` fails when the new version doesn't
+become ready.
+
+1. Merge pull request 207, then the pull request that carries M4e's code and this Terraform.
+
+2. Check out the second pull request, the deploy edits made after 207, without merging it, so that the apply also
+   gives the deploy account its right to act as the fetcher's account. Put that pull request's number in place of
+   `NUMBER`:
+
+   ```bash
+   gh pr checkout NUMBER
+   ```
+
+3. Start the database, then plan, read what it will add, and apply, with `ai_model_on` still off:
+
+   ```bash
+   gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
+   ```
+   ```bash
+   terraform -chdir=infra/staging plan -out=plan.tfplan
+   ```
+   ```bash
+   terraform -chdir=infra/staging apply plan.tfplan
+   ```
+
+4. Merge the deploy edits straight away. The staging deploy that follows gives the fetcher its image and start
+   command, and fails at that step if the apply hasn't run. Then return to `main`:
+
+   ```bash
+   git checkout main && git pull
+   ```
+
+5. Open an OpenRouter account, buy a few dollars of credits, and create a key with a credit limit of a few dollars
+   for staging. This costs money. An OpenRouter key starts with `sk-or-`.
+
+6. Copy the key, so it stays on the clipboard and out of your shell's history, and put it in its secret without the
+   newline a paste would add:
+
+   ```bash
+   pbpaste | tr -d '\r\n' | gcloud secrets versions add openrouter-api-key --project=steelman-staging --data-file=-
+   ```
+
+7. Wait until decision record 007 names the check's model and its evaluation result file is in `app/evals/results/`.
+   The runner refuses to start with the openrouter gateway while the model is empty, so turning the switch on
+   earlier only makes the next apply fail.
+
+8. Change `ai_model_on = false` to `ai_model_on = true` in `infra/staging/main.tf`, in a pull request, as "Changing
+   it later" says. After it merges, start the database and apply again:
+
+   ```bash
+   gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
+   ```
+   ```bash
+   terraform -chdir=infra/staging plan -out=plan.tfplan
+   ```
+   ```bash
+   terraform -chdir=infra/staging apply plan.tfplan
+   ```
+
+   This starts a new version of the runner with the key and the real gateway, without the deploy's checks. If the
+   secret still holds the placeholder or a key of the wrong shape, the new version doesn't start, the old one keeps
+   running, and the apply fails.
+
+9. Ask for a check on a wording on https://staging.steelman-argument.com and watch it finish (AGENTS.md rule 14).
+
+**Production waits for the build plan's gate for the real model.** The release doesn't deploy the runner or the
+fetcher yet. The runner refuses the fake gateway in production, so a release that deployed it while production's
+gateway is still the fake would fail at that step every time. The release learns to deploy `steelman-runner` and
+`steelman-fetcher` at the production gate, as its own change, once production's apply has run with a real key in
+its `openrouter-api-key` and `ai_model_on` set to `true`. For production's apply, follow steps 3, 5, 6, and 8 with
+`production` and `steelman-production` in place of `staging` and `steelman-staging`, and skip the database start,
+since production's database is always on.
 
 ## Taking something down
 

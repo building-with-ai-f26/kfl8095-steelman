@@ -22,3 +22,6 @@ export const USERNAME_HELD_DAYS = 30;
 
 /** How long a changed username's old name stays held for its owner, in days, and how often a username may change. */
 export const USERNAME_HOLD_DAYS = 30;
+
+/** How long the text the fetcher saved of a source (source_snapshot) is kept, in days, after which only its hash stays. */
+export const SOURCE_TEXT_KEPT_DAYS = 30;
