@@ -190,6 +190,14 @@ gcloud run deploy steelman-runner --image "$DIGEST" --command=node --args=server
 
 Terraform leaves the runner's image, command, and arguments to the deploy, so a later apply doesn't undo them.
 
+Keep to this order on staging: merge the pull request that carries the runner's code, apply, merge the second
+pull request straight away, and start a test job only after its deploy has finished. Between the apply and that
+deploy the service already has its queue settings, and the sample image answers 200 to anything, so a test job
+started then is counted as delivered and stays queued until the sweep refunds it 30 minutes later.
+
+Production's apply can wait for M4e. The runner refuses to start with the fake gateway in production, so the
+release doesn't deploy it yet.
+
 ## Taking something down
 
 The `steelman-operator` job (M3d-36, `app/server/src/jobs/operator.ts`) suspends an account or makes a public

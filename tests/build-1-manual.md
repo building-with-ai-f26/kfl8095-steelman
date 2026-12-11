@@ -3464,6 +3464,20 @@ Build plan M4b-5. The operator job now has a fourth command, `grant-credits <use
 | Needs the builder | Every grant, on staging and production alike, is the builder's step. After the batch deploys and staging's database is started, run `gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=grant-credits,lin_zhao,50 --wait`, then read the log to see the sentence. Running it twice grants the credits twice. |
 | Not checked | The full `npm run check`, including the browser tests, was left for the batch. Nothing was checked on staging, because the batch hasn't deployed. |
 
+## December 10 — Decision record 010: the runner's and the fetcher's shape (M4c-1; K-02)
+
+Build plan M4c-1, the first item of M4c, "AI: the job runner". `plans/decisions/010-runner-and-fetcher.md` is a draft record of how AI jobs run: a private second Cloud Run service that Cloud Tasks calls, and a third service for fetching sources, which M4e builds.
+
+| Check | Observed result |
+|---|---|
+| What was built | The record gives four options with what speaks for and against each, what is proposed for the runner and the fetcher, what Google's documentation said on December 10 with a link for each claim, what only staging can confirm, the two ways to smoke-test a private service, and the order of the builder's steps on staging. It has no new run-time package. |
+| Tests first | None. It is a document. |
+| Checked by machine | Nothing. |
+| Checked by a second reader | A second reader opened the pages for the token's audience and the right to act as its account, a task's deadline, Cloud Run's request limit, how attempts are counted, the right to add a task, and alerts on a log line, and each matched. One claim was wrong: "at most 3 times within 5 minutes". Cloud Tasks stops retrying only when both limits are reached, so the queue now has no time limit and three tries, and the record says so. |
+| Departures from the design | The health route doesn't say whether AI is set up, because an existing test pins its answer. The release doesn't deploy the runner until M4e, because the runner refuses the fake gateway in production. |
+| Needs the builder | The decision itself, after a test job has run on staging. |
+| Not checked | Nothing in the record was run on Google Cloud. The second reader didn't open the pages on the caller check, service-to-service tokens, duplicates, billing, containers, minimum instances, emulators, ingress, and pricing. |
+
 ## December 10 — The job table, and a job's whole life in the database (M4c-2; K-04, K-02)
 
 Build plan M4c-2. An AI job now has a row in the database and a set of plain functions for each move it makes: start, claim, step, finish, fail, stop, cancel, and the sweep. A start spends the job's price in the same transaction that queues it, and every way a job can end early gives the credit back once. No route, runner, queue, or screen exists yet, since those are M4c-3 to M4c-5, and no model runs.
