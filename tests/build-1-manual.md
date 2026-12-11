@@ -3640,6 +3640,19 @@ Build plan M4d-4, in M4d. Stripe's webhook now exists at `POST /api/stripe/webho
 | Needs the builder | The webhook's address and its events, entered in Stripe, which gives the webhook's secret. The events are `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, and `charge.dispute.closed`, as record 008 lists. Today `checkout.session.async_payment_failed` and `refund.failed` answer 200 and change nothing, and M4d-6 uses `refund.failed`. |
 | Not checked | No event came from Stripe. The fixtures follow the API reference's shapes, and a real test-mode purchase, refund, and dispute on staging would confirm the fields, whether events and objects carry `livemode`, and whether a dispute names its payment. Expired credits aren't counted as taken back until M4d-5. The full `npm run check` was left for the batch, and CI runs it. |
 
+## December 11 — Which credits are left of a purchase, and expiry (M4d-5; K-04)
+
+The app now works out whose credits are left from a person's ledger. A pure function, `creditLots` in `app/server/src/payments/lots.ts`, reads the ledger rows in order and answers how many granted credits are left, how many of each purchase's are left, any debt, and where each spend's credits came from. The purchases list now gives each paid purchase's unused credits, when its credits expire, and whether it can still be refunded. The daily job writes one expiry row for what is left of each purchase past its date, once, and reports the count as `creditsExpired`. Migration `0027` makes the database refuse a second expiry row for a purchase.
+
+| Check | Observed result |
+|---|---|
+| What was built | `lots.ts` holds `creditLots` with each rule stated in a comment. `expiry.ts` holds the 12-month and 14-day constants, the refund condition, the ledger reader, and the daily expiry. `purchasesOf` and `PurchaseView` gain `unused`, `creditsExpireAt`, and `refundable` for a paid purchase. `dailyRun` reports `creditsExpired`. Migration `0027_purchase_expiry.sql` adds one unique partial index. |
+| Tests first | The three new test files failed before the code existed: the unit and API files could not find their modules, and the database test's second expiry row was accepted. |
+| Checked by machine | `server/test/payments/lots.test.ts` passes 13 tests, among them 400 generated ledgers checked after every row for the invariant and for no lot below zero. `server/test/api/purchase-lots.test.ts` passes 4 tests and `server/test/database/purchase-expiry.test.ts` passes 1. The daily, purchases, credits, migrations, AI jobs, and schema-shape tests pass unchanged, and so do the type check and eslint on the changed files. |
+| Departures from the design | A negative adjustment that names a purchase takes from that purchase first, as a reversal does, because the plan names only the positive case. A refunded spend is listed with no sources and marked refunded. |
+| Needs the builder | Whether credits expire at all waits for the legal read (ai-buildout.md §13). Nothing can expire before December 2027. |
+| Not checked | The account page doesn't show the new fields or expiry rows yet, because that is M4d-7. The "not disputed" refund condition is a placeholder until M4d-4 is folded in. A spend refunded after its purchase expired puts credits back into the expired lot, and they are not expired again. The full `npm run check` was not run locally. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

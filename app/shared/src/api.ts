@@ -623,6 +623,12 @@ export interface PurchaseView {
   state: PurchaseState;
   createdAt: string;
   paidAt: string | null;
+  /** A paid purchase's credits that are unused (M4d-5): granted credits are spent first, then the oldest purchase's. */
+  unused?: number;
+  /** When a paid purchase's credits expire, 12 months after its payment. */
+  creditsExpireAt?: string | null;
+  /** Whether a paid purchase's unused credits can still be refunded: within 14 days of its payment, before they expire. */
+  refundable?: boolean;
 }
 
 /** Your purchases (GET /api/account/purchases): whether buying is on here, the packs on sale, and your purchases, newest first. */

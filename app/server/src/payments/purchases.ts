@@ -22,6 +22,7 @@
 
 import type { IdSource, PackView, PurchaseState, PurchaseView } from "@steelman/shared";
 import { lockCredits } from "../credits.ts";
+import { canStillRefund, lotsOf } from "./expiry.ts";
 import { PACK_LIST, packById } from "./packs.ts";
 import type { Services } from "../write-path.ts";
 import type { CheckoutAnswer, Payments } from "./stripe.ts";
@@ -99,22 +100,37 @@ export async function startPurchase(services: PurchaseServices, payments: Paymen
   return { status: "started", purchase, url: answer.url };
 }
 
-/** A person's own purchases, newest first. */
-export async function purchasesOf(services: Pick<Services, "db">, person: string): Promise<PurchaseView[]> {
+/**
+ * A person's own purchases, newest first. A paid one also says how many of its credits are unused (M4d-5, from the
+ * person's ledger by creditLots), when they expire, and whether it can still be refunded.
+ */
+export async function purchasesOf(services: Pick<Services, "db" | "clock">, person: string): Promise<PurchaseView[]> {
   const rows = await services.db
     .selectFrom("credit_purchase")
-    .select(["id", "pack", "credits", "cents", "state", "created_at", "paid_at"])
+    .select(["id", "pack", "credits", "cents", "state", "created_at", "paid_at", "credits_expire_at"])
     .where("buyer", "=", person)
     .orderBy("created_at", "desc")
     .orderBy("id", "desc")
     .execute();
-  return rows.map((row) => ({
-    purchase: row.id,
-    pack: row.pack,
-    credits: row.credits,
-    cents: row.cents,
-    state: row.state as PurchaseState,
-    createdAt: row.created_at.toISOString(),
-    paidAt: row.paid_at?.toISOString() ?? null,
-  }));
+  const lots = rows.some((row) => row.state === "paid") ? await lotsOf(services.db, person) : null;
+  const now = services.clock.now();
+  return rows.map((row) => {
+    const view: PurchaseView = {
+      purchase: row.id,
+      pack: row.pack,
+      credits: row.credits,
+      cents: row.cents,
+      state: row.state as PurchaseState,
+      createdAt: row.created_at.toISOString(),
+      paidAt: row.paid_at?.toISOString() ?? null,
+    };
+    if (row.state !== "paid" || row.paid_at === null || lots === null) return view;
+    const unused = lots.purchases.find((lot) => lot.purchase === row.id)?.left ?? 0;
+    return {
+      ...view,
+      unused,
+      creditsExpireAt: row.credits_expire_at?.toISOString() ?? null,
+      refundable: canStillRefund({ paidAt: row.paid_at, unused, creditsExpireAt: row.credits_expire_at }, now),
+    };
+  });
 }
