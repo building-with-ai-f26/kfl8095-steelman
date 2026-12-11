@@ -106,6 +106,34 @@ export interface Database {
     paid_at: ColumnType<Date | null, never, Date>;
     expired_at: ColumnType<Date | null, never, Date>;
     credits_expire_at: ColumnType<Date | null, never, Date>;
+    /** When a dispute was opened on the purchase's payment (migration 0026). */
+    disputed_at: ColumnType<Date | null, never, Date>;
+  };
+  /** One of Stripe's events that changed something here, written once (K-04, M4d-4; migration 0026). */
+  stripe_event: {
+    id: ColumnType<string, string, never>;
+    type: ColumnType<string, string, never>;
+    received_at: ColumnType<Date, Date, never>;
+  };
+  /**
+   * One time a purchase's credits were taken back for money (K-04, M4d-4; migration 0026): a refund or a dispute. Who
+   * started it is one of RefundStarter and its state one of RefundState (payments/webhook.ts). Stripe's refund and
+   * dispute IDs are each unique. What it was for never changes; its Stripe refund ID, state, and the row that gave the
+   * credits back may.
+   */
+  credit_refund: {
+    id: ColumnType<string, string, never>;
+    purchase_id: ColumnType<string, string, never>;
+    credits: ColumnType<number, number, never>;
+    cents: ColumnType<number, number, never>;
+    stripe_refund: ColumnType<string | null, string | null | undefined, string>;
+    stripe_dispute: ColumnType<string | null, string | null | undefined, never>;
+    started_by: ColumnType<string, string, never>;
+    state: string;
+    taken_by: ColumnType<string | null, string | null | undefined, never>;
+    returned_by: ColumnType<string | null, never, string>;
+    created_at: ColumnType<Date, Date, never>;
+    updated_at: Date;
   };
   /**
    * One AI action (K-04, K-02; migration 0024). Its state is one of JobState (runner/jobs.ts). The revision, when it has

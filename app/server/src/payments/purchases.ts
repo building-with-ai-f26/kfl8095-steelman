@@ -22,31 +22,18 @@
 
 import type { IdSource, PackView, PurchaseState, PurchaseView } from "@steelman/shared";
 import { lockCredits } from "../credits.ts";
+import { PACK_LIST, packById } from "./packs.ts";
 import type { Services } from "../write-path.ts";
 import type { CheckoutAnswer, Payments } from "./stripe.ts";
+import type { WebhookAlertLog } from "./webhook.ts";
 
 /** How many purchases one person may start in an hour, whatever became of them. */
 export const HOURLY_PURCHASES = 10;
 const HOUR = 60 * 60_000;
 
-// The packs on sale. Placeholders until Phase 0's costs set the real ones (plans/build-plan.md, M4d). M4d-2's
-// payments/packs.ts replaces these three and packById with its own list and version.
-const PACKS: readonly PackView[] = [
-  { id: "pack10", cents: 1000, credits: 90 },
-  { id: "pack25", cents: 2500, credits: 235 },
-  { id: "pack50", cents: 5000, credits: 495 },
-];
-/** The pack list's version, written with each purchase. */
-export const PACKS_VERSION = "2026-12-11-placeholder";
-
-/** A pack by its ID, or undefined when no pack has it. */
-export function packById(id: string): PackView | undefined {
-  return PACKS.find((pack) => pack.id === id);
-}
-
-/** The packs on sale, cheapest first. */
+/** The packs on sale, cheapest first, as the purchase list sends them (payments/packs.ts holds the list). */
 export function packsOnSale(): PackView[] {
-  return PACKS.map((pack) => ({ ...pack }));
+  return PACK_LIST.packs.map((pack) => ({ ...pack }));
 }
 
 /** What a purchase is handed: the database, the clock, and where IDs come from. */
@@ -57,6 +44,8 @@ export interface PaymentsDependencies {
   stripe: Payments;
   /** The site's address as the browser sees it (APP_ORIGIN), never taken from a request. */
   origin: string;
+  /** Where the webhook's alert lines go (M4d-4). Without it, each is printed as one JSON line. Only the tests change it. */
+  alerts?: WebhookAlertLog;
 }
 
 /** A purchase's start as the routes answer it. */
@@ -91,7 +80,7 @@ export async function startPurchase(services: PurchaseServices, payments: Paymen
     const purchase = ids.itemId();
     await trx
       .insertInto("credit_purchase")
-      .values({ id: purchase, buyer: request.person, pack: pack.id, credits: pack.credits, cents: pack.cents, price_version: PACKS_VERSION, state: "started" satisfies PurchaseState, created_at: now })
+      .values({ id: purchase, buyer: request.person, pack: pack.id, credits: pack.credits, cents: pack.cents, price_version: PACK_LIST.version, state: "started" satisfies PurchaseState, created_at: now })
       .execute();
     return { status: "written", purchase };
   });

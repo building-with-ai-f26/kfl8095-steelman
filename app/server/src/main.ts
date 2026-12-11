@@ -117,7 +117,7 @@ const jobs = jobsFor();
 async function paymentsFor(): Promise<AppDependencies["payments"]> {
   if (!database || !signIn || !paymentsSetUp) return undefined;
   const { stripePayments } = await import("./payments/stripe.ts");
-  return { stripe: stripePayments(paymentsSetUp.secretKey), origin: signIn.origin };
+  return { stripe: stripePayments(paymentsSetUp.secretKey, { webhookSecret: paymentsSetUp.webhookSecret }), origin: signIn.origin };
 }
 const payments = await paymentsFor();
 

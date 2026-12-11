@@ -80,6 +80,7 @@ import { jobsOf, stopJob } from "./runner/jobs.ts";
 import { priceOf } from "./runner/prices.ts";
 import { packsOnSale, purchasesOf, startPurchase } from "./payments/purchases.ts";
 import type { PaymentsDependencies } from "./payments/purchases.ts";
+import { STRIPE_WEBHOOK_PATH, WEBHOOK_BODY_MOST, printWebhookAlert, receiveStripeEvent } from "./payments/webhook.ts";
 
 /**
  * - production: what a deployed service runs as. The test-user switch is off.
@@ -290,6 +291,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   app.decorateRequest("person", null);
   app.addHook("preHandler", async (request, reply) => {
     if (request.url.startsWith("/api/auth/")) return;
+    // Stripe's webhook names no person: it carries no session, and its signature, not its origin, says who sent it.
+    if (request.routeOptions.url === STRIPE_WEBHOOK_PATH) return;
     const named = request.headers[TEST_USER_HEADER];
     if (named !== undefined) {
       if (!testUsersOn) return reply.code(403).send({ status: "refused", reason: "test_users_off" });
@@ -485,6 +488,35 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
         return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies StartPurchaseAnswer);
     }
   });
+
+  // Stripe's webhook (K-04, M4d-4; payments/webhook.ts): only when buying is on. It reads the body's exact bytes,
+  // which the signature covers, so it has its own body reader inside its own plugin, and every other route still
+  // parses JSON as before. It reads no session and no cookie, the origin check never reaches it (above), and it
+  // counts against no person's rate limit. A database that fails answers 503, so Stripe sends the event again.
+  if (payments) {
+    const webhook = { db, clock, ids, stripe: payments.stripe, alert: payments.alerts ?? printWebhookAlert };
+    app.register(async (scope) => {
+      scope.removeAllContentTypeParsers();
+      scope.addContentTypeParser("*", { parseAs: "buffer", bodyLimit: WEBHOOK_BODY_MOST }, (_request, body, done) => done(null, body));
+      scope.post(STRIPE_WEBHOOK_PATH, { bodyLimit: WEBHOOK_BODY_MOST }, async (request, reply) => {
+        const signature = request.headers["stripe-signature"];
+        const body = request.body instanceof Uint8Array ? request.body : new Uint8Array();
+        try {
+          const answer = await receiveStripeEvent(webhook, { body, signature: typeof signature === "string" ? signature : undefined });
+          if (answer.status === 400) return reply.code(400).send({ reason: "bad_signature" });
+          if (answer.status === 503) {
+            request.log.warn({ route: STRIPE_WEBHOOK_PATH, reason: answer.reason }, "stripe_webhook_later");
+            return reply.code(503).send({ reason: "try_again" });
+          }
+          return { received: true };
+        } catch (error) {
+          // Logged as the error handler logs a failure: its stack, and nothing else of it.
+          if (logs) request.log.error({ method: request.method, route: STRIPE_WEBHOOK_PATH }, error instanceof Error ? (error.stack ?? String(error)) : String(error));
+          return reply.code(503).send({ reason: "try_again" });
+        }
+      });
+    });
+  }
 
   // Your own AI switch (K-04, M4b-1). The request names no account: it is always the asker's.
   app.put("/api/account/ai", async (request, reply) => {
@@ -1006,6 +1038,8 @@ export function callerNetwork(request: FastifyRequest, behindProxy: boolean): st
 /** Whether any text in a request's body, at any depth, holds a zero byte. */
 function holdsZeroByte(value: unknown): boolean {
   if (typeof value === "string") return value.includes("\u0000");
+  // Stripe's webhook body, kept as bytes: nothing stores it, and it is read only as JSON after its signature checks out.
+  if (value instanceof Uint8Array) return false;
   if (value === null || typeof value !== "object") return false;
   return Object.entries(value).some(([key, inner]) => key.includes("\u0000") || holdsZeroByte(inner));
 }
