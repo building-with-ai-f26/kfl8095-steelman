@@ -7,8 +7,11 @@
 // (runner/settings.ts) and stops at once on a bad setting, with one sentence
 // on stderr, so a deploy with a bad setting never takes traffic.
 
+import { MODELS } from "./ai/model.ts";
 import { createDatabase } from "./db/database.ts";
-import { fakeGateway } from "./runner/gateway.ts";
+import { CHECK } from "./runner/check-model.ts";
+import { fakeGateway, type Gateway } from "./runner/gateway.ts";
+import { openRouterGateway } from "./runner/openrouter.ts";
 import { buildRunner } from "./runner/server.ts";
 import { readEnvironment, readGateway } from "./runner/settings.ts";
 import { systemClock } from "./system.ts";
@@ -33,8 +36,19 @@ if (!fetcherUrl.ok) refuse(fetcherUrl.sentence);
 // A runner always needs its environment, so the check above never answers "unset" here.
 const named = environment.value ?? refuse("APP_ENVIRONMENT isn't set, so the runner doesn't start.");
 
-const gateway = readGateway(process.env, named);
+const gateway = readGateway(process.env, named, CHECK.model);
 if (!gateway.ok) refuse(gateway.sentence);
+
+/** The fake gateway, or OpenRouter's for the check's model at its price in model.ts's table (M4e-4). */
+function chosenGateway(name: "fake" | "openrouter"): Gateway {
+  if (name === "fake") return fakeGateway();
+  const priced = MODELS.find((model) => model.id === CHECK.model);
+  // The guard (test/eval-fingerprint.test.ts) refuses a named model with no price, so this is a second net.
+  if (!priced) return refuse("The evidence check's model has no price in the table, so the runner doesn't start with AI_GATEWAY set to openrouter.");
+  // readGateway has checked the key's shape, so it is set here.
+  return openRouterGateway({ key: (process.env.OPENROUTER_API_KEY ?? "").trim(), model: priced.id, price: priced.price, effort: CHECK.effort });
+}
+const chosen = chosenGateway(gateway.value);
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) refuse("DATABASE_URL isn't set, so the runner can't reach the job table and doesn't start.");
@@ -42,8 +56,7 @@ if (!databaseUrl) refuse("DATABASE_URL isn't set, so the runner can't reach the 
 const db = createDatabase(databaseUrl);
 const runner = buildRunner({
   services: { db, clock: systemClock },
-  // The only gateway M4c has: readGateway refuses openrouter until a real model's gateway is built (M4d).
-  gateway: fakeGateway(),
+  gateway: chosen,
   // One JSON line for each run, as Cloud Logging reads them. It names the job and what happened, and no person.
   report: (job, result) => console.log(JSON.stringify({ severity: result.status === "failed" || result.status === "unreachable" ? "WARNING" : "INFO", message: "The runner ran a job.", job, ...result })),
 });
