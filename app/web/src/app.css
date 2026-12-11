@@ -87,6 +87,17 @@ body { margin:0; }
    everything, until the person chooses. */
 #steelman-study .sm-analytics-notice { position:fixed; left:16px; bottom:16px; z-index:2147483000; max-width:min(380px, calc(100vw - 32px)); box-sizing:border-box; padding:14px 16px; border-radius:8px; background:var(--sm-ink); color:#fff; font:400 13px/1.5 var(--sm-sans); box-shadow:var(--sm-shadow-lg); }
 #steelman-study .sm-analytics-notice p { margin:0 0 10px; }
+/* The progress card (M4c-5): bottom right, in the prototype's progress styles (.sm-research), across every page, as
+   Google Drive's upload card stays in its corner. Under 760 px it would meet the analytics notice at the bottom left,
+   so it moves to the top right, under the header. */
+#steelman-study .sm-jobs { position:fixed; right:16px; bottom:16px; z-index:2147482000; display:grid; gap:8px; width:min(300px, calc(100vw - 32px)); }
+#steelman-study .sm-job { padding-bottom:0; border:1px solid var(--sm-line); border-radius:10px; box-shadow:var(--sm-shadow-lg); }
+#steelman-study .sm-job .sm-card-meta { margin:0 -16px; }
+#steelman-study .sm-job-outcome { margin:0; font-size:13px; line-height:1.45; color:var(--sm-ink); }
+#steelman-study .sm-job .sm-link-button { font-size:12px; font-weight:600; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
+@media (max-width: 759px) { #steelman-study .sm-jobs { top:72px; bottom:auto; } }
+/* The test job's row in Settings (M4c-5): a refused start's sentence under the label. */
+#steelman-study .sm-test-job small:empty { display:none; }
 #steelman-study .sm-analytics-choices { display:flex; gap:8px; justify-content:flex-end; }
 #steelman-study .sm-analytics-choices button { padding:6px 12px; border-radius:6px; font:600 12px/1.2 var(--sm-sans); cursor:pointer; }
 #steelman-study .sm-analytics-off { border:1px solid #ffffff80; background:transparent; color:#fff; }

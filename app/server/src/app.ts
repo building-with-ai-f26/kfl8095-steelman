@@ -39,7 +39,7 @@ import {
   aiSwitchInput,
   spaceAiInput,
 } from "@steelman/shared";
-import type { Clock, IdSource, PublicConfig, RefusalReason, Role } from "@steelman/shared";
+import type { AccountJobs, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
@@ -67,14 +67,16 @@ import { addOption, deleteOption, renameOption, restoreOption } from "./options.
 import { renameQuestion } from "./settings.ts";
 import { closeBoard, closingFor, reopenBoard, setClosingTime } from "./closing.ts";
 import { boardAiFor, readOwnAi, readSpaceAi, setBoardAi, setOwnAi } from "./ai-switches.ts";
-import { readOwnCredits } from "./credits.ts";
+import { balanceOf, readOwnCredits } from "./credits.ts";
 import { readHistory } from "./history.ts";
 import { combinePreview, combineWording, separateWording, undoStructure } from "./structure.ts";
 import { addSource, citeSource, clearUnavailable, editSource, reportUnavailable, unciteSource } from "./sources.ts";
 import { setArticulation, setAssessment, setImportance } from "./votes.ts";
 import { addArgument, addWording, deleteWording, editWording } from "./writing.ts";
 import type { WriteResult } from "./write-path.ts";
-import type { JobsDependencies } from "./runner/start.ts";
+import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
+import { jobsOf, stopJob } from "./runner/jobs.ts";
+import { priceOf } from "./runner/prices.ts";
 
 /**
  * - production: what a deployed service runs as. The test-user switch is off.
@@ -221,7 +223,7 @@ declare module "fastify" {
  * Builds the Steelman service without starting it, so tests can call its
  * routes directly and main.ts can listen on a port.
  */
-export function buildApp({ clock, ids, database, mode = "production", signIn: signInDependencies, analytics, webDirectory, logs, behindProxy = false, limits = LIMITS, sendEvent }: AppDependencies): FastifyInstance {
+export function buildApp({ clock, ids, database, mode = "production", signIn: signInDependencies, analytics, webDirectory, logs, behindProxy = false, limits = LIMITS, sendEvent, jobs }: AppDependencies): FastifyInstance {
   // Fastify's own per-request lines are off (they hold the address and the IP); ours are below.
   const app = Fastify({ logger: logs ? cloudLogging(logs, clock) : false, logController: new LogController({ disableRequestLogging: true }) });
   if (logs) {
@@ -416,6 +418,33 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const before = request.query.before ?? null;
     if (before !== null && !/^[1-9][0-9]{0,17}$/.test(before)) return reply.code(400).send({ reason: "invalid" });
     return (await readOwnCredits(db, request.person, before)) ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
+  });
+
+  // Your AI jobs (K-02, K-04, M4c-5; plans/ai-buildout.md §4, "Progress has its own endpoint"): those queued or
+  // running and your last 10 that ended, after the sweep, with whether the test job can be started here, its price,
+  // your balance, and the service's time. The request names no account: it is always the asker's.
+  const canTest = jobs !== undefined && jobs.environment !== "production";
+  app.get("/api/account/jobs", async (request, reply) => {
+    const person = request.person;
+    if (person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const list = jobs ? await jobsOf(services, person) : { running: [], ended: [] };
+    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString() } satisfies AccountJobs;
+  });
+
+  // Stop (K-02, M4c-5): one of your own jobs. Another person's job, or one that doesn't exist, isn't there.
+  app.post<{ Params: { job: string } }>("/api/account/jobs/:job/stop", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const stopped = await stopJob(services, request.params.job, request.person);
+    if (stopped.status === "not_found") return reply.code(404).send({ reason: "not_found" });
+    return stopped satisfies StopJobAnswer;
+  });
+
+  // The test job (K-02, K-04, M4c-5): a job with the fake model's steps, outside production only, whoever may vote.
+  // In production, and without a queue, the route isn't there. Each refusal carries its reason and its numbers.
+  app.post<{ Params: { board: string } }>("/api/boards/:board/test-jobs", async (request, reply) => {
+    if (!jobs || !canTest) return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    return testJobReply(reply, await jobs.startAndQueue({ kind: "test", board: request.params.board, person: request.person }));
   });
 
   // Your own AI switch (K-04, M4b-1). The request names no account: it is always the asker's.
@@ -962,4 +991,32 @@ function answer(reply: FastifyReply, result: WriteResult | SpaceWriteResult, onS
   if (result.status === "refused") return reply.code(STATUS_FOR[result.reason]).send(result);
   if (result.status === "done") onSaved?.();
   return reply.code(200).send(result);
+}
+
+/**
+ * A test job's start as the service answers it (M4c-5). The statuses follow the app's: a role that may not is 403 and
+ * a closed board 409 (STATUS_FOR); AI off and too few credits are conflicts with how things stand, 409; the hourly
+ * limit and the daily ceiling are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't
+ * be handed on and its credit came back.
+ */
+function testJobReply(reply: FastifyReply, result: StartAndQueueResult): FastifyReply {
+  if (result.status === "started") return reply.code(200).send({ status: "started", job: result.job, balance: result.balance } satisfies TestJobAnswer);
+  if (result.status === "queue_refused") return reply.code(503).send({ status: "queue_refused", job: result.job } satisfies TestJobAnswer);
+  switch (result.reason) {
+    case "not_found":
+      return reply.code(404).send({ reason: "not_found" });
+    case "not_allowed": {
+      // A deleted or suspended account is no longer signed in.
+      const reason = result.because === "account" ? "signed_out" : result.because;
+      return reply.code(STATUS_FOR[reason]).send({ status: "refused", reason } satisfies TestJobAnswer);
+    }
+    case "ai_off":
+      return reply.code(409).send({ status: "refused", reason: "ai_off", offBy: result.offBy } satisfies TestJobAnswer);
+    case "short":
+      return reply.code(409).send({ status: "refused", reason: "short", price: result.price, balance: result.balance } satisfies TestJobAnswer);
+    case "hourly_limit":
+      return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies TestJobAnswer);
+    case "daily_ceiling":
+      return reply.code(429).send({ status: "refused", reason: "daily_ceiling" } satisfies TestJobAnswer);
+  }
 }

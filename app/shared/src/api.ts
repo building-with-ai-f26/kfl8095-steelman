@@ -4,11 +4,11 @@
 
 import { z } from "zod";
 import { OPTIONS_PER_BOARD, commentBodyInput, contextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
-import type { BoardAi } from "./ai.ts";
+import type { AiOffBy, BoardAi } from "./ai.ts";
 import type { Closing } from "./closing.ts";
 import type { BoardOrder } from "./order.ts";
 import { LINK_ROLES } from "./policy.ts";
-import type { Role, SpaceAction, SpaceRole } from "./policy.ts";
+import type { Refusal, Role, SpaceAction, SpaceRole } from "./policy.ts";
 
 /** A vote: +1, -1, or null to withdraw it. */
 export const voteInput = z.strictObject({ value: z.union([z.literal(1), z.literal(-1), z.null()]) });
@@ -552,6 +552,54 @@ export interface AccountCredits {
   rows: CreditRow[];
   more: boolean;
 }
+
+/** An AI job's state (K-02, M4c-2). Queued and running are a job still going; the rest have ended. */
+export type JobState = "queued" | "running" | "done" | "failed" | "stopped" | "cancelled";
+
+/** One of your AI jobs, as your job list sends it (K-02, M4c-5), with times as ISO strings. */
+export interface JobView {
+  job: string;
+  /** The job's kind, such as "test". */
+  kind: string;
+  board: string;
+  revision: { version: string; rev: number } | null;
+  state: JobState;
+  /** The step a running job is on, a key of JOB_STEPS, or null before its first. */
+  step: string | null;
+  /** Why it ended, as a word such as "stopped_by_person", or null. */
+  endedReason: string | null;
+  price: number;
+  createdAt: string;
+  endedAt: string | null;
+}
+
+/**
+ * Your AI jobs (K-02, K-04, M4c-5; GET /api/account/jobs): those queued or running and your last 10 that ended,
+ * newest first; whether the test job can be started here (never in production); its price; your balance; and the
+ * service's time, which says how long ago a job ended whatever the browser's clock says.
+ */
+export interface AccountJobs {
+  running: JobView[];
+  ended: JobView[];
+  canTest: boolean;
+  testPrice: number;
+  balance: number;
+  now: string;
+}
+
+/** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */
+export type TestJobAnswer =
+  | { status: "started"; job: JobView; balance: number }
+  | { status: "refused"; reason: "ai_off"; offBy: AiOffBy }
+  | { status: "refused"; reason: "short"; price: number; balance: number }
+  | { status: "refused"; reason: "hourly_limit"; limit: number }
+  | { status: "refused"; reason: "daily_ceiling" }
+  | { status: "refused"; reason: Refusal }
+  /** The job started and the queue refused it, so it failed and its credit came back. */
+  | { status: "queue_refused"; job: string };
+
+/** The answer to Stop (POST /api/account/jobs/:job/stop) for one of your own jobs. */
+export type StopJobAnswer = { status: "stopped" } | { status: "already_ended" };
 
 /**
  * One thing a person wrote, on a profile (L-03, M3d-16): an argument, a wording, or a source, on a board where the

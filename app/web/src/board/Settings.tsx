@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { LIMITS, cleanText } from "@steelman/shared";
 import type { BoardAi, Closing } from "@steelman/shared";
 import { OnOffRow } from "../OnOffRow.tsx";
+import { TestJobRow } from "../jobs/TestJobRow.tsx";
 import { browserNow } from "../system.ts";
 import { closedDay, momentWithZone, zoneName } from "../when.ts";
 import { Icon } from "../icons.tsx";
@@ -21,6 +22,8 @@ import type { BoardSession } from "./session.ts";
 import { useDrawerExit } from "./drawer.ts";
 
 interface SettingsProps {
+  /** The board's ID, for the test job (M4c-5). */
+  board: string;
   question: string;
   /** A closed board's question can't be renamed (M3b-5): the field is read only and says why. */
   closed: boolean;
@@ -34,7 +37,7 @@ interface SettingsProps {
   onShare(): void;
 }
 
-export function Settings({ question, closed, closing, ai, session, onClose, onShare }: SettingsProps) {
+export function Settings({ board, question, closed, closing, ai, session, onClose, onShare }: SettingsProps) {
   const [text, setText] = useState(question);
   const [empty, setEmpty] = useState(false);
   const drawer = useRef<HTMLDivElement>(null);
@@ -138,7 +141,7 @@ export function Settings({ question, closed, closing, ai, session, onClose, onSh
             Sharing and access
           </button>
         </div>
-        <AiGroup ai={ai} closed={closed} session={session} />
+        <AiGroup board={board} ai={ai} closed={closed} session={session} />
         {/* Closing comes last, as GitHub's settings keep such actions last (M3b-6). */}
         <Timing closing={closing} session={session} />
       </div>
@@ -152,7 +155,7 @@ export function Settings({ question, closed, closing, ai, session, onClose, onSh
  * nobody on the steelman can turn the space's back on. The row shows the steelman's own switch otherwise, even when
  * the Owner's own AI is off, which is theirs and not the steelman's.
  */
-function AiGroup({ ai, closed, session }: { ai: BoardAi | null; closed: boolean; session: BoardSession }) {
+function AiGroup({ board, ai, closed, session }: { board: string; ai: BoardAi | null; closed: boolean; session: BoardSession }) {
   /** A change on its way, so a second press doesn't send another. */
   const sending = useRef(false);
   const offBySpace = ai?.offBy === "space";
@@ -174,6 +177,8 @@ function AiGroup({ ai, closed, session }: { ai: BoardAi | null; closed: boolean;
         blocked={offBySpace ? "AI is off for this space." : closed ? WHY.closed.why : null}
         onChange={(on) => void change(on)}
       />
+      {/* Outside production, while AI is on for the Owner here, the test job (M4c-5). */}
+      {ai?.on ? <TestJobRow board={board} /> : null}
     </section>
   );
 }

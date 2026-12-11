@@ -1228,6 +1228,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
         ) : null}
         {settingsOpen && state.role === "owner" ? (
           <Settings
+            board={boardId}
             question={state.question}
             closed={closed}
             closing={state.closing}

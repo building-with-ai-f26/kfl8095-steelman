@@ -22,6 +22,7 @@ import type { AnalyticsStatus } from "./analytics.ts";
 import type { AccountCredits, AccountStatistics } from "@steelman/shared";
 import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyCredits, readMyStatistics, setMyAi } from "./api.ts";
 import { CreditList } from "./Credits.tsx";
+import { useJobs } from "./jobs/store.ts";
 import { OnOffRow } from "./OnOffRow.tsx";
 import { Icon } from "./icons.tsx";
 import { signOut } from "./signIn/account.ts";
@@ -267,6 +268,15 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
       setAi(mine);
     });
   }, []);
+  // A job that ends while the page is open gives its credit back, so the usage list reads its first page again (M4c-5).
+  const endedJobs = useJobs()?.ended.map((job) => job.job).join(" ") ?? null;
+  const seenEnded = useRef<string | null>(null);
+  useEffect(() => {
+    if (endedJobs === null) return;
+    const first = seenEnded.current === null;
+    seenEnded.current = endedJobs;
+    if (!first) void readMyCredits().then((read) => read && setCredits(read));
+  }, [endedJobs]);
   if (ai === null) return null;
   const showMore = async () => {
     if (credits === null || credits === "failed" || loadingMore) return;

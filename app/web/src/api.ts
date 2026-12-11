@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { AccountCredits, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { AccountCredits, AccountJobs, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -441,6 +441,38 @@ export async function readMyCredits(before: string | null = null): Promise<Accou
 }
 
 /** Turns your own AI on or off (K-04, M4b-2). False when the service didn't take it. */
+/** Your AI jobs (M4c-5), or null when signed out or the service can't be reached. */
+export async function readMyJobs(): Promise<AccountJobs | null> {
+  try {
+    const response = await call("GET", "account/jobs");
+    return response.ok ? ((await response.json()) as AccountJobs) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stops one of your own AI jobs (M4c-5). */
+export async function stopMyJob(job: string): Promise<StopJobAnswer | "failed"> {
+  try {
+    const response = await call("POST", `account/jobs/${encodeURIComponent(job)}/stop`);
+    return response.ok ? ((await response.json()) as StopJobAnswer) : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+/** Starts a test job on a steelman (M4c-5): the job, or the refusal the service gave, or "unreachable". */
+export async function startTestJob(board: string): Promise<TestJobAnswer | "unreachable"> {
+  try {
+    const response = await call("POST", `boards/${board}/test-jobs`);
+    if (response.status === 404) return { status: "refused", reason: "no_access" };
+    const body = (await response.json()) as TestJobAnswer;
+    return body;
+  } catch {
+    return "unreachable";
+  }
+}
+
 export async function setMyAi(on: boolean): Promise<boolean> {
   try {
     return (await call("PUT", "account/ai", { on })).ok;
