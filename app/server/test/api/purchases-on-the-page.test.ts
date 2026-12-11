@@ -85,6 +85,25 @@ describe("the account page's reads", () => {
     expect(purchases.find((p: { purchase: string }) => p.purchase === second.purchase)).toMatchObject({ disputed: true, refundable: false });
     expect(purchases.find((p: { purchase: string }) => p.purchase === second.purchase).refunded).toBeUndefined();
   });
+
+  test("M4d-7, K-04: a refund Stripe hasn't answered yet is told apart from one Stripe accepted", async () => {
+    const eli = await addAccount(db.client, ids, "pp_eli", { confirmed: true });
+    const sent = await paid(eli);
+    await spend(eli, 30);
+    expect((await call("POST", `/api/account/purchases/${sent.purchase}/refund`, eli)).status).toBe(200);
+    const waiting = await paid(eli);
+    stripe.failRefundsWith("api_connection_error", "unanswered");
+    try {
+      expect((await call("POST", `/api/account/purchases/${waiting.purchase}/refund`, eli)).body).toEqual({ status: "failed", reason: "stripe_unanswered", credits: 90 });
+    } finally {
+      stripe.failRefundsWith(null);
+    }
+
+    const { purchases } = (await call("GET", "/api/account/purchases", eli)).body;
+
+    expect(purchases.find((p: { purchase: string }) => p.purchase === waiting.purchase).refunded).toEqual({ credits: 90, cents: 1000, unanswered: true });
+    expect(purchases.find((p: { purchase: string }) => p.purchase === sent.purchase).refunded).toEqual({ credits: 60, cents: 666 });
+  });
 });
 
 describe("Download your data", () => {

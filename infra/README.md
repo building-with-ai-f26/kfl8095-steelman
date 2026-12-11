@@ -215,20 +215,23 @@ both secrets hold real values. Every step below is the builder's, and staging co
 1. Open a Stripe account, and stay in test mode or in a sandbox. Nothing in these steps needs live mode.
 
 2. Create a restricted key in Stripe's dashboard (Developers, API keys, "Create restricted key"). Give it write
-   access to Checkout Sessions and to Refunds, and nothing else. The agent couldn't open Stripe's dashboard, so
-   check the exact names of those two permissions there, and whether creating a refund also needs read access to
-   payments. A test-mode restricted key starts with `rk_test_`.
+   access to Checkout Sessions and to Refunds, and read access to Charges and to Refunds: the service looks up a
+   charge's payment when a dispute names only its charge (`paymentOfCharge` in `app/server/src/payments/stripe.ts`),
+   and lists a payment's refunds to finish a refund Stripe didn't answer (`findRefund`). It needs nothing else. The
+   agent couldn't open Stripe's dashboard, so check the exact names of these permissions there. A test-mode
+   restricted key starts with `rk_test_`.
 
-3. Add a webhook endpoint in Stripe's dashboard (Developers, Webhooks) at this address:
+3. Add a webhook endpoint in Stripe's dashboard (Developers, Webhooks) at this address, and choose Snapshot as its
+   payload style, since the service reads the whole object in each event:
 
    ```text
    https://staging.steelman-argument.com/api/stripe/webhook
    ```
 
-   Choose these five events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
-   `charge.refunded`, `charge.dispute.created`, and `charge.dispute.closed`. M4d-4 fixes the final list, so check
-   it against that item before you save. Stripe then shows the endpoint's signing secret, which starts with
-   `whsec_`.
+   Choose the eight events the service reads (`WEBHOOK_EVENTS` in `app/server/src/payments/webhook.ts`):
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`,
+   `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, and `charge.dispute.closed`.
+   Stripe then shows the endpoint's signing secret, which starts with `whsec_`.
 
 4. Apply once with `payments_on` still off. This creates the two secrets with the placeholder, lets the service's
    account read them, and adds the two alerts. It doesn't change the running service. Start the database first:

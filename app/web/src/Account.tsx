@@ -23,6 +23,7 @@ import type { AccountCredits, AccountPurchases, AccountStatistics } from "@steel
 import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyCredits, readMyPurchases, readMyStatistics, setMyAi } from "./api.ts";
 import { CreditList } from "./Credits.tsx";
 import { BuyCredits, PurchaseList, returnSaid, useStripeReturn } from "./Purchases.tsx";
+import { forgetSentToStripe } from "./purchases.ts";
 import { useJobs } from "./jobs/store.ts";
 import { OnOffRow } from "./OnOffRow.tsx";
 import { Icon } from "./icons.tsx";
@@ -114,6 +115,7 @@ export function Account() {
     setSigningOut(false);
     forgetTestUser();
     forgetPlaces();
+    forgetSentToStripe();
     // A fresh page, so nothing of the account stays in memory; signed out, it shows Sign in.
     window.location.assign("/");
   };
@@ -270,7 +272,7 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
   useEffect(() => {
     void Promise.all([readMyAi(), readMyCredits(), readMyPurchases()]).then(([mine, read, bought]) => {
       setCredits(read ?? "failed");
-      setPurchases(bought);
+      setPurchases(bought === "signed_out" ? null : bought);
       setAi(mine);
     });
   }, []);
@@ -326,7 +328,9 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
               list={purchases}
               onChanged={async () => {
                 const [bought] = await Promise.all([readMyPurchases(), rereadCredits()]);
-                if (bought) setPurchases(bought);
+                if (bought === "signed_out" || bought === null) return null;
+                setPurchases(bought);
+                return bought;
               }}
             />
           ) : null}

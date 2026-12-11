@@ -29,7 +29,7 @@ export function creditSentence(row: Pick<CreditRow, "reason" | "amount">): strin
     case "reversal":
       return `Steelman took back ${size} because money went back to your card.`;
     case "expiry":
-      return `Your ${Math.abs(row.amount)} unused bought ${Math.abs(row.amount) === 1 ? "credit" : "credits"} expired.`;
+      return `${Math.abs(row.amount)} ${Math.abs(row.amount) === 1 ? "credit" : "credits"} you bought expired unused.`;
     case "adjustment":
       return `Steelman corrected your balance and gave back ${size}.`;
     default:

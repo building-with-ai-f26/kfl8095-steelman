@@ -27,12 +27,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { AccountPurchases, PackView, PurchaseView } from "@steelman/shared";
 import { buyPack, readMyPurchases, refundMyPurchase } from "./api.ts";
 import { busyButton } from "./busy.ts";
-import { buyRefusal, dollars, packFace, purchaseDetail, purchaseState, refundCentsOf, refundOutcome, refundQuestion, refundWhat, returnSentence } from "./purchases.ts";
+import { SENT_TO_STRIPE, buyRefusal, dollars, forgetSentToStripe, packFace, purchaseDetail, purchaseState, refundCentsOf, refundOutcome, refundQuestion, refundWhat, returnSentence, stripeReturn } from "./purchases.ts";
 import type { Return } from "./purchases.ts";
 import { fullDate, shortDate } from "./when.ts";
 
-/** Where this tab remembers the purchase it sent to Stripe's page, so coming back to the cancel address can say so. */
-const SENT_TO_STRIPE = "steelman.sentToStripe";
 /** How often the page asks whether a purchase is paid, and for how long, after Stripe's page sends the person back. */
 export const CONFIRM_POLL_MS = 3_000;
 export const CONFIRM_FOR_MS = 2 * 60_000;
@@ -41,23 +39,35 @@ export const CONFIRM_FOR_MS = 2 * 60_000;
 export function BuyCredits({ packs, said, onSaid }: { packs: PackView[]; said: string; onSaid(sentence: string): void }) {
   const [chosen, setChosen] = useState(packs[0]?.id ?? "");
   const [sending, setSending] = useState(false);
+  /** Set at once on a press, so a second press before the button is drawn disabled sends nothing. */
+  const pressed = useRef(false);
   const name = useId();
-  // Back from Stripe's page by the browser's Back button, the page can come from the browser's cache, still waiting.
+  // Back from Stripe's page by the browser's Back button, the page can come from the browser's cache, still waiting,
+  // with the purchase it sent still remembered. Nothing was paid on the way back, so it says nothing and forgets it.
   useEffect(() => {
-    const shown = (event: PageTransitionEvent) => event.persisted && setSending(false);
+    const shown = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      pressed.current = false;
+      setSending(false);
+      forgetSentToStripe();
+      unmark(true);
+    };
     window.addEventListener("pageshow", shown);
     return () => window.removeEventListener("pageshow", shown);
   }, []);
   const buy = async () => {
-    if (sending || !chosen) return;
+    if (pressed.current || !chosen) return;
+    pressed.current = true;
     setSending(true);
     onSaid("");
     const answer = await buyPack(chosen);
     if (typeof answer === "object" && answer.status === "started") {
       sessionStorage.setItem(SENT_TO_STRIPE, answer.purchase);
+      window.history.replaceState({ ...(typeof window.history.state === "object" && window.history.state !== null ? window.history.state : {}), [SENT_TO_STRIPE]: answer.purchase }, "");
       window.location.assign(answer.url);
       return;
     }
+    pressed.current = false;
     setSending(false);
     onSaid(buyRefusal(answer));
   };
@@ -83,9 +93,27 @@ export function BuyCredits({ packs, said, onSaid }: { packs: PackView[]; said: s
 }
 
 /**
+ * The history entry Buy credits was pressed on is marked with the purchase before the browser goes to Stripe's page, so
+ * the browser's Back, which returns to that same entry, can be told from Stripe's cancel address, which is a new one.
+ */
+function markedEntry(): boolean {
+  const state: unknown = window.history.state;
+  return typeof state === "object" && state !== null && SENT_TO_STRIPE in state;
+}
+
+/** Takes the mark off the history entry, and the query off the address unless `keepQuery`. */
+function unmark(keepQuery: boolean): void {
+  const state: unknown = window.history.state;
+  const rest = typeof state === "object" && state !== null ? { ...(state as Record<string, unknown>) } : state;
+  if (typeof rest === "object" && rest !== null) delete (rest as Record<string, unknown>)[SENT_TO_STRIPE];
+  window.history.replaceState(rest, "", keepQuery ? window.location.href : `${window.location.pathname}${window.location.hash}`);
+}
+
+/**
  * Where a person stands after Stripe's page: on the success address (`?purchase=`), Stripe is confirming the payment
- * until the purchase is paid; back in the tab that went to Stripe without it, nothing was charged. Either way the
- * address loses its query and the tab forgets, so a reload says nothing. `onPaid` reads the balance again.
+ * until the purchase is paid; back in the tab that went to Stripe without it, nothing was charged. Either acts only on
+ * one of the person's own purchases (stripeReturn). Either way the address loses its query and the tab forgets, so a
+ * reload says nothing. `onPaid` reads the balance again. Signed out while it asks, it stops and says so.
  */
 export function useStripeReturn(list: AccountPurchases | null, onRead: (list: AccountPurchases) => void, onPaid: () => void): Return | null {
   const [back, setBack] = useState<Return | null>(null);
@@ -103,28 +131,36 @@ export function useStripeReturn(list: AccountPurchases | null, onRead: (list: Ac
     const query = new URLSearchParams(window.location.search);
     const returned = query.get("purchase");
     const sent = sessionStorage.getItem(SENT_TO_STRIPE);
-    sessionStorage.removeItem(SENT_TO_STRIPE);
-    if (returned) window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.hash}`);
-    const watched = returned ?? sent;
-    if (!watched) return;
+    const backForward = markedEntry();
+    forgetSentToStripe();
+    if (returned || backForward) unmark(!returned);
+    const first = stripeReturn({ list, returned, sent, backForward });
+    setBack(first);
+    if (first?.kind !== "confirming") return;
+    const watched = returned;
     const isPaid = (from: AccountPurchases) => from.purchases.find((purchase) => purchase.purchase === watched && purchase.state === "paid");
-    const now = isPaid(list);
-    if (now) return setBack({ kind: "added", credits: now.credits });
-    // Back without the success address: Stripe's page was left without paying.
-    if (!returned) return setBack({ kind: "cancelled" });
-    setBack({ kind: "confirming" });
-    // Asked every 3 seconds, until the purchase is paid or 2 minutes have gone by. Reading the list changes `list`, so
-    // the asking stops only when the page closes (the effect above), not when this effect runs again.
+    // Asked every 3 seconds, until the purchase is paid, the person is signed out, or 2 minutes have gone by. Reading
+    // the list changes `list`, so the asking stops only then or when the page closes (the effect above), not when this
+    // effect runs again.
     let finished = false;
     let timer = 0;
+    const end = () => {
+      finished = true;
+      window.clearTimeout(timer);
+      window.clearTimeout(deadline);
+    };
     const ask = async () => {
       const fresh = await readMyPurchases();
       if (finished) return;
+      if (fresh === "signed_out") {
+        end();
+        setBack({ kind: "signed_out" });
+        return;
+      }
       if (fresh) read.current(fresh);
       const done = fresh && isPaid(fresh);
       if (done) {
-        finished = true;
-        window.clearTimeout(deadline);
+        end();
         setBack({ kind: "added", credits: done.credits });
         paid.current();
         return;
@@ -133,15 +169,10 @@ export function useStripeReturn(list: AccountPurchases | null, onRead: (list: Ac
     };
     timer = window.setTimeout(() => void ask(), CONFIRM_POLL_MS);
     const deadline = window.setTimeout(() => {
-      finished = true;
-      window.clearTimeout(timer);
+      end();
       setBack({ kind: "later" });
     }, CONFIRM_FOR_MS);
-    stop.current = () => {
-      finished = true;
-      window.clearTimeout(timer);
-      window.clearTimeout(deadline);
-    };
+    stop.current = end;
   }, [list]);
   return back;
 }
@@ -156,20 +187,25 @@ const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 /**
  * Purchases, under the usage list: each one's date, credits, state, what is unused and when it expires, and the
  * amount, with Refund on a purchase that can still be refunded. Where buying is off, only past purchases show, with
- * nothing to press. `onChanged` reads the purchases and the balance again after a refund.
+ * nothing to press. `onChanged` reads the purchases and the balance again, before the refund question opens (so its
+ * dollars are fresh) and after a refund, and answers the purchases, or null when they couldn't be read.
  */
-export function PurchaseList({ list, onChanged }: { list: AccountPurchases; onChanged(): Promise<void> }) {
+export function PurchaseList({ list, onChanged }: { list: AccountPurchases; onChanged(): Promise<AccountPurchases | null> }) {
   const [asking, setAsking] = useState<PurchaseView | null>(null);
   const [said, setSaid] = useState("");
   const [sending, setSending] = useState(false);
   /** The purchase whose Refund button, or whose row once the button is gone, takes the keyboard's place back. */
   const [focusOn, setFocusOn] = useState<{ purchase: string } | null>(null);
+  /** The purchase whose question is being opened, while its numbers are read again. */
+  const [opening, setOpening] = useState<string | null>(null);
   const items = useRef<HTMLUListElement>(null);
+  // Once: the place is cleared as soon as it is taken, so a later read of the list doesn't move the keyboard again.
   useEffect(() => {
     if (focusOn === null) return;
     const row = items.current?.querySelector<HTMLElement>(`[data-purchase="${CSS.escape(focusOn.purchase)}"]`);
     (row?.querySelector<HTMLElement>(".sm-refund") ?? row)?.focus();
-  }, [focusOn, list]);
+    setFocusOn(null);
+  }, [focusOn]);
   if (!list.canBuy && list.purchases.length === 0) return null;
 
   const refund = async (purchase: PurchaseView) => {
@@ -180,6 +216,18 @@ export function PurchaseList({ list, onChanged }: { list: AccountPurchases; onCh
     setSending(false);
     setAsking(null);
     setSaid(refundOutcome(answer));
+    setFocusOn({ purchase: purchase.purchase });
+  };
+  /** Opens the question with the purchase as it stands now, since credits may have been spent since the list was read. */
+  const ask = async (purchase: PurchaseView) => {
+    if (opening !== null) return;
+    setSaid("");
+    setOpening(purchase.purchase);
+    const fresh = await onChanged();
+    setOpening(null);
+    const now = fresh ? fresh.purchases.find((each) => each.purchase === purchase.purchase) : purchase;
+    if (now?.refundable) return setAsking(now);
+    setSaid("This purchase can’t be refunded now.");
     setFocusOn({ purchase: purchase.purchase });
   };
   return (
@@ -210,10 +258,8 @@ export function PurchaseList({ list, onChanged }: { list: AccountPurchases; onCh
                     type="button"
                     className="sm-button sm-refund cursor-interaction"
                     aria-label={`Refund ${credits(purchase.unused ?? 0)} from ${shortDate(purchase.createdAt)}`}
-                    onClick={() => {
-                      setSaid("");
-                      setAsking(purchase);
-                    }}
+                    {...busyButton(opening === purchase.purchase)}
+                    onClick={() => void ask(purchase)}
                   >
                     Refund
                   </button>

@@ -473,36 +473,64 @@ export async function startTestJob(board: string): Promise<TestJobAnswer | "unre
   }
 }
 
-/** Your purchases of credits (K-04, M4d-7): whether buying is on, the packs, and your purchases. Null when they can't be read. */
-export async function readMyPurchases(): Promise<AccountPurchases | null> {
+/**
+ * Your purchases of credits (K-04, M4d-7): whether buying is on, the packs, and your purchases. "signed_out" when the
+ * service says nobody is signed in, and null when they can't be read.
+ */
+export async function readMyPurchases(): Promise<AccountPurchases | "signed_out" | null> {
   try {
     const response = await call("GET", "account/purchases");
+    if (response.status === 401) return "signed_out";
     return response.ok ? ((await response.json()) as AccountPurchases) : null;
   } catch {
     return null;
   }
 }
 
-/** Starts buying a pack (M4d-7): Stripe's page's address, the service's refusal, or why it couldn't be asked. */
-export async function buyPack(pack: string): Promise<StartPurchaseAnswer | "off" | "signed_out" | "unreachable"> {
+/** A response's JSON body, or null when it has none. */
+async function bodyOf(response: Response): Promise<Record<string, unknown> | null> {
+  const body: unknown = await response.json().catch(() => null);
+  return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : null;
+}
+
+/**
+ * Starts buying a pack (M4d-7): Stripe's page's address, the service's refusal, or why it couldn't be asked. Only the
+ * answers the route gives are read as such; anything else (a 500, a 403 from the origin check) is "failed".
+ */
+export async function buyPack(pack: string): Promise<StartPurchaseAnswer | "off" | "signed_out" | "unreachable" | "failed"> {
   try {
     const response = await call("POST", "account/purchases", { pack });
     if (response.status === 404) return "off";
     if (response.status === 401) return "signed_out";
     if (response.status === 400) return { status: "refused", reason: "unknown_pack" };
-    return (await response.json()) as StartPurchaseAnswer;
+    const body = await bodyOf(response);
+    if (response.status === 200 && body?.status === "started" && typeof body.url === "string" && typeof body.purchase === "string") return { status: "started", purchase: body.purchase, url: body.url };
+    if (response.status === 429 && body?.reason === "hourly_limit" && typeof body.limit === "number") return { status: "refused", reason: "hourly_limit", limit: body.limit };
+    if (response.status === 502 && body?.status === "failed" && body.reason === "stripe_failed" && typeof body.purchase === "string") return { status: "failed", reason: "stripe_failed", purchase: body.purchase };
+    return "failed";
   } catch {
     return "unreachable";
   }
 }
 
-/** Refunds what is unused of one of your purchases (M4d-7): the service's answer, or why it couldn't be asked. */
-export async function refundMyPurchase(purchase: string): Promise<RefundPurchaseAnswer | "not_found" | "signed_out" | "unreachable"> {
+const REFUSED_REFUNDS = new Set(["not_paid", "disputed", "too_late", "nothing_unused"]);
+
+/**
+ * Refunds what is unused of one of your purchases (M4d-7): the service's answer, or why it couldn't be asked. Only the
+ * answers the route gives are read as such; anything else (a 500, a 403 from the origin check) is "failed", and then
+ * nobody knows here whether the refund went through.
+ */
+export async function refundMyPurchase(purchase: string): Promise<RefundPurchaseAnswer | "not_found" | "signed_out" | "unreachable" | "failed"> {
   try {
     const response = await call("POST", `account/purchases/${encodeURIComponent(purchase)}/refund`);
     if (response.status === 404) return "not_found";
     if (response.status === 401) return "signed_out";
-    return (await response.json()) as RefundPurchaseAnswer;
+    const body = await bodyOf(response);
+    if (response.status === 200 && body?.status === "refunded" && typeof body.credits === "number" && typeof body.cents === "number") return { status: "refunded", credits: body.credits, cents: body.cents };
+    if (response.status === 409 && body?.status === "refused" && REFUSED_REFUNDS.has(String(body.reason))) return { status: "refused", reason: body.reason as "not_paid" | "disputed" | "too_late" | "nothing_unused" };
+    if (response.status === 429 && body?.reason === "hourly_limit" && typeof body.limit === "number") return { status: "refused", reason: "hourly_limit", limit: body.limit };
+    if (response.status === 502 && body?.status === "failed" && (body.reason === "stripe_failed" || body.reason === "stripe_unanswered") && typeof body.credits === "number") return { status: "failed", reason: body.reason, credits: body.credits };
+    return "failed";
   } catch {
     return "unreachable";
   }

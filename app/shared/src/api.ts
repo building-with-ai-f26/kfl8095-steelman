@@ -635,8 +635,11 @@ export interface PurchaseView {
    * and not disputed (M4d-6).
    */
   refundable?: boolean;
-  /** What refunds of this purchase took back and sent to the card (M4d-7), only when it has one that was asked for or sent. */
-  refunded?: { credits: number; cents: number };
+  /**
+   * What refunds of this purchase took back and asked Stripe to return to the card (M4d-7), only when it has one that
+   * was asked for or sent. `unanswered` only while Stripe hasn't answered one of them yet.
+   */
+  refunded?: { credits: number; cents: number; unanswered?: true };
   /** Only when a dispute was opened on the purchase's payment (M4d-7). */
   disputed?: true;
 }

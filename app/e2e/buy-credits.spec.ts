@@ -72,6 +72,10 @@ test.describe("with buying on", () => {
       expect(await aiGroup(page).getByRole("radio").evaluateAll((all) => all.map((radio) => radio.closest("label")?.textContent?.trim()))).toEqual(["$10 · 90 credits", "$25 · 235 credits", "$50 · 495 credits"]);
       await expect(pack(page, "$10 · 90 credits")).toBeChecked();
       await expect(aiGroup(page)).toContainText("You haven’t bought any credits yet.");
+      // Purchases is a plain heading, as the Credits row's label is, not the group's uppercase one.
+      const heading = aiGroup(page).getByRole("heading", { name: "Purchases" });
+      await expect(heading).toHaveCSS("text-transform", "none");
+      await expect(heading).toHaveCSS("letter-spacing", "normal");
       await expectCleanScan(page);
 
       await pack(page, "$25 · 235 credits").check();
@@ -113,7 +117,7 @@ test.describe("with buying on", () => {
     });
   }
 
-  test("M4d-7, K-04: a payment Stripe doesn't confirm in 2 minutes says the credits will appear when it does", async ({ board }) => {
+  test("M4d-7, K-04: a payment Stripe doesn't confirm in 2 minutes says to reload the page later to see the credits", async ({ board }) => {
     const page = await board.open("omar_h", { at: "/account" });
     await fakeCheckout(page);
     await buyButton(page).click();
@@ -122,7 +126,7 @@ test.describe("with buying on", () => {
     await expect(said(page, "Stripe is confirming your payment.")).toBeVisible();
 
     await page.clock.runFor(121_000);
-    await expect(said(page, "Your credits will appear here when Stripe confirms the payment.")).toBeVisible();
+    await expect(said(page, "Stripe hasn’t confirmed your payment yet. Reload this page later to see your credits.")).toBeVisible();
   });
 
   test("M4d-7, K-04: leaving Stripe's page comes back to the cancel address, which says nothing was charged", async ({ board }) => {
@@ -153,6 +157,12 @@ test.describe("with buying on", () => {
       await expect(question(page)).toHaveAccessibleName("Refund 60 unused credits?");
       await expect(question(page)).toContainText("Steelman takes back 60 unused credits, and Stripe returns $6.66 to the card you paid with.");
       await expect(question(page).getByRole("button", { name: "Cancel" })).toBeFocused();
+      // The button that moves money has the danger look of the app's other destructive buttons (sm-danger), at every
+      // width, and turns the alert token's deeper red on hover rather than the prototype's grey.
+      await page.mouse.move(0, 0);
+      await expect(question(page).getByRole("button", { name: "Refund $6.66" })).toHaveCSS("background-color", "rgb(180, 67, 79)");
+      await question(page).getByRole("button", { name: "Refund $6.66" }).hover();
+      await expect(question(page).getByRole("button", { name: "Refund $6.66" })).toHaveCSS("background-color", "rgb(180, 35, 47)");
       await expectCleanScan(page);
       await question(page).getByRole("button", { name: "Cancel" }).click();
       await expect(question(page)).toHaveCount(0);
@@ -166,7 +176,7 @@ test.describe("with buying on", () => {
       await expect(balance(page)).toHaveText("0");
       const row = purchases(page).getByRole("listitem").first();
       await expect(row).toContainText("Refunded");
-      await expect(row).toContainText("Stripe returned $6.66 to your card for 60 credits.");
+      await expect(row).toContainText("Stripe is returning $6.66 to your card for 60 credits.");
       await expect(refundButton(page)).toHaveCount(0);
       expect(board.stripe!.refundRequests.map((request) => request.cents)).toEqual([666]);
       await expectCleanScan(page);
@@ -194,7 +204,7 @@ test.describe("with buying on", () => {
       [409, { status: "refused", reason: "too_late" }, "A purchase can be refunded only in the 14 days after you paid."],
       [409, { status: "refused", reason: "nothing_unused" }, "All of this purchase’s credits are used, so there is nothing to refund."],
       [429, { status: "refused", reason: "hourly_limit", limit: 10 }, "You’ve asked for 10 refunds in the last hour. Try again later."],
-      [502, { status: "failed", reason: "stripe_unanswered", credits: 90 }, "Stripe hasn’t answered yet. Steelman is finishing the refund, and the 90 credits stay taken until it does."],
+      [502, { status: "failed", reason: "stripe_unanswered", credits: 90 }, "Stripe hasn’t answered yet, and Steelman is finishing the refund. If Stripe makes the refund, the money returns to your card. If Stripe can’t, your 90 credits come back."],
     ];
     for (const [status, body, sentence] of answers) {
       await page.route(`**/api/account/purchases/${purchase}/refund`, (route) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }));
@@ -219,7 +229,7 @@ test.describe("with buying on", () => {
     const page = await board.open("omar_h", { at: "/account" });
     board.stripe!.failWith("api_connection_error");
     await buyButton(page).click();
-    await expect(said(page, "Stripe couldn’t be reached, so nothing was charged. Try again.")).toBeVisible();
+    await expect(said(page, "Stripe couldn’t start the payment, so nothing was charged. Try again.")).toBeVisible();
     await expect(buyButton(page)).toBeEnabled();
     await expect(page).toHaveURL(/\/account$/);
     board.stripe!.failWith(null);
@@ -255,6 +265,8 @@ test.describe("with buying on", () => {
     await expect(question(page)).toHaveCount(0);
     await expect(refundButton(page)).toBeFocused();
     await page.keyboard.press("Enter");
+    // The question opens once the purchases are read again, with the keyboard on Cancel.
+    await expect(question(page).getByRole("button", { name: "Cancel" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(question(page).getByRole("button", { name: "Refund $25" })).toBeFocused();
     // Tab stays inside the question.
@@ -266,6 +278,150 @@ test.describe("with buying on", () => {
     await expect(balance(page)).toHaveText("0");
     // The keyboard's place is on the purchase, now that its Refund button is gone.
     await expect(purchases(page).getByRole("listitem").first()).toBeFocused();
+  });
+
+  test("M4d-7, K-04: Buy credits pressed twice sends one request", async ({ board }) => {
+    const page = await board.open("omar_h", { at: "/account" });
+    await fakeCheckout(page);
+    let posts = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/account/purchases") posts += 1;
+    });
+    await buyButton(page).dblclick();
+    await page.waitForURL(`${CHECKOUT}**`);
+    expect(posts).toBe(1);
+    expect(board.stripe!.requests).toHaveLength(1);
+  });
+
+  test("M4d-7, K-04: the browser's Back from Stripe's page shows no message and leaves no stored key", async ({ board }) => {
+    const page = await board.open("omar_h", { at: "/account" });
+    await fakeCheckout(page);
+    await buyButton(page).click();
+    await page.waitForURL(`${CHECKOUT}**`);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(balance(page)).toHaveText("0");
+    await expect(buyButton(page)).toBeEnabled();
+    await expect(aiGroup(page).getByRole("status").filter({ hasText: /\S/ })).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem("steelman.sentToStripe"))).toBeNull();
+  });
+
+  test("M4d-7, K-04: an address naming a purchase that isn't the person's own says nothing and doesn't ask again", async ({ board }) => {
+    const page = await board.open("omar_h", { at: "/account?purchase=not-a-purchase-of-yours" });
+    await expect(balance(page)).toHaveText("0");
+    let reads = 0;
+    page.on("request", (request) => {
+      if (request.method() === "GET" && new URL(request.url()).pathname === "/api/account/purchases") reads += 1;
+    });
+    await expect(page).toHaveURL(/\/account$/);
+    await page.clock.runFor(10_000);
+    await expect(aiGroup(page).getByRole("status").filter({ hasText: /\S/ })).toHaveCount(0);
+    expect(reads).toBe(0);
+  });
+
+  test("M4d-7, K-04: a purchase another person left in this tab says nothing to the next person, and signing out forgets it", async ({ board }) => {
+    await board.inDatabase((db) =>
+      db.insertInto("credit_purchase").values({ id: "omars-purchase", buyer: board.demo.people.omar_h, pack: "pack10", credits: 90, cents: 1000, price_version: "v", state: "started", created_at: board.clock.now() }).execute(),
+    );
+    const page = await board.open("maya.chen", { at: "/account" });
+    await expect(balance(page)).toHaveText("0");
+    await page.evaluate(() => sessionStorage.setItem("steelman.sentToStripe", "omars-purchase"));
+    await page.reload();
+    await expect(balance(page)).toHaveText("0");
+    await expect(aiGroup(page).getByRole("status").filter({ hasText: /\S/ })).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem("steelman.sentToStripe"))).toBeNull();
+
+    // Signing out forgets a purchase sent to Stripe in this tab.
+    await page.evaluate(() => sessionStorage.setItem("steelman.sentToStripe", "omars-purchase"));
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL((url) => url.pathname === "/");
+    expect(await page.evaluate(() => sessionStorage.getItem("steelman.sentToStripe"))).toBeNull();
+    // Acting as a test account, there's no session to end, so the sign-out route answers 404, which the page expects.
+    expect(board.errors.splice(0).every((error) => /status of 404/.test(error))).toBe(true);
+  });
+
+  test("M4d-7, K-04: signed out while the page is confirming a payment, the page stops asking", async ({ board }) => {
+    const page = await board.open("omar_h", { at: "/account" });
+    await fakeCheckout(page);
+    await buyButton(page).click();
+    await page.waitForURL(`${CHECKOUT}**`);
+    await page.goto(`/account?purchase=${await lastPurchase(board, "omar_h")}`);
+    await expect(said(page, "Stripe is confirming your payment.")).toBeVisible();
+
+    // The session ends elsewhere, so the service answers that nobody is signed in.
+    await page.route("**/api/account/purchases", (route) =>
+      route.request().method() === "GET" ? route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ status: "refused", reason: "signed_out" }) }) : route.fallback(),
+    );
+    let reads = 0;
+    page.on("request", (request) => {
+      if (request.method() === "GET" && new URL(request.url()).pathname === "/api/account/purchases") reads += 1;
+    });
+    await page.clock.runFor(3_000);
+    await expect(said(page, "You’ve been signed out. Reload the page to sign in.")).toBeVisible();
+    await page.clock.runFor(30_000);
+    expect(reads).toBe(1);
+    // The browser logs the refused answer, which the page expects.
+    expect(board.errors.splice(0).every((error) => /status of 401/.test(error))).toBe(true);
+  });
+
+  test("M4d-7, K-04: after Cancel in the refund question, a later read of the purchases leaves the keyboard where it is", async ({ board }) => {
+    const page = await board.open("omar_h", { at: "/account" });
+    await boughtTen(board, page);
+    await expect(balance(page)).toHaveText("90");
+    await refundButton(page).click();
+    await question(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(refundButton(page)).toBeFocused();
+
+    // A second purchase, back from Stripe unpaid, so the page reads the purchases every 3 seconds.
+    await pack(page, "$25 · 235 credits").check();
+    await buyButton(page).click();
+    await page.waitForURL(`${CHECKOUT}**`);
+    await page.goto(`/account?purchase=${await lastPurchase(board, "omar_h")}`);
+    await expect(said(page, "Stripe is confirming your payment.")).toBeVisible();
+    await refundButton(page).click();
+    await question(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(refundButton(page)).toBeFocused();
+    await buyButton(page).focus();
+
+    const asked = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/account/purchases");
+    await page.clock.runFor(3_000);
+    await asked;
+    await page.clock.runFor(3_000);
+    await expect(buyButton(page)).toBeFocused();
+  });
+
+  test("M4d-7, K-04: the refund question reads the purchases again, and the result gives the service's figures", async ({ board }) => {
+    const page = await board.open("omar_h", { at: "/account" });
+    await boughtTen(board, page);
+    await expect(balance(page)).toHaveText("90");
+
+    // Credits spent elsewhere after the page loaded: the question shows what is unused now.
+    await spend(board, 30);
+    await refundButton(page).click();
+    await expect(question(page)).toHaveAccessibleName("Refund 60 unused credits?");
+    await expect(question(page).getByRole("button", { name: "Refund $6.66" })).toBeVisible();
+
+    // Credits spent while the question is open: the result says what the service took back and returned.
+    await spend(board, 30);
+    await question(page).getByRole("button", { name: "Refund $6.66" }).click();
+    await expect(said(page, "Steelman took back 30 credits, and Stripe is returning $3.33 to your card.")).toBeVisible();
+    expect(board.stripe!.refundRequests.map((request) => request.cents)).toEqual([333]);
+  });
+
+  test("M4d-7, K-04: a refund the service answers in an unknown way says Steelman doesn't know whether it went through, and reads the purchases again", async ({ board }) => {
+    const page = await board.open("omar_h", { at: "/account" });
+    const purchase = await boughtTen(board, page);
+    await expect(balance(page)).toHaveText("90");
+    await page.route(`**/api/account/purchases/${purchase}/refund`, (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "Internal Server Error" }) }));
+    await refundButton(page).click();
+    const reread = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/account/purchases" && response.request().method() === "GET");
+    await question(page).getByRole("button", { name: "Refund $10" }).click();
+    await reread;
+    await expect(said(page, "Steelman doesn’t know whether the refund went through. Your purchases below show where it stands.")).toBeVisible();
+    await expect(question(page)).toHaveCount(0);
+    // The browser logs the failed answer, which the page expects.
+    expect(board.errors.splice(0).every((error) => /status of 500/.test(error))).toBe(true);
   });
 });
 

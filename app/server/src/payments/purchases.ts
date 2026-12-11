@@ -149,14 +149,15 @@ export async function purchasesOf(services: Pick<Services, "db" | "clock">, pers
 /**
  * The credits and cents that refunds of each purchase took back and asked Stripe to send, whoever started them: the
  * rows that are asked or sent, as refundCents counts them (refunds.ts). A failed one sent nothing, and a dispute isn't one.
+ * `unanswered` marks a purchase with a refund Stripe hasn't answered yet (still asked), so the page doesn't call it done.
  */
-async function refundedOf(db: Services["db"], purchases: string[]): Promise<Map<string, { credits: number; cents: number }>> {
-  const totals = new Map<string, { credits: number; cents: number }>();
+async function refundedOf(db: Services["db"], purchases: string[]): Promise<Map<string, { credits: number; cents: number; unanswered?: true }>> {
+  const totals = new Map<string, { credits: number; cents: number; unanswered?: true }>();
   if (purchases.length === 0) return totals;
-  const rows = await db.selectFrom("credit_refund").select(["purchase_id", "credits", "cents"]).where("purchase_id", "in", purchases).where("state", "in", ["asked", "sent"]).execute();
+  const rows = await db.selectFrom("credit_refund").select(["purchase_id", "credits", "cents", "state"]).where("purchase_id", "in", purchases).where("state", "in", ["asked", "sent"]).execute();
   for (const row of rows) {
     const total = totals.get(row.purchase_id) ?? { credits: 0, cents: 0 };
-    totals.set(row.purchase_id, { credits: total.credits + row.credits, cents: total.cents + row.cents });
+    totals.set(row.purchase_id, { ...total, credits: total.credits + row.credits, cents: total.cents + row.cents, ...(row.state === "asked" ? { unanswered: true as const } : {}) });
   }
   return totals;
 }
