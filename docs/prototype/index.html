@@ -3212,9 +3212,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   #steelman-study .sm-pager { display:none; }
   @media(max-width:860px) {
     /* Below each option header: the two axes side by side, each a small white pill in the desktop axis&#x27;s type, led by an arrow that points toward the better end. */
-    /* The app reads this stylesheet and still draws the old caption (an arrow and plain words), so that keeps its look until the app&#x27;s own item changes it. */
-    #steelman-study .sm-col-axis { display:flex; flex-wrap:wrap; align-items:center; gap:5px; width:auto; margin:-16px 0 12px var(--sm-lane,40px); padding:0; border:0; background:none; color:var(--sm-muted); font:400 12px/1 var(--sm-sans); letter-spacing:0; text-transform:none; }
-    #steelman-study .sm-col-axis &gt; svg { width:13px; height:13px; }
+    #steelman-study .sm-col-axis { display:flex; flex-wrap:wrap; align-items:center; gap:5px; width:auto; margin:-16px 0 12px var(--sm-lane,40px); padding:0; border:0; background:none; }
     #steelman-study .sm-axis-chip { --icon-size:12px; display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 9px 0 7px; border:1px solid var(--sm-line); border-radius:999px; background:var(--sm-card); box-shadow:var(--sm-shadow-sm); color:var(--sm-axis); font:500 10px/1 var(--sm-sans); letter-spacing:.07em; text-transform:uppercase; white-space:nowrap; }
     #steelman-study[data-off~=&quot;importance&quot;] .sm-axis-chip[data-axis=&quot;v&quot;], #steelman-study[data-off~=&quot;articulation&quot;] .sm-axis-chip[data-axis=&quot;h&quot;] { display:none; }
     /* On a phone the two pills tighten so they still sit side by side. */
@@ -3226,9 +3224,8 @@ html&gt;body{padding:0}&lt;/style&gt;
     #steelman-study .sm-move-banner + .sm-col-axis { margin-top:-6px; }
     #steelman-study .sm-open &gt; .sm-track-axis { height:40px; padding:0 4px 0 12px; border:0; background:transparent; }
     #steelman-study .sm-track-axis .sm-axis { display:none; }
-    #steelman-study .sm-pager { display:flex; align-items:center; gap:10px; flex:1; min-width:0; font:400 12px/1 var(--sm-sans); color:var(--sm-muted); }
-    /* The caption in the axes&#x27; own type. Only the prototype&#x27;s caption carries data-n, so the app&#x27;s keeps its look until its own item. */
-    #steelman-study .sm-pager[data-n] { gap:8px; font:500 10px/1 var(--sm-sans); letter-spacing:.07em; text-transform:uppercase; color:var(--sm-axis); }
+    /* The caption in the axes&#x27; own type. */
+    #steelman-study .sm-pager { display:flex; align-items:center; gap:8px; flex:1; min-width:0; font:500 10px/1 var(--sm-sans); letter-spacing:.07em; text-transform:uppercase; color:var(--sm-axis); }
     #steelman-study .sm-pager-text { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
     #steelman-study .sm-pager-dots { display:flex; gap:5px; }
     #steelman-study .sm-pager-dots i { width:6px; height:6px; border-radius:50%; background:#c4c4c4; }

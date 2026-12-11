@@ -162,8 +162,8 @@ body { margin:0; }
 /* Phones (M-03): while a row is unfolded, its column opens to the screen's right edge, its panel running off the
    page with no side or corners there, so the row's wordings scroll on inside the column instead of spilling past
    its side (the builder, Nov 20). The track reaches past its row by the board's side padding (10 px, .sm-scene)
-   and the column's (8 px). */
-@media(max-width:640px) {
+   and the column's (8 px). At 860 px and narrower, where the board shows one side at a time (M3d-48). */
+@media(max-width:860px) {
   #steelman-study .sm-column:has(.sm-idea.sm-open)::before { right:-10px; border-right:0; border-radius:10px 0 0 10px; }
   #steelman-study .sm-column .sm-idea.sm-open .sm-track { margin-right:calc(-8px - 10px); }
 }
@@ -224,10 +224,10 @@ body { margin:0; }
 /* History (M3a-4) says its name in words beside its icon, as the audit asks (plans/reviews/m3-design-audit.md),
    in the prototype's head button, widened as its comment button is. */
 #steelman-study .sm-head-button.sm-history-button { display:inline-flex; align-items:center; gap:6px; width:auto; padding:0 9px; font-size:13px; }
-/* Settings (M3b-2), the Owner's, beside History and drawn like it. At 640 px and narrower its word goes and its icon
-   stays, named Settings, as the prototype's head buttons are, so it fits on the line with the sharing pill. */
+/* Settings (M3b-2), the Owner's, beside History and drawn like it. At 860 px and narrower (M3d-48) its word goes and
+   its icon stays, named Settings, as the prototype's head buttons are, so it fits on the line with the sharing pill. */
 #steelman-study .sm-head-button.sm-settings-button { display:inline-flex; align-items:center; gap:6px; width:auto; padding:0 9px; font-size:13px; }
-@media(max-width:640px) {
+@media(max-width:860px) {
   #steelman-study .sm-head-button.sm-settings-button { width:32px; padding:0; justify-content:center; }
   #steelman-study .sm-settings-button span { display:none; }
 }
@@ -236,7 +236,7 @@ body { margin:0; }
 /* The question has the full width, and History sits under it, at the end of the line that says who can open the
    board, at every width (the builder, Nov 22). */
 #steelman-study .sm-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; padding-right:25px; }
-@media(max-width:640px) { #steelman-study .sm-head { padding-right:18px; } }
+@media(max-width:860px) { #steelman-study .sm-head { padding-right:18px; } }
 #steelman-study .sm-head > h1 { grid-column:1 / -1; grid-row:1; }
 #steelman-study .sm-head > .sm-question-meta { grid-column:1; grid-row:2; }
 #steelman-study .sm-head .sm-head-tools { position:static; grid-column:2; grid-row:2; align-self:end; margin:0 -8px -6px 0; }
@@ -312,9 +312,9 @@ body { margin:0; }
 #steelman-study .sm-card-comment .sm-comment-count { font-size:11px; }
 #steelman-study button.sm-card-comment:hover, #steelman-study .sm-card-comment[aria-expanded="true"] { background:var(--sm-soft); color:var(--sm-ink); }
 @media(pointer:coarse) { #steelman-study .sm-card-comment { min-height:44px; } }
-/* At 640 px and narrower Comments covers the board under the header, as Google Docs' phone comment view does, with
+/* At 860 px and narrower Comments covers the board under the header, as Google Docs' phone comment view does, with
    its box at the foot of the screen; History and Settings keep their own height. */
-@media(max-width:640px) {
+@media(max-width:860px) {
   #steelman-study .sm-comments-drawer { bottom:8px; }
   #steelman-study .sm-surface:has(> .sm-fresh:not([hidden])) .sm-comments-drawer { bottom:64px; }
 }
@@ -413,12 +413,12 @@ body { margin:0; }
 #steelman-study .sm-canvas-light { position:absolute; inset:0; background-image:var(--sm-canvas-light); background-size:100% 100%; pointer-events:none; }
 /* G-02, A-01: on a gradient canvas, what the board draws straight on it takes black or white ink by the canvas behind
    it (ink.ts), so it never disappears into the canvas: the importance key's caption and hexagons, and the wires from the
-   question to the options. The wires to the rows sit on the columns' panels, and keep their gray. */
+   question to the options and to the side tabs (M3d-48). The wires to the rows sit on the columns' panels, and keep their gray. */
 #steelman-study .sm-hex-vkey .sm-hex-caption[data-ink="dark"] { color:#000; }
 #steelman-study .sm-hex-vkey .sm-hex-caption[data-ink="light"] { color:#fff; }
 #steelman-study .sm-hex-vkey .sm-hex-caption[data-ink] { background-image:var(--sm-ink-text); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
 #steelman-study .sm-hex-vkey svg[data-inked] g { stroke:var(--sm-ink-paint); }
-#steelman-study .sm-links[data-inked] path[data-to^="option:"] { stroke:var(--sm-ink-paint); }
+#steelman-study .sm-links[data-inked] path:is([data-to^="option:"], [data-to^="side:"]) { stroke:var(--sm-ink-paint); }
 /* What sits on a list's canvas with no fill of its own, the "no match" box and the space's "couldn't leave" error,
    is filled nearly white on a gradient (--sm-on-canvas-fill and --sm-on-canvas-pad), where the canvas behind its text
    can be dark. + Option and the empty list's box take the fill in the prototype's own rules. */
@@ -482,8 +482,8 @@ body { margin:0; }
 /* The card's footer, under its rule, where the meter will be. */
 #steelman-study .sm-skeleton-foot { display:block; margin:6px -18px 0; padding:13px 18px; border-top:1px solid var(--sm-line); }
 #steelman-study .sm-skeleton-foot .sm-skeleton-bar { width:28%; height:10px; }
-/* On a phone the board shows one column under the dark strip of sides, and so does its skeleton. */
-@media(max-width:640px) {
+/* At 860 px and narrower the board shows one column under the dark strip of sides, and so does its skeleton. */
+@media(max-width:860px) {
   #steelman-study .sm-skeleton-scene { padding:20px 10px; }
   #steelman-study .sm-skeleton-head { width:100%; padding:20px 18px; }
   #steelman-study .sm-skeleton-question { width:80%; height:26px; }
@@ -693,19 +693,17 @@ body { margin:0; }
    its ends. The strip's 11 px left padding is taken back, so the key's hexagons line up with the wordings. */
 #steelman-study .sm-hex-hkey { position:relative; flex:1; align-self:stretch; min-width:0; margin-left:-11px; overflow:hidden; pointer-events:none; }
 #steelman-study .sm-hex-hkey .sm-hex-caption { position:absolute; top:50%; transform:translateY(-50%); }
-/* Phones keep today's captions: "Most important first" under the column head, and the pager in the strip. */
-@media(max-width:640px) {
+/* At 860 px and narrower each column's two axis pills say which way the axes run, and the strip shows the pager in
+   the pills' type (M3d-48, the prototype's own rules), so the keys are hidden. */
+@media(max-width:860px) {
   #steelman-study .sm-col-vaxis.sm-hex-vkey, #steelman-study .sm-hex-hkey { display:none; }
 }
-/* Which way an unfolded row's wordings run, on a phone only (the builder, Nov 29): a line of its own at the top of
-   the strip, set as the column's "Most important first" caption is, above the pager's 40 px line. */
-#steelman-study .sm-art-direction { display:none; }
-@media(max-width:640px) {
-  #steelman-study .sm-open > .sm-track-axis:not(.sm-track-note) { flex-wrap:wrap; height:auto; row-gap:0; }
-  #steelman-study .sm-art-direction { display:flex; flex:0 0 100%; align-items:center; gap:5px; height:22px; padding-top:4px; color:var(--sm-muted); font:400 12px/1 var(--sm-sans); }
-  #steelman-study .sm-art-direction > .lucide { width:13px; height:13px; }
-  #steelman-study .sm-art-direction > svg:last-child { margin-left:3px; fill:var(--sm-ink); }
-  #steelman-study .sm-open > .sm-track-axis:not(.sm-track-note) > .sm-pager { align-self:stretch; min-height:40px; }
+/* At 860 px and narrower the side tabs (51 px tall) pin to the top of the window while their side scrolls (M3d-48,
+   useSidesPin). The page's scroll padding keeps their height and an 8 px gap clear, so a control the browser scrolls
+   to on focus, or a card scrolled into view, stops below the pinned tabs instead of under them (WCAG 2.4.11). It's
+   set here rather than measured, so it's in place before anything scrolls. */
+@media(max-width:860px) {
+  html:has(#steelman-study .sm-board > .sm-sides) { scroll-padding-top:59px; }
 }
 /* The tour's opening sentence (L-02, the builder, Nov 29): above the first step's heading, in ink rather than the
    steps' muted grey, so it reads as what the board is for before the three votes. */
@@ -740,7 +738,7 @@ body { margin:0; }
 #steelman-study .sm-fold:hover .sm-fold-count { transform:scale(1.12); }
 /* A single-wording row's axis holds only the fold control, which is drawn on the row, so its pill shows nothing. */
 #steelman-study .sm-open > .sm-track-note { border-color:transparent; background:transparent; }
-@media(max-width:640px) {
+@media(max-width:860px) {
   #steelman-study .sm-open > .sm-track-axis { --sm-fold-axis:48px; }
   /* This comes after the phone rule that runs the track to the screen's edge, so the badge keeps its own space. */
   #steelman-study .sm-column .sm-idea.sm-open .sm-track { margin-right:36px; }
@@ -750,11 +748,6 @@ body { margin:0; }
 @media(pointer:coarse) {
   #steelman-study .sm-open > .sm-track-axis { --sm-fold-axis:48px; --sm-fold-hvote:42px; }
   #steelman-study .sm-fold-count::before { inset:-11px -6px; }
-}
-/* On a phone, a row with two or more wordings has the line that says which way they run above its pager (22 px and
-   its 4 px top padding), so the fold control starts that much lower and stays level with the lead card's middle. */
-@media(max-width:640px) {
-  #steelman-study .sm-open:not(.sm-single) > .sm-track-axis:not(.sm-track-note) { --sm-fold-axis:74px; }
 }
 
 /* A new argument's or version's draft says, in one small light line under its fields, that sources come after saving
