@@ -80,6 +80,8 @@ export type {
   Standing,
   UsernameChangeAnswer,
   VersionRow,
+  CheckSummary,
+  CheckDetails,
   WriteAnswer,
 } from "./api.ts";
 export { leaveOut, openView, pillCount, pressUpdate, putBack, receive, showMoved } from "./sync.ts";
@@ -93,6 +95,8 @@ export type { CaseItem, OptionCase } from "./strongest.ts";
 export { aiFor, boardAiOf } from "./ai.ts";
 export type { AiAnswer, AiFeature, AiOffBy, AiSwitches, BoardAi, SpaceAi } from "./ai.ts";
 export { aiSwitchInput, purchaseInput, spaceAiInput } from "./api.ts";
+export { CHECK_READ_OUTCOMES, checkOutOfDate, checkRead } from "./check.ts";
+export type { CheckFreshness, CheckOutcome, CheckVerdict } from "./check.ts";
 export { enqueue } from "./queue.ts";
 export type { QueuedAction } from "./queue.ts";
 export { JOB_STEPS } from "./jobs.ts";

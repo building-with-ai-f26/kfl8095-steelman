@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { OPTIONS_PER_BOARD, commentBodyInput, contextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
 import type { AiOffBy, BoardAi } from "./ai.ts";
+import type { CheckOutcome, CheckVerdict } from "./check.ts";
 import type { Closing } from "./closing.ts";
 import type { BoardOrder } from "./order.ts";
 import { LINK_ROLES } from "./policy.ts";
@@ -336,6 +337,38 @@ export interface VersionRow {
   myReport: ReportReason | null;
   /** Its open reports, by reason: only for an Editor or the Owner, and null when there are none. Never who made them. */
   reports: { count: number; reasons: Partial<Record<ReportReason, number>>; notes: string[] } | null;
+  /**
+   * Its newest AI evidence check (K-02, M4e-7). Left out when it has none, when AI or the space's checks are off for the
+   * reader, and when its text is hidden from them, so an ordinary answer keeps its shape.
+   */
+  check?: CheckSummary;
+}
+
+/** A wording's newest check, as its row carries it (K-02, M4e-7). */
+export interface CheckSummary {
+  verdict: CheckVerdict;
+  /** When the check was saved. */
+  at: string;
+  /** How many sources it was given, and how many of those it couldn't read. */
+  sourcesGiven: number;
+  sourcesUnread: number;
+  /** Whether the wording or a source it read has changed since (checkOutOfDate). */
+  outOfDate: boolean;
+}
+
+/**
+ * A wording's newest check in full, as GET /api/boards/:board/versions/:version/check answers it (K-02, M4e-7): to
+ * anyone who may read the wording's text, while AI and the space's checks are on for them. Every field is plain text.
+ */
+export interface CheckDetails extends CheckSummary {
+  version: string;
+  /** The revision it read. */
+  rev: number;
+  /** Who asked for it: "deleted_account" once they have deleted their account. */
+  askedByName: string;
+  model: string;
+  /** Each source it was given, in order: what it found, the reason word for one it didn't read, and the quote, basis, and limits. */
+  sources: { source: string; name: string; outcome: CheckOutcome; reason: string | null; quote: string | null; basis: string | null; limits: string | null }[];
 }
 
 export interface SourceRow {
