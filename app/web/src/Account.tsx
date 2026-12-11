@@ -20,7 +20,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CHOSEN, analyticsStatus, chooseAnalytics, turnOnAnalytics } from "./analytics.ts";
 import type { AnalyticsStatus } from "./analytics.ts";
 import type { AccountStatistics } from "@steelman/shared";
-import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyStatistics } from "./api.ts";
+import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyStatistics, setMyAi } from "./api.ts";
+import { OnOffRow } from "./OnOffRow.tsx";
 import { Icon } from "./icons.tsx";
 import { signOut } from "./signIn/account.ts";
 import { ChangeEmail } from "./signIn/ChangeEmail.tsx";
@@ -159,6 +160,7 @@ export function Account() {
               </Row>
             </div>
           )}
+          <AiGroup onChange={setStatus} />
           <div className="sm-rgroup">
             <h2>Privacy</h2>
             <AnalyticsRow onChange={setStatus} />
@@ -243,6 +245,32 @@ function AnalyticsRow({ onChange }: { onChange(status: string): void }) {
         </button>
       </span>
     </Row>
+  );
+}
+
+/**
+ * Your own AI switch (K-04, M4b-2; plans/ai-buildout.md §5), in a group of its own, where M4b-4 adds Credits. No group
+ * until the switch has been read, as the analytics row waits for its status.
+ */
+function AiGroup({ onChange }: { onChange(status: string): void }) {
+  const [ai, setAi] = useState<{ on: boolean } | null>(null);
+  const sending = useRef(false);
+  useEffect(() => void readMyAi().then(setAi), []);
+  if (ai === null) return null;
+  const change = async (on: boolean) => {
+    if (sending.current) return;
+    sending.current = true;
+    const taken = await setMyAi(on);
+    sending.current = false;
+    if (!taken) return onChange("Steelman couldn’t change your AI setting. Try again.");
+    setAi({ on });
+    onChange(on ? "AI is on for your account." : "AI is off for your account.");
+  };
+  return (
+    <section className="sm-rgroup" aria-labelledby="sm-account-ai-title">
+      <h2 id="sm-account-ai-title">AI</h2>
+      <OnOffRow label="AI" hint="While AI is off, Steelman shows you no AI tools or checks, and you can’t spend credits." on={ai.on} what="AI for your account" onChange={(on) => void change(on)} />
+    </section>
   );
 }
 

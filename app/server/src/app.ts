@@ -66,7 +66,7 @@ import { hideComment, hideWording, restoreComment, restoreWording } from "./mode
 import { addOption, deleteOption, renameOption, restoreOption } from "./options.ts";
 import { renameQuestion } from "./settings.ts";
 import { closeBoard, closingFor, reopenBoard, setClosingTime } from "./closing.ts";
-import { boardAiFor, setBoardAi, setOwnAi } from "./ai-switches.ts";
+import { boardAiFor, readOwnAi, readSpaceAi, setBoardAi, setOwnAi } from "./ai-switches.ts";
 import { readHistory } from "./history.ts";
 import { combinePreview, combineWording, separateWording, undoStructure } from "./structure.ts";
 import { addSource, citeSource, clearUnavailable, editSource, reportUnavailable, unciteSource } from "./sources.ts";
@@ -396,6 +396,12 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     return { status: "done" };
   });
 
+  // Your own AI switch, read for the account page (K-04, M4b-2). The request names no account: it is always the asker's.
+  app.get("/api/account/ai", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    return (await readOwnAi(db, request.person)) ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
+  });
+
   // Your own AI switch (K-04, M4b-1). The request names no account: it is always the asker's.
   app.put("/api/account/ai", async (request, reply) => {
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
@@ -494,6 +500,15 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const body = spaceVisibilityInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     return answer(reply, await setSpaceVisibility(services, request.params.space, request.person, body.data.visibility));
+  });
+
+  // The space's AI switches, read for its settings page (K-04, M4b-2): by its Owner and Admins, who may change them.
+  // A Member refused it already knows the space is there, so they're told not allowed, not 404.
+  app.get<{ Params: { space: string } }>("/api/spaces/:space/ai", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const switches = await readSpaceAi(db, request.person, request.params.space);
+    if (switches === "not_allowed") return reply.code(STATUS_FOR.not_allowed).send({ status: "refused", reason: "not_allowed" });
+    return switches ?? reply.code(404).send({ reason: "not_found" });
   });
 
   // The space's AI switch and the features it allows (K-04, M4b-1): an Admin's or the Owner's, as its settings are.

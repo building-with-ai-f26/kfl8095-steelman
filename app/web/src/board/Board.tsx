@@ -1231,6 +1231,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
             question={state.question}
             closed={closed}
             closing={state.closing}
+            ai={state.ai}
             session={session}
             onClose={closeSettings}
             onShare={() => {

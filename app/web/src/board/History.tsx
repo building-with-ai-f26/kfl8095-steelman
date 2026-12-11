@@ -339,6 +339,9 @@ export function said(entry: HistoryEntry, view: ReaderView, boardId: string, onO
       return entry.detail.closesAt ? `set the board to close on ${momentWithZone(entry.detail.closesAt, entry.at)}.` : "set a closing date.";
     case "closing_date_cleared":
       return "removed the closing date.";
+    // The steelman's AI switch (K-04, M4b-2).
+    case "ai_changed":
+      return entry.detail.on === undefined ? "changed the AI setting." : entry.detail.on ? "turned AI on." : "turned AI off.";
     case "question_renamed":
       // The log keeps no text (invariant 7); the heading says what the question is now.
       return "renamed the question.";

@@ -434,6 +434,8 @@ export interface HistoryEntry {
     cleared?: true;
     /** A closing time that was set (M3b-3): the moment, as an ISO date and time. */
     closesAt?: string;
+    /** A steelman's AI switch (K-04, M4b-2): whether the Owner turned it on or off. */
+    on?: boolean;
   };
 }
 

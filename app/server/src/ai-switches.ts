@@ -13,9 +13,10 @@
 // spaces.ts (setSpaceAi), through writeToSpace. A person's own names no
 // account: it is always the asker's.
 
-import { aiFor, boardAiOf } from "@steelman/shared";
-import type { AiAnswer, AiFeature, AiSwitches, BoardAi } from "@steelman/shared";
+import { aiFor, boardAiOf, canInSpace, itemIdInput } from "@steelman/shared";
+import type { AiAnswer, AiFeature, AiSwitches, BoardAi, SpaceAi } from "@steelman/shared";
 import type { Db } from "./db/database.ts";
+import { asSpaceRole } from "./spaces.ts";
 import { writeToBoard } from "./write-path.ts";
 import type { Services, WriteResult } from "./write-path.ts";
 
@@ -75,5 +76,31 @@ export async function setOwnAi(db: Db, person: string, on: boolean): Promise<"do
   if (account.ai_on === on) return "already_done";
   await db.updateTable("account").set({ ai_on: on }).where("id", "=", person).where("deleted_at", "is", null).execute();
   return "done";
+}
+
+/**
+ * A space's three switches, for its settings page (M4b-2): read by those who may change them, its Owner and Admins
+ * (`space_edit`). A Member, who knows the space is there, is told not allowed; anyone else, and a space that doesn't
+ * exist or was deleted, gets null, as Make public's counts answer.
+ */
+export async function readSpaceAi(db: Db, person: string, spaceId: string): Promise<SpaceAi | "not_allowed" | null> {
+  if (!itemIdInput.safeParse(spaceId).success) return null;
+  const row = await db
+    .selectFrom("space as s")
+    .innerJoin("space_member as m", (join) => join.onRef("m.space_id", "=", "s.id").on("m.account_id", "=", person))
+    .select(["s.ai_on", "s.ai_checks", "s.ai_drafts", "m.role"])
+    .where("s.id", "=", spaceId)
+    .where("s.deleted_at", "is", null)
+    .executeTakeFirst();
+  const role = row ? asSpaceRole(row.role) : null;
+  if (!row || role === null) return null;
+  if (canInSpace(person, role, "space_edit") !== null) return "not_allowed";
+  return { on: row.ai_on, checks: row.ai_checks, drafts: row.ai_drafts };
+}
+
+/** A person's own switch, for the account page (M4b-2), or null when there's no such account, or it was deleted. */
+export async function readOwnAi(db: Db, person: string): Promise<{ on: boolean } | null> {
+  const account = await db.selectFrom("account").select("ai_on").where("id", "=", person).where("deleted_at", "is", null).executeTakeFirst();
+  return account ? { on: account.ai_on } : null;
 }
 

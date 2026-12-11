@@ -160,6 +160,9 @@ function detailOf(kind: string, subject: string, after: unknown, names: Map<stri
       // Kept as a number, since the log holds no text (M3b-3).
       // A row without a usable moment says only that a date was set, rather than breaking all of History.
       return Number.isFinite(Number(field(after, "at"))) ? { closesAt: new Date(Number(field(after, "at"))).toISOString() } : {};
+    case "ai_changed":
+      // A steelman's AI switch (K-04, M4b-2): whether the Owner turned it on or off.
+      return typeof field(after, "on") === "boolean" ? { on: field(after, "on") as boolean } : {};
     case "access_changed":
       return { general: field(after, "general") as "link" | "invited" | "space", linkRole: field(after, "linkRole") as Role, ...spaceName };
     case "space_changed":

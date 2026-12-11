@@ -6,7 +6,8 @@
 // Settings adds
 // Members: invite by username, as an Admin or a Member, and everyone with
 // their role. The Owner's row shows "Owner" with no menu, and says why.
-// Rules, AI, and how new steelmen start wait for later rows.
+// AI (M4b-2) follows Members, for the Owner and Admins. Rules and how new
+// steelmen start wait for later rows.
 //
 // The layout follows GitHub's organization settings, whose General page
 // (from memory) has the profile's name and description fields, then a
@@ -49,8 +50,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PUBLIC_SPACES_MOST, SPACE_CANVASES, SPACE_LIMITS, canInSpace, cleanText, peopleIn, tooManyMessage } from "@steelman/shared";
-import type { BoardListing, MakePublicCounts, SpaceCanvas, SpaceMember, SpaceSummary } from "@steelman/shared";
-import { createSpace, inviteToSpace, listBoards, listSpaces, readMakePublicCounts, readSpacePeople, removeFromSpace, setSpaceRole, setSpaceVisibility, updateSpace } from "./api.ts";
+import type { BoardListing, MakePublicCounts, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary } from "@steelman/shared";
+import { createSpace, inviteToSpace, listBoards, listSpaces, readMakePublicCounts, readSpaceAi, readSpacePeople, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpace } from "./api.ts";
+import { OnOffRow } from "./OnOffRow.tsx";
 import type { SpaceAnswer } from "./api.ts";
 import { busyButton } from "./busy.ts";
 import { Icon } from "./icons.tsx";
@@ -371,11 +373,61 @@ function SpaceForm({ space, justMade = false, onMade, onSaved, onCanvas }: Space
           </section>
         )}
         {space ? <Members space={space} onSaid={setSaid} onChanged={onSaved} /> : null}
+        {space && editable ? <AiCard space={space.id} onSaid={setSaid} /> : null}
       </div>
       <p className="sm-live" role="status">
         {said}
       </p>
     </main>
+  );
+}
+
+/** What each of a space's AI switches is called, in its button's name and in the sentence said after it changes. */
+const SPACE_AI = {
+  on: { what: "AI for this space", on: "AI is on for this space.", off: "AI is off for this space." },
+  checks: { what: "evidence checks for this space", on: "Evidence checks are on for this space.", off: "Evidence checks are off for this space." },
+  drafts: { what: "AI drafts for this space", on: "AI drafts are on for this space.", off: "AI drafts are off for this space." },
+} as const;
+
+/**
+ * The AI card (K-04, M4b-2; plans/ai-buildout.md §5): the space's AI switch and the two AI features it allows, each the
+ * app's on and off row, for the Owner and Admins, who may change them. While the space's AI is off, the two feature
+ * rows say Off and their buttons fade with the reason, still reachable by keyboard. Each change is sent at once, one at
+ * a time, and a sentence says what changed or why it couldn't.
+ */
+function AiCard({ space, onSaid }: { space: string; onSaid(sentence: string): void }) {
+  const [ai, setAi] = useState<SpaceAi | null>(null);
+  const sending = useRef(false);
+  useEffect(() => void readSpaceAi(space).then(setAi), [space]);
+  if (ai === null) return null;
+
+  async function change(key: keyof SpaceAi, on: boolean) {
+    if (sending.current) return;
+    sending.current = true;
+    const answer = await setSpaceAi(space, { [key]: on });
+    sending.current = false;
+    if (answer.status !== "done" && answer.status !== "already_done") return onSaid(problemOf(answer, "Steelman couldn’t change the AI setting. Try again."));
+    setAi((now) => (now ? { ...now, [key]: on } : now));
+    onSaid(on ? SPACE_AI[key].on : SPACE_AI[key].off);
+  }
+  const feature = (key: "checks" | "drafts", label: string) => (
+    <OnOffRow label={label} on={ai.on && ai[key]} what={SPACE_AI[key].what} blocked={ai.on ? null : "AI is off for this space."} onChange={(on) => void change(key, on)} />
+  );
+  return (
+    <section className="sm-rail-card" aria-labelledby="sm-space-ai-title">
+      <h2 id="sm-space-ai-title">AI</h2>
+      <div className="sm-rgroup">
+        <OnOffRow
+          label="AI"
+          hint="While AI is off, Steelman runs no AI on this space’s steelmen and nobody can post an AI draft in them. A person’s own agent can still read what that person can read."
+          on={ai.on}
+          what={SPACE_AI.on.what}
+          onChange={(on) => void change("on", on)}
+        />
+        {feature("checks", "Evidence checks")}
+        {feature("drafts", "AI drafts")}
+      </div>
+    </section>
   );
 }
 
