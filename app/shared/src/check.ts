@@ -47,6 +47,10 @@ export const MAX_CHECK_SOURCES = 5;
 /**
  * Whether a check of a wording would have a source to read: one of the first 5 sources its revision cites, by ID, has
  * a web link and isn't marked unavailable. A check reads no other source, so Check isn't offered without one.
+ *
+ * "By ID" is JavaScript's comparison of the IDs' characters. The runner (server/src/runner/check.ts) takes its first 5
+ * in SQL with `collate "C"`, which compares bytes: for IDs, which are written in base64url's ASCII letters, digits,
+ * `-`, and `_`, the two orders are the same. A language collation would sort mixed case and `-` and `_` another way.
  */
 export function hasReadableSource(cited: readonly { id: string; locator: string; unavailable: boolean }[]): boolean {
   const first = [...cited].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).slice(0, MAX_CHECK_SOURCES);

@@ -6,7 +6,7 @@
 
 import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, test } from "vitest";
-import { buildFetcher, MAX_PDF_CHILDREN_AT_ONCE } from "../../src/fetcher/server.ts";
+import { buildFetcher, MAX_PDF_CHILDREN_AT_ONCE, MAX_READS_AT_ONCE, READ_WAIT_MS } from "../../src/fetcher/server.ts";
 import { pdfToText } from "../../src/ai/pdf.ts";
 import type { Network } from "../../src/ai/fetch-source.ts";
 import { fakeNetwork, redirect, reply, steppingClock, type FakeReply } from "../ai/fake-network.ts";
@@ -208,6 +208,78 @@ describe("PDF children at once", () => {
       expect(state.started).toBe(MAX_PDF_CHILDREN_AT_ONCE);
       for (const release of state.release) release();
       expect((await Promise.all(busy)).map((answer) => answer.json().read)).toEqual(Array(MAX_PDF_CHILDREN_AT_ONCE).fill(true));
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe("reads at once", () => {
+  /** A network whose connections each wait until the test lets them go, counting how many wait at once. */
+  function heldNetwork() {
+    const inner = serving(reply(200, page("article.html")));
+    const state = { waiting: 0, most: 0, started: 0, release: [] as (() => void)[] };
+    const net: Network = {
+      ...inner,
+      async connect(url, pinned, signal) {
+        state.waiting += 1;
+        state.started += 1;
+        state.most = Math.max(state.most, state.waiting);
+        await new Promise<void>((resolve) => state.release.push(resolve));
+        state.waiting -= 1;
+        return inner.connect(url, pinned, signal);
+      },
+    };
+    return { state, net };
+  }
+
+  async function until(check: () => boolean) {
+    for (let tries = 0; tries < 200 && !check(); tries++) await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+
+  const ask = (app: ReturnType<typeof buildFetcher>, i: number) =>
+    app.inject({ method: "POST", url: "/read", headers: { "content-type": "application/json" }, payload: JSON.stringify({ locator: `https://news.example/${i}` }) });
+
+  test("M4e-3, K-02: the limit and its wait fit the service: 3 reads at once, and a wait that leaves a read's worst case inside the 2-minute request", () => {
+    expect(MAX_READS_AT_ONCE).toBe(3);
+    // Two tries of 20 s, a wait of 20 s for a PDF child, and 20 s in it.
+    expect(READ_WAIT_MS + 2 * 20_000 + 20_000 + 20_000).toBeLessThan(120_000);
+  });
+
+  test(`M4e-3, K-02: at most ${MAX_READS_AT_ONCE} reads run at once in one fetcher, and the others wait their turn and are read`, async () => {
+    const { state, net } = heldNetwork();
+    const app = buildFetcher({ network: net, clock: steppingClock() });
+    try {
+      const answers = Array.from({ length: 8 }, (_, i) => ask(app, i));
+      await until(() => state.started === MAX_READS_AT_ONCE);
+      // Give any extra start the chance to happen before checking it didn't.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(state.started).toBe(MAX_READS_AT_ONCE);
+      while (state.started < 8 || state.release.length > 0) {
+        await until(() => state.release.length > 0);
+        state.release.shift()?.();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      const bodies = (await Promise.all(answers)).map((answer) => answer.json());
+      expect(bodies.every((body) => body.read === true)).toBe(true);
+      expect(state.most).toBe(MAX_READS_AT_ONCE);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("M4e-3, K-02: a read that waits past its limit for its turn answers timeout and opens nothing", async () => {
+    const { state, net } = heldNetwork();
+    const app = buildFetcher({ network: net, clock: steppingClock(), readWaitMs: 100 });
+    try {
+      const busy = Array.from({ length: MAX_READS_AT_ONCE }, (_, i) => ask(app, i));
+      await until(() => state.started === MAX_READS_AT_ONCE);
+      const late = await ask(app, 99);
+      expect(late.json()).toMatchObject({ read: false, reason: "timeout", locator: "https://news.example/99", status: null, tries: 0 });
+      expect(late.json()).not.toHaveProperty("text");
+      expect(state.started).toBe(MAX_READS_AT_ONCE);
+      for (const release of state.release) release();
+      expect((await Promise.all(busy)).map((answer) => answer.json().read)).toEqual(Array(MAX_READS_AT_ONCE).fill(true));
     } finally {
       await app.close();
     }

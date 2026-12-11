@@ -13,7 +13,12 @@
 // answer in time, or answers something that isn't a reading answers
 // `answered: false`, which the check counts as a source not read. Nothing
 // here logs, so no link or text reaches a log.
+//
+// It doesn't trust the size of what comes back either. It reads a body only
+// up to a cap, and refuses an answer whose text is over the fetcher's own
+// limit or whose addresses or content type are longer than any honest one.
 
+import { MAX_TEXT_BYTES } from "../ai/limits.ts";
 import type { FetcherAnswer } from "../fetcher/server.ts";
 
 /** What the fetcher answered for one link, or that it gave no usable answer. */
@@ -23,11 +28,29 @@ export interface Reader {
   read(link: string): Promise<ReaderAnswer>;
 }
 
-/** The part of fetch the reader uses. The real one is the global fetch; tests hand in a fake. */
+/** The part of fetch the reader uses. The real one is the global fetch; tests hand in a fake, such as a `new Response(…)`. */
 export type ReaderFetch = (
   url: string,
   init: { method: "GET" | "POST"; redirect: "error"; signal: AbortSignal; headers: Record<string, string>; body?: string },
-) => Promise<{ status: number; text(): Promise<string> }>;
+) => Promise<{ status: number; body: ReadableStream<Uint8Array> | null }>;
+
+/**
+ * The most of the fetcher's answer the reader reads. The fetcher's largest honest answer is its text, at most 60,000
+ * bytes (MAX_TEXT_BYTES), which JSON may write as up to 6 bytes a byte (a control character becomes \u0000), so
+ * 360,000 bytes; its final address, at most 16 KiB, since Node takes no longer header; the link, at most 2,000
+ * characters; and a content type, a sentence, and some numbers. That is under 400,000 bytes, so 512 KiB is a little
+ * above it.
+ */
+export const MAX_ANSWER_BYTES = 512 * 1024;
+
+/** The longest final address or link an answer may hold: Node's limit on a header, which a redirect's Location is. */
+export const MAX_ADDRESS_CHARS = 16 * 1024;
+
+/** The longest content type an answer may hold. A real one is a few dozen characters. */
+export const MAX_CONTENT_TYPE_CHARS = 1_024;
+
+/** The most of the metadata server's answer read for a token. An identity token is about a kilobyte. */
+const MAX_TOKEN_BYTES = 16 * 1024;
 
 /** Where `npm run dev` starts the fetcher (scripts/dev.mjs). */
 export const LOCAL_FETCHER_URL = "http://127.0.0.1:3002";
@@ -39,18 +62,44 @@ export const READ_TIME_LIMIT_MS = 130_000;
 const IDENTITY_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity";
 
 /** How long the metadata server may take to give a token. */
-const TOKEN_TIME_LIMIT_MS = 10_000;
+export const TOKEN_TIME_LIMIT_MS = 10_000;
 
 const isText = (value: unknown): value is string => typeof value === "string";
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-/** The fetcher's answer, when it has the shape POST /read gives. Anything else is null. */
+/**
+ * A body read up to `maxBytes`, as text, or null when it is longer, or there is none. Past the cap the rest is
+ * cancelled, not read.
+ */
+async function readCapped(body: ReadableStream<Uint8Array> | null, maxBytes: number): Promise<string | null> {
+  if (body === null) return null;
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  for (;;) {
+    const next = await reader.read();
+    if (next.done) break;
+    bytes += next.value.byteLength;
+    if (bytes > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(next.value);
+  }
+  return Buffer.concat(chunks, bytes).toString("utf8");
+}
+
+/** The fetcher's answer, when it has the shape POST /read gives and sizes an honest fetcher gives. Anything else is null. */
 function fetcherAnswer(json: unknown): FetcherAnswer | null {
   if (typeof json !== "object" || json === null || Array.isArray(json)) return null;
   const answer = json as Record<string, unknown>;
   const common = isText(answer.locator) && isText(answer.finalUrl) && isText(answer.contentType) && isCount(answer.bytes);
-  if (answer.read === true && common && isCount(answer.status) && isText(answer.text) && isText(answer.sha256)) return answer as FetcherAnswer;
-  if (answer.read === false && common && isText(answer.reason) && (answer.status === null || isCount(answer.status))) return answer as FetcherAnswer;
+  if (!common) return null;
+  if ((answer.locator as string).length > MAX_ADDRESS_CHARS || (answer.finalUrl as string).length > MAX_ADDRESS_CHARS || (answer.contentType as string).length > MAX_CONTENT_TYPE_CHARS) return null;
+  if (answer.read === true && isCount(answer.status) && isText(answer.text) && isText(answer.sha256)) {
+    return Buffer.byteLength(answer.text, "utf8") > MAX_TEXT_BYTES ? null : (answer as FetcherAnswer);
+  }
+  if (answer.read === false && isText(answer.reason) && (answer.status === null || isCount(answer.status))) return answer as FetcherAnswer;
   return null;
 }
 
@@ -73,11 +122,16 @@ function fetcherReader({ fetcherUrl, token, send }: { fetcherUrl: string; token?
           headers,
           body: JSON.stringify({ locator: link }),
         });
-        if (response.status !== 200) return { answered: false };
-        const answer = fetcherAnswer(JSON.parse(await response.text()));
+        if (response.status !== 200) {
+          await response.body?.cancel().catch(() => {});
+          return { answered: false };
+        }
+        const body = await readCapped(response.body, MAX_ANSWER_BYTES);
+        if (body === null) return { answered: false };
+        const answer = fetcherAnswer(JSON.parse(body));
         return answer ? { answered: true, answer } : { answered: false };
       } catch {
-        // A network error, a timeout, or a body that isn't JSON.
+        // A network error, a timeout, or a body that isn't JSON or is too long.
         return { answered: false };
       }
     },
@@ -98,8 +152,11 @@ export function cloudRunReader({ fetcherUrl, fetch: send = globalThis.fetch as u
       signal: AbortSignal.timeout(TOKEN_TIME_LIMIT_MS),
       headers: { "metadata-flavor": "Google" },
     });
-    if (response.status !== 200) return null;
-    const text = (await response.text()).trim();
+    if (response.status !== 200) {
+      await response.body?.cancel().catch(() => {});
+      return null;
+    }
+    const text = (await readCapped(response.body, MAX_TOKEN_BYTES))?.trim() ?? "";
     return text === "" ? null : text;
   };
   return fetcherReader({ fetcherUrl: audience, token, send });

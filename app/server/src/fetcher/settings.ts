@@ -10,8 +10,11 @@
 //                    fetcher must say whether it runs in staging or production.
 //   HOST, PORT       read by fetcher-main.ts.
 //
-// What it refuses: DATABASE_URL, and any setting whose name ends in _KEY,
-// _SECRET, or _PASSWORD, when it holds a value.
+// What it refuses, when it holds a value: DATABASE_URL; any setting whose
+// name ends in _KEY, _SECRET, PASSWORD, or _TOKEN, or contains CREDENTIALS;
+// and any setting whose value is an address with a password in it
+// (scheme://user:password@host). What Cloud Run sets on every service
+// (K_SERVICE, K_REVISION, K_CONFIGURATION, and PORT) passes.
 
 export type FetcherEnvironment = "local" | "staging" | "production";
 
@@ -19,10 +22,15 @@ export type FetcherChecked = { ok: true; value: { environment: FetcherEnvironmen
 
 const ENVIRONMENTS: readonly string[] = ["local", "staging", "production"] satisfies FetcherEnvironment[];
 
-/** True for a setting the fetcher must never be given. */
-function isSecretName(name: string): boolean {
+/** An address with a password in it: a scheme, then a user name, a colon, something, and an @ before the host. */
+const ADDRESS_WITH_PASSWORD = /[a-z][a-z0-9+.-]*:\/\/[^\s/@:]*:[^\s/@]*@/i;
+
+/** True for a setting the fetcher must never be given: by its name, or by a value that is an address with a password. */
+export function isSecretSetting(name: string, value: string | undefined): boolean {
+  if ((value ?? "").trim() === "") return false;
   const upper = name.toUpperCase();
-  return upper === "DATABASE_URL" || upper.endsWith("_KEY") || upper.endsWith("_SECRET") || upper.endsWith("_PASSWORD");
+  const byName = upper === "DATABASE_URL" || upper.endsWith("_KEY") || upper.endsWith("_SECRET") || upper.endsWith("PASSWORD") || upper.endsWith("_TOKEN") || upper.includes("CREDENTIALS");
+  return byName || ADDRESS_WITH_PASSWORD.test(value ?? "");
 }
 
 /** Joins names as a sentence does: "A", "A and B", "A, B, and C". */
@@ -33,7 +41,7 @@ function joined(names: string[]): string {
 
 /** Checks the fetcher's settings. `deployed` says whether the process runs in the container. */
 export function readFetcherSettings(settings: Record<string, string | undefined>, { deployed }: { deployed: boolean }): FetcherChecked {
-  const given = Object.keys(settings).filter((name) => isSecretName(name) && (settings[name] ?? "").trim() !== "");
+  const given = Object.keys(settings).filter((name) => isSecretSetting(name, settings[name]));
   if (given.length > 0) {
     return { ok: false, sentence: `The fetcher was given ${joined(given)}, and it must hold no database address or secret, so it doesn't start.` };
   }

@@ -441,12 +441,14 @@ export type SwitchScope = { board: string } | { space: string } | { person: stri
 
 /**
  * Cancels and refunds the queued jobs a switch covers, inside the switch's own transaction, and answers how many. A
- * running job is left to finish: the runner has already called the model. A space's switch covers the jobs on its
- * boards, and a person's covers the jobs they asked for on any board. Turning off only a space's checks or drafts
- * cancels nothing, because the only kind so far, the test job, belongs to neither feature.
+ * running job is left to the runner: a check asks again before its first read and before its save (check.ts), and a
+ * test job finishes. A space's switch covers the jobs on its boards, and a person's covers the jobs they asked for on
+ * any board. `kind`, when given, covers only that kind's jobs: turning off only a space's checks cancels its queued
+ * checks (setSpaceAi), and turning AI off cancels every kind.
  */
-export async function cancelQueuedJobs(trx: Trx, scope: SwitchScope, at: Date): Promise<number> {
+export async function cancelQueuedJobs(trx: Trx, scope: SwitchScope, at: Date, kind?: JobKind): Promise<number> {
   let query = trx.selectFrom("ai_job").select("id").where("state", "=", "queued");
+  if (kind !== undefined) query = query.where("kind", "=", kind);
   let offBy: AiOffBy;
   if ("board" in scope) {
     query = query.where("board_id", "=", scope.board);

@@ -307,13 +307,23 @@ has been applied, and staging comes first.
   as `OPENROUTER_API_KEY` and `AI_GATEWAY=openrouter`. Until then it keeps the fake gateway.
 
 The deploy edits wait for the builder's yes in a second pull request: the staging deploy deploys `steelman-fetcher`
-from the same digest, the release deploys `steelman-runner` and `steelman-fetcher`, and the deploy account may act
-as the fetcher's account. Every step below is the builder's, in this order.
+from the same digest, and the deploy account may act as the fetcher's account. The release doesn't change (see
+"Production waits" below). Every step below is the builder's, in this order.
 
-1. Merge the pull request that carries M4e's code and this Terraform.
+**Pull request 207 merges first.** Nothing on M4e's branch deploys the runner on staging: that step is in pull
+request 207 (branch `m4c-deploy-runner`), which deploys `steelman-runner` from the same digest and lets the deploy
+account act as the runner's account. The deploy edits for the fetcher go on top of it, and its staging deploy must
+then deploy both services, the runner and then the fetcher, before the traffic moves. The waiting patch made before
+207 adds only the fetcher at the same lines as 207, so it doesn't apply after 207. A second version, made against a
+tree with 207's change, is the one to use. No invoker grant in the Terraform names the deploy account, so neither
+deploy step calls its service: each step's smoke test is that `gcloud run deploy` fails when the new version doesn't
+become ready.
 
-2. Check out the second pull request, the deploy edits, without merging it, so that the apply also gives the deploy
-   account its right to act as the fetcher's account. Put that pull request's number in place of `NUMBER`:
+1. Merge pull request 207, then the pull request that carries M4e's code and this Terraform.
+
+2. Check out the second pull request, the deploy edits made after 207, without merging it, so that the apply also
+   gives the deploy account its right to act as the fetcher's account. Put that pull request's number in place of
+   `NUMBER`:
 
    ```bash
    gh pr checkout NUMBER
@@ -371,12 +381,13 @@ as the fetcher's account. Every step below is the builder's, in this order.
 
 9. Ask for a check on a wording on https://staging.steelman-argument.com and watch it finish (AGENTS.md rule 14).
 
-**Production waits for the build plan's gate for the real model.** The release deploys the runner, and the runner
-refuses the fake gateway in production, so every release fails at that step until production's apply has run with a
-real key in its `openrouter-api-key` and `ai_model_on` set to `true`. The release stops before its traffic moves, so
-production keeps serving the version it had. For production, follow steps 3, 5, 6, and 8 with `production` and
-`steelman-production` in place of `staging` and `steelman-staging`, and skip the database start, since production's
-database is always on.
+**Production waits for the build plan's gate for the real model.** The release doesn't deploy the runner or the
+fetcher yet. The runner refuses the fake gateway in production, so a release that deployed it while production's
+gateway is still the fake would fail at that step every time. The release learns to deploy `steelman-runner` and
+`steelman-fetcher` at the production gate, as its own change, once production's apply has run with a real key in
+its `openrouter-api-key` and `ai_model_on` set to `true`. For production's apply, follow steps 3, 5, 6, and 8 with
+`production` and `steelman-production` in place of `staging` and `steelman-staging`, and skip the database start,
+since production's database is always on.
 
 ## Taking something down
 

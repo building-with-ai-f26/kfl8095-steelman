@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { buildFetcher } from "../../src/fetcher/server.ts";
-import { cloudRunReader, localReader, LOCAL_FETCHER_URL } from "../../src/runner/reader.ts";
+import { MAX_TEXT_BYTES } from "../../src/ai/limits.ts";
+import { cloudRunReader, localReader, LOCAL_FETCHER_URL, MAX_ADDRESS_CHARS, MAX_ANSWER_BYTES, MAX_CONTENT_TYPE_CHARS } from "../../src/runner/reader.ts";
 import type { ReaderFetch } from "../../src/runner/reader.ts";
 import { readFetcherUrl } from "../../src/runner/settings.ts";
 import { fakeNetwork, reply, steppingClock } from "../ai/fake-network.ts";
@@ -46,7 +47,7 @@ function fakeFetch(replies: ({ status: number; body: string } | "throw")[]): Rea
     sent.push({ url, method: init.method, headers: init.headers, body: init.body });
     const next = replies[sent.length - 1];
     if (next === undefined || next === "throw") throw new TypeError("fetch failed");
-    return { status: next.status, text: async () => next.body };
+    return new Response(next.body, { status: next.status });
   };
   return Object.assign(send, { sent });
 }
@@ -107,7 +108,7 @@ describe("the local reader", () => {
     const fetcher = buildFetcher({ network: net, clock: steppingClock() });
     const send: ReaderFetch = async (url, init) => {
       const response = await fetcher.inject({ method: init.method, url: new URL(url).pathname, headers: init.headers, ...(init.body === undefined ? {} : { payload: init.body }) });
-      return { status: response.statusCode, text: async () => response.body };
+      return new Response(response.body, { status: response.statusCode });
     };
     const reader = localReader({ fetch: send });
 
@@ -118,6 +119,64 @@ describe("the local reader", () => {
     expect(page).toMatchObject({ answered: true, answer: { read: true, locator: LINK, finalUrl: LINK, status: 200 } });
     if (page.answered && page.answer.read) expect(page.answer.text.length).toBeGreaterThan(600);
     expect(gone).toMatchObject({ answered: true, answer: { read: false, reason: "dead_link", status: null } });
+  });
+});
+
+describe("what the reader trusts of an answer's size", () => {
+  const answering = (body: string) => fakeFetch([{ status: 200, body }]);
+
+  test("M4e-5, K-02: the limit on a whole answer is a little above the fetcher's largest honest one", () => {
+    // The text written at 6 bytes a byte at worst, the longest addresses and content type, and room for the rest.
+    expect(MAX_ANSWER_BYTES).toBeGreaterThan(6 * MAX_TEXT_BYTES + 2 * MAX_ADDRESS_CHARS + 6 * MAX_CONTENT_TYPE_CHARS);
+    expect(MAX_ANSWER_BYTES).toBeLessThanOrEqual(1024 * 1024);
+    // The largest honest answer: 60,000 bytes of text, all of it characters JSON writes as \u00XX.
+    const honest = JSON.stringify({ ...READ_ANSWER, text: "\u0001".repeat(MAX_TEXT_BYTES), textBytes: MAX_TEXT_BYTES, finalUrl: `https://news.example/${"a".repeat(2000)}` });
+    expect(Buffer.byteLength(honest)).toBeLessThan(MAX_ANSWER_BYTES);
+  });
+
+  test("M4e-5, K-02: the largest honest answer is read", async () => {
+    const text = "\u0001".repeat(MAX_TEXT_BYTES);
+    const answer = await localReader({ fetch: answering(JSON.stringify({ ...READ_ANSWER, text, textBytes: MAX_TEXT_BYTES })) }).read(LINK);
+    expect(answer).toMatchObject({ answered: true, answer: { read: true, text } });
+  });
+
+  test("M4e-5, K-02: a body over the limit isn't read past it, and the source counts as not read", async () => {
+    let pulled = 0;
+    const chunk = new TextEncoder().encode(" ".repeat(64 * 1024));
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += chunk.byteLength;
+        controller.enqueue(chunk);
+      },
+    });
+    const send: ReaderFetch = async () => ({ status: 200, body: endless });
+
+    expect(await localReader({ fetch: send }).read(LINK)).toEqual({ answered: false });
+    expect(pulled).toBeLessThanOrEqual(MAX_ANSWER_BYTES + 2 * chunk.byteLength);
+  });
+
+  test("M4e-5, K-02: an answer whose text is over the fetcher's 60,000 bytes counts as not read", async () => {
+    const text = "é".repeat(MAX_TEXT_BYTES / 2 + 1);
+    expect(await localReader({ fetch: answering(JSON.stringify({ ...READ_ANSWER, text })) }).read(LINK)).toEqual({ answered: false });
+  });
+
+  test("M4e-5, K-02: an answer whose final address, link, or content type is longer than any honest one counts as not read", async () => {
+    const long = `https://news.example/${"a".repeat(MAX_ADDRESS_CHARS)}`;
+    for (const wrong of [{ finalUrl: long }, { locator: long }, { contentType: `text/html; ${"x".repeat(MAX_CONTENT_TYPE_CHARS)}` }]) {
+      expect(await localReader({ fetch: answering(JSON.stringify({ ...READ_ANSWER, ...wrong })) }).read(LINK)).toEqual({ answered: false });
+      const notRead = { read: false, locator: LINK, reason: "dead_link", detail: "Gone.", finalUrl: LINK, status: null, contentType: "", bytes: 0, tries: 1, fetchMs: 1, textChars: 0, ...wrong };
+      expect(await localReader({ fetch: answering(JSON.stringify(notRead)) }).read(LINK)).toEqual({ answered: false });
+    }
+  });
+
+  test("M4e-5, K-02: a metadata server that sends an endless token means the source isn't read, and the fetcher isn't asked", async () => {
+    const sent: string[] = [];
+    const send: ReaderFetch = async (url) => {
+      sent.push(url);
+      return { status: 200, body: new ReadableStream<Uint8Array>({ pull: (controller) => controller.enqueue(new Uint8Array(64 * 1024).fill(97)) }) };
+    };
+    expect(await cloudRunReader({ fetcherUrl: FETCHER, fetch: send }).read(LINK)).toEqual({ answered: false });
+    expect(sent).toHaveLength(1);
   });
 });
 

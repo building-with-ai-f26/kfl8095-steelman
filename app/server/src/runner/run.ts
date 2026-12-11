@@ -36,9 +36,12 @@ const STEPS: Record<JobKind, readonly string[]> = JOB_STEPS;
 
 /**
  * Why the runner failed a job. A check also fails with read_nothing when no source gave a verdict, and with
- * wording_gone when its wording or steelman was deleted before its result was saved.
+ * wording_gone when its wording or steelman was deleted before its result was saved. It asks again after its claim and
+ * before its save (check.ts), and fails with ai_turned_off when AI or the space's checks were turned off for the
+ * steelman, the space, or the asker meanwhile; with wording_hidden when the wording was hidden; and with
+ * no_longer_allowed when the asker may no longer ask for a check there.
  */
-export type RunFailure = "refused" | "failed" | "over_cap" | "error" | "read_nothing" | "wording_gone";
+export type RunFailure = "refused" | "failed" | "over_cap" | "error" | "read_nothing" | "wording_gone" | "ai_turned_off" | "wording_hidden" | "no_longer_allowed";
 
 /** What one run did. */
 export type RunResult =

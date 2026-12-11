@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { isSecretSetting } from "../../src/fetcher/settings.ts";
 
 const run = promisify(execFile);
 const APP = join(import.meta.dirname, "..", "..", "..");
@@ -46,7 +47,7 @@ afterAll(() => {
 function envWith(settings: Record<string, string>): NodeJS.ProcessEnv {
   const inherited: NodeJS.ProcessEnv = {};
   for (const [name, value] of Object.entries(process.env)) {
-    if (/(_KEY|_SECRET|_PASSWORD)$/i.test(name) || ["DATABASE_URL", "APP_ENVIRONMENT", "WEB_DIRECTORY", "NODE_ENV", "PORT", "HOST"].includes(name)) continue;
+    if (isSecretSetting(name, value) || ["DATABASE_URL", "APP_ENVIRONMENT", "WEB_DIRECTORY", "NODE_ENV", "PORT", "HOST"].includes(name)) continue;
     inherited[name] = value;
   }
   return { ...inherited, ...settings };
