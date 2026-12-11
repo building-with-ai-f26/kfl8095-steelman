@@ -30,12 +30,13 @@ test("M4a-2, K-02: nothing the image runs imports the AI slice", async () => {
   expect(inputs.filter((input) => input.startsWith("server/src/ai/") || input.startsWith("scripts/ai-") || input.includes("pdfjs-dist"))).toEqual([]);
 }, 60_000);
 
-test("M4a-2, K-02: the PDF library is a development-only package, pinned to one version", () => {
+test("M4a-2, M4e-3, K-02: the PDF library is a run-time package of server alone, pinned to one version", () => {
   const read = (path: string) => JSON.parse(readFileSync(join(APP, path), "utf8")) as Record<string, Record<string, string> | undefined>;
   const root = read("package.json");
-  expect(root.devDependencies?.["pdfjs-dist"]).toMatch(/^\d+\.\d+\.\d+$/);
   expect(root.dependencies?.["pdfjs-dist"]).toBeUndefined();
-  for (const workspace of ["server", "shared", "web"]) {
+  expect(root.devDependencies?.["pdfjs-dist"]).toBeUndefined();
+  expect(read("server/package.json").dependencies?.["pdfjs-dist"]).toMatch(/^\d+\.\d+\.\d+$/);
+  for (const workspace of ["shared", "web"]) {
     const pkg = read(`${workspace}/package.json`);
     expect(pkg.dependencies?.["pdfjs-dist"]).toBeUndefined();
     expect(pkg.devDependencies?.["pdfjs-dist"]).toBeUndefined();
