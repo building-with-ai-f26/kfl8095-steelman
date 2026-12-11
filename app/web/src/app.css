@@ -87,6 +87,20 @@ body { margin:0; }
    everything, until the person chooses. */
 #steelman-study .sm-analytics-notice { position:fixed; left:16px; bottom:16px; z-index:2147483000; max-width:min(380px, calc(100vw - 32px)); box-sizing:border-box; padding:14px 16px; border-radius:8px; background:var(--sm-ink); color:#fff; font:400 13px/1.5 var(--sm-sans); box-shadow:var(--sm-shadow-lg); }
 #steelman-study .sm-analytics-notice p { margin:0 0 10px; }
+/* The progress card (M4c-5): bottom right, in the prototype's progress styles (.sm-research), across every page, as
+   Google Drive's upload card stays in its corner. It sits under every drawer (z-index 30 and 50), menu (40), panel,
+   and dialog, so it never covers one; while a menu is open it drops under the board too, for a menu inside a card's
+   own layer. Under 760 px it spans the bottom of the screen, above the analytics notice while that shows
+   (--sm-notice-space, the notice's measured height and a gap, set by AnalyticsNotice.tsx). */
+#steelman-study .sm-jobs { position:fixed; right:16px; bottom:16px; z-index:29; display:grid; gap:8px; width:min(300px, calc(100vw - 32px)); }
+#steelman-study:has([role="menu"]) .sm-jobs { z-index:0; }
+#steelman-study .sm-job { padding-bottom:0; border:1px solid var(--sm-line); border-radius:10px; box-shadow:var(--sm-shadow-lg); }
+#steelman-study .sm-job .sm-card-meta { margin:0 -16px; }
+#steelman-study .sm-job-outcome { margin:0; font-size:13px; line-height:1.45; color:var(--sm-ink); }
+#steelman-study .sm-job .sm-link-button { font-size:12px; font-weight:600; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
+@media (max-width: 759px) { #steelman-study .sm-jobs { left:16px; width:auto; bottom:calc(16px + var(--sm-notice-space, 0px)); } }
+/* The test job's row in Settings (M4c-5): a refused start's sentence under the label. */
+#steelman-study .sm-test-job small:empty { display:none; }
 #steelman-study .sm-analytics-choices { display:flex; gap:8px; justify-content:flex-end; }
 #steelman-study .sm-analytics-choices button { padding:6px 12px; border-radius:6px; font:600 12px/1.2 var(--sm-sans); cursor:pointer; }
 #steelman-study .sm-analytics-off { border:1px solid #ffffff80; background:transparent; color:#fff; }
@@ -106,6 +120,8 @@ body { margin:0; }
 #steelman-study .sm-source-problem { margin:0; font-size:12px; color:#b4323f; }
 /* On Your account a row's value and buttons keep their width, and a long hint wraps instead (the analytics row, L-04). */
 #steelman-study .sm-account .sm-rrow-control { flex: none; }
+/* So does every on and off row (OnOffRow, M4b-2), in a steelman's Settings and a space's settings too. */
+#steelman-study .sm-onoff .sm-rrow-control { flex: none; }
 /* "Confirm your new email" is an h2 here, the level after the card's h1, drawn as the prototype's h3 (M2-8c). */
 #steelman-study .sm-rgroup .sm-email-confirm h2 { margin:0; padding:0; border:0; font:600 15px/1.3 var(--sm-serif); letter-spacing:0; text-transform:none; color:var(--sm-ink); }
 

@@ -67,6 +67,12 @@ variable "max_instances" {
   default     = 3
 }
 
+variable "runner_max_instances" {
+  description = "The most copies of the AI job runner Cloud Run may run at once (M4c-6): the ceiling on AI jobs' compute, however many are queued."
+  type        = number
+  default     = 2
+}
+
 variable "stop_database_nightly" {
   description = "Stop the database every night (staging: it bills for storage only while stopped; the deploy workflow starts it)."
   type        = bool

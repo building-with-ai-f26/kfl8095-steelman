@@ -11,12 +11,14 @@
 #   identities     a service account for each job to be done, each with only
 #                  what that job needs, and GitHub's way in without a key
 #   the service    Cloud Run: the service at the domain, the migration job,
-#                  the daily job
+#                  the daily job, the operator job
+#   AI jobs        Cloud Tasks' queue and the private runner it calls (M4c-6)
 #   schedules      Cloud Scheduler: the daily job, the weekly export, and on
 #                  staging the nightly stop
 #   logs           Cloud Logging: request logs and Steelman's own log kept
 #                  30 days, as the privacy page says
-#   monitoring     an uptime check and the budget, alerting by email
+#   monitoring     an uptime check, the budget, and two log lines about AI
+#                  jobs, alerting by email
 #
 # The service and jobs start on Google's sample container; the deploy workflow
 # (M1-14c) puts Steelman's own image in, so Terraform leaves the image alone.
@@ -43,6 +45,7 @@ resource "google_project_service" "apis" {
     "billingbudgets.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "cloudscheduler.googleapis.com",
+    "cloudtasks.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "monitoring.googleapis.com",
@@ -212,6 +215,23 @@ resource "google_service_account" "scheduler" {
   depends_on   = [google_project_service.apis]
 }
 
+# The AI job runner (M4c-6; decision record 010). It reaches the database and reads the service's database
+# login, and nothing else: it can't add tasks or act as another account.
+resource "google_service_account" "runner" {
+  project      = var.project_id
+  account_id   = "steelman-runner"
+  display_name = "Steelman runner (runs AI jobs; reaches the database, adds no tasks)"
+  depends_on   = [google_project_service.apis]
+}
+
+# Cloud Tasks signs each task's token as this account. Its only right is to call the runner.
+resource "google_service_account" "tasks" {
+  project      = var.project_id
+  account_id   = "steelman-tasks"
+  display_name = "Steelman tasks (Cloud Tasks calls the runner as it, and it can do nothing else)"
+  depends_on   = [google_project_service.apis]
+}
+
 resource "google_service_account" "deploy" {
   project      = var.project_id
   account_id   = "steelman-deploy"
@@ -219,9 +239,9 @@ resource "google_service_account" "deploy" {
   depends_on   = [google_project_service.apis]
 }
 
-# Both the service and the migrations reach the database through Cloud Run's connection to Cloud SQL.
+# The service, the migrations, and the runner reach the database through Cloud Run's connection to Cloud SQL.
 resource "google_project_iam_member" "sql_client" {
-  for_each = { service = google_service_account.service.email, migrate = google_service_account.migrate.email }
+  for_each = { service = google_service_account.service.email, migrate = google_service_account.migrate.email, runner = google_service_account.runner.email }
   project  = var.project_id
   role     = "roles/cloudsql.client"
   member   = "serviceAccount:${each.value}"
@@ -236,8 +256,9 @@ locals {
     "service/google-client-secret"      = ["service", google_secret_manager_secret.builder["google-client-secret"].id]
     "migrate/migrate-database-url"      = ["migrate", google_secret_manager_secret.made["migrate-database-url"].id]
     "migrate/service-database-password" = ["migrate", google_secret_manager_secret.made["service-database-password"].id]
+    "runner/database-url"               = ["runner", google_secret_manager_secret.made["database-url"].id]
   }
-  accounts = { service = google_service_account.service.email, migrate = google_service_account.migrate.email }
+  accounts = { service = google_service_account.service.email, migrate = google_service_account.migrate.email, runner = google_service_account.runner.email }
 }
 
 resource "google_secret_manager_secret_iam_member" "readers" {
@@ -334,11 +355,17 @@ resource "google_artifact_registry_repository" "images" {
 }
 
 locals {
+  # The AI settings say where the service adds a job (the queue), which address the task calls (the runner), and
+  # which account Cloud Tasks signs the task's token as (M4c-6).
   plain_env = merge(
     {
       APP_ORIGIN       = local.origin
+      APP_ENVIRONMENT  = var.environment
       EMAIL_FROM       = var.email_from
       GOOGLE_CLIENT_ID = var.google_client_id
+      AI_QUEUE         = google_cloud_tasks_queue.ai_jobs.id
+      AI_RUNNER_URL    = google_cloud_run_v2_service.runner.uri
+      AI_TASKS_ACCOUNT = google_service_account.tasks.email
     },
     var.posthog_key == "" ? {} : { POSTHOG_KEY = var.posthog_key },
   )
@@ -589,6 +616,127 @@ resource "google_cloud_run_v2_job" "operator" {
   depends_on = [google_secret_manager_secret_iam_member.readers, google_project_iam_member.sql_client, google_secret_manager_secret_version.made]
 }
 
+# ── AI jobs ──
+#
+# The service records a job, takes its credits, and adds a task to this queue. Cloud Tasks calls the runner with
+# a token signed as the tasks account, and Cloud Run checks that token before the request reaches the runner
+# (M4c-6; decision record 010). A job is claimed once in the database, so a second delivery does nothing.
+
+# A task is tried at most 3 times, 10 seconds and then 20 seconds apart. Cloud Tasks stops retrying only once both
+# max_attempts and max_retry_duration are reached, and a duration of 0s has no limit, so the count alone ends the
+# retries (Google's "Configure Cloud Tasks queues" page and its RetryConfig reference, read December 11, 2026). A job
+# that dies after that is failed and refunded by the sweep.
+resource "google_cloud_tasks_queue" "ai_jobs" {
+  project  = var.project_id
+  name     = "${local.name}-ai-jobs"
+  location = var.region
+
+  rate_limits {
+    max_concurrent_dispatches = 8
+  }
+
+  retry_config {
+    max_attempts       = 3
+    max_retry_duration = "0s"
+    min_backoff        = "10s"
+    max_backoff        = "60s"
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# The runner: the service's image with the runner's start command, private, and with its own ceilings. A request
+# may last 30 minutes, which is also the longest deadline Cloud Tasks allows, and the CPU stays on for all of it.
+resource "google_cloud_run_v2_service" "runner" {
+  project             = var.project_id
+  name                = "${local.name}-runner"
+  location            = var.region
+  ingress             = "INGRESS_TRAFFIC_ALL" # Cloud Run's caller check keeps it private (decision record 010).
+  deletion_protection = false
+
+  template {
+    service_account                  = google_service_account.runner.email
+    timeout                          = "1800s"
+    max_instance_request_concurrency = 4
+    scaling {
+      min_instance_count = 0
+      max_instance_count = var.runner_max_instances
+    }
+    containers {
+      # No command here: the placeholder can't run Node, so Terraform creates the runner on it as it is. The
+      # deploy sets the image and the start command, node server/dist/runner.mjs, each time it deploys the runner.
+      image = local.placeholder
+      ports {
+        container_port = 8080
+      }
+      resources {
+        limits = { cpu = "1", memory = "512Mi" }
+      }
+      env {
+        name  = "APP_ENVIRONMENT"
+        value = var.environment
+      }
+      env {
+        name  = "AI_GATEWAY"
+        value = "fake"
+      }
+      env {
+        name = "DATABASE_URL"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.made["database-url"].secret_id
+            version = "latest"
+          }
+        }
+      }
+      volume_mounts {
+        name       = "cloudsql"
+        mount_path = "/cloudsql"
+      }
+    }
+    volumes {
+      name = "cloudsql"
+      cloud_sql_instance {
+        instances = [google_sql_database_instance.main.connection_name]
+      }
+    }
+  }
+
+  lifecycle {
+    # The deploy workflows own the image, the start command and its arguments, and the new version's name, so a
+    # later apply doesn't undo what a deploy set. The runner gets no traffic split, so Terraform keeps all of its
+    # traffic on the newest version.
+    ignore_changes = [template[0].containers[0].image, template[0].containers[0].command, template[0].containers[0].args, template[0].revision, client, client_version]
+  }
+
+  depends_on = [google_secret_manager_secret_iam_member.readers, google_project_iam_member.sql_client, google_secret_manager_secret_version.made]
+}
+
+# Only Cloud Tasks, signing as the tasks account, may call the runner. No member lets everyone call it.
+resource "google_cloud_run_v2_service_iam_member" "tasks_call_runner" {
+  project  = var.project_id
+  location = var.region
+  name     = google_cloud_run_v2_service.runner.name
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${google_service_account.tasks.email}"
+}
+
+# The service may add tasks to this one queue.
+resource "google_cloud_tasks_queue_iam_member" "service_adds_tasks" {
+  project  = var.project_id
+  location = var.region
+  name     = google_cloud_tasks_queue.ai_jobs.name
+  role     = "roles/cloudtasks.enqueuer"
+  member   = "serviceAccount:${google_service_account.service.email}"
+}
+
+# The service may name the tasks account on a task, so Cloud Tasks signs the task's token as it.
+resource "google_service_account_iam_member" "service_acts_as_tasks" {
+  service_account_id = google_service_account.tasks.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.service.email}"
+}
+
 # ── Schedules ──
 
 resource "google_cloud_run_v2_job_iam_member" "scheduler_runs_daily" {
@@ -768,6 +916,35 @@ resource "google_monitoring_alert_policy" "down" {
         cross_series_reducer = "REDUCE_COUNT_FALSE"
         group_by_fields      = ["resource.label.*"]
       }
+    }
+  }
+  notification_channels = [google_monitoring_notification_channel.email.id]
+}
+
+# Two log lines about AI jobs, each of which needs a person to look (M4c-6). Either can come from the service, the
+# runner, or the daily job, which all write one JSON line per entry, so each alert matches the field and not one
+# resource. Google sends at most one email for each every 5 minutes.
+locals {
+  ai_log_alerts = {
+    ai_job_failed_by_sweep   = "The sweep failed an AI job"
+    ai_daily_ceiling_reached = "AI jobs reached the daily ceiling"
+  }
+}
+
+resource "google_monitoring_alert_policy" "ai_log" {
+  for_each     = local.ai_log_alerts
+  project      = var.project_id
+  display_name = "Steelman ${var.environment}: ${each.value}"
+  combiner     = "OR"
+  conditions {
+    display_name = "A log line has the event ${each.key}"
+    condition_matched_log {
+      filter = "jsonPayload.event=\"${each.key}\""
+    }
+  }
+  alert_strategy {
+    notification_rate_limit {
+      period = "300s"
     }
   }
   notification_channels = [google_monitoring_notification_channel.email.id]

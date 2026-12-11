@@ -11,7 +11,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LIMITS, cleanText } from "@steelman/shared";
-import type { Closing } from "@steelman/shared";
+import type { BoardAi, Closing } from "@steelman/shared";
+import { OnOffRow } from "../OnOffRow.tsx";
+import { TestJobRow } from "../jobs/TestJobRow.tsx";
 import { browserNow } from "../system.ts";
 import { closedDay, momentWithZone, zoneName } from "../when.ts";
 import { Icon } from "../icons.tsx";
@@ -20,18 +22,22 @@ import type { BoardSession } from "./session.ts";
 import { useDrawerExit } from "./drawer.ts";
 
 interface SettingsProps {
+  /** The board's ID, for the test job (M4c-5). */
+  board: string;
   question: string;
   /** A closed board's question can't be renamed (M3b-5): the field is read only and says why. */
   closed: boolean;
   /** Whether the board is closed and when, for the Timing group (M3b-6); null when it's open with no closing time. */
   closing: Closing | null;
+  /** The steelman's AI, as the service last said (K-04, M4b-2); null while its own switch keeps AI off, the default. */
+  ai: BoardAi | null;
   session: BoardSession;
   onClose(): void;
   /** Closes the panel and opens Share. */
   onShare(): void;
 }
 
-export function Settings({ question, closed, closing, session, onClose, onShare }: SettingsProps) {
+export function Settings({ board, question, closed, closing, ai, session, onClose, onShare }: SettingsProps) {
   const [text, setText] = useState(question);
   const [empty, setEmpty] = useState(false);
   const drawer = useRef<HTMLDivElement>(null);
@@ -135,10 +141,46 @@ export function Settings({ question, closed, closing, session, onClose, onShare 
             Sharing and access
           </button>
         </div>
+        <AiGroup board={board} ai={ai} closed={closed} session={session} onStarted={onClose} />
         {/* Closing comes last, as GitHub's settings keep such actions last (M3b-6). */}
         <Timing closing={closing} session={session} />
       </div>
     </div>
+  );
+}
+
+/**
+ * The steelman's AI switch (K-04, M4b-2; plans/ai-buildout.md §5), the app's on and off row in a group of its own
+ * before Timing. While the steelman's space has AI off, the row says Off and its button is faded with the reason, since
+ * nobody on the steelman can turn the space's back on. The row shows the steelman's own switch otherwise, even when
+ * the Owner's own AI is off, which is theirs and not the steelman's.
+ */
+function AiGroup({ board, ai, closed, session, onStarted }: { board: string; ai: BoardAi | null; closed: boolean; session: BoardSession; onStarted(): void }) {
+  /** A change on its way, so a second press doesn't send another. */
+  const sending = useRef(false);
+  const offBySpace = ai?.offBy === "space";
+  async function change(on: boolean) {
+    if (sending.current) return;
+    sending.current = true;
+    await session.setAi(on);
+    sending.current = false;
+  }
+  return (
+    <section className="sm-rgroup" aria-labelledby="sm-ai-title">
+      <h3 id="sm-ai-title">AI</h3>
+      <OnOffRow
+        label="AI"
+        hint="While AI is off, Steelman runs no AI on this steelman and nobody can post an AI draft here. A person’s own agent can still read what that person can read."
+        on={!offBySpace && (ai?.steelman ?? false)}
+        what="AI for this steelman"
+        // A closed board's settings can't change (M3b-5), as its question can't.
+        blocked={offBySpace ? "AI is off for this space." : closed ? WHY.closed.why : null}
+        onChange={(on) => void change(on)}
+      />
+      {/* Outside production, while AI is on for the Owner here, the test job (M4c-5). */}
+      {/* A start that worked closes the drawer, so the progress card shows. */}
+      {ai?.on ? <TestJobRow board={board} onStarted={onStarted} /> : null}
+    </section>
   );
 }
 

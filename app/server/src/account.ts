@@ -25,7 +25,9 @@
 import { sql } from "kysely";
 import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
 import type { Clock } from "@steelman/shared";
+import { exportCredits, writeOffCredits } from "./credits.ts";
 import type { Db } from "./db/database.ts";
+import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
 import type { Trx } from "./write-path.ts";
 import { heldUsername } from "./username.ts";
 
@@ -84,7 +86,7 @@ export async function markTourSeen(db: Db, clock: Clock, person: string): Promis
 export async function exportData(db: Db, clock: Clock, person: string) {
   const summary = await accountSummary(db, person);
   if (!summary) return null;
-  const { created_at: joined, suspended_at: suspended } = await db.selectFrom("account").select(["created_at", "suspended_at"]).where("id", "=", person).executeTakeFirstOrThrow();
+  const { created_at: joined, suspended_at: suspended, ai_on: ownAi } = await db.selectFrom("account").select(["created_at", "suspended_at", "ai_on"]).where("id", "=", person).executeTakeFirstOrThrow();
 
   const importance = await db
     .selectFrom("importance_vote")
@@ -215,6 +217,7 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     .orderBy("b.at")
     .orderBy("b.space_id")
     .execute();
+  const credits = await exportCredits(db, person);
 
   return {
     exported: clock.now().toISOString(),
@@ -222,6 +225,10 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     heldUsername: held,
     // When the builder suspended the account (J-06, M3d-36), or null.
     suspended: suspended?.toISOString() ?? null,
+    // Their own AI switch (K-04, M4b-1): off only when they turned it off.
+    ai: { on: ownAi },
+    // Their credits (K-04, M4b-4): the balance, and every ledger row newest first, as the account page lists them.
+    credits,
     spaces: spaces.map((space) => ({
       space: space.space_id,
       role: space.role,
@@ -342,6 +349,15 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
         .where(sql<string>`lower(identifier)`, "in", identifiers)
         .execute();
     }
+
+    // Their AI jobs (K-04, M4c-2): each one still queued or running is stopped and its credit given back first, so a
+    // runner that finishes later can't refund it again and the write-off below leaves a ledger that adds up. The job
+    // rows are locked after the account and the boards and before the credit account (the lock order in runner/jobs.ts).
+    await stopJobsOfDeletedAccount(trx, person, now);
+
+    // Their credits (K-04, M4b-3): what is left is written off with one ledger row, and the rows stay under their own
+    // erased account. The account row above is locked first, then the credit account row, the order credits.ts keeps.
+    await writeOffCredits(trx, person, now);
 
     // The person: email erased, marked deleted. The username is held (releaseHeldUsernames). An old name held after
     // a username change (L-04) keeps its hold until it ends: username_hold isn't touched, so no one takes it at once.
