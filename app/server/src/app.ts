@@ -74,6 +74,7 @@ import { addSource, citeSource, clearUnavailable, editSource, reportUnavailable,
 import { setArticulation, setAssessment, setImportance } from "./votes.ts";
 import { addArgument, addWording, deleteWording, editWording } from "./writing.ts";
 import type { WriteResult } from "./write-path.ts";
+import type { JobsDependencies } from "./runner/start.ts";
 
 /**
  * - production: what a deployed service runs as. The test-user switch is off.
@@ -110,6 +111,11 @@ export interface AppDependencies {
   limits?: Limits;
   /** Where server events go (M2-12). Only the tests change it; otherwise they're posted to PostHog when there's a key. */
   sendEvent?: (event: ServerEvent) => Promise<void>;
+  /**
+   * AI's jobs (M4c-4): the queue, the environment's name, and a way to start a job and queue it. Without it, AI's
+   * queue isn't set up. M4c-5's routes use it.
+   */
+  jobs?: JobsDependencies;
 }
 
 /**

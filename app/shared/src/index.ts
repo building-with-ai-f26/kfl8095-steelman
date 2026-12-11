@@ -84,3 +84,5 @@ export type { AiAnswer, AiFeature, AiOffBy, AiSwitches, BoardAi, SpaceAi } from 
 export { aiSwitchInput, spaceAiInput } from "./api.ts";
 export { enqueue } from "./queue.ts";
 export type { QueuedAction } from "./queue.ts";
+export { JOB_STEPS } from "./jobs.ts";
+export type { JobStep } from "./jobs.ts";
