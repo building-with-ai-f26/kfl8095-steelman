@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { AccountCredits, AccountJobs, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { AccountCredits, AccountJobs, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -468,6 +468,41 @@ export async function startTestJob(board: string): Promise<TestJobAnswer | "unre
     if (response.status === 404) return { status: "refused", reason: "no_access" };
     const body = (await response.json()) as TestJobAnswer;
     return body;
+  } catch {
+    return "unreachable";
+  }
+}
+
+/** Your purchases of credits (K-04, M4d-7): whether buying is on, the packs, and your purchases. Null when they can't be read. */
+export async function readMyPurchases(): Promise<AccountPurchases | null> {
+  try {
+    const response = await call("GET", "account/purchases");
+    return response.ok ? ((await response.json()) as AccountPurchases) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Starts buying a pack (M4d-7): Stripe's page's address, the service's refusal, or why it couldn't be asked. */
+export async function buyPack(pack: string): Promise<StartPurchaseAnswer | "off" | "signed_out" | "unreachable"> {
+  try {
+    const response = await call("POST", "account/purchases", { pack });
+    if (response.status === 404) return "off";
+    if (response.status === 401) return "signed_out";
+    if (response.status === 400) return { status: "refused", reason: "unknown_pack" };
+    return (await response.json()) as StartPurchaseAnswer;
+  } catch {
+    return "unreachable";
+  }
+}
+
+/** Refunds what is unused of one of your purchases (M4d-7): the service's answer, or why it couldn't be asked. */
+export async function refundMyPurchase(purchase: string): Promise<RefundPurchaseAnswer | "not_found" | "signed_out" | "unreachable"> {
+  try {
+    const response = await call("POST", `account/purchases/${encodeURIComponent(purchase)}/refund`);
+    if (response.status === 404) return "not_found";
+    if (response.status === 401) return "signed_out";
+    return (await response.json()) as RefundPurchaseAnswer;
   } catch {
     return "unreachable";
   }

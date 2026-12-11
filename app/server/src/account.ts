@@ -219,6 +219,24 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     .orderBy("b.space_id")
     .execute();
   const credits = await exportCredits(db, person);
+  // Their purchases of credits (K-04, M4d-7), oldest first, and each one's refunds and disputes: what was taken back,
+  // what was sent to the card, who started it, and how it stands. Stripe's own IDs stay out, as other services' IDs do.
+  const bought = await db
+    .selectFrom("credit_purchase")
+    .select(["id", "pack", "credits", "cents", "state", "created_at", "paid_at", "credits_expire_at"])
+    .where("buyer", "=", person)
+    .orderBy("created_at")
+    .orderBy("id")
+    .execute();
+  const refunds = bought.length
+    ? await db
+        .selectFrom("credit_refund")
+        .select(["purchase_id", "credits", "cents", "started_by", "state", "created_at"])
+        .where("purchase_id", "in", bought.map((purchase) => purchase.id))
+        .orderBy("created_at")
+        .orderBy("id")
+        .execute()
+    : [];
 
   return {
     exported: clock.now().toISOString(),
@@ -230,6 +248,19 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     ai: { on: ownAi },
     // Their credits (K-04, M4b-4): the balance, and every ledger row newest first, as the account page lists them.
     credits,
+    purchases: bought.map((purchase) => ({
+      purchase: purchase.id,
+      pack: purchase.pack,
+      credits: purchase.credits,
+      cents: purchase.cents,
+      state: purchase.state,
+      started: purchase.created_at.toISOString(),
+      paid: purchase.paid_at?.toISOString() ?? null,
+      creditsExpire: purchase.credits_expire_at?.toISOString() ?? null,
+      refunds: refunds
+        .filter((refund) => refund.purchase_id === purchase.id)
+        .map((refund) => ({ at: refund.created_at.toISOString(), credits: refund.credits, cents: refund.cents, startedBy: refund.started_by, state: refund.state })),
+    })),
     spaces: spaces.map((space) => ({
       space: space.space_id,
       role: space.role,

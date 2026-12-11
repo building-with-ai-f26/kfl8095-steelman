@@ -116,6 +116,7 @@ export async function purchasesOf(services: Pick<Services, "db" | "clock">, pers
     .orderBy("id", "desc")
     .execute();
   const lots = rows.some((row) => row.state === "paid") ? await lotsOf(services.db, person) : null;
+  const refunded = await refundedOf(services.db, rows.filter((row) => row.state === "paid").map((row) => row.id));
   const now = services.clock.now();
   return rows.map((row) => {
     const view: PurchaseView = {
@@ -129,11 +130,30 @@ export async function purchasesOf(services: Pick<Services, "db" | "clock">, pers
     };
     if (row.state !== "paid" || row.paid_at === null || lots === null) return view;
     const unused = lots.purchases.find((lot) => lot.purchase === row.id)?.left ?? 0;
+    const back = refunded.get(row.id);
     return {
       ...view,
       unused,
       creditsExpireAt: row.credits_expire_at?.toISOString() ?? null,
       refundable: canStillRefund({ paidAt: row.paid_at, unused, creditsExpireAt: row.credits_expire_at, disputedAt: row.disputed_at }, now),
+      // What refunds sent back (M4d-7), and a dispute, only when there is one, so a purchase without keeps its shape.
+      ...(back ? { refunded: back } : {}),
+      ...(row.disputed_at !== null ? { disputed: true as const } : {}),
     };
   });
+}
+
+/**
+ * The credits and cents that refunds of each purchase took back and asked Stripe to send, whoever started them: the
+ * rows that are asked or sent, as refundCents counts them (refunds.ts). A failed one sent nothing, and a dispute isn't one.
+ */
+async function refundedOf(db: Services["db"], purchases: string[]): Promise<Map<string, { credits: number; cents: number }>> {
+  const totals = new Map<string, { credits: number; cents: number }>();
+  if (purchases.length === 0) return totals;
+  const rows = await db.selectFrom("credit_refund").select(["purchase_id", "credits", "cents"]).where("purchase_id", "in", purchases).where("state", "in", ["asked", "sent"]).execute();
+  for (const row of rows) {
+    const total = totals.get(row.purchase_id) ?? { credits: 0, cents: 0 };
+    totals.set(row.purchase_id, { credits: total.credits + row.credits, cents: total.cents + row.cents });
+  }
+  return totals;
 }

@@ -60,6 +60,11 @@ export function Privacy() {
         <li>One email address has one Steelman account, so signing in with Google opens the account that already uses your Google email.</li>
         <li>We keep when you made your account and whether you have seen the tour.</li>
         <li>Steelman keeps your AI setting, your credit balance, and a record of each time your credits change.</li>
+        <li>
+          Stripe takes payments for credits. Steelman never sees your card number, and it keeps what you bought, when, what you paid, and any refund. It tells Stripe the pack, its price, and a
+          random code for the purchase, but never your username or email, and Stripe’s page asks for the email its receipt goes to. Steelman also keeps Stripe’s reference for each payment and refund, so that
+          a refund goes back to the card that paid.
+        </li>
         <li>We keep the arguments, wordings, context, and sources that you write on the steelmen you join.</li>
         <li>We keep your importance votes, your wording votes, your assessments of whether a wording’s evidence holds up, and your reports.</li>
         <li>We keep the comments you write on steelmen, until you delete them.</li>

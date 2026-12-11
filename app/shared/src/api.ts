@@ -538,7 +538,8 @@ export interface AccountStatistics {
 export interface CreditRow {
   /** The ledger row's number, which the next page starts before. */
   id: string;
-  reason: "grant" | "spend" | "refund" | "write_off";
+  /** A purchase, a reversal (credits taken back for money returned at Stripe), an expiry, and an adjustment (credits given back) came with M4d. */
+  reason: "grant" | "spend" | "refund" | "write_off" | "purchase" | "reversal" | "expiry" | "adjustment";
   /** Signed: above zero when credits came in, below zero when they went out. */
   amount: number;
   at: string;
@@ -585,6 +586,8 @@ export interface AccountJobs {
   testPrice: number;
   balance: number;
   now: string;
+  /** Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more. The service always sends it; a list without it says buying is off. */
+  canBuy?: boolean;
 }
 
 /** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */
@@ -632,6 +635,10 @@ export interface PurchaseView {
    * and not disputed (M4d-6).
    */
   refundable?: boolean;
+  /** What refunds of this purchase took back and sent to the card (M4d-7), only when it has one that was asked for or sent. */
+  refunded?: { credits: number; cents: number };
+  /** Only when a dispute was opened on the purchase's payment (M4d-7). */
+  disputed?: true;
 }
 
 /** Your purchases (GET /api/account/purchases): whether buying is on here, the packs on sale, and your purchases, newest first. */

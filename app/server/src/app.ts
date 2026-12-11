@@ -440,7 +440,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const person = request.person;
     if (person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const list = jobs ? await jobsOf(services, person) : { running: [], ended: [] };
-    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString() } satisfies AccountJobs;
+    // Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more.
+    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString(), canBuy: payments !== undefined } satisfies AccountJobs;
   });
 
   // Stop (K-02, M4c-5): one of your own jobs. Another person's job, or one that doesn't exist, isn't there.
