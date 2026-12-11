@@ -769,3 +769,29 @@ body { margin:0; }
 /* A new argument's or version's draft says, in one small light line under its fields, that sources come after saving
    (the builder, Nov 29), as GOV.UK's hint text does. */
 #steelman-study .sm-compose-card .sm-draft-hint { margin:0; padding:2px 18px 10px; font:300 12px/1.45 var(--sm-sans); color:var(--sm-quiet); }
+
+/* The evidence check on the card (M4e-8), in the prototype's AI styles: the robot and its verdict dot (.sm-ai-glyph,
+   .sm-ai-dot) beside the meter and beside "Does the evidence back this wording?", Check with its price on its face in
+   the AI's dotted ochre edge (as .sm-ai-run), and the check's panel opening under them as "edited" opens its own. */
+#steelman-study .sm-evcheck { display:grid; width:100%; min-width:0; }
+#steelman-study .sm-evcheck-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; min-width:0; }
+#steelman-study .sm-ai-check { display:inline-flex; align-items:center; height:26px; padding:0 10px; border:1px dotted var(--sm-ai); border-radius:999px; background:var(--sm-card); color:var(--sm-ai-ink); font:600 12px/1 var(--sm-sans); white-space:nowrap; }
+#steelman-study .sm-ai-check > span { display:inline-flex; align-items:center; gap:5px; }
+#steelman-study .sm-ai-check svg { width:13px; height:13px; color:var(--sm-ai); }
+#steelman-study .sm-ai-check:not([aria-disabled]):hover { background:var(--sm-ai-hover); }
+#steelman-study .sm-ai-check[data-blocked] { opacity:.5; cursor:not-allowed; }
+#steelman-study .sm-evcheck-said { margin:0; font-size:12px; line-height:1.45; color:var(--sm-ink); }
+#steelman-study .sm-evcheck-said:not(:empty) { margin-top:6px; }
+#steelman-study .sm-evcheck-panel { margin:8px 0 0; overflow-wrap:anywhere; }
+#steelman-study .sm-evcheck-panel > p { margin:6px 0 0; }
+#steelman-study .sm-evcheck-sources { display:grid; gap:10px; margin:4px 0 0; padding:0; list-style:none; }
+#steelman-study .sm-evcheck-sources li { display:grid; gap:3px; padding-bottom:9px; border-bottom:1px solid #e4e0d6; }
+#steelman-study .sm-evcheck-sources p { margin:0; }
+#steelman-study .sm-evcheck-source { display:flex; align-items:center; gap:2px; color:var(--sm-ink); }
+#steelman-study .sm-evcheck-source .sm-ai-glyph { height:16px; padding:0 2px 0 0; cursor:default; }
+#steelman-study .sm-evcheck-source .sm-ai-glyph:hover { background:transparent; }
+#steelman-study .sm-evcheck-quote { margin:2px 0; padding-left:8px; border-left:2px solid var(--sm-ai); font-style:italic; color:var(--sm-ink); }
+#steelman-study .sm-evcheck-notes { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; margin:2px 0 0; }
+#steelman-study .sm-evcheck-notes dt { font:600 10px/1.6 var(--sm-sans); letter-spacing:.08em; text-transform:uppercase; color:var(--sm-quiet); }
+#steelman-study .sm-evcheck-notes dd { margin:0; }
+#steelman-study .sm-evcheck-sources .sm-link-button { justify-self:start; display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }

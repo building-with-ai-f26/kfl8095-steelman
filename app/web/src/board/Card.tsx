@@ -22,6 +22,7 @@ import { DraftCard, cleanDraft } from "./Forms.tsx";
 import type { DraftText } from "./Forms.tsx";
 import { Evidence, SourceCount } from "./Evidence.tsx";
 import { CommentBubble } from "./Comments.tsx";
+import { FaceCheck } from "./Check.tsx";
 import type { CommentBubbles } from "./Comments.tsx";
 import type { EvidenceBoard } from "./Evidence.tsx";
 import { UserLink } from "../UserLink.tsx";
@@ -229,6 +230,8 @@ export function Card({ version, opening, inTrack = false, row }: { version: Vers
       <div className="sm-card-meta">
         <span className="sm-cred-group">
           <Meter yes={shown.yes} no={shown.no} />
+          {/* The evidence check's robot and verdict (M4e-8): it opens the card, as the chevron does. */}
+          <FaceCheck version={shown} checks={opening.evidence.checks} expanded={open} controls={reveal} onOpen={() => opening.toggle(version.id)} />
         </span>
         {/* Always drawn: the chevron at its right end opens and closes the card (the builder, Nov 22). */}
         <div className="sm-card-tools">

@@ -621,6 +621,8 @@ export interface AccountJobs {
   now: string;
   /** Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more. The service always sends it; a list without it says buying is off. */
   canBuy?: boolean;
+  /** What an evidence check costs (M4e-8), for the Check button's face. The service always sends it. */
+  checkPrice?: number;
 }
 
 /** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */
