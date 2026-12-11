@@ -34,7 +34,7 @@ export function saveHidden(board: string, ids: readonly string[]): void {
 
 /**
  * The options hidden on the board drawn now, as the prototype's isHidden decides it: an option saved as hidden that is
- * on the board, and only while another option on it shows, so at least one column always shows. At 640 px and
+ * on the board, and only while another option on it shows, so at least one column always shows. At 860 px and
  * narrower the board shows one side at a time, so nothing is hidden there; what's saved stays saved for a wider window.
  */
 export function hiddenOf(options: readonly OptionRow[], saved: readonly string[], narrow: boolean): Set<string> {

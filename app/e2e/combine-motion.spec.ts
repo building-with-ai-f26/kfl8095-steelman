@@ -437,6 +437,9 @@ for (const width of WIDTHS) {
     expect(near(await places(page), before, 1)).toEqual([]);
 
     // By a drag of the card's merge handle onto the other argument.
+    // The row to drop on is brought fully into view first. Otherwise Playwright scrolls to it after it has pressed the
+    // handle, and a scroll of more than half the handle's height moves the handle out from under the press, so no drag starts.
+    await row(page, STUDY).scrollIntoViewIfNeeded();
     await cardOf(page, LEAD).getByRole("button", { name: "Combine with another argument" }).dragTo(row(page, STUDY));
     await expect(dialog(page)).toHaveAccessibleName("Combine this wording with that argument?");
     await holdClock(page);

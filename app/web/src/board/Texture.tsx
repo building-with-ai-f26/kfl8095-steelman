@@ -7,10 +7,8 @@
 // same tokens and the same importance levels, so a key always matches its
 // texture: ImportanceKey down the first column's gutter, and ArticulationKey
 // in an unfolded row's strip. Both are decoration too, and both are hidden at
-// 640 px and below, where the phone's captions show instead. There, an
-// unfolded row also shows ArticulationDirection: which way its wordings run.
+// 860 px and below, where each column's two axis pills show instead (M3d-48).
 
-import { Icon } from "../icons.tsx";
 import { articulationKey, hexTokens, hexagon, importanceKey, importanceLevel, textureCells, KEY_ART_R } from "./texture.ts";
 import type { HexTokens, TextureRow } from "./texture.ts";
 
@@ -34,30 +32,6 @@ export function ArticulationKey() {
     <div className="sm-hex-key sm-hex-hkey" aria-hidden="true">
       <svg focusable="false" />
       <span className="sm-hex-caption">Best articulation</span>
-    </div>
-  );
-}
-
-/** The phone's hexagons' tones, from the best wording at the left to the weaker ones at the right. */
-const DIRECTION_TONES = [1, 0.55, 0.25];
-
-/**
- * On a phone, which way an unfolded row's wordings run (the builder, Nov 29): a left arrow, "Best wording first", and
- * three hexagons that fade from dark at the left, as GitHub's contribution legend grades its squares from one end to
- * the other. It sits on its own line above the pager, as "Most important first" sits above a column's rows, and only
- * at 640 px and below, where the hex key is hidden. It's decoration too: the row's region is already named "Versions,
- * best articulated first".
- */
-export function ArticulationDirection() {
-  return (
-    <div className="sm-art-direction" aria-hidden="true">
-      <Icon name="arrow-left" size={13} />
-      Best wording first
-      <svg width={40} height={14} viewBox="0 0 40 14" focusable="false">
-        {DIRECTION_TONES.map((tone, k) => (
-          <polygon key={k} points={points(hexagon(6 + k * 14, 7, KEY_ART_R))} fillOpacity={tone} />
-        ))}
-      </svg>
     </div>
   );
 }

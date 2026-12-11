@@ -10,7 +10,7 @@
 // Hiding a column (M3d-6, A-08) adds the prototype's "Hide this column" and
 // "Show only this column" after Rename and Delete, so the menu still opens on
 // Rename. A role below Editor gets the two items alone, in the same menu
-// named "Column view", from a button of its own. Neither is offered at 640 px
+// named "Column view", from a button of its own. Neither is offered at 860 px
 // and narrower, where the board shows one side at a time.
 
 import { useEffect, useLayoutEffect, useRef } from "react";
@@ -27,7 +27,7 @@ export interface StructureItems {
   onDelete(): void;
 }
 
-/** Hide this column and Show only this column (M3d-6), for every role wider than 640 px. */
+/** Hide this column and Show only this column (M3d-6), for every role wider than 860 px. */
 export interface ColumnViewItems {
   /** Whether this is the only column showing: then Hide says why it can't be used, and Show only isn't offered. */
   onlyOne: boolean;

@@ -41,7 +41,8 @@ function startOf(d: string): Point {
 /**
  * What the wires should reach, read from the screen in the scene's coordinates: the question's bottom centre, each
  * column's header top centre, and each row's leading card, 16 px below its top, at the row's edge when its track is
- * scrolled sideways. Only columns and rows on screen count.
+ * scrolled sideways. Only columns and rows on screen count. When the side tabs show (860 px and narrower, M3d-48), also
+ * the tab bar's top where it rests (without the shift that pins it) and each tab's centre, with the one chosen.
  */
 function targets(page: Page) {
   return page.evaluate(() => {
@@ -62,7 +63,18 @@ function targets(page: Page) {
         });
         return { id: c.dataset.option!, x: head.x + head.w / 2, y: head.y, rows };
       });
-    return { question: { x: question.x + question.w / 2, y: question.y + question.h }, columns };
+    const bar = document.querySelector<HTMLElement>(".sm-board > .sm-sides");
+    const sides =
+      bar && bar.offsetParent !== null
+        ? {
+            top: rel(bar).y - new DOMMatrix(getComputedStyle(bar).transform).m42,
+            tabs: [...bar.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => {
+              const t = rel(tab);
+              return { id: tab.getAttribute("aria-controls")!.replace(/^sm-col-/, ""), x: t.x + t.w / 2, chosen: tab.getAttribute("aria-selected") === "true" };
+            }),
+          }
+        : null;
+    return { question: { x: question.x + question.w / 2, y: question.y + question.h }, columns, sides };
   });
 }
 
@@ -71,7 +83,11 @@ function wires(page: Page): Promise<{ to: string; d: string }[]> {
   return page.locator(".sm-links path").evaluateAll((paths) => paths.map((path) => ({ to: path.getAttribute("data-to") ?? "", d: path.getAttribute("d") ?? "" })));
 }
 
-/** Every wire starts and ends where it should: one from the question to each header, one from its lane to each row. */
+/**
+ * Every wire starts and ends where it should: one from the question to each header, one from its lane to each row.
+ * When the side tabs show, the question's line instead forks into one branch to the top of each tab, and the line to
+ * the column shown (the chosen tab's) runs straight down from that tab's top to its header.
+ */
 async function expectWiresInPlace(page: Page): Promise<void> {
   await expect
     .poll(async () => {
@@ -84,12 +100,30 @@ async function expectWiresInPlace(page: Page): Promise<void> {
       if (options.length !== want.columns.length) problems.push(`${options.length} option wires for ${want.columns.length} columns`);
       const rowCount = want.columns.reduce((n, c) => n + c.rows.length, 0);
       if (rows.length !== rowCount) problems.push(`${rows.length} row wires for ${rowCount} rows`);
+      const chosen = want.sides?.tabs.find((tab) => tab.chosen);
+      if (want.sides) {
+        const branches = drawn.filter((wire) => wire.to.startsWith("side:"));
+        if (branches.length !== want.sides.tabs.length) problems.push(`${branches.length} branches for ${want.sides.tabs.length} tabs`);
+        for (const tab of want.sides.tabs) {
+          const branch = branches.find((w) => w.to === `side:${tab.id}`);
+          const top = { x: tab.x, y: want.sides.top };
+          if (!branch) problems.push(`no branch to tab ${tab.id}`);
+          else {
+            if (!near(startOf(branch.d), want.question)) problems.push(`tab ${tab.id}'s branch starts at ${JSON.stringify(startOf(branch.d))}, not the question's foot ${JSON.stringify(want.question)}`);
+            if (!near(endOf(branch.d), top)) problems.push(`tab ${tab.id}'s branch ends at ${JSON.stringify(endOf(branch.d))}, not the tab's top ${JSON.stringify(top)}`);
+          }
+        }
+        if (!chosen || want.columns.length !== 1 || want.columns[0]!.id !== chosen.id) problems.push(`the columns shown are ${JSON.stringify(want.columns.map((c) => c.id))}, and the chosen tab is ${chosen?.id}`);
+      }
       for (const c of want.columns) {
         const wire = options.find((w) => w.to === `option:${c.id}`);
+        // With the side tabs, the line runs straight down from the chosen tab's top to the header, at the tab's x.
+        const from = want.sides && chosen ? { x: chosen.x, y: want.sides.top } : want.question;
+        const to = want.sides && chosen ? { x: chosen.x, y: c.y } : { x: c.x, y: c.y };
         if (!wire) problems.push(`no wire to option ${c.id}`);
         else {
-          if (!near(startOf(wire.d), want.question)) problems.push(`option ${c.id}'s wire starts at ${JSON.stringify(startOf(wire.d))}, not the question's foot ${JSON.stringify(want.question)}`);
-          if (!near(endOf(wire.d), c)) problems.push(`option ${c.id}'s wire ends at ${JSON.stringify(endOf(wire.d))}, not its header ${JSON.stringify({ x: c.x, y: c.y })}`);
+          if (!near(startOf(wire.d), from)) problems.push(`option ${c.id}'s wire starts at ${JSON.stringify(startOf(wire.d))}, not ${want.sides ? "the chosen tab's top" : "the question's foot"} ${JSON.stringify(from)}`);
+          if (!near(endOf(wire.d), to)) problems.push(`option ${c.id}'s wire ends at ${JSON.stringify(endOf(wire.d))}, not its header ${JSON.stringify(to)}`);
         }
         for (const r of c.rows) {
           const rowWire = rows.find((w) => w.to === `row:${r.id}`);

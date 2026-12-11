@@ -65,6 +65,7 @@ import { CommentBubble, Comments, targetKey, targetStands } from "./Comments.tsx
 import { commentLanding } from "./comment-link.ts";
 import type { CommentBubbles } from "./Comments.tsx";
 import { useDrawerTop, useLinger } from "./drawer.ts";
+import { NARROW_QUERY, isNarrow, useSidesPin } from "./narrow.ts";
 import { paintInk } from "./ink.ts";
 import { captureRects, drawnRect, duration, flip, startDrift, stopMoves } from "./motion.ts";
 import { drawInAfter, finishDrawIn } from "./draw-in.ts";
@@ -147,10 +148,10 @@ interface BoardViewProps {
 function BoardView({ boardId, linked, linkedComment, view, state, session, zoom, onZoom, onShown, onSpace }: BoardViewProps) {
   const options = columns(view);
   const [arrival] = useState(() => (linkedComment ? commentArrivalFor(view, linkedComment, state.commentLink) : arrivalFor(view, linked)));
-  /** At 640 px and narrower: the board shows one side at a time, and the Settings button is its icon alone. */
-  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 640px)").matches);
+  /** At 860 px and narrower: the board shows one side at a time, and the Settings button is its icon alone. */
+  const [narrow, setNarrow] = useState(isNarrow);
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 640px)");
+    const query = window.matchMedia(NARROW_QUERY);
     const changed = () => setNarrow(query.matches);
     query.addEventListener("change", changed);
     return () => query.removeEventListener("change", changed);
@@ -729,7 +730,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
     saveHidden(boardId, next);
     return true;
   };
-  // Widening the window past 640 px draws the columns saved as hidden as strips again, so what's open in them closes,
+  // Widening the window past 860 px draws the columns saved as hidden as strips again, so what's open in them closes,
   // as a hide closes it.
   const wasNarrow = useRef(narrow);
   useEffect(() => {
@@ -763,7 +764,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
   const reveal = (optionId: string | undefined) => {
     if (optionId && hidden.has(optionId)) setHidden(drawnHidden.filter((id) => id !== optionId), false);
   };
-  /** Hide this column and Show only this column, for every role, wider than 640 px (M3d-6). */
+  /** Hide this column and Show only this column, for every role, wider than 860 px (M3d-6). */
   const columnView = (option: OptionRow): ColumnViewItems | null =>
     narrow ? null : { onlyOne: options.length - hidden.size <= 1, onHide: () => hideColumn(option), onSolo: () => soloColumn(option) };
   useEffect(
@@ -1069,6 +1070,8 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
   }, [view.rows, commentsOn, state.leftOut, state.optionsLeftOut]);
   const drawerOpen = historyOpen || settingsOpen || commentsOn !== null;
   useDrawerTop(scene, drawerOpen);
+  // On a narrow screen the side tabs stay at the top of the window while their side scrolls (M3d-48).
+  useSidesPin(scene);
   /**
    * A comment named in History (M3b-14) opens Comments on its thread, focused and ringed, as its link does; History
    * closes, as opening Comments closes it. History links only a comment the reader holds whose thread can open.
@@ -1548,7 +1551,7 @@ interface ColumnProps {
   mayStructure: boolean;
   /** Why this option can't be deleted, or null when it can. */
   deleteBlocked: string | null;
-  /** Hide this column and Show only this column (M3d-6), or null at 640 px and narrower. */
+  /** Hide this column and Show only this column (M3d-6), or null at 860 px and narrower. */
   columnView: ColumnViewItems | null;
 }
 
@@ -1624,9 +1627,17 @@ function Column({ option, first, on, gap, open, onToggle, writer, opening, view,
           </div>
         ) : null}
         {argumentIds.length >= 2 && (
+          // On a narrow screen, which way the two axes run (M3d-48): two pills in the desktop axis's type, each arrow
+          // pointing toward the better end. Decoration: the rows already say how they're ordered.
           <div className="sm-col-axis" aria-hidden="true">
-            <Icon name="arrow-down" />
-            Most important first
+            <span className="sm-axis-chip" data-axis="v">
+              <Icon name="arrow-up" />
+              Most important
+            </span>
+            <span className="sm-axis-chip" data-axis="h">
+              <Icon name="arrow-left" />
+              Best articulated
+            </span>
           </div>
         )}
         {held && barAfter === null && <UndoBar label={held.label} onUndo={onUndo} />}

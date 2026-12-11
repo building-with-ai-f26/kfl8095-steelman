@@ -21,7 +21,8 @@
     "db:seed": "npm run db:seed --workspace @steelman/server",
     "test:browser": "playwright test",
     "test:soak": "tsx server/test/soak/run.ts",
-    "test:mutation": "tsx scripts/mutation/run.ts"
+    "test:mutation": "tsx scripts/mutation/run.ts",
+    "ai:slice": "tsx --env-file-if-exists=.env scripts/ai-slice.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
@@ -37,6 +38,7 @@
     "embedded-postgres": "^17.11.0-beta.19",
     "eslint": "^10.14.0",
     "fast-check": "^4.10.2",
+    "pdfjs-dist": "6.5.438",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.2",

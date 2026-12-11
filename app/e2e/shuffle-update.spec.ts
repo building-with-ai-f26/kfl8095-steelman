@@ -220,7 +220,9 @@ async function finish(page: Page, name: string): Promise<void> {
 /**
  * How far each wire's ends are from what they reach, in the scene's pixels, as wires-texture.spec.ts measures it: the
  * question's foot, each header's top centre, and each row's leading card 16 px below its top, at the row's edge when
- * its track is scrolled sideways. Each wire beyond `within` px, and each one missing, is a problem.
+ * its track is scrolled sideways. Each wire beyond `within` px, and each one missing, is a problem. When the side tabs
+ * show (860 px and narrower, M3d-48), the question's line forks into one branch to each tab's top, measured where the
+ * tab bar rests, and the line to the column shown runs straight down from the chosen tab's top to its header.
  */
 function wireProblems(page: Page, within: number): Promise<string[]> {
   return page.evaluate((within) => {
@@ -249,12 +251,29 @@ function wireProblems(page: Page, within: number): Promise<string[]> {
     };
     const q = rel(document.querySelector(".sm-head")!);
     const foot = { x: q.x + q.w / 2, y: q.y + q.h };
+    const bar = document.querySelector<HTMLElement>(".sm-board > .sm-sides");
+    let chosen: { id: string; x: number; y: number } | null = null;
+    if (bar && bar.offsetParent !== null) {
+      const top = rel(bar).y - new DOMMatrix(getComputedStyle(bar).transform).m42;
+      const tabs = [...bar.querySelectorAll<HTMLElement>('[role="tab"]')];
+      const branches = [...drawn.keys()].filter((to) => to.startsWith("side:"));
+      if (branches.length !== tabs.length) problems.push(`${branches.length} branches for ${tabs.length} tabs`);
+      for (const tab of tabs) {
+        const id = tab.getAttribute("aria-controls")!.replace(/^sm-col-/, "");
+        const t = rel(tab);
+        check(`tab ${id}'s branch's start`, drawn.get(`side:${id}`)?.start, foot);
+        check(`tab ${id}'s branch's end`, drawn.get(`side:${id}`)?.end, { x: t.x + t.w / 2, y: top });
+        if (tab.getAttribute("aria-selected") === "true") chosen = { id, x: t.x + t.w / 2, y: top };
+      }
+      if (!chosen) problems.push("no tab is chosen");
+    }
     for (const column of document.querySelectorAll<HTMLElement>(".sm-board .sm-column")) {
       if (column.offsetParent === null || !column.dataset.option) continue;
       const head = rel(column.querySelector(".sm-column-head")!);
       const wire = drawn.get(`option:${column.dataset.option}`);
-      check(`option ${column.dataset.option}'s start`, wire?.start, foot);
-      check(`option ${column.dataset.option}'s end`, wire?.end, { x: head.x + head.w / 2, y: head.y });
+      if (chosen && column.dataset.option !== chosen.id) problems.push(`column ${column.dataset.option} shows, and the chosen tab is ${chosen.id}`);
+      check(`option ${column.dataset.option}'s start`, wire?.start, chosen ? { x: chosen.x, y: chosen.y } : foot);
+      check(`option ${column.dataset.option}'s end`, wire?.end, chosen ? { x: chosen.x, y: head.y } : { x: head.x + head.w / 2, y: head.y });
       for (const node of column.querySelectorAll<HTMLElement>("[data-node]")) {
         const card = rel(node.querySelector(".sm-card")!);
         const wrap = node.querySelector(".sm-card-wrap");
