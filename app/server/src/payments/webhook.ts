@@ -24,6 +24,9 @@
 //             app doesn't listen for it. A refund whose metadata names one
 //             of the app's own refund rows (M4d-6) only records Stripe's ID
 //             on that row, since its credits were taken when it was asked.
+//             refund.failed, or an update to failed or canceled, for one of
+//             the app's own refunds gives its credits back once (refunds.ts)
+//             and prints the alert line credit_refund_failed.
 //   dispute   charge.dispute.created takes back what is left of the
 //             purchase's credits and marks it disputed.
 //             charge.dispute.closed with the status won gives them back with
@@ -50,6 +53,9 @@
 
 import type { IdSource } from "@steelman/shared";
 import { lockCredits, movePurchaseCredits } from "../credits.ts";
+import { creditsExpireAt } from "./expiry.ts";
+import { giveBackIn, printRefundAlert, refundFailedAlert } from "./refunds.ts";
+import type { RefundAlertLog } from "./refunds.ts";
 import type { Services, Trx } from "../write-path.ts";
 import type { Payments, StripeEvent } from "./stripe.ts";
 
@@ -71,6 +77,7 @@ export const WEBHOOK_EVENTS = [
   "checkout.session.expired",
   "refund.created",
   "refund.updated",
+  "refund.failed",
   "charge.dispute.created",
   "charge.dispute.closed",
 ] as const;
@@ -110,8 +117,11 @@ const NOTHING: Outcome = { kind: "nothing" };
 const mismatch = (reason: string): Outcome => ({ kind: "mismatch", reason });
 const retry = (reason: string): Outcome => ({ kind: "retry", reason });
 
-/** What the webhook is handed: the database, the clock, where IDs come from, and Stripe. */
-export type WebhookServices = Services & { ids: IdSource; stripe: Payments; alert: WebhookAlertLog };
+/**
+ * What the webhook is handed: the database, the clock, where IDs come from, Stripe, and where alert lines go. Without
+ * `refundAlert`, the refund alert is printed as one JSON line.
+ */
+export type WebhookServices = Services & { ids: IdSource; stripe: Payments; alert: WebhookAlertLog; refundAlert?: RefundAlertLog };
 
 /**
  * Takes one delivery: checks it, handles its event, and says what to answer. A database that fails throws, and the
@@ -140,6 +150,7 @@ function handle(services: WebhookServices, event: StripeEvent, type: HandledType
       return expiry(services, event);
     case "refund.created":
     case "refund.updated":
+    case "refund.failed":
       return refund(services, event);
     case "charge.dispute.created":
       return disputeOpened(services, event);
@@ -186,7 +197,7 @@ async function payment({ db, clock }: WebhookServices, event: StripeEvent): Prom
     if (purchase.state === "paid") return NOTHING;
     await trx
       .updateTable("credit_purchase")
-      .set({ state: "paid", stripe_payment: paymentId, paid_at: now, credits_expire_at: twelveMonthsAfter(now), ...(purchase.stripe_session === null ? { stripe_session: String(session.id) } : {}) })
+      .set({ state: "paid", stripe_payment: paymentId, paid_at: now, credits_expire_at: creditsExpireAt(now), ...(purchase.stripe_session === null ? { stripe_session: String(session.id) } : {}) })
       .where("id", "=", purchase.id)
       .execute();
     await movePurchaseCredits(trx, { account: purchase.buyer, purchase: purchase.id, reason: "purchase", credits: purchase.credits, at: now });
@@ -229,12 +240,18 @@ async function purchaseOfPayment({ db, stripe }: WebhookServices, object: Record
 const isOutcome = (value: PurchaseRow | Outcome): value is Outcome => "kind" in value;
 
 /**
- * The credits already taken back from a purchase: by its refunds that haven't failed, and by its disputes still open.
- * The caller holds the buyer's credit account row. M4d-5 and M4d-6 read what is left of a purchase from this.
+ * The credits already gone from a purchase that money at Stripe can't take again: those taken back by its refunds that
+ * haven't failed (the person's own, asked or sent, included), by its disputes still open, and by its expiry. The caller
+ * holds the buyer's credit account row.
+ *
+ * Spent credits are not counted here, on purpose. A refund or a dispute returns money for them too, so it takes them
+ * back as a debt, which is why this is not creditLots (lots.ts), whose answer is what is left unspent.
  */
 export async function creditsTakenBack(trx: Trx, purchase: string): Promise<number> {
   const rows = await trx.selectFrom("credit_refund").select(["credits", "started_by", "state"]).where("purchase_id", "=", purchase).execute();
-  return rows.filter((row) => (row.started_by === "dispute" ? row.state === "open" : row.state !== "failed")).reduce((sum, row) => sum + row.credits, 0);
+  const taken = rows.filter((row) => (row.started_by === "dispute" ? row.state === "open" : row.state !== "failed")).reduce((sum, row) => sum + row.credits, 0);
+  const expired = await trx.selectFrom("credit_ledger").select("amount").where("purchase_id", "=", purchase).where("reason", "=", "expiry").executeTakeFirst();
+  return taken + (expired ? -expired.amount : 0);
 }
 
 /** A refund's share of a purchase's credits: the same share as of its cents, rounded up, and never more than `left`. */
@@ -253,11 +270,33 @@ async function refund(services: WebhookServices, event: StripeEvent): Promise<Ou
   const own = typeof metadata === "object" && metadata !== null ? text((metadata as Record<string, unknown>)[REFUND_METADATA_KEY]) : null;
 
   if (own) {
+    // The app's own refund (M4d-6): its credits were taken when it was asked, so it takes nothing here. A refund Stripe
+    // says failed or was canceled gives them back once, and a repeat finds the row failed and changes nothing.
+    const status = String(object.status);
+    if (event.type === "refund.failed" || status === "failed" || status === "canceled") {
+      const reason = text(object.failure_reason) ?? status;
+      const gave = await db.transaction().execute(async (trx) => {
+        const row = await trx.selectFrom("credit_refund").select(["id", "stripe_refund"]).where("id", "=", own).executeTakeFirst();
+        if (!row) return mismatch("unknown_refund");
+        if (row.stripe_refund !== null && row.stripe_refund !== refundId) return mismatch("wrong_refund");
+        const now = clock.now();
+        const done = await giveBackIn(trx, row.id, now);
+        if (row.stripe_refund === null) await trx.updateTable("credit_refund").set({ stripe_refund: refundId, updated_at: now }).where("id", "=", row.id).execute();
+        if (!(await seen(trx, event))) await recordEvent(trx, event, now);
+        return done;
+      });
+      if (gave === null) return NOTHING;
+      if ("kind" in gave) return gave;
+      (services.refundAlert ?? printRefundAlert)(refundFailedAlert(own, reason, gave.returned));
+      return DONE;
+    }
     return db.transaction().execute(async (trx) => {
-      const row = await trx.selectFrom("credit_refund").select(["id", "stripe_refund"]).where("id", "=", own).forUpdate().executeTakeFirst();
+      const row = await trx.selectFrom("credit_refund").select(["id", "stripe_refund", "state"]).where("id", "=", own).forUpdate().executeTakeFirst();
       if (!row) return mismatch("unknown_refund");
       if (row.stripe_refund === refundId) return NOTHING;
       if (row.stripe_refund !== null) return mismatch("wrong_refund");
+      // A refund the app marked failed and gave back, which Stripe now says it made: the builder looks.
+      if (row.state === "failed" && MONEY_GOING_BACK.has(status)) return mismatch("refund_made_after_failure");
       const now = clock.now();
       await trx.updateTable("credit_refund").set({ stripe_refund: refundId, updated_at: now }).where("id", "=", row.id).execute();
       if (!(await seen(trx, event))) await recordEvent(trx, event, now);
@@ -363,12 +402,5 @@ async function disputeClosed(services: WebhookServices, event: StripeEvent): Pro
   });
 }
 
-/** The same moment 12 months later by the calendar; a February 29 becomes February 28. */
-export function twelveMonthsAfter(at: Date): Date {
-  const year = at.getUTCFullYear() + 1;
-  const month = at.getUTCMonth();
-  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const later = new Date(at.getTime());
-  later.setUTCFullYear(year, month, Math.min(at.getUTCDate(), lastDay));
-  return later;
-}
+/** The date a payment's credits expire. The one function is creditsExpireAt (expiry.ts); this is the name M4d-4 gave it. */
+export const twelveMonthsAfter = creditsExpireAt;

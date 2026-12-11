@@ -40,7 +40,7 @@ import {
   purchaseInput,
   spaceAiInput,
 } from "@steelman/shared";
-import type { AccountJobs, AccountPurchases, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer } from "@steelman/shared";
+import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
@@ -79,6 +79,7 @@ import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
 import { priceOf } from "./runner/prices.ts";
 import { packsOnSale, purchasesOf, startPurchase } from "./payments/purchases.ts";
+import { finishUnansweredRefunds, refundPurchase, sendDeletionRefunds } from "./payments/refunds.ts";
 import type { PaymentsDependencies } from "./payments/purchases.ts";
 import { STRIPE_WEBHOOK_PATH, WEBHOOK_BODY_MOST, printWebhookAlert, receiveStripeEvent } from "./payments/webhook.ts";
 
@@ -462,6 +463,15 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   // The request names no account: it is always the asker's.
   app.get("/api/account/purchases", async (request, reply) => {
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    // The person's own refunds left unanswered are finished first (M4d-6), so the list shows where they stand. A
+    // failure here is logged and the list is still answered.
+    if (payments) {
+      try {
+        await finishUnansweredRefunds(services, payments, { person: request.person });
+      } catch (error) {
+        request.log.warn({ route: request.routeOptions.url, error: error instanceof Error ? error.message : String(error) }, "credit_refund_finish_failed");
+      }
+    }
     return { canBuy: payments !== undefined, packs: payments ? packsOnSale() : [], purchases: await purchasesOf(services, request.person) } satisfies AccountPurchases;
   });
 
@@ -489,12 +499,42 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     }
   });
 
+  // Refunding what is unused of one of your own purchases (K-04, M4d-6; payments/refunds.ts), within 14 days of its
+  // payment. Without Stripe's settings the route isn't there. Another person's purchase answers as one that doesn't
+  // exist. A refusal that follows from how the purchase stands is 409, as AI off and too few credits are (M4c-5); the
+  // hourly limit is 429, as the purchases' is. Stripe failing is 502, as starting a purchase is: Stripe's refusal with
+  // the credits already back, or no answer, with the refund finished later.
+  app.post<{ Params: { purchase: string } }>("/api/account/purchases/:purchase/refund", async (request, reply) => {
+    if (!payments) return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const result = await refundPurchase({ db, clock, ids }, payments, { person: request.person, purchase: request.params.purchase });
+    switch (result.status) {
+      case "refunded":
+        return { status: "refunded", credits: result.credits, cents: result.cents } satisfies RefundPurchaseAnswer;
+      case "failed":
+        // Which refund it was goes to the log, which names only the route, and not to the browser.
+        request.log.warn({ route: request.routeOptions.url, refund: result.refund, reason: result.reason }, "credit_refund_not_sent");
+        return reply.code(502).send({ status: "failed", reason: result.reason, credits: result.credits } satisfies RefundPurchaseAnswer);
+      case "refused":
+        switch (result.reason) {
+          case "signed_out":
+            return reply.code(401).send({ status: "refused", reason: "signed_out" });
+          case "not_found":
+            return reply.code(404).send({ reason: "not_found" });
+          case "hourly_limit":
+            return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies RefundPurchaseAnswer);
+          default:
+            return reply.code(409).send({ status: "refused", reason: result.reason } satisfies RefundPurchaseAnswer);
+        }
+    }
+  });
+
   // Stripe's webhook (K-04, M4d-4; payments/webhook.ts): only when buying is on. It reads the body's exact bytes,
   // which the signature covers, so it has its own body reader inside its own plugin, and every other route still
   // parses JSON as before. It reads no session and no cookie, the origin check never reaches it (above), and it
   // counts against no person's rate limit. A database that fails answers 503, so Stripe sends the event again.
   if (payments) {
-    const webhook = { db, clock, ids, stripe: payments.stripe, alert: payments.alerts ?? printWebhookAlert };
+    const webhook = { db, clock, ids, stripe: payments.stripe, alert: payments.alerts ?? printWebhookAlert, ...(payments.refundAlerts ? { refundAlert: payments.refundAlerts } : {}) };
     app.register(async (scope) => {
       scope.removeAllContentTypeParsers();
       scope.addContentTypeParser("*", { parseAs: "buffer", bodyLimit: WEBHOOK_BODY_MOST }, (_request, body, done) => done(null, body));
@@ -544,9 +584,18 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const body = deleteAccountInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
-    const outcome = await deleteAccount(db, clock, request.person, body.data.username);
+    // With buying on, the deletion takes back what is unused of each purchase for a refund (M4d-6), and the refunds
+    // are sent after it commits. A refund that isn't sent now is finished at the service's next start.
+    const outcome = await deleteAccount(db, clock, request.person, body.data.username, payments ? { ids } : undefined);
     if (outcome === "wrong_username") return reply.code(400).send({ status: "refused", reason: "wrong_username" });
     if (outcome === "not_found") return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    if (payments) {
+      try {
+        await sendDeletionRefunds(services, payments, request.person);
+      } catch (error) {
+        request.log.warn({ route: request.routeOptions.url, error: error instanceof Error ? error.message : String(error) }, "credit_refund_send_failed");
+      }
+    }
     return { status: "done" };
   });
 

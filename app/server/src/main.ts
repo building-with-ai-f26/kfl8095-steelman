@@ -2,6 +2,7 @@ import { buildApp } from "./app.ts";
 import type { AppDependencies } from "./app.ts";
 import { createDatabase } from "./db/database.ts";
 import { resendEmail, terminalEmail } from "./email.ts";
+import { finishUnansweredRefunds } from "./payments/refunds.ts";
 import { readPaymentSettings } from "./payments/settings.ts";
 import { fakeGateway } from "./runner/gateway.ts";
 import { cloudTasksQueue, inProcessQueue } from "./runner/queue.ts";
@@ -143,3 +144,15 @@ const app = buildApp({
 const host = process.env.HOST || "127.0.0.1";
 await app.listen({ port, host });
 console.log(`Steelman service listening on http://${host}:${port} (${mode})`);
+
+// Refunds left unanswered when a service stopped between the two steps (M4d-6, payments/refunds.ts) are finished once
+// the service listens. It doesn't hold up the start, and an error is printed in one line and stops nothing.
+if (payments && database) {
+  finishUnansweredRefunds({ db: database, clock: systemClock }, payments)
+    .then((done) => {
+      if (done.recorded + done.sent + done.failed + done.left > 0) console.log(JSON.stringify({ severity: "INFO", message: "Steelman finished refunds left unanswered.", ...done }));
+    })
+    .catch((error: unknown) => {
+      console.error(JSON.stringify({ severity: "ERROR", message: "Steelman couldn't finish the refunds left unanswered, and tries again at its next start.", error: error instanceof Error ? error.message : String(error) }));
+    });
+}

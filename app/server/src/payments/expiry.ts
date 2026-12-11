@@ -26,23 +26,43 @@ export const CREDITS_LAST_MONTHS = 12;
 export const REFUND_DAYS = 14;
 const DAY = 24 * 60 * 60_000;
 
-/** When the credits of a purchase paid at `paidAt` expire: 12 months later, on the same day of the month in UTC. */
+/**
+ * When the credits of a purchase paid at `paidAt` expire: the same moment 12 months later by the calendar, in UTC. A
+ * February 29 becomes February 28. The webhook writes it when a payment arrives (M4d-4), and it is the one answer to
+ * "12 months after the payment".
+ */
 export function creditsExpireAt(paidAt: Date): Date {
-  const expires = new Date(paidAt);
-  expires.setUTCMonth(expires.getUTCMonth() + CREDITS_LAST_MONTHS);
-  return expires;
+  const year = paidAt.getUTCFullYear() + CREDITS_LAST_MONTHS / 12;
+  const month = paidAt.getUTCMonth();
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const later = new Date(paidAt.getTime());
+  later.setUTCFullYear(year, month, Math.min(paidAt.getUTCDate(), lastDay));
+  return later;
+}
+
+/** Why a paid purchase's unused credits can't be refunded by the person (M4d-6), or null when they can. */
+export type RefundRefusal = "disputed" | "too_late" | "nothing_unused";
+
+/**
+ * Why a paid purchase can't be refunded, or null: it is disputed (Stripe allows no refund while a dispute is open, and
+ * the dispute already took its credits), it was paid 14 days ago or more or its credits have expired, or nothing of it
+ * is unused. The app's clock says when now is.
+ */
+export function refundRefusal(purchase: { paidAt: Date; unused: number; creditsExpireAt: Date | null; disputedAt: Date | null }, now: Date): RefundRefusal | null {
+  if (purchase.disputedAt !== null) return "disputed";
+  const recent = now.getTime() - purchase.paidAt.getTime() < REFUND_DAYS * DAY;
+  const notExpired = purchase.creditsExpireAt === null || now < purchase.creditsExpireAt;
+  if (!recent || !notExpired) return "too_late";
+  if (purchase.unused <= 0) return "nothing_unused";
+  return null;
 }
 
 /**
- * Whether a paid purchase's unused credits can still be refunded: it was paid within the last 14 days, some of it is
- * unused, and its credits haven't expired.
+ * Whether a paid purchase's unused credits can still be refunded: it isn't disputed, it was paid within the last 14
+ * days, its credits haven't expired, and some of it is unused.
  */
-export function canStillRefund(purchase: { paidAt: Date; unused: number; creditsExpireAt: Date | null }, now: Date): boolean {
-  const recent = now.getTime() - purchase.paidAt.getTime() < REFUND_DAYS * DAY;
-  const notExpired = purchase.creditsExpireAt === null || now < purchase.creditsExpireAt;
-  // M4d-4 adds the last condition when the two items are folded: the purchase isn't disputed.
-  const notDisputed = true;
-  return recent && purchase.unused > 0 && notExpired && notDisputed;
+export function canStillRefund(purchase: { paidAt: Date; unused: number; creditsExpireAt: Date | null; disputedAt: Date | null }, now: Date): boolean {
+  return refundRefusal(purchase, now) === null;
 }
 
 /** A person's ledger rows in ID order, as creditLots reads them. */

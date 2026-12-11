@@ -26,6 +26,7 @@ import { canStillRefund, lotsOf } from "./expiry.ts";
 import { PACK_LIST, packById } from "./packs.ts";
 import type { Services } from "../write-path.ts";
 import type { CheckoutAnswer, Payments } from "./stripe.ts";
+import type { RefundAlertLog } from "./refunds.ts";
 import type { WebhookAlertLog } from "./webhook.ts";
 
 /** How many purchases one person may start in an hour, whatever became of them. */
@@ -47,6 +48,8 @@ export interface PaymentsDependencies {
   origin: string;
   /** Where the webhook's alert lines go (M4d-4). Without it, each is printed as one JSON line. Only the tests change it. */
   alerts?: WebhookAlertLog;
+  /** Where a failed refund's alert lines go (M4d-6). Without it, each is printed as one JSON line. Only the tests change it. */
+  refundAlerts?: RefundAlertLog;
 }
 
 /** A purchase's start as the routes answer it. */
@@ -107,7 +110,7 @@ export async function startPurchase(services: PurchaseServices, payments: Paymen
 export async function purchasesOf(services: Pick<Services, "db" | "clock">, person: string): Promise<PurchaseView[]> {
   const rows = await services.db
     .selectFrom("credit_purchase")
-    .select(["id", "pack", "credits", "cents", "state", "created_at", "paid_at", "credits_expire_at"])
+    .select(["id", "pack", "credits", "cents", "state", "created_at", "paid_at", "credits_expire_at", "disputed_at"])
     .where("buyer", "=", person)
     .orderBy("created_at", "desc")
     .orderBy("id", "desc")
@@ -130,7 +133,7 @@ export async function purchasesOf(services: Pick<Services, "db" | "clock">, pers
       ...view,
       unused,
       creditsExpireAt: row.credits_expire_at?.toISOString() ?? null,
-      refundable: canStillRefund({ paidAt: row.paid_at, unused, creditsExpireAt: row.credits_expire_at }, now),
+      refundable: canStillRefund({ paidAt: row.paid_at, unused, creditsExpireAt: row.credits_expire_at, disputedAt: row.disputed_at }, now),
     };
   });
 }

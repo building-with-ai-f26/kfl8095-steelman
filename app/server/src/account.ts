@@ -24,9 +24,10 @@
 
 import { sql } from "kysely";
 import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
-import type { Clock } from "@steelman/shared";
+import type { Clock, IdSource } from "@steelman/shared";
 import { exportCredits, writeOffCredits } from "./credits.ts";
 import type { Db } from "./db/database.ts";
+import { refundsForDeletion } from "./payments/refunds.ts";
 import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
 import type { Trx } from "./write-path.ts";
 import { heldUsername } from "./username.ts";
@@ -270,8 +271,12 @@ export async function exportData(db: Db, clock: Clock, person: string) {
 
 export type DeleteOutcome = "done" | "wrong_username" | "not_found";
 
-/** Delete account: the deletion table of architecture §2, in one transaction. `typed` is the username they typed to confirm. */
-export async function deleteAccount(db: Db, clock: Clock, person: string, typed: string): Promise<DeleteOutcome> {
+/**
+ * Delete account: the deletion table of architecture §2, in one transaction. `typed` is the username they typed to
+ * confirm. With `refunds` (buying is on, M4d-6), what is unused of each purchase Stripe will still refund is taken back
+ * for a refund first, and the caller sends those refunds after the commit (payments/refunds.ts).
+ */
+export async function deleteAccount(db: Db, clock: Clock, person: string, typed: string, refunds?: { ids: IdSource }): Promise<DeleteOutcome> {
   return db.transaction().execute(async (trx) => {
     await sql`set local role steelman_account_deletion`.execute(trx);
     // Locked, so a second deletion of the same account waits for this one, then finds it gone.
@@ -354,6 +359,11 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
     // runner that finishes later can't refund it again and the write-off below leaves a ledger that adds up. The job
     // rows are locked after the account and the boards and before the credit account (the lock order in runner/jobs.ts).
     await stopJobsOfDeletedAccount(trx, person, now);
+
+    // Their purchases (K-04, M4d-6; ai-buildout.md §7): with buying on, what is unused of each paid, undisputed purchase
+    // whose credits haven't expired, whatever its age, is taken back with a reversal row and an asked refund row, after
+    // the jobs' credits came back and before the write-off, so the write-off takes only what is left (granted credits).
+    if (refunds) await refundsForDeletion(trx, refunds.ids, person, now);
 
     // Their credits (K-04, M4b-3): what is left is written off with one ledger row, and the rows stay under their own
     // erased account. The account row above is locked first, then the credit account row, the order credits.ts keeps.

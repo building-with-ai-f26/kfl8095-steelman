@@ -627,7 +627,10 @@ export interface PurchaseView {
   unused?: number;
   /** When a paid purchase's credits expire, 12 months after its payment. */
   creditsExpireAt?: string | null;
-  /** Whether a paid purchase's unused credits can still be refunded: within 14 days of its payment, before they expire. */
+  /**
+   * Whether a paid purchase's unused credits can still be refunded: within 14 days of its payment, before they expire,
+   * and not disputed (M4d-6).
+   */
   refundable?: boolean;
 }
 
@@ -647,6 +650,18 @@ export type StartPurchaseAnswer =
   | { status: "refused"; reason: "unknown_pack" }
   | { status: "refused"; reason: "hourly_limit"; limit: number }
   | { status: "failed"; reason: "stripe_failed"; purchase: string };
+
+/**
+ * The answer to refunding a purchase (POST /api/account/purchases/:purchase/refund; K-04, M4d-6). Refunded: the unused
+ * credits taken back and the cents Stripe sends back to the card. Refused, with why. Failed: Stripe refused, and the
+ * credits came back (`stripe_failed`); or Stripe didn't answer, the credits stay taken, and the refund is finished
+ * later (`stripe_unanswered`).
+ */
+export type RefundPurchaseAnswer =
+  | { status: "refunded"; credits: number; cents: number }
+  | { status: "refused"; reason: "not_paid" | "disputed" | "too_late" | "nothing_unused" }
+  | { status: "refused"; reason: "hourly_limit"; limit: number }
+  | { status: "failed"; reason: "stripe_failed" | "stripe_unanswered"; credits: number };
 
 /**
  * One thing a person wrote, on a profile (L-03, M3d-16): an argument, a wording, or a source, on a board where the

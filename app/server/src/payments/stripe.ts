@@ -14,6 +14,17 @@
 // createCheckout answers and never throws, so the caller can leave the
 // purchase started and say Stripe failed in one place.
 //
+// A refund (M4d-6, payments/refunds.ts) names the purchase's payment and
+// the cents, and carries the app's refund row's ID as the request's
+// idempotency key and as the refund's own metadata at Stripe, so the webhook
+// and a later look can match it. Nothing about the person. Stripe refuses a
+// refund larger than what is still unrefunded on the payment, so a refund is
+// never more than was paid. A refund Stripe answered with a refusal (a 4xx
+// other than 409 or 429) made nothing, and its credits can come back. Any
+// other failure (no answer, a timeout, 409, 429, or 5xx) leaves it unknown
+// whether Stripe made it, so it is answered "unanswered" and the caller
+// looks again later before giving anything back.
+//
 // The webhook (M4d-4, payments/webhook.ts) checks each event here, with the
 // library's constructEvent on the body's exact bytes, the webhook's secret,
 // Stripe's default tolerance of 300 seconds (a tolerance of 0 would turn the
@@ -23,6 +34,7 @@
 // check.
 
 import Stripe from "stripe";
+import { REFUND_METADATA_KEY } from "./webhook.ts";
 
 /** What the app asks Stripe for: a Checkout page for one purchase. */
 export interface CheckoutRequest {
@@ -55,6 +67,22 @@ export type CheckedEvent = { status: "verified"; event: StripeEvent } | { status
 /** The payment a charge belongs to, which may be none, or a failure with a short reason. */
 export type ChargeAnswer = { status: "found"; payment: string | null } | { status: "failed"; reason: string };
 
+/** A refund of a purchase's payment: the app's refund row, the payment (PaymentIntent), and the cents. */
+export interface RefundRequest {
+  refund: string;
+  payment: string;
+  cents: number;
+}
+
+/**
+ * The refund Stripe made; or Stripe's refusal, after which no refund exists for the row; or no answer that can be
+ * trusted, after which one may exist.
+ */
+export type RefundAnswer = { status: "sent"; stripeRefund: string } | { status: "failed"; reason: string } | { status: "unanswered"; reason: string };
+
+/** The refund at Stripe whose metadata names the row, with its status at Stripe; none; or a failure to look. */
+export type FoundRefund = { status: "found"; stripeRefund: string; state: string } | { status: "none" } | { status: "failed"; reason: string };
+
 export interface Payments {
   /** Whether the key takes test payments or live ones; an event of the other mode is refused. */
   readonly mode: "test" | "live";
@@ -63,6 +91,10 @@ export interface Payments {
   verifyEvent(body: Uint8Array, signature: string | undefined, receivedAt: number): CheckedEvent;
   /** The payment (PaymentIntent) a charge belongs to, for a dispute that names only its charge. */
   paymentOfCharge(charge: string): Promise<ChargeAnswer>;
+  /** Refunds part of a payment (M4d-6). Never throws. */
+  createRefund(request: RefundRequest): Promise<RefundAnswer>;
+  /** Looks among the payment's refunds for the one the row asked for (M4d-6). Never throws. */
+  findRefund(request: { refund: string; payment: string }): Promise<FoundRefund>;
 }
 
 /** The library's message when a signature is older than the tolerance, which is how its error tells the two failures apart. */
@@ -95,6 +127,19 @@ function readEvent(value: unknown): CheckedEvent {
   // The object's own mode, which Stripe's object pages document, and the event's when the object has none.
   const livemode = typeof fields.livemode === "boolean" ? fields.livemode : event.livemode === true;
   return { status: "verified", event: { id: event.id, type: event.type, livemode, object: fields } };
+}
+
+/** An error's short reason: its type, never its message, which may quote what was sent. */
+function reasonOf(error: unknown): string {
+  if (error instanceof Stripe.errors.StripeError) return error.rawType ?? error.type;
+  return "unknown";
+}
+
+/** Whether Stripe answered a request with a refusal, so it made nothing: a 4xx other than a key in use (409) or too many requests (429). */
+function refusedByStripe(error: unknown): boolean {
+  if (!(error instanceof Stripe.errors.StripeError)) return false;
+  const status = error.statusCode;
+  return status !== undefined && status >= 400 && status < 500 && status !== 409 && status !== 429;
 }
 
 /** A key's mode, from its prefix: payments/settings.ts has already refused any key that is neither. */
@@ -137,6 +182,25 @@ export function stripePayments(secretKey: string, { fetch, webhookSecret }: { fe
         return { status: "failed", reason: "unknown" };
       }
     },
+    async createRefund({ refund, payment, cents }) {
+      try {
+        // The row's ID as the idempotency key: a request tried again, by the library or by the app, refunds once.
+        const made = await stripe.v1.refunds.create({ payment_intent: payment, amount: cents, metadata: { [REFUND_METADATA_KEY]: refund } }, { idempotencyKey: refund });
+        return { status: "sent", stripeRefund: made.id };
+      } catch (error) {
+        return { status: refusedByStripe(error) ? "failed" : "unanswered", reason: reasonOf(error) };
+      }
+    },
+    async findRefund({ refund, payment }) {
+      try {
+        // A payment has few refunds, so one page of 100 holds them all.
+        const page = await stripe.v1.refunds.list({ payment_intent: payment, limit: 100 });
+        const found = page.data.find((made) => made.metadata?.[REFUND_METADATA_KEY] === refund);
+        return found ? { status: "found", stripeRefund: found.id, state: found.status ?? "unknown" } : { status: "none" };
+      } catch (error) {
+        return { status: "failed", reason: reasonOf(error) };
+      }
+    },
     async createCheckout(request) {
       try {
         // The purchase's ID as the idempotency key: a request tried again makes one session, not two.
@@ -152,9 +216,24 @@ export function stripePayments(secretKey: string, { fetch, webhookSecret }: { fe
   };
 }
 
+/** A refund the fake holds, as Stripe would: its payment, its ID, and its status. */
+export interface HeldRefund {
+  payment: string;
+  stripeRefund: string;
+  state: string;
+}
+
 /** The fake, with every request it was asked, in order, and a switch that makes the next ones fail. */
 export interface FakePayments extends Payments {
   readonly requests: CheckoutRequest[];
+  /** Every refund it was asked for, in order, including those it refused. */
+  readonly refundRequests: RefundRequest[];
+  /** Makes every refund refused (or, with "unanswered", unanswered) with this reason until it is called with null. */
+  failRefundsWith(reason: string | null, how?: "refused" | "unanswered"): void;
+  /** Makes every look for a refund fail with this reason until it is called with null. */
+  failFindsWith(reason: string | null): void;
+  /** Holds a refund for the row as if Stripe had made it, or changes the one it holds (a refund that later failed). */
+  holdRefund(refund: string, held: HeldRefund): void;
   /** The payment each charge belongs to, which a test fills in. A charge not here is one Stripe doesn't know. */
   readonly charges: Map<string, string>;
   /** Makes every request fail with this reason until it is called with null. */
@@ -169,10 +248,40 @@ export function fakePayments({ webhookSecret, mode = "test" }: { webhookSecret?:
   const requests: CheckoutRequest[] = [];
   const charges = new Map<string, string>();
   let failing: string | null = null;
+  const refundRequests: RefundRequest[] = [];
+  // The refunds it made, by the row that asked, as Stripe keeps them by their metadata.
+  const held = new Map<string, HeldRefund>();
+  let refundsFailing: { reason: string; how: "refused" | "unanswered" } | null = null;
+  let findsFailing: string | null = null;
   return {
     mode,
     requests,
     charges,
+    refundRequests,
+    failRefundsWith(reason, how = "refused") {
+      refundsFailing = reason === null ? null : { reason, how };
+    },
+    failFindsWith(reason) {
+      findsFailing = reason;
+    },
+    holdRefund(refund, refundHeld) {
+      held.set(refund, { ...refundHeld });
+    },
+    async createRefund(request) {
+      refundRequests.push({ ...request });
+      if (refundsFailing !== null) return { status: refundsFailing.how === "refused" ? "failed" : "unanswered", reason: refundsFailing.reason };
+      // The same key answers the same refund, as Stripe's idempotency does.
+      const already = held.get(request.refund);
+      if (already) return { status: "sent", stripeRefund: already.stripeRefund };
+      const stripeRefund = `re_fake_${refundRequests.length}`;
+      held.set(request.refund, { payment: request.payment, stripeRefund, state: "succeeded" });
+      return { status: "sent", stripeRefund };
+    },
+    async findRefund({ refund, payment }) {
+      if (findsFailing !== null) return { status: "failed", reason: findsFailing };
+      const found = held.get(refund);
+      return found && found.payment === payment ? { status: "found", stripeRefund: found.stripeRefund, state: found.state } : { status: "none" };
+    },
     verifyEvent: (body, signature, receivedAt) => verifyWith(webhookSecret, body, signature, receivedAt),
     async paymentOfCharge(charge) {
       if (failing !== null) return { status: "failed", reason: failing };
