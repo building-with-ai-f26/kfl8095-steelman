@@ -80,6 +80,8 @@ export type Summary = {
   /** Pairs that every model ran, which the numbers for each model rest on. */
   commonPairs: number;
   sets: SetSummary[];
+  /** Each model's fingerprint (runner/check-model.ts), which the slice script adds, so the summary can be committed as a result file. */
+  fingerprints?: Record<string, string>;
 };
 
 /** A 95th percentile needs at least this many values to mean anything. */
@@ -367,6 +369,9 @@ export function summaryMarkdown(summary: Summary): string {
     lines.push(`${plural(summary.notRunRows, "row wasn't", "rows weren't")} run, so the numbers for each model rest on the ${plural(summary.commonPairs, "pair", "pairs")} that every model ran.`);
   } else {
     lines.push("Every model ran every pair.");
+  }
+  for (const [model, fingerprint] of Object.entries(summary.fingerprints ?? {})) {
+    lines.push(`To record this run as the evaluation of ${model}, commit summary.json as evals/results/${fingerprint}.json.`);
   }
   lines.push("");
   for (const set of summary.sets) lines.push(...setLines(set));
