@@ -125,4 +125,3 @@ export async function readOwnAi(db: Db, person: string): Promise<{ on: boolean }
   const account = await db.selectFrom("account").select("ai_on").where("id", "=", person).where("deleted_at", "is", null).executeTakeFirst();
   return account ? { on: account.ai_on } : null;
 }
-
