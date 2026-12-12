@@ -4249,6 +4249,20 @@ The new ochre against `--sm-ai-ink` is 2.15:1 (was 2.99:1), so text and its robo
 | Not checked | No person has looked at the new shade. The rendered pixels with the card's grain overlay were not measured; the grain is faint, and the ratios use the flat card colour. |
 
 
+## December 12 — A backlog item to explore votes on a side's whole case (M5-1; B-10, B-08)
+
+The builder asked for a backlog item, to take up relatively soon, that explores two votes on a side as a whole: "I agree with this case", and, from the people who agree, that the current arguments steelman the case. Only the plan changed.
+
+| Check | Observed result |
+|---|---|
+| What was written | `plans/build-plan.md` has a new section, M5, with the builder's words, what they mean, one item (M5-1, the exploration), and seven questions for it to answer. The overview has a row for it. `plans/features.csv` has a new row, B-10, with the status "Planned only" and a readiness of 1. |
+| The builder's confirmation | The agent read "the argument itself" as each side's whole case and asked. The builder answered the same day: "Yes, each case. You read correctly." |
+| The agent's guesses | B-10's tier (T3 Enhance) and complexity (3) are guesses for the builder to change. |
+| Compared first (AGENTS.md rule 12) | Nothing was compared yet. The item names four products to read live (Pol.is, Kialo, X's Community Notes, and GitHub's pull-request review), and they are from memory until it does. |
+| Checks | `python3 scripts/build-feature-audit.py` rebuilt the audit with 97 features, and `git diff --check` is clean. No code changed, so no test was written or run locally. |
+| Not checked | Whether the two votes are a good idea, and how they read to a person. That is what the item is for. |
+
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
