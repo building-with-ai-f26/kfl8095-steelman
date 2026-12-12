@@ -4263,6 +4263,122 @@ The builder asked for a backlog item, to take up relatively soon, that explores 
 | Not checked | Whether the two votes are a good idea, and how they read to a person. That is what the item is for. |
 
 
+## December 12 — A clickable mock-up of the two votes on a side's case (M5-1; B-10)
+
+The mock-up at `docs/design/explorations/case-votes.html` shows a simplified board for "Should our team move to a four-day week?" with two votes in each option's header. Variant A uses two icon buttons, and variant B uses one button that grows. A review bar above the frame switches the variant, whether a reader may agree with one side or any, and whether totals show before the reader votes. It can also change the first side's case and start over. Nothing in `app/` changed, and the page is for review only.
+
+| Check | Observed result |
+|---|---|
+| What was built | One self-contained page uses the real tokens and copies the app's column head, head buttons, hint box, vote control, evidence meter, Strongest case ranks, and phone side tabs. In variant A a raised hand says "I agree with this case", and a seal with a check confirms the strongest case. The seal stays visible but locked until the reader agrees. In variant B one seal fills halfway on the first press, fills with a check on the second, and clears on the third. Totals hide until the reader votes, and a total under 5 shows as "–". A change to the case marks a confirmation stale with a dotted seal and a dot instead of clearing it. A visible status line, which is also a polite live region, says what each press did. |
+| Compared first (AGENTS.md rule 12) | A researcher read Pol.is, Kialo, Community Notes, GitHub pull-request review, Discourse polls, and Stack Overflow's help on accepted answers live on December 12. Stack Overflow's arrow-and-number vote comes from memory. The page's top comment says what was taken from each product. |
+| Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. It pressed agree, confirm, and un-agree, the locked seal, "The case changes", both side rules, and both totals settings in both variants, and it read each button's aria-pressed, aria-disabled, tooltip, count, and description after each press. Every result matched the rules in the brief. The console showed no errors or warnings, and the page body did not overflow at 375 px. At 375 px the votes and their numbers fit in the header beside the option's name. Keyboard focus stayed on the pressed button after each press, and its hint updated. `git diff --check` passed. |
+| Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. Comments, importance votes, and the evidence meter do not work, by design. |
+
+## December 12 — The mock-up after the builder's first look: a thumbs-up, and a hexagon with Yes or No and a ratio (M5-1; B-10)
+
+The builder asked for a thumbs-up, a hexagon instead of the seal, a way to say No, and a ratio shown by colour or scale. The reworked mock-up at `docs/design/explorations/case-votes.html` does all four. It also removes variant B and adds a Ratio switch and a Sample switch to the review bar. Nothing in `app/` changed, and the page is for review only.
+
+| Check | Observed result |
+|---|---|
+| What was built | Agree is a thumbs-up that fills when pressed. Beside it a point-up hexagon, drawn as the logo and the vote texture draw it, opens a small panel that asks "Is this the strongest case for Four-day week?" and holds Yes and No buttons styled like the app's evidence assessment. Pressing the answer again takes it back. The reader's answer shows as a small check or cross on the hexagon. A reader who doesn't agree sees the hexagon and its ratio but gets "Agree with this case first." The ratio is drawn as Fill, Edges, or Meter in the credibility meter's colours, dashed under 5 answers and empty gray with none. The count beside it is the number of answers. When the case changes, the reader's answer goes stale with a dotted outline and a dot, and earlier answers leave the ratio. |
+| Compared first (AGENTS.md rule 12) | The comparison with Pol.is, Kialo, Community Notes, GitHub pull-request review, Discourse polls, and Stack Overflow still stands. The app's own evidence assessment and credibility meter were added, because the Yes and No buttons and the ratio's colours copy them. The page's top comment says what was taken from each. |
+| Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. It pressed agree, Yes, Yes again, No, and un-agree, the locked hexagon, the panel's Escape and outside press, "The case changes", both side rules, both totals settings, all three Ratio drawings, and every Sample, and each result matched the brief. Escape returned focus to the hexagon. The panel stayed inside the viewport at 375 px, from 116 px to 360 px. The console showed no errors, and the page body did not scroll sideways at 375 px. The votes fit in the header beside the name at both widths in every drawing. Each meter colour holds at least 4.4:1 against the dark header. `git diff --check` passed. |
+| Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. On a phone the status line can sit over the panel's buttons, though presses still reach them. Comments, importance votes, and the evidence meter on cards do not work, by design. |
+
+## December 12 — The mock-up after the builder's second look: the hexagon's edges are the scale, with no dotted outlines (M5-1; B-10)
+
+The builder chose the Edges drawing and asked that no hexagon look dotted, because a dotted hexagon looked like a verification badge. The mock-up at `docs/design/explorations/case-votes.html` now has only the Edges drawing, and every hexagon is drawn with solid lines. Nothing in `app/` changed, and the page is for review only.
+
+| Check | Observed result |
+|---|---|
+| What was built | The Ratio switch, Fill, and Meter were removed. The share of Yes, rounded to sixths, lights that many edges in the meter's colour, drawn heavier (2.5) than the faint solid unlit edges (1.25). Under 5 answers the lit edges are the meter's neutral gray, and the hint adds "The colour shows after 5 answers." An out-of-date answer is a plain solid hexagon with a small dot, and the reader's mark goes away until they answer again. The reader's own answer is now a small plain check or cross inside the hexagon, on the button's pressed fill, and the circled badge is gone. On a phone the status line moves to the top of the window when it would cover the open Yes/No panel. |
+| Compared first (AGENTS.md rule 12) | The comparison with Pol.is, Kialo, Community Notes, GitHub pull-request review, Discourse polls, Stack Overflow, and the app's own evidence assessment and meter still stands. The page's top comment records what changed after the builder's second look. |
+| Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. It pressed agree, Yes, Yes again, No, and un-agree, the locked hexagon, "The case changes", both totals settings, and every Sample, and each result matched the brief. No hexagon had a dash pattern in any state. After every Yes and No at 375 px the status line was clear of the panel, at the top after Yes and No and at the bottom after a take-back. The console showed no errors, and the page body did not scroll sideways at either width. The lit gray edge holds 2.83:1 against the unlit edge and 6.47:1 against the header, and the unlit edge holds 2.29:1 against the header. `git diff --check` passed. |
+| Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. A green or red lit edge holds only 1.9 to 2.1:1 against an unlit edge, so the two differ mainly in weight and hue. |
+
+## December 12 — The mock-up offers nine icons for agreeing with a case (M5-1; B-10)
+
+The builder is unsure about the thumbs-up and asked for mock-ups of all nine candidate icons. The mock-up at `docs/design/explorations/case-votes.html` now has an Agree control in the review bar that swaps the agree icon in both headers, in the Board and Strongest case views. Nothing in `app/` changed, and the page is for review only.
+
+| Check | Observed result |
+|---|---|
+| What was built | The review bar has a new Agree control with nine buttons, and each one shows its icon and its number. The nine are a thumbs-up, a person with a check, a flag, a pin, a ballot, a check, a person with a plus, an equals sign, and a heart. All nine use the coordinator's Lucide paths at the head buttons' 1.75 stroke. When an icon is pressed, its shapes fill, the pin's hole stays open, and its lines draw heavier, all on the white pressed button. Switching icons keeps the reader's votes, and the hints and status lines don't change. At 1280 px the review bar wraps onto two rows, with the Agree control and the two buttons on the second. At 375 px the nine buttons sit in a grid of five columns, and each one is 67 by 40 px. The top comment says that the icon is undecided, lists the nine, and gives the coordinator's pick and the reason for it. |
+| Compared first (AGENTS.md rule 12) | The earlier comparison still stands. The nine icons are Lucide shapes drawn from memory, starting from the coordinator's sketch. |
+| Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. For each of the nine icons, both headers in both views showed that icon. Pressing agree turned the button white, raised the count from 14 to 15, and unlocked the hexagon. The name, agree, hexagon, and comments fit in the header at 375 px with every icon. After the reader agreed and answered Yes, switching icons twice kept both votes. The console showed no errors, and the page body did not scroll sideways at either width. The contact sheets `v4-agree-all.png` and `v4-agree-all-phone.png` show each header before and after pressing, at 2× scale. `git diff --check` passed. |
+| Not checked | Nobody has tested the icons with a screen reader or on a real phone. No person has tried the mock-up, so this entry makes no claim about which icon readers understand. The ballot's check, the person's small check and plus, and the equals sign are small at the header's size, and they read less clearly than the filled shapes. |
+
+## December 12 — The builder chose the thumbs-up for agreeing with a case (M5-1; B-10)
+
+The builder looked at twenty icons for agreeing and chose the thumbs-up as the most intuitive. The mock-up at `docs/design/explorations/case-votes.html` now draws only the thumbs-up, exactly as it did in ba35db3, and the Agree switch is gone. Nothing in `app/` changed, and the page is for review only.
+
+| Check | Observed result |
+|---|---|
+| What was built | The Agree switch and the other eight icons were removed, and the thumbs-up is back as it was in ba35db3. The review bar fits on one row at 1280 px, because its gaps are smaller, the "Case votes" tag hides below 1360 px, and the two buttons stay together. At 375 px it stacks as before. The top comment lists the twenty icons the builder looked at and records the choice. It also names the risk that a thumbs-up can read as a rating of the case, and says what answers that risk in the mock-up. |
+| Compared first (AGENTS.md rule 12) | The earlier comparison still stands, and nothing new was compared. |
+| Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. It pressed agree, opened the hexagon, and answered Yes, took it back, answered No, and took back the agreement, and every status sentence was correct. The locked hexagon refused a press and said why. Every Sample and "The case changes" behaved as before, and no hexagon had a dash pattern. The status line never covered the panel. The console showed no errors, and the page body did not scroll sideways at either width. `git diff --check` passed. |
+| Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. |
+
+## December 12 — The builder's answers in the mock-up: votes stay when a case changes, and a reader agrees with one side (M5-1; B-10)
+
+The builder answered the four open questions. Asked whether only people who gave a side a thumbs-up may answer Yes or No, they said "Yes". On out-of-date answers they said "Don't change votes when cases change". Asked whether a reader agrees with one side or any side, they said "One side". Asked what counts as the case changing, they said "Not relevant? I don't think." The mock-up at `docs/design/explorations/case-votes.html` now follows those answers. Nothing in `app/` changed, and the page is for review only.
+
+| Check | Observed result |
+|---|---|
+| What was built | The out-of-date state is gone, along with its dot, its hint, its status sentences, the "The case changes" button, and the extra argument cards. A reader's Yes or No and the totals stay as they are. The Sides switch is gone. A thumbs-up on the other side moves the reader's agreement there and takes back their answer on the side they left, and one sentence on the status line says so. The review bar now holds Sample, Totals, and Start over. It fits on one row at 1280 px and on two rows at 375 px. The top comment records the four answers and their date. It also says that GitHub's stale approvals were considered and that the builder decided votes don't change when a case changes. |
+| Compared first (AGENTS.md rule 12) | The earlier comparison still stands, apart from GitHub's stale approvals, which no longer shape anything in the page. |
+| Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. Agree, Yes, take back, No, the move to the other side, and un-agree each gave the right status sentence and state. The move said "You now agree with the case for Five-day week instead of Four-day week, so your answer for Four-day week was taken back." The locked hexagon refused a press and said why. Every Sample and both Totals settings behaved as before. No hexagon showed a dot, and the page has no "out of date" or stale text. Its only uses of "changed" are in the top comment's history. The status line stayed clear of the panel at 375 px. The console showed no errors, and the page body did not scroll sideways at either width. `git diff --check` on the file passed. |
+| Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. |
+
+## December 12 — The builder agreed that moving the thumbs-up takes back the answer (M5-1; B-10)
+
+The mock-up takes back a reader's Yes or No on a side when they move their thumbs-up to another side. That followed from the builder's answer that only people who agree with a side may answer, but the builder had not said it. Told so, the builder answered: "Agreed on the implication of what I said."
+
+| Check | Observed result |
+|---|---|
+| What changed | Build plan M5's "Decided so far" table has a row for it with the builder's words, and the point is no longer listed as open. B-10's row says it under what was decided. The mock-up is unchanged, because it already behaved this way. |
+| Checks | The coordinator's earlier run in headless Chromium at 1280×800 and 375×812, with the network off, covers it: after a Yes on Four-day week, a thumbs-up on Five-day week gave "You now agree with the case for Five-day week instead of Four-day week, so your answer for Four-day week was taken back.", and Five-day week's hexagon asked its question. `git diff --check` passes. |
+| Not checked | No person has tried the mock-up, so this entry makes no claim about what readers understand. |
+
+## December 12 — The mock-up shows both totals to everyone immediately (M5-1; B-10)
+
+The builder answered the last three questions: "Everyone sees the votes. They do nothing other than display. Show immediately." The mock-up at `docs/design/explorations/case-votes.html` now shows both counts and the hexagon's lit edges to every reader from the start, before they vote. Nothing in `app/` changed, and the page is for review only.
+
+| Check | Observed result |
+|---|---|
+| What was built | The Totals switch and the hidden-totals state are gone, along with the sentence that said the totals show after you vote. The locked hexagon still shows its count and edges, and its hint still says "Agree with this case first." The votes change nothing else on the page. The review bar now holds Sample and Start over, on one row at 1280 px and on two rows at 375 px. The top comment records the three answers and their date. It also says that Pol.is's "no totals before voting" and Discourse's "Only after voting" were considered, and that the builder chose to show the totals immediately. |
+| Compared first (AGENTS.md rule 12) | The earlier comparison still stands. Pol.is and Discourse are now recorded as considered rather than taken. |
+| Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. On first load, before any press, both sides showed their thumbs-up counts (14 and 8), their answer counts (12 and 7), and the hexagon's edges. Each Sample changed the first side's count and edges at once. The locked hexagon refused a press and gave its hint. Agree, Yes, take back, No, the move to the other side, and un-agree each gave the right state and status sentence. The file has no "after you vote" or "once you vote" text, and its only uses of "hidden" are HTML and CSS attributes. The status line stayed clear of the panel at 375 px. The console showed no errors, and the page body did not scroll sideways at either width. `git diff --check` on the file passed. |
+| Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. |
+
+## December 12 — The backlog that builds the two votes on a side's case (M5-1 to M5-4; B-10, B-08)
+
+The builder answered the last three questions on the two votes and asked for the backlog: "Everyone sees the votes. They do nothing other than display. Show immediately. Buildout the backlog item." Build plan M5 now has those answers under "Decided so far" and three items to build: M5-2 (the table, the two writes, and the totals on the service), M5-3 (the thumbs-up and the hexagon in each side's header), and M5-4 (the votes in Download your data, account deletion, the privacy page, and analytics). Nothing in `app/` changes.
+
+| Check | Observed result |
+|---|---|
+| Read before writing the items | `app/server/migrations/` (the vote tables and their change-number trigger), `app/shared/src/policy.ts` (the `vote` row: a Voter and up, refused on a closed steelman), `app/server/src/votes.ts` and `app.ts` (the importance and assessment writes under the `voting` limit), `app/server/src/account.ts` (the export and the deletion of votes), `app/shared/src/queue.ts` (the offline queue's kinds), `app/web/src/Privacy.tsx` ("no one is shown which ones are yours"), and `plans/architecture.md` §2 (invariants 1, 7, and 10) and §7 (votes and assessments are private). |
+| How "Everyone sees the votes" is read | As the totals, shown to everyone who can open the steelman, and not as a list of who voted. The privacy page and architecture §7 both say votes are private, so names would be a change to both. The plan says this is the agent's reading. |
+| M5-1's done mark | M5-1's row says it finished on December 12 but doesn't carry the done mark. `app/scripts/guards/feature-tests.ts` reads that mark as "the features this item names are built" and would ask for tests named B-10 and B-08 before anything is built. No check was changed. |
+| Feature rows | B-10's readiness goes from 3 to 4, and its gaps name the two choices that are the agent's. B-08's gaps say its declaring half is B-10's thumbs-up. Tier and complexity are unchanged. `python3 scripts/build-feature-audit.py` rebuilt the audit with 97 features. |
+| Mock-up after the builder's answers | The coordinator loaded the one-file copy in headless Chromium at 1280×800 and 375×812 with the network off. Before any press Four-day week showed 14 and 12; the locked hexagon said "You can answer after you agree with the case for Four-day week."; after a thumbs-up and a Yes it showed 15 and 13. The Totals switch is gone, there were no page errors, no dashed hexagon, and no sideways scroll. |
+| Not checked | A second reader checks the three items against the code before the merge. No person has tried the mock-up, and nothing is built, so this entry makes no claim about what readers understand or about the app. |
+
+## December 12 — The second reader's fixes to the backlog for the two votes (M5-2 to M5-4; B-10, B-08)
+
+A second reader (Opus) checked the three items against the code before the merge and found seven things; the coordinator confirmed each in the code and changed the plan's text. Nothing in `app/` changes.
+
+| Finding | What the plan says now |
+|---|---|
+| The build can't merge itself: it must add `case_vote` to the table list in `app/server/test/database/schema-shape.test.ts`, replace the saved screenshots that show a side's header, and edit `plans/architecture.md` §2. | A paragraph before the items names the three as held edits that wait for the builder's label (rules 9 and 10). |
+| Totals had nowhere to travel. Open boards learn only of stamped rows, and importance works through counts kept on the argument (migration 0003). | M5-2: `option` gains three counts kept with each vote, and each write stamps the option row, both options on a move. |
+| Account deletion would fail: `steelman_account_deletion` has no grant on the new table or the option's counts (migration 0009), and the list of steelmen a person touched has no line for it. | M5-2's migration grants both roles what they need. M5-4 names `withdrawJudgments`, the union near `account.ts` line 402, and `deleteBoard`. |
+| An option can't be hidden; it has only `deleted_at`. | M5-2 refuses votes on a deleted option only, and says a restore brings a side's votes back. |
+| The offline queue's key was unspecified, and a key per option replays "agree A, agree B, take B back" as agreeing with A. | M5-2: the thumbs-up is keyed by the steelman and the answer by the option, and an answer refused for lack of agreement is dropped. |
+| No test would ever name B-08, so M5-1 could never get its done mark. | The thumbs-up's tests name B-10 and B-08, and M5-1 gets the mark with M5-4. |
+| Collapsed columns and the list's last-activity time weren't covered. | A collapsed column doesn't show the votes. The votes don't count as activity in the list, because the builder said they do nothing other than display. Both are the coordinator's choices. |
+
+The reader found nothing that contradicts the builder's decisions, and confirmed the `voting` limit, the policy table's `vote` row, the change-number trigger, invariants 1, 7, and 10, the analytics names, and that migration number 0028 is unused. `git diff --check` passes.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
