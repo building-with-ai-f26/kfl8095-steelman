@@ -3975,6 +3975,19 @@ CI's Docker job failed the keyboard check test twice because the page can learn 
 | Waits for the builder | Nothing. |
 | Not checked | Two older edge cases remain as before: a check that ends with no new result leaves the card waiting, so a later check by someone else would be announced to this reader; and "Check again" whose new result has the same time as the old one would not be announced (possible only on the test clock). The second CI failure's cause is unknown. |
 
+## December 12 — A run without the wording's context can't be recorded as the check's evaluation (M4e-4; K-02)
+
+The second reader found that the check's fingerprint always covers the context's frame, but the slice sends a context only for pairs that have one. A run on `hard-pairs.csv`, which has no context, therefore offered a result file under the production fingerprint. The rule now is that a run counts as the evaluation of the check's prompt only when every check it sent to a model carried both a question and a side, and it sent at least one. The production fingerprint is unchanged. `summary.json` records `context: { sentToModel, withContext }`, from the new `contextCounts` in `slice.ts`. When the rule fails, `summary.md` names no result file and says, for example: "This run sent 11 of its 11 checks without a question and a side, so it can't be recorded as the evaluation of the check's prompt." The guard (`evalResultProblems`) refuses a result file that lacks the count, or whose checks lacked context, with one plain sentence.
+
+| Check | Observed result |
+|---|---|
+| What changed | `server/src/ai/summary.ts` gains `ContextCount`, `contextGap`, and the sentence that replaces the record lines. `server/src/ai/slice.ts` gains `contextCounts`. `server/src/runner/check-model.ts`'s guard asks `contextGap`. `scripts/ai-slice.ts` writes the count into `summary.json`. `eval/README.md` gains "What a run needs to be recorded". |
+| Tests first | `test/eval-fingerprint.test.ts` (a batch file) has 4 new tests: the count, a run with no context, a run with only some context, and a summary with no count. The first run failed 11 tests, all with "contextCounts is not a function", because the shared helper now calls it. The helper `sliceSummary` now gives its two pairs a question and a side and adds the count, so the existing tests "the slice's summary … is a result file the guard accepts" and "summary.md tells the builder which file to commit" describe a recordable run. |
+| Checked by machine | 9 files and 76 tests pass: `eval-fingerprint`, `check-context`, `slice-summary`, `slice-table`, `slice-run`, `slice-cli-process`, `hard-pairs`, `injection-request`, and `model-answer`. Typecheck passes, eslint passes on the 5 changed code and test files, and `git diff --check` is clean. No model call was made. |
+| Departures from the decisions | None. The record lines stay as they were for a recordable run. No test that exists on `main` was edited, and none pinned the changed sentence. |
+| Waits for the builder | A recordable run needs pairs with `question` and `side` filled, such as the builder's own pairs in `eval/private/`. A run on the hard pairs alone can't unlock the guard. |
+| Not checked | The script wasn't run end to end, because that would call a model. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

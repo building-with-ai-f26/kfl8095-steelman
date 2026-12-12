@@ -80,9 +80,26 @@ export type Summary = {
   /** Pairs that every model ran, which the numbers for each model rest on. */
   commonPairs: number;
   sets: SetSummary[];
+  /** How many checks reached a model and how many carried the wording's context, which the slice script adds (slice.ts contextCounts). */
+  context?: ContextCount;
   /** Each model's fingerprint (runner/check-model.ts), which the slice script adds, so the summary can be committed as a result file. */
   fingerprints?: Record<string, string>;
 };
+
+/** How many checks reached a model, and how many of them carried both a question and a side (M4e-4). */
+export type ContextCount = { sentToModel: number; withContext: number };
+
+/**
+ * Why a run can't be recorded as the evaluation of the check's prompt, ending "so it …", or null when it can. The
+ * runner sends every check with a question and a side, and the fingerprint covers them, so a run counts only when
+ * every check it sent to a model carried both.
+ */
+export function contextGap(context: ContextCount | undefined): string | null {
+  if (context === undefined) return "doesn't say how many of its checks carried a question and a side";
+  if (context.sentToModel === 0) return "sent no checks to a model";
+  const without = context.sentToModel - context.withContext;
+  return without === 0 ? null : `sent ${without} of its ${context.sentToModel} checks without a question and a side`;
+}
 
 /** A 95th percentile needs at least this many values to mean anything. */
 export const MIN_FOR_P95 = 20;
@@ -370,8 +387,14 @@ export function summaryMarkdown(summary: Summary): string {
   } else {
     lines.push("Every model ran every pair.");
   }
-  for (const [model, fingerprint] of Object.entries(summary.fingerprints ?? {})) {
-    lines.push(`To record this run as the evaluation of ${model}, commit summary.json as evals/results/${fingerprint}.json.`);
+  const fingerprints = Object.entries(summary.fingerprints ?? {});
+  const gap = contextGap(summary.context);
+  if (fingerprints.length > 0 && gap !== null) {
+    lines.push(`This run ${gap}, so it can't be recorded as the evaluation of the check's prompt.`);
+  } else {
+    for (const [model, fingerprint] of fingerprints) {
+      lines.push(`To record this run as the evaluation of ${model}, commit summary.json as evals/results/${fingerprint}.json.`);
+    }
   }
   lines.push("");
   for (const set of summary.sets) lines.push(...setLines(set));

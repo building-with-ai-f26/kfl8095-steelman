@@ -16,6 +16,7 @@
 // committed as evals/results/<fingerprint>.json, is the check's result file.
 
 import { EFFORT, MODELS, buildCheckRequest, sha256, type Effort } from "../ai/model.ts";
+import { contextGap, type ContextCount } from "../ai/summary.ts";
 
 /** The check's model as OpenRouter names it, empty until record 007 names one. */
 const MODEL: string = "";
@@ -94,6 +95,9 @@ export function evalResultProblems(model: string, file: string | undefined, effo
   if (listed === null || typeof listed !== "object" || listed[model] !== fingerprint) {
     problems.push(`${name} doesn't list the fingerprint ${fingerprint} for ${model}, so it comes from another prompt or model.`);
   }
+  // The runner sends every check with a question and a side, so a run that sent some without them measured another request.
+  const gap = contextGap((json as { context?: ContextCount } | null)?.context);
+  if (gap !== null) problems.push(`${name} comes from a run that ${gap}, so it isn't an evaluation of the check's prompt.`);
   const places: string[] = [];
   textPlaces(json, [], places);
   for (const place of places) problems.push(`${name} holds text at ${place}, and a result file may hold only counts, costs, and fingerprints.`);
