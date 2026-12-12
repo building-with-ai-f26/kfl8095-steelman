@@ -183,6 +183,43 @@ test.describe("with buying on", () => {
     });
   }
 
+  test("M4d-6, K-04: Delete account says how many bought credits are lost, and Refund first closes it and goes to the Refund button", async ({ board }) => {
+    const page = await board.open("omar_h", { at: "/account" });
+    await boughtTen(board, page);
+    await spend(board, 30);
+    await page.reload();
+    await expect(balance(page)).toHaveText("60");
+
+    await page.getByRole("button", { name: "Delete account" }).click();
+    const form = page.getByRole("group", { name: "Delete your account?" });
+    await expect(form.getByText("Your 60 bought credits are lost.")).toBeVisible();
+    await expectCleanScan(page);
+    await form.getByRole("button", { name: "Refund first" }).click();
+    await expect(form).toHaveCount(0);
+    await expect(refundButton(page)).toBeFocused();
+
+    // Past the 14 days nothing can be refunded, so the sentence stays and the button goes.
+    board.clock.advance(15 * 24 * 60 * 60_000);
+    await page.reload();
+    await page.getByRole("button", { name: "Delete account" }).click();
+    await expect(form.getByText("Your 60 bought credits are lost.")).toBeVisible();
+    await expect(form.getByRole("button", { name: "Refund first" })).toHaveCount(0);
+  });
+
+  test("M4d-6, K-04: with no bought credits left, Delete account shows nothing new", async ({ board }) => {
+    const page = await board.open("omar_h", { at: "/account" });
+    await boughtTen(board, page);
+    await spend(board, 90);
+    await page.reload();
+    await expect(balance(page)).toHaveText("0");
+
+    await page.getByRole("button", { name: "Delete account" }).click();
+    const form = page.getByRole("group", { name: "Delete your account?" });
+    await expect(form.getByRole("textbox")).toBeFocused();
+    await expect(form).not.toContainText("bought");
+    await expect(form.getByRole("button", { name: "Refund first" })).toHaveCount(0);
+  });
+
   test("M4d-7, K-04: a purchase more than 14 days old has no Refund button", async ({ board }) => {
     const page = await board.open("omar_h", { at: "/account" });
     await boughtTen(board, page);

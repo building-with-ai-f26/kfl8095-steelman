@@ -67,7 +67,7 @@ export interface MarginReport {
   allTime: KindMargin[];
   /** The week's paid purchases, what they paid, and Stripe's estimated fee on them. */
   purchases: { count: number; cents: number; feeCents: number };
-  /** The week's refunds that didn't fail, by who started them. */
+  /** The week's refunds that didn't fail, by who started them. `deletion` is a payment that came after its account was deleted. */
   refunds: { person: MoneyBack; stripe: MoneyBack; deletion: MoneyBack };
   /** The week's disputes. */
   disputes: MoneyBack;
@@ -230,7 +230,7 @@ export function reportText(report: MarginReport): string[] {
     );
     if (refunds.person.count > 0) lines.push(`People asked for ${plural(refunds.person.count, "refund")} of unused credits, worth ${cents(refunds.person.cents)}.`);
     if (refunds.stripe.count > 0) lines.push(`Stripe sent ${plural(refunds.stripe.count, "refund")} that the app didn't ask for, worth ${cents(refunds.stripe.cents)}.`);
-    if (refunds.deletion.count > 0) lines.push(`Deleting accounts led to ${plural(refunds.deletion.count, "refund")}, worth ${cents(refunds.deletion.cents)}.`);
+    if (refunds.deletion.count > 0) lines.push(`Payments that came after their accounts were deleted led to ${plural(refunds.deletion.count, "refund")}, worth ${cents(refunds.deletion.cents)}.`);
     if (refunds.person.count + refunds.stripe.count + refunds.deletion.count === 0) lines.push(`Nobody was refunded in those ${report.days} days.`);
     lines.push(disputes.count === 0 ? "Nobody opened a dispute." : `People opened ${plural(disputes.count, "dispute")}, worth ${cents(disputes.cents)}.`);
     const expired = report.expiredCredits === 0 ? "No credits expired" : `${plural(report.expiredCredits, "credit")} expired`;

@@ -224,7 +224,7 @@ async function payment(services: WebhookServices, event: StripeEvent): Promise<O
   const done = await db.transaction().execute(async (trx): Promise<Outcome | { kind: "refund"; refund: string; cents: number }> => {
     const now = clock.now();
     // The account first, as Delete account locks it: a deletion and a payment take turns, so the deletion either sees
-    // the purchase paid and refunds it, or this sees the account deleted.
+    // the purchase paid and writes its credits off, or this sees the account deleted.
     const account = await trx.selectFrom("account").select("deleted_at").where("id", "=", found.buyer).forShare().executeTakeFirstOrThrow();
     await lockCredits(trx, found.buyer, now);
     if (await seen(trx, event)) return NOTHING;
@@ -242,7 +242,8 @@ async function payment(services: WebhookServices, event: StripeEvent): Promise<O
     await recordEvent(trx, event, now);
     if (account.deleted_at === null) return DONE;
     // The account was deleted before the money came. Its credits are taken back at once, so the ledger shows the
-    // purchase and its reversal and nothing is left to spend, and all of it is refunded as Delete account refunds.
+    // purchase and its reversal and nothing is left to spend, and all of it is refunded, since the app keeps no
+    // money for an account that no longer exists.
     const taken = await movePurchaseCredits(trx, { account: purchase.buyer, purchase: purchase.id, reason: "reversal", credits: purchase.credits, at: now });
     const refund = ids.itemId();
     await trx
@@ -264,7 +265,7 @@ async function payment(services: WebhookServices, event: StripeEvent): Promise<O
   if (done.kind !== "refund") return done;
   const alerts = services.refundAlert ?? printRefundAlert;
   alerts(refundAfterDeletionAlert(done.refund));
-  // After the commit, as the deletion's refunds are sent. One that isn't answered is finished at the next start.
+  // After the commit, as a person's own refunds are sent. One that isn't answered is finished at the next start.
   await sendRefund({ db, clock }, { stripe: services.stripe, refundAlerts: alerts }, { refund: done.refund, payment: paymentId, cents: done.cents });
   return DONE;
 }

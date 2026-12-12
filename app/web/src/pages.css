@@ -101,6 +101,9 @@
 #steelman-study .sm-account-end .sm-signout { justify-self:stretch; height:40px; font-size:14px; }
 #steelman-study .sm-account-end .sm-delete-link { font-size:13px; }
 #steelman-study .sm-account-end .sm-delete-form { justify-self:stretch; padding:18px 20px; border-radius:10px; background:var(--sm-card); box-shadow:var(--sm-shadow-sm); }
+/* The bought credits a deletion loses (M4d-6), with Refund first beside the sentence. */
+#steelman-study .sm-delete-form .sm-delete-credits { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
+#steelman-study .sm-delete-credits .sm-link-button { font-weight:600; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
 
 /* New steelman (F-01): the sheet's title with its back arrow at its left. The arrow's button is taller than the
    title, so the row keeps its height by tucking into the sheet's padding. */
