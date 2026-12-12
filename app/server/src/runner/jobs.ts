@@ -95,11 +95,11 @@ export const DAILY_CEILING_LOCK = 4_242_001;
 /**
  * The new buyer's limit (K-04, M4e-6; ai-buildout.md §6, "Payment fraud"): in the NEW_BUYER_DAYS days after a person's
  * first paid purchase, they may spend at most NEW_BUYER_DAILY_CREDITS bought credits a day (UTC), counted from the
- * ledger. Granted credits and spends given back don't count. The numbers are the backlog's choice, for the builder to
- * confirm.
+ * ledger. Granted credits and spends given back don't count. The builder set the daily number to 235 on Dec 12 (it was
+ * the backlog's 30).
  */
 export const NEW_BUYER_DAYS = 7;
-export const NEW_BUYER_DAILY_CREDITS = 30;
+export const NEW_BUYER_DAILY_CREDITS = 235;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -208,7 +208,7 @@ function startOfDay(now: Date): Date {
 /**
  * Whether a check of this revision may start (M4e-6), inside the start's transaction, which holds the board: first the
  * wording's row is held (step 3a of the lock order), then it must be there, not deleted, not hidden, and at this
- * revision; one of the first 5 sources it cites must be one AI can read (hasReadableSource); no check of it may be
+ * revision; one of the first 10 sources it cites must be one AI can read (hasReadableSource); no check of it may be
  * queued or running, whoever asked; and its newest check may be asked for again (checkMayBeAsked). Answers null when
  * it may.
  */

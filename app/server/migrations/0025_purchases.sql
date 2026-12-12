@@ -63,5 +63,5 @@ grant update (state, stripe_session, stripe_payment, paid_at, expired_at, credit
 grant insert (purchase_id) on credit_ledger to steelman_app;
 
 -- Account deletion gets nothing new here: a person's purchases stay under
--- their erased account, as their ledger rows do. M4d-6 gives it what refunds
--- on deletion need.
+-- their erased account, as their ledger rows do, and deleting an account
+-- refunds nothing (its write-off takes bought credits too).

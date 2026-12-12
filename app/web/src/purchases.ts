@@ -31,6 +31,21 @@ export function refundCentsOf(purchase: PurchaseView): number {
   return Math.max(0, Math.min(Math.floor((unused * purchase.cents) / purchase.credits), purchase.cents - (purchase.refunded?.cents ?? 0)));
 }
 
+/**
+ * The bought credits a deletion loses (M4d-6): the unused credits of each paid purchase, as the service counts them,
+ * since the deletion's write-off takes whatever is still in the balance, and whether any can still be refunded here.
+ */
+export function boughtLeft(list: AccountPurchases): { credits: number; canRefund: boolean } {
+  const live = list.purchases.filter((p) => p.state === "paid" && (p.unused ?? 0) > 0);
+  return { credits: live.reduce((sum, p) => sum + (p.unused ?? 0), 0), canRefund: list.canBuy && live.some((p) => p.refundable === true) };
+}
+
+/** The delete dialog's sentence about them, or nothing when there are none: "Your 60 bought credits are lost." */
+export function deletionLoss(n: number): string {
+  if (n <= 0) return "";
+  return n === 1 ? "Your 1 bought credit is lost." : `Your ${n} bought credits are lost.`;
+}
+
 /** The refund question's title: "Refund 60 unused credits?" */
 export function refundQuestion(purchase: PurchaseView): string {
   return `Refund ${purchase.unused ?? 0} unused ${(purchase.unused ?? 0) === 1 ? "credit" : "credits"}?`;

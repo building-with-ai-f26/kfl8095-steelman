@@ -3,12 +3,13 @@
 // function checkRunner makes, which runs its three steps:
 //
 //   read   The revision's cited sources, in the order the board lists them
-//          (by the source's ID), at most 5. A source marked unavailable, or
+//          (by the source's ID), at most 10. A source marked unavailable, or
 //          with no web link, isn't fetched. A page read from the same link in
 //          the last 30 days is reused; otherwise the reader asks the fetcher,
 //          and what came back is saved as a snapshot.
-//   judge  One model call for each source read, with the wording, the saved
-//          text, and the address it came from, and a look for a stop before
+//   judge  One model call for each source read, with the wording, its context
+//          (the board's question and the name of the wording's side), the
+//          saved text, and the address it came from, and a look for a stop before
 //          each. A "supports" or "partly" whose quote isn't in the saved text
 //          word for word (quote.ts) becomes quote_dropped, and "not enough to
 //          judge" gives no verdict.
@@ -77,7 +78,9 @@ const DAY = 24 * 60 * 60_000;
  * the check's time cap on the price list, and by then its model calls may have been paid for. The check's worst case
  * is longer than that: each read may take the deployed reader's token request (10 s) and its post to the fetcher
  * (130 s), 140 s in all, and each model call may take OpenRouter's limit of 90 s (openrouter.ts, MODEL_TIME_LIMIT_MS),
- * so five sources may take 5 × 140 s + 5 × 90 s = 1,150 s against the cap's 600 s. So the check keeps its own
+ * so ten sources may take 10 × 140 s + 10 × 90 s = 2,300 s against the cap's 600 s. The check reads its sources one at
+ * a time and judges them after, so in that worst case it reads 4 and judges none; with reads of a few seconds and model
+ * calls of about 20 s, ten take about 4 minutes. So the check keeps its own
  * deadline, 30 s before the cap (570 s after the claim), and starts a read or a model call only when that step's
  * worst case still ends by the deadline. The last step then ends by 570 s, which leaves 30 s for the save, a few short
  * statements, before the sweep would call the job overdue. A source the check had no time to read or judge is "not
@@ -150,7 +153,7 @@ export interface CheckLine {
   job: string;
   status: RunResult["status"];
   reason?: RunFailure;
-  /** How many sources the check was given: the first 5 cited. */
+  /** How many sources the check was given: the first 10 cited. */
   sourcesGiven: number;
   /** How many the fetcher read for this check. */
   sourcesRead: number;
@@ -308,7 +311,10 @@ async function runCheck(services: Services, gateway: Gateway, reader: Reader, jo
     .selectFrom("version_revision as r")
     .innerJoin("version as v", (join) => join.onRef("v.id", "=", "r.version_id").onRef("v.board_id", "=", "r.board_id"))
     .innerJoin("board as b", "b.id", "r.board_id")
-    .select("r.wording")
+    .innerJoin("argument as a", (join) => join.onRef("a.id", "=", "v.argument_id").onRef("a.board_id", "=", "v.board_id"))
+    .innerJoin("option as o", (join) => join.onRef("o.id", "=", "a.option_id").onRef("o.board_id", "=", "a.board_id"))
+    // The question and the side are people's text, as the wording is, and go to the model only as material to judge.
+    .select(["r.wording", "b.question", "o.name as side"])
     .where("r.board_id", "=", board)
     .where("r.version_id", "=", version)
     .where("r.rev", "=", rev)
@@ -355,7 +361,7 @@ async function runCheck(services: Services, gateway: Gateway, reader: Reader, jo
       continue;
     }
     if (!(await stillRunning("judge"))) return endedMeanwhile();
-    const input: CheckInput = { wording: wording.wording, sourceText: slot.page.text, address: slot.page.address };
+    const input: CheckInput = { wording: wording.wording, question: wording.question, side: wording.side, sourceText: slot.page.text, address: slot.page.address };
     const answer = await gateway.call({ job, kind: "check", step: "judge", promptVersion, input, maxCostUsd: plus(capUsd, -tally.costUsd) });
     tally.modelCalls++;
     tally.costUsd = plus(tally.costUsd, answer.costUsd);

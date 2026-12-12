@@ -6,9 +6,11 @@
 // start (runner/settings.ts) and the guard (app/test/eval-fingerprint.test.ts)
 // has nothing to check.
 //
-// The fingerprint is the hash of the check's whole request with no wording and
-// no source in it: the prompt, the answer's schema, the model, the effort, the
-// token cap (model.ts's MAX_OUTPUT_TOKENS), and the routing. A job records it
+// The fingerprint is the hash of the check's whole request with no wording, no
+// context, and no source in it: the prompt, the context's frame, the answer's
+// schema, the model, the effort, the token cap (model.ts's MAX_OUTPUT_TOKENS),
+// and the routing. The runner always sends a context, so the frame is part of
+// it. A job records it
 // as its prompt version. The slice (scripts/ai-slice.ts) works it out the same
 // way for each model it runs and writes it into summary.json, so that summary,
 // committed as evals/results/<fingerprint>.json, is the check's result file.
@@ -20,7 +22,7 @@ const MODEL: string = "";
 
 /** Works out the fingerprint of the check's request for a model and an effort. */
 export function checkFingerprint(model: string, effort: Effort = EFFORT): string {
-  const template = buildCheckRequest({ model, wording: "", sourceText: "", finalUrl: "", effort, tag: "" });
+  const template = buildCheckRequest({ model, wording: "", sourceText: "", finalUrl: "", effort, tag: "", context: { question: "", side: "" } });
   return `check-${sha256(JSON.stringify(template)).slice(0, 16)}`;
 }
 

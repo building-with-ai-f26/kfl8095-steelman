@@ -141,7 +141,7 @@ function fetcherReader({ fetcherUrl, token, send }: { fetcherUrl: string; token?
 /**
  * The deployed reader. `fetcherUrl` is AI_FETCHER_URL, the fetcher's bare address, which is also the token's audience,
  * because Cloud Run wants the audience to be the service's own address. The token is fetched for each source, with no
- * cache, as the queue fetches its own: a check reads at most 5 sources, so the extra local request costs nothing.
+ * cache, as the queue fetches its own: a check reads at most 10 sources, so the extra local request costs nothing.
  */
 export function cloudRunReader({ fetcherUrl, fetch: send = globalThis.fetch as unknown as ReaderFetch }: { fetcherUrl: string; fetch?: ReaderFetch }): Reader {
   const audience = fetcherUrl.replace(/\/+$/, "");

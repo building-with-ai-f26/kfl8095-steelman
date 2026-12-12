@@ -89,8 +89,8 @@ describe("the guard on the check's prompt and model", () => {
 });
 
 describe("the check's fingerprint", () => {
-  test("M4e-4, K-02: it is the hash of the whole request with no wording and no source, so it covers the prompt, the schema, the model, the effort, the token cap, and the routing", () => {
-    const template = buildCheckRequest({ model: MODEL, wording: "", sourceText: "", finalUrl: "", effort: "low", tag: "" });
+  test("M4e-4, K-02: it is the hash of the whole request with no wording, context, or source, so it covers the prompt, the context's frame, the schema, the model, the effort, the token cap, and the routing", () => {
+    const template = buildCheckRequest({ model: MODEL, wording: "", sourceText: "", finalUrl: "", effort: "low", tag: "", context: { question: "", side: "" } });
     expect(checkFingerprint(MODEL, "low")).toBe(`check-${sha256(JSON.stringify(template)).slice(0, 16)}`);
     expect(resultFileName(MODEL)).toBe(`${checkFingerprint(MODEL)}.json`);
   });
@@ -100,5 +100,20 @@ describe("the check's fingerprint", () => {
     expect(checkFingerprint(MODEL)).not.toBe(checkFingerprint("anthropic/claude-sonnet-5.5"));
     expect(checkFingerprint(MODEL, "low")).not.toBe(checkFingerprint(MODEL, "medium"));
     expect(checkFingerprint(CHECK.model, CHECK.effort)).toBe(CHECK.promptVersion);
+  });
+
+  test("M4e-5, K-02: the prompt with the wording's context has a new fingerprint, so a result file from the prompt before it fails the guard", async () => {
+    // The fingerprints of the committed check and of MODEL before the question and the side joined the prompt (Dec 12).
+    const BEFORE_CONTEXT = { committed: "check-bfebd777441932b9", [MODEL]: "check-69c030dcadc9592e" };
+    expect(CHECK.promptVersion).not.toBe(BEFORE_CONTEXT.committed);
+    expect(checkFingerprint(MODEL)).not.toBe(BEFORE_CONTEXT[MODEL]);
+    const withoutContext = buildCheckRequest({ model: MODEL, wording: "", sourceText: "", finalUrl: "", effort: "low", tag: "" });
+    expect(checkFingerprint(MODEL, "low")).not.toBe(`check-${sha256(JSON.stringify(withoutContext)).slice(0, 16)}`);
+
+    const summary = await sliceSummary([{ ...MODEL_A, id: MODEL }]);
+    const old = { ...summary, fingerprints: { [MODEL]: BEFORE_CONTEXT[MODEL] } };
+    expect(evalResultProblems(MODEL, JSON.stringify(old))).toEqual([
+      `evals/results/${resultFileName(MODEL)} doesn't list the fingerprint ${checkFingerprint(MODEL)} for ${MODEL}, so it comes from another prompt or model.`,
+    ]);
   });
 });
