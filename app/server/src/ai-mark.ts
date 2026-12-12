@@ -29,6 +29,7 @@ const MODEL_NAMES: Record<string, string> = {
   "anthropic/claude-haiku-5.5": "Claude Haiku 5.5",
   "openai/gpt-6.1-terra": "GPT-6.1 Terra",
   "openai/gpt-6-luna": "GPT-6 Luna",
+  "google/gemini-4-hydrogen": "Gemini 4 Hydrogen",
 };
 
 /** What may follow a known model's ID and still name it: a date ("-20261101") or a variant (":thinking"), or both. */
