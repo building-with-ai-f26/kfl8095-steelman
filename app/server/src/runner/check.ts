@@ -7,8 +7,9 @@
 //          with no web link, isn't fetched. A page read from the same link in
 //          the last 30 days is reused; otherwise the reader asks the fetcher,
 //          and what came back is saved as a snapshot.
-//   judge  One model call for each source read, with the wording, the saved
-//          text, and the address it came from, and a look for a stop before
+//   judge  One model call for each source read, with the wording, its context
+//          (the board's question and the name of the wording's side), the
+//          saved text, and the address it came from, and a look for a stop before
 //          each. A "supports" or "partly" whose quote isn't in the saved text
 //          word for word (quote.ts) becomes quote_dropped, and "not enough to
 //          judge" gives no verdict.
@@ -310,7 +311,10 @@ async function runCheck(services: Services, gateway: Gateway, reader: Reader, jo
     .selectFrom("version_revision as r")
     .innerJoin("version as v", (join) => join.onRef("v.id", "=", "r.version_id").onRef("v.board_id", "=", "r.board_id"))
     .innerJoin("board as b", "b.id", "r.board_id")
-    .select("r.wording")
+    .innerJoin("argument as a", (join) => join.onRef("a.id", "=", "v.argument_id").onRef("a.board_id", "=", "v.board_id"))
+    .innerJoin("option as o", (join) => join.onRef("o.id", "=", "a.option_id").onRef("o.board_id", "=", "a.board_id"))
+    // The question and the side are people's text, as the wording is, and go to the model only as material to judge.
+    .select(["r.wording", "b.question", "o.name as side"])
     .where("r.board_id", "=", board)
     .where("r.version_id", "=", version)
     .where("r.rev", "=", rev)
@@ -357,7 +361,7 @@ async function runCheck(services: Services, gateway: Gateway, reader: Reader, jo
       continue;
     }
     if (!(await stillRunning("judge"))) return endedMeanwhile();
-    const input: CheckInput = { wording: wording.wording, sourceText: slot.page.text, address: slot.page.address };
+    const input: CheckInput = { wording: wording.wording, question: wording.question, side: wording.side, sourceText: slot.page.text, address: slot.page.address };
     const answer = await gateway.call({ job, kind: "check", step: "judge", promptVersion, input, maxCostUsd: plus(capUsd, -tally.costUsd) });
     tally.modelCalls++;
     tally.costUsd = plus(tally.costUsd, answer.costUsd);

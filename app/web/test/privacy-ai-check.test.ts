@@ -12,7 +12,7 @@ import { SOURCE_TEXT_KEPT_DAYS } from "@steelman/shared";
 import { Privacy } from "../src/Privacy.tsx";
 
 const SENTENCES = [
-  "When you ask for an AI evidence check, Steelman sends the wording and the text of its sources to OpenRouter, which passes them to the company that makes the AI model. Neither receives your email or your account details.",
+  "When you ask for an AI evidence check, Steelman sends the wording, its steelman's question and side, and the text of its sources to OpenRouter, which passes them to the company that makes the AI model. Neither receives your email or your account details.",
   "Everyone who can see a wording sees its AI check, including who asked for it.",
   `Steelman opens the links people cite from its own servers and keeps the text it read for ${SOURCE_TEXT_KEPT_DAYS} days. Then it deletes the text and keeps the page's address, status, type, and size, and a fingerprint of the text.`,
 ];

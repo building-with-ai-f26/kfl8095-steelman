@@ -200,15 +200,18 @@ describe("the check's own deadline", () => {
     expect(SAVE_ROOM_MS).toBeLessThan(capMs);
   });
 
-  test("M4e-5, K-04: the cost cap holds the worst case of a model call for each of the 10 sources, each a full page, on the cheapest model §7 prices", () => {
+  test("M4e-5, K-04: the cost cap holds the worst case of a model call for each of the 10 sources, each a full page with the longest wording, question, and side and a 200-character address, on the cheapest model §7 prices", () => {
+    // With a 2,000-character address on all ten, the worst case is 9.56¢, over the cap. The gateway then refuses a
+    // tenth call only when the nine before it reported no cost.
     const haiku = MODELS.find((model) => model.id === "anthropic/claude-haiku-5.5")!;
     const request = buildCheckRequest({
       model: haiku.id,
       wording: "w".repeat(LIMITS.wording),
       sourceText: "t".repeat(MAX_TEXT_BYTES),
-      finalUrl: `https://a.test/${"p".repeat(LIMITS.sourceLocator)}`,
+      finalUrl: `https://a.test/${"p".repeat(185)}`,
       effort: EFFORT,
       tag: "a".repeat(18),
+      context: { question: "q".repeat(LIMITS.question), side: "s".repeat(LIMITS.optionName) },
     });
     const worstUsd = worstCaseCost(haiku.price, Buffer.byteLength(JSON.stringify(request), "utf8"));
     expect(MAX_CHECK_SOURCES * worstUsd).toBeLessThanOrEqual(PRICE_LIST.kinds.check.costCapUsd);

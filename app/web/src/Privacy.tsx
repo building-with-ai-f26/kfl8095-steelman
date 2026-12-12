@@ -134,7 +134,7 @@ export function Privacy() {
         </li>
         {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
         <li>
-          When you ask for an AI evidence check, Steelman sends the wording and the text of its sources to OpenRouter, which passes them to the company that makes the AI model. Neither receives your email or your account details.
+          When you ask for an AI evidence check, Steelman sends the wording, its steelman’s question and side, and the text of its sources to OpenRouter, which passes them to the company that makes the AI model. Neither receives your email or your account details.
         </li>
         <li>
           <b>Cloudflare</b> manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.

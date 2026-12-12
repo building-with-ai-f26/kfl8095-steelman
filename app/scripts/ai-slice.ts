@@ -12,7 +12,9 @@
 // and it stops sending once its own spending would pass --limit.
 //
 // A file of pairs needs the columns pair_id, wording, and source, and may
-// have label, label_by, kind, and hard_kind. The label is one of supports,
+// have label, label_by, kind, hard_kind, question, and side. The question and
+// side are the wording's context (M4e-5): the board's question and the side
+// the wording argues for, sent between their own tags. The label is one of supports,
 // partly, doesn't support, or not enough to judge. A label_by left empty on
 // the builder's pairs counts as the builder's. The kind column says preview,
 // paywall, or sign_in for a source the builder knows is one, so the summary
@@ -203,7 +205,8 @@ function gitCommit(): string {
   }
 }
 const commit = gitCommit();
-const template = buildCheckRequest({ model: "", wording: "", sourceText: "", finalUrl: "", effort, tag: "" });
+// The template the fingerprint hashes: the runner always sends a context, so its frame is in it (check-model.ts).
+const template = buildCheckRequest({ model: "", wording: "", sourceText: "", finalUrl: "", effort, tag: "", context: { question: "", side: "" } });
 writeRun(outDir, result, {
   date: started.toISOString(),
   commit,
