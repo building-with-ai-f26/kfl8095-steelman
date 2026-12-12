@@ -63,7 +63,8 @@ export function Privacy() {
         <li>
           Stripe takes payments for credits. Steelman never sees your card number, and it keeps what you bought, when, what you paid, any refund, and any dispute of the payment with your bank. It tells Stripe the pack, its price, and a
           random code for the purchase, but never your username or email, and Stripe’s page asks for the email its receipt goes to. Steelman also keeps Stripe’s reference for each payment, refund, and dispute, so that
-          a refund goes back to the card that paid and a dispute is matched to its purchase.
+          a refund goes back to the card that paid and a dispute is matched to its purchase. Deleting your account forfeits any unused credits you bought, and the record of each purchase stays
+          without your name or email.
         </li>
         <li>We keep the arguments, wordings, context, and sources that you write on the steelmen you join.</li>
         <li>We keep your importance votes, your wording votes, your assessments of whether a wording’s evidence holds up, and your reports.</li>
@@ -138,7 +139,7 @@ export function Privacy() {
         </li>
         {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
         <li>
-          When you ask for an AI evidence check, Steelman sends the wording and the text of its sources to OpenRouter, which passes them to the company that makes the AI model. Neither receives your email or your account details.
+          When you ask for an AI evidence check, Steelman sends the wording, its steelman’s question and side, and the text of its sources to OpenRouter, which passes them to the company that makes the AI model. Neither receives your email or your account details.
         </li>
         {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
         <li>
@@ -182,7 +183,7 @@ export function Privacy() {
         <li>Google Cloud keeps request logs, which hold your IP address, your browser, and the address of each page you visit, for 30 days. It keeps Steelman’s own log for 30 days too.</li>
         <li>We keep what you write, and the record of changes to a steelman, for as long as the steelman exists.</li>
         {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
-        <li>Steelman opens the links people cite from its own servers, keeps the text it read for 30 days, and then keeps only a fingerprint of it.</li>
+        <li>Steelman opens the links people cite from its own servers and keeps the text it read for 30 days. Then it deletes the text and keeps the page’s address, status, type, and size, and a fingerprint of the text.</li>
         <li>When two arguments are combined, we keep your earlier importance votes on them for as long as the steelman exists, so the combine can be undone.</li>
         <li>
           We keep daily backups of the database for 14 days and weekly backups for 8 weeks. Something deleted stays in a backup until it expires. The

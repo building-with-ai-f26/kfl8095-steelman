@@ -16,16 +16,16 @@ import { NOON, addAccount } from "../support/board.ts";
 import { useTestDatabase } from "../support/database.ts";
 import { WEBHOOK_SECRET, signed, stripeEvent } from "../support/stripe-events.ts";
 
-// A refund the person asks for, and refunds when an account is deleted (K-04,
-// M4d-6; plans/ai-buildout.md §7, "Expiry and refunds", and decision record
+// A refund the person asks for, and what deleting an account does to bought
+// credits (K-04, M4d-6; plans/ai-buildout.md §7, "Expiry and refunds", and decision record
 // 008). POST /api/account/purchases/:purchase/refund takes back what is
 // unused of one of the person's own purchases, in one transaction, and only
 // after the commit asks Stripe (here the fake) to send back the unused share
 // of the cents, with the refund row's ID as the idempotency key. Stripe
 // refusing gives the credits back once. A refund left unanswered is finished
 // at the service's start and when the person opens their purchases. Deleting
-// an account refunds what is unused of each purchase Stripe will still
-// refund, before the write-off. Purchases are paid through the webhook, with
+// an account refunds nothing: its unused bought credits are written off with
+// the granted ones (the builder's decision of December 12). Purchases are paid through the webhook, with
 // events signed by the library's own helper.
 
 const ORIGIN = "https://steelman.test";
@@ -352,22 +352,21 @@ describe("a refund left unanswered", () => {
 describe("deleting an account", () => {
   const usernameOf = async (person: string): Promise<string> => (await db.client.query("select username from account where id = $1", [person])).rows[0].username;
 
-  test("M4d-6, K-04, M-07: deleting an account with a part-used purchase asks for the right refund and writes off only granted credits", async () => {
+  test("M4d-6, K-04, M-07: deleting an account with a part-used purchase refunds nothing and writes off every credit left, bought and granted", async () => {
     const b = await paid("rf_uma");
     expect((await spend(b.person, 30)).status).toBe("spent");
     await grant(b.person, 5);
+    const sent = stripe.refundRequests.length;
 
     expect(await call("POST", "/api/account/delete", b.person, { username: await usernameOf(b.person) })).toEqual({ status: 200, body: { status: "done" } });
 
-    const [row] = await refundsOf(b.purchase);
-    expect(await refundsOf(b.purchase)).toEqual([{ id: row.id, credits: 60, cents: 666, stripe_refund: expect.stringMatching(/^re_fake_/), started_by: "deletion", state: "sent", took: true, returned: false }]);
-    expect(requestsFor(b)).toEqual([{ refund: row.id, payment: b.payment, cents: 666 }]);
+    expect(await refundsOf(b.purchase)).toEqual([]);
+    expect(stripe.refundRequests.length).toBe(sent);
     expect((await ledgerOf(b.person)).map((entry) => [entry.reason, entry.amount])).toEqual([
       ["purchase", 90],
       ["spend", -30],
       ["grant", 5],
-      ["reversal", -60],
-      ["write_off", -5],
+      ["write_off", -65],
     ]);
     expect(await balanceOf(b.person)).toBe(0);
   });
@@ -388,31 +387,21 @@ describe("deleting an account", () => {
     expect(stripe.refundRequests.length).toBe(sent);
   });
 
-  test("M4d-6, K-04, M-07: a purchase paid more than 14 days before is still refunded on deletion, and a disputed one is not", async () => {
+  test("M4d-6, K-04, M-07: an old purchase and a disputed one are written off too, the dispute's own row is all that stays, and nothing is alerted", async () => {
     const old = await paid("rf_wes");
     const disputed = await paid("rf_wes_2", old.person);
     expect(await deliver(stripeEvent("charge.dispute.created", { object: { id: "du_test_wes", payment_intent: disputed.payment } }))).toBe(200);
     clock.advance(20 * DAY);
+    const alertsBefore = refundAlerts.length;
 
     expect((await call("POST", "/api/account/delete", old.person, { username: await usernameOf(old.person) })).body).toEqual({ status: "done" });
 
-    expect(await refundsOf(old.purchase)).toMatchObject([{ credits: 90, cents: 1000, started_by: "deletion", state: "sent" }]);
+    expect(await refundsOf(old.purchase)).toEqual([]);
     expect((await refundsOf(disputed.purchase)).map((r) => r.started_by)).toEqual(["dispute"]);
+    expect(requestsFor(old)).toEqual([]);
     expect(requestsFor(disputed)).toEqual([]);
-  });
-
-  test("M4d-6, K-04, M-07: a deletion refund Stripe refuses is marked failed and alerts, and gives no credits back to the erased account", async () => {
-    const b = await paid("rf_xan");
-    stripe.failRefundsWith("invalid_request_error");
-    const alertsBefore = refundAlerts.length;
-
-    expect((await call("POST", "/api/account/delete", b.person, { username: await usernameOf(b.person) })).body).toEqual({ status: "done" });
-
-    const [row] = await refundsOf(b.purchase);
-    expect(row).toMatchObject({ started_by: "deletion", state: "failed", returned: false });
-    expect((await ledgerOf(b.person)).map((entry) => entry.reason)).toEqual(["purchase", "reversal"]);
-    expect(await balanceOf(b.person)).toBe(0);
-    const alerts = refundAlerts.slice(alertsBefore);
-    expect(alerts).toEqual([{ event: "credit_refund_failed", refund: row.id, reason: "invalid_request_error", message: expect.stringContaining("deleted") }]);
+    expect((await ledgerOf(old.person)).map((entry) => entry.reason).at(-1)).toBe("write_off");
+    expect(await balanceOf(old.person)).toBe(0);
+    expect(refundAlerts.slice(alertsBefore)).toEqual([]);
   });
 });

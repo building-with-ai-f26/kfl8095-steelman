@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createFakeClock, createSeededIds } from "@steelman/shared/testing";
+import { LIMITS, MAX_CHECK_SOURCES } from "@steelman/shared";
+import { MAX_TEXT_BYTES } from "../../src/ai/limits.ts";
+import { EFFORT, MODELS, buildCheckRequest, worstCaseCost } from "../../src/ai/model.ts";
 import { setBoardAi } from "../../src/ai-switches.ts";
 import { createDatabase } from "../../src/db/database.ts";
 import { hideWording } from "../../src/moderation.ts";
@@ -26,7 +29,7 @@ import type { CheckBoard, Cited } from "./check-world.ts";
 // K-04). A check asks again, after its claim and before its save, whether it
 // may still run; turning off a space's checks cancels its queued checks; a
 // check keeps its own deadline under the 10-minute cap; the runner takes the
-// same first 5 sources as the start; and the model's basis and limits are
+// same first 10 sources as the start; and the model's basis and limits are
 // saved with no web address in them, beside the quote as the page has it.
 
 const db = useTestDatabase({ migrated: true });
@@ -188,13 +191,30 @@ describe("a check that asks again after its claim", () => {
 });
 
 describe("the check's own deadline", () => {
-  test("M4e-5, K-04: its numbers add up: five worst-case sources would pass the 10-minute cap, and the deadline leaves room for the save", () => {
+  test("M4e-5, K-04: its numbers add up: ten worst-case sources would pass the 10-minute cap, and the deadline leaves room for the save", () => {
     const capMs = PRICE_LIST.kinds.check.timeCapMinutes * 60_000;
     expect(READ_STEP_MS).toBe(TOKEN_TIME_LIMIT_MS + READ_TIME_LIMIT_MS);
     expect(MODEL_STEP_MS).toBe(MODEL_TIME_LIMIT_MS);
-    expect(5 * (READ_STEP_MS + MODEL_STEP_MS)).toBeGreaterThan(capMs);
+    expect(10 * (READ_STEP_MS + MODEL_STEP_MS)).toBeGreaterThan(capMs);
     expect(SAVE_ROOM_MS).toBeGreaterThan(0);
     expect(SAVE_ROOM_MS).toBeLessThan(capMs);
+  });
+
+  test("M4e-5, K-04: the cost cap holds the worst case of a model call for each of the 10 sources, each a full page with the longest wording, question, and side and a 200-character address, on the cheapest model §7 prices", () => {
+    // With a 2,000-character address on all ten, the worst case is 9.56¢, over the cap. The gateway then refuses a
+    // tenth call only when the nine before it reported no cost.
+    const haiku = MODELS.find((model) => model.id === "anthropic/claude-haiku-5.5")!;
+    const request = buildCheckRequest({
+      model: haiku.id,
+      wording: "w".repeat(LIMITS.wording),
+      sourceText: "t".repeat(MAX_TEXT_BYTES),
+      finalUrl: `https://a.test/${"p".repeat(185)}`,
+      effort: EFFORT,
+      tag: "a".repeat(18),
+      context: { question: "q".repeat(LIMITS.question), side: "s".repeat(LIMITS.optionName) },
+    });
+    const worstUsd = worstCaseCost(haiku.price, Buffer.byteLength(JSON.stringify(request), "utf8"));
+    expect(MAX_CHECK_SOURCES * worstUsd).toBeLessThanOrEqual(PRICE_LIST.kinds.check.costCapUsd);
   });
 
   test("M4e-5, K-02, K-04: slow reads stop before the cap with no model call, and the check is saved with no verdict and refunded", async () => {
@@ -244,15 +264,28 @@ describe("the check's own deadline", () => {
   });
 });
 
-describe("the first 5 sources", () => {
-  test("M4e-5, K-02: with IDs that differ in case and punctuation and more than five sources, the runner reads the first 5 by the start's order, not the database's collation", async () => {
+describe("the first 10 sources", () => {
+  test("M4e-5, K-02: with IDs that differ in case and punctuation and more than ten sources, the runner reads the first 10 by the start's order, not the database's collation", async () => {
     // The test database is made with the C locale, where the two orders agree. Cloud SQL's default is en_US.UTF8, so
     // the source IDs here take a language collation, as they would there.
     const found = await db.client.query("select collname from pg_collation where collname in ('en_US.utf8', 'en-US-x-icu', 'und-x-icu') order by collprovider, collname limit 1");
     const collation = (found.rows[0]?.collname as string | undefined) ?? expect.fail("The test database has no language collation to sort source IDs by.");
     await db.client.query(`alter table source alter column id type text collate "${collation}"`);
     const b = await checkBoard(db.client, appDb, ids, clock, [link(0)]);
-    const made = ["aaaaaaaaaaaaaaaaaaaa", "AAAAAAAAAAAAAAAAAAAB", "_aaaaaaaaaaaaaaaaaaa", "-aaaaaaaaaaaaaaaaaaa", "Zzzzzzzzzzzzzzzzzzzz", "bbbbbbbbbbbbbbbbbbbb", "Bbbbbbbbbbbbbbbbbbbb"];
+    const made = [
+      "aaaaaaaaaaaaaaaaaaaa",
+      "AAAAAAAAAAAAAAAAAAAB",
+      "_aaaaaaaaaaaaaaaaaaa",
+      "-aaaaaaaaaaaaaaaaaaa",
+      "Zzzzzzzzzzzzzzzzzzzz",
+      "bbbbbbbbbbbbbbbbbbbb",
+      "Bbbbbbbbbbbbbbbbbbbb",
+      "cccccccccccccccccccc",
+      "Cccccccccccccccccccc",
+      "_ccccccccccccccccccc",
+      "-ccccccccccccccccccc",
+      "Dddddddddddddddddddd",
+    ];
     const linkOf = new Map<string, string>([[b.source, link(0)]]);
     await write(db.client, b.board, async (seq) => {
       for (const [index, id] of made.entries()) {
@@ -265,15 +298,15 @@ describe("the first 5 sources", () => {
         await db.client.query("insert into revision_source (version_id, rev, source_id, board_id) values ($1, 1, $2, $3)", [b.version, id, b.board]);
       }
     });
-    const firstFive = [...linkOf.keys()].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)).slice(0, 5);
+    const firstTen = [...linkOf.keys()].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)).slice(0, 10);
     const job = await queuedCheck(services, b);
     const reader = savedPages(Object.fromEntries([...linkOf.values()].map((page) => [page, readPage(page)])));
 
     const { result } = await run(job, reader);
 
     expect(result).toMatchObject({ status: "done" });
-    expect(reader.calls).toEqual(firstFive.map((id) => linkOf.get(id)));
-    expect((await read.resultSources(job)).map((source) => source.source_id)).toEqual(firstFive);
+    expect(reader.calls).toEqual(firstTen.map((id) => linkOf.get(id)));
+    expect((await read.resultSources(job)).map((source) => source.source_id)).toEqual(firstTen);
   });
 });
 

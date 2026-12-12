@@ -1,5 +1,4 @@
-// A refund the person asks for, and refunds when an account is deleted
-// (K-04, M4d-6; plans/ai-buildout.md §7, "Expiry and refunds", and decision
+// A refund the person asks for (K-04, M4d-6; plans/ai-buildout.md §7, "Expiry and refunds", and decision
 // record 008). The builder chose a Refund button (December 11), so this code
 // moves money back to a buyer without the builder looking. What keeps it
 // safe:
@@ -47,8 +46,12 @@
 // Stripe's refund.failed event for one of these refunds gives the credits
 // back the same way, once (webhook.ts), and so does Stripe's event for a
 // refund made in Stripe's dashboard that later fails. A refund for an erased
-// account (Delete account) can't give credits back: it is marked failed, and
-// the alert says so.
+// account (a payment that came after its account was deleted) can't give
+// credits back: it is marked failed, and the alert says so.
+//
+// Deleting an account refunds nothing: its unused bought credits are written
+// off with the granted ones (account.ts), as OpenRouter and Google do (the
+// builder's decision of December 12).
 //
 // "Disputed" means the purchase has an open dispute row (a credit_refund row
 // whose state is 'open', which only a dispute's row ever is). The purchase's
@@ -62,7 +65,6 @@ import type { Kysely } from "kysely";
 import type { IdSource } from "@steelman/shared";
 import { lockCredits, movePurchaseCredits } from "../credits.ts";
 import type { Database } from "../db/database.ts";
-import type { Db } from "../db/database.ts";
 import type { Services, Trx } from "../write-path.ts";
 import { lotsOf, refundRefusal } from "./expiry.ts";
 import type { RefundRefusal } from "./expiry.ts";
@@ -147,7 +149,7 @@ export function refundAfterDeletionAlert(refund: string): RefundAlert {
 
 /**
  * Which of these purchases have an open dispute: a credit_refund row whose state is 'open', which only a dispute's row
- * ever is (webhook.ts). Only the state and the purchase are read, which the deletion role may read too (0028).
+ * ever is (webhook.ts).
  */
 export async function withOpenDisputes(db: Kysely<Database>, purchases: string[]): Promise<Set<string>> {
   if (purchases.length === 0) return new Set();
@@ -182,8 +184,8 @@ interface Written {
 }
 
 /**
- * Takes the unused credits of a purchase with one reversal row and writes an asked refund row for their share of the
- * cents. The caller holds the buyer's credit account row and has worked out `unused` under it. Answers null, writing
+ * Takes the unused credits of a purchase with one reversal row and writes an asked refund row, started by the person,
+ * for their share of the cents. The caller holds the buyer's credit account row and has worked out `unused` under it. Answers null, writing
  * nothing, when the share comes to no cents.
  */
 async function writeRefund(
@@ -191,7 +193,6 @@ async function writeRefund(
   ids: IdSource,
   purchase: { id: string; buyer: string; credits: number; cents: number },
   unused: number,
-  startedBy: Extract<RefundStarter, "person" | "deletion">,
   now: Date,
 ): Promise<Written | null> {
   // What earlier refunds asked for or sent, whoever started them; a failed one sent nothing, and a dispute isn't one.
@@ -208,7 +209,7 @@ async function writeRefund(
       purchase_id: purchase.id,
       credits: unused,
       cents,
-      started_by: startedBy satisfies RefundStarter,
+      started_by: "person" satisfies RefundStarter,
       state: "asked" satisfies RefundState,
       taken_by: taken,
       created_at: now,
@@ -258,7 +259,7 @@ export async function refundPurchase(services: Services & { ids: IdSource }, pay
     const disputedAt = (await withOpenDisputes(trx, [purchase.id])).has(purchase.id) ? (purchase.disputed_at ?? now) : null;
     const refusal = refundRefusal({ paidAt: purchase.paid_at, unused, creditsExpireAt: purchase.credits_expire_at, disputedAt }, now);
     if (refusal) return { status: "refused", reason: refusal };
-    const made = await writeRefund(trx, ids, purchase, unused, "person", now);
+    const made = await writeRefund(trx, ids, purchase, unused, now);
     if (!made) return { status: "refused", reason: "nothing_unused" };
     return { status: "written", ...made, payment: purchase.stripe_payment };
   });
@@ -312,7 +313,7 @@ async function markSent({ db, clock }: Pick<Services, "db" | "clock">, refund: s
 /**
  * Gives a failed refund's credits back once, inside the caller's transaction: one adjustment row naming the purchase,
  * recorded as the row's returned_by, and the row marked failed. Only an asked or sent refund of the person's, of a
- * deletion, or of Stripe's dashboard is given back, and only once: a failed one, or one with returned_by, is left
+ * payment after a deletion, or of Stripe's dashboard is given back, and only once: a failed one, or one with returned_by, is left
  * alone. The credits of an erased account stay taken. While the purchase has an open dispute, the credits stay taken
  * too, since the dispute may still return the money: they come back only if it is won (returnHeldRefunds). Answers
  * what became of the credits, or null when it changed nothing.
@@ -429,53 +430,4 @@ export async function finishUnansweredRefunds(services: Pick<Services, "db" | "c
     }
   }
   return finished;
-}
-
-/**
- * Delete account's refunds (ai-buildout.md §7), in its transaction, as the deletion role, before the write-off: for
- * each of the person's paid purchases with no open dispute whose credits haven't expired, whatever its age, what is unused is
- * taken with a reversal row and an asked refund row is written, started by the deletion. The caller holds the
- * account row. Answers how many were written. The service sends them after the commit (sendDeletionRefunds).
- */
-export async function refundsForDeletion(trx: Trx, ids: IdSource, person: string, now: Date): Promise<number> {
-  const purchases = await trx
-    .selectFrom("credit_purchase")
-    .select(["id", "buyer", "credits", "cents", "credits_expire_at"])
-    .where("buyer", "=", person)
-    .where("state", "=", "paid")
-    .orderBy("paid_at")
-    .orderBy("id")
-    .execute();
-  // A dispute that was won or lost no longer stops a refund; only an open one does.
-  const disputed = await withOpenDisputes(trx, purchases.map((purchase) => purchase.id));
-  const live = purchases.filter((purchase) => !disputed.has(purchase.id) && (purchase.credits_expire_at === null || now < purchase.credits_expire_at));
-  if (live.length === 0) return 0;
-  // A paid purchase added credits, so its buyer has a credit account row, and the deletion role makes none.
-  await lockCredits(trx, person, now);
-  const lots = await lotsOf(trx, person);
-  let written = 0;
-  for (const purchase of live) {
-    const unused = lots.purchases.find((lot) => lot.purchase === purchase.id)?.left ?? 0;
-    if (unused > 0 && (await writeRefund(trx, ids, purchase, unused, "deletion", now))) written += 1;
-  }
-  return written;
-}
-
-/** After Delete account commits, sends the refunds it wrote for the person, as the app's role. */
-export async function sendDeletionRefunds(services: Pick<Services, "db" | "clock">, payments: RefundPayments, person: string): Promise<void> {
-  const rows = await askedRefundsOf(services.db, person, "deletion");
-  for (const row of rows) await sendRefund(services, payments, row);
-}
-
-async function askedRefundsOf(db: Db, person: string, startedBy: RefundStarter): Promise<{ refund: string; payment: string; cents: number }[]> {
-  const rows = await db
-    .selectFrom("credit_refund")
-    .innerJoin("credit_purchase", "credit_purchase.id", "credit_refund.purchase_id")
-    .select(["credit_refund.id", "credit_refund.cents", "credit_purchase.stripe_payment"])
-    .where("credit_purchase.buyer", "=", person)
-    .where("credit_refund.started_by", "=", startedBy)
-    .where("credit_refund.state", "=", "asked" satisfies RefundState)
-    .orderBy("credit_refund.id")
-    .execute();
-  return rows.flatMap((row) => (row.stripe_payment === null ? [] : [{ refund: row.id, payment: row.stripe_payment, cents: row.cents }]));
 }

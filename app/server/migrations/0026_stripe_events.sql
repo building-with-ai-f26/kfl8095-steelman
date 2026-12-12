@@ -5,7 +5,8 @@
 --                here: Stripe's event ID, its type, and when it came.
 -- credit_refund  One row each time a purchase's credits are taken back for
 --                money: a refund, a dispute, or (M4d-6) a refund the person
---                asks for or one made when an account is deleted. It holds
+--                asks for or one made for a payment that came after its
+--                account was deleted. It holds
 --                the purchase, the credits taken, the cents, Stripe's refund
 --                ID or dispute ID, who started it, its state, the ledger row
 --                that took the credits, the row that gave them back (a
@@ -65,5 +66,4 @@ grant insert (id, purchase_id, credits, cents, stripe_refund, stripe_dispute, st
 grant update (stripe_refund, state, returned_by, updated_at) on credit_refund to steelman_app;
 grant update (disputed_at) on credit_purchase to steelman_app;
 
--- Account deletion gets nothing here. M4d-6 gives it what refunds on
--- deletion need.
+-- Account deletion gets nothing here: deleting an account refunds nothing.

@@ -21,6 +21,7 @@ import { FETCH_LIMITS, type FetchLimits, type NotReadReason } from "./limits.ts"
 import {
   buildCheckRequest,
   computedCost,
+  type CheckContext,
   readCheckAnswer,
   tagCollides,
   toVerdict,
@@ -45,10 +46,17 @@ export type Pair = {
   kind: string;
   /** Filled for a pair built to be hard (M4a-3), such as a preview or a sign-in page. */
   hardKind: string;
+  /** The board's question and the wording's side, from the optional question and side columns, or none when both are empty. */
+  context?: CheckContext;
 };
 
 const PAIR_COLUMNS = ["pair_id", "wording", "source", "label", "label_by", "kind", "hard_kind"] as const;
 const REQUIRED_COLUMNS = ["pair_id", "wording", "source"] as const;
+/**
+ * The wording's context (M4e-5), read when the file has these columns. The sentence about a missing column still names
+ * only PAIR_COLUMNS, which a test from M4a pins; eval/README.md names these two.
+ */
+const CONTEXT_COLUMNS = ["question", "side"] as const;
 
 /** Reads CSV per RFC 4180: quoted fields may hold commas, quote marks, and line breaks. */
 export function parseCsv(text: string): string[][] {
@@ -109,6 +117,7 @@ export function parsePairs(text: string, fileName = "the file of pairs"): Pair[]
     if (rawLabel !== "" && label === null) {
       throw new Error(`The label "${rawLabel}" on ${line} isn't one of: supports, partly, doesn't support, not enough to judge.`);
     }
+    const [question, side] = CONTEXT_COLUMNS.map((name) => at(cells, name)) as [string, string];
     return {
       pairId,
       wording: at(cells, "wording"),
@@ -117,6 +126,7 @@ export function parsePairs(text: string, fileName = "the file of pairs"): Pair[]
       labelBy: at(cells, "label_by"),
       kind: at(cells, "kind"),
       hardKind: at(cells, "hard_kind"),
+      ...(question !== "" || side !== "" ? { context: { question, side } } : {}),
     };
   });
 }
@@ -382,9 +392,14 @@ function baseRow(pair: Pair, model: ModelPrice, effort: Effort, reading: Reading
   };
 }
 
+/** The pair's context as buildCheckRequest takes it, or nothing when the pair has none. */
+function contextOf(pair: Pair): { context?: CheckContext } {
+  return pair.context ? { context: pair.context } : {};
+}
+
 function promptBytes(pair: Pair, model: ModelPrice, effort: Effort, reading: Reading): number {
   // The tag's length is fixed, so a stand-in of the same length gives the same size.
-  const request = buildCheckRequest({ model: model.id, wording: pair.wording, sourceText: reading.text, finalUrl: reading.finalUrl, effort, tag: "0".repeat(18) });
+  const request = buildCheckRequest({ model: model.id, wording: pair.wording, sourceText: reading.text, finalUrl: reading.finalUrl, effort, tag: "0".repeat(18), ...contextOf(pair) });
   return Buffer.byteLength(JSON.stringify(request), "utf8");
 }
 
@@ -429,16 +444,17 @@ export async function runSlice(input: SliceInput): Promise<SliceResult> {
         continue;
       }
 
+      const texts = [pair.wording, reading.text, pair.context?.question ?? "", pair.context?.side ?? ""];
       let tag = input.newTag();
-      for (let draw = 1; draw < TAG_DRAWS && tagCollides(tag, pair.wording, reading.text); draw += 1) tag = input.newTag();
-      if (tagCollides(tag, pair.wording, reading.text)) {
+      for (let draw = 1; draw < TAG_DRAWS && tagCollides(tag, ...texts); draw += 1) tag = input.newTag();
+      if (tagCollides(tag, ...texts)) {
         row.status = "failed";
         row.failure_kind = "tag";
         row.detail = `The wording or the source held each of ${TAG_DRAWS} random tags, so nothing was sent.`;
         continue;
       }
 
-      const request = buildCheckRequest({ model: model.id, wording: pair.wording, sourceText: reading.text, finalUrl: reading.finalUrl, effort: input.effort, tag });
+      const request = buildCheckRequest({ model: model.id, wording: pair.wording, sourceText: reading.text, finalUrl: reading.finalUrl, effort: input.effort, tag, ...contextOf(pair) });
       const started = input.clock.now().getTime();
       let outcome: CheckOutcome;
       // True when the send threw, so there is no answer and no token count to write.

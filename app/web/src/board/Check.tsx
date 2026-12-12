@@ -31,7 +31,7 @@ import { jobStore, useJobs } from "../jobs/store.ts";
 import { useReader } from "../reader.ts";
 import { WHY } from "./display.ts";
 import type { EvidenceBoard } from "./Evidence.tsx";
-import { CHECKING, CHECK_NOT_ALLOWED, HIDDEN_TEXT, JUDGES_ONLY, STALE, askerSentence, checkFace, checkRefusal, checkShown, firstFiveSentence, modelSentence, sourceSentence, verdictSentence } from "./check-words.ts";
+import { CHECKING, CHECK_NOT_ALLOWED, HIDDEN_TEXT, JUDGES_ONLY, STALE, askerSentence, checkFace, checkRefusal, checkShown, firstSourcesSentence, modelSentence, sourceSentence, verdictSentence } from "./check-words.ts";
 import type { CheckShown } from "./check-words.ts";
 import { shortSentence } from "../jobs/words.ts";
 
@@ -307,7 +307,7 @@ function CheckPanel({ id, version, check, board }: { id: string; version: Versio
       ) : (
         <>
           {/* Only while the check is current: an old check's count may not be the wording's now. */}
-          {!check.outOfDate && firstFiveSentence(details.sources.length, version.sourceIds.length) ? <p>{firstFiveSentence(details.sources.length, version.sourceIds.length)}</p> : null}
+          {!check.outOfDate && firstSourcesSentence(details.sources.length, version.sourceIds.length) ? <p>{firstSourcesSentence(details.sources.length, version.sourceIds.length)}</p> : null}
           <ul className="sm-evcheck-sources">
             {details.sources.map((source) => {
               const now = board.sources[source.source];

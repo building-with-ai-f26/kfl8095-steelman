@@ -5,6 +5,7 @@
 // rule 13), so no prose is stored and nothing the model wrote is ever a
 // sentence of ours.
 
+import { MAX_CHECK_SOURCES } from "@steelman/shared";
 import type { CheckOutcome, CheckStartAnswer, CheckSummary } from "@steelman/shared";
 import { refusalSentence, shortSentence } from "../jobs/words.ts";
 import { shortDate } from "../when.ts";
@@ -113,7 +114,7 @@ export const JUDGES_ONLY = "AI judges only what each source says, not whether th
 export const HIDDEN_TEXT = "AI reads all of a page’s text, including text a browser may not show.";
 
 /** Said when the wording cites more sources than a check reads, or null. */
-export function firstFiveSentence(given: number, cited: number): string | null {
+export function firstSourcesSentence(given: number, cited: number): string | null {
   return cited > given ? `AI checked the first ${given} of this wording’s ${cited} sources.` : null;
 }
 
@@ -134,8 +135,8 @@ export function checkRefusal(answer: Exclude<CheckStartAnswer, { status: "starte
     case "revision_changed":
       return "The wording changed before the check started. Look at it again, then check it.";
     case "no_readable_source":
-      // The rule (shared/src/check.ts hasReadableSource) looks at the first five sources that aren't marked unavailable.
-      return "None of this wording’s first five sources has a link AI can read.";
+      // The rule (shared/src/check.ts hasReadableSource) looks at the first MAX_CHECK_SOURCES sources by ID.
+      return `None of this wording’s first ${MAX_CHECK_SOURCES} sources has a link AI can read.`;
     case "not_allowed":
       return CHECK_NOT_ALLOWED;
     case "board_closed":

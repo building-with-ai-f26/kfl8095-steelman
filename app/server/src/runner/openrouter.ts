@@ -3,8 +3,9 @@
 // record 007). It runs only the evidence check, with M4a's request and answer
 // reading from server/src/ai/model.ts: the fixed prompt, the strict answer
 // schema, routing with `require_parameters` and `data_collection: "deny"`,
-// the effort, the token cap, and the wording and source between tags that
-// carry a random value the text doesn't contain.
+// the effort, the token cap, and the wording, its context (the board's
+// question and the wording's side), and the source between tags that carry a
+// random value none of them contains.
 //
 // It sends one plain HTTPS POST through an injected `fetch`, so tests hand in
 // a fake one and nothing else here touches the network. As the fake does, it
@@ -37,6 +38,10 @@ export type OpenRouterFetch = (
 export interface CheckInput {
   /** The wording being checked. */
   wording: string;
+  /** The board's question, which people wrote. */
+  question: string;
+  /** The name of the side (option) the wording argues for, which people wrote. */
+  side: string;
   /** The source's saved text. */
   sourceText: string;
   /** The address the text was read from, after redirects. */
@@ -53,7 +58,7 @@ export interface CheckOutput {
   answerCut: boolean;
 }
 
-/** How long one request may take. Five sources at this limit fit inside the check's time cap of 10 minutes. */
+/** How long one request may take. The check starts a call only when this limit still ends before its own deadline (check.ts). */
 export const MODEL_TIME_LIMIT_MS = 90_000;
 
 /** A tag is drawn again this many times at most when the text holds it. */
@@ -77,8 +82,8 @@ function nothingSent(reason: string): GatewayAnswer {
 
 function isCheckInput(input: unknown): input is CheckInput {
   if (input === null || typeof input !== "object") return false;
-  const { wording, sourceText, address } = input as Record<string, unknown>;
-  return typeof wording === "string" && typeof sourceText === "string" && typeof address === "string";
+  const { wording, question, side, sourceText, address } = input as Record<string, unknown>;
+  return [wording, question, side, sourceText, address].every((text) => typeof text === "string");
 }
 
 /**
@@ -107,14 +112,15 @@ export function openRouterGateway({
     async call(request) {
       if (request.kind !== "check") return nothingSent("The OpenRouter gateway runs only the evidence check, so it sent nothing.");
       if (request.promptVersion !== promptVersion) return nothingSent("The job was started for another version of the check's prompt or model, so the gateway sent nothing.");
-      if (!isCheckInput(request.input)) return nothingSent("The check's input needs a wording, a source text, and an address, so the gateway sent nothing.");
-      const { wording, sourceText, address } = request.input;
+      if (!isCheckInput(request.input)) return nothingSent("The check's input needs a wording, a question, a side, a source text, and an address, so the gateway sent nothing.");
+      const { wording, question, side, sourceText, address } = request.input;
+      const texts = [wording, question, side, sourceText, address];
 
       let tag = newTag();
-      for (let draw = 1; draw < TAG_DRAWS && tagCollides(tag, wording, sourceText, address); draw += 1) tag = newTag();
-      if (tagCollides(tag, wording, sourceText, address)) return nothingSent("The wording or the source held each random tag drawn, so the gateway sent nothing.");
+      for (let draw = 1; draw < TAG_DRAWS && tagCollides(tag, ...texts); draw += 1) tag = newTag();
+      if (tagCollides(tag, ...texts)) return nothingSent("The wording, its context, or the source held each random tag drawn, so the gateway sent nothing.");
 
-      const body = JSON.stringify(buildCheckRequest({ model, wording, sourceText, finalUrl: address, effort, tag }));
+      const body = JSON.stringify(buildCheckRequest({ model, wording, sourceText, finalUrl: address, effort, tag, context: { question, side } }));
       const worstUsd = worstCaseCost(price, Buffer.byteLength(body, "utf8"));
       if (worstUsd > request.maxCostUsd) return nothingSent("The check's worst case is more than the job may still spend, so the gateway sent nothing.");
 

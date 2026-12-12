@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { CreditRow, PurchaseView } from "@steelman/shared";
 import { buyPack, refundMyPurchase } from "../src/api.ts";
 import { creditSentence } from "../src/credits.ts";
-import { buyRefusal, dollars, packFace, purchaseDetail, purchaseState, refundCentsOf, refundOutcome, refundQuestion, refundWhat, returnSentence, stripeReturn } from "../src/purchases.ts";
+import { boughtLeft, buyRefusal, deletionLoss, dollars, packFace, purchaseDetail, purchaseState, refundCentsOf, refundOutcome, refundQuestion, refundWhat, returnSentence, stripeReturn } from "../src/purchases.ts";
 import { refusalSentence, shortSentence } from "../src/jobs/words.ts";
 
 // Buying credits, purchases, and Refund on the account page (K-04, M4d-7):
@@ -227,4 +227,25 @@ test("M4d-7, K-04: coming back from Stripe acts only on a purchase in the person
   expect(at(null, null)).toBeNull();
   // The browser's Back from Stripe's page says nothing.
   expect(at(null, "p2", true)).toBeNull();
+});
+
+test("M4d-6, K-04: the delete dialog counts the bought credits that are lost, and says so in one sentence only when there are some", () => {
+  const list = (purchases: PurchaseView[], canBuy = true) => ({ canBuy, packs: [], purchases });
+  // Paid purchases' unused credits count, as the service counts them; a started one and one used up don't.
+  const all = list([
+    paid({ purchase: "a", unused: 60 }),
+    paid({ purchase: "b", unused: 30, refundable: false }),
+    paid({ purchase: "c", unused: 0, refundable: false }),
+    paid({ purchase: "e", state: "started", paidAt: null, unused: undefined, refundable: undefined }),
+  ]);
+  expect(boughtLeft(all)).toEqual({ credits: 90, canRefund: true });
+  expect(boughtLeft(list([paid({ unused: 30, refundable: false })]))).toEqual({ credits: 30, canRefund: false });
+  // Where buying is off, Refund isn't on the page, so there is nothing to point to.
+  expect(boughtLeft(list([paid()], false))).toEqual({ credits: 60, canRefund: false });
+  expect(boughtLeft(list([]))).toEqual({ credits: 0, canRefund: false });
+
+  expect(deletionLoss(90)).toBe("Your 90 bought credits are lost.");
+  expect(deletionLoss(1)).toBe("Your 1 bought credit is lost.");
+  expect(deletionLoss(0)).toBe("");
+  expect(deletionLoss(90)).toMatch(sentence);
 });

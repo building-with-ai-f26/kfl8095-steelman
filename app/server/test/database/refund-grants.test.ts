@@ -3,14 +3,12 @@ import { createSeededIds } from "@steelman/shared/testing";
 import { NOON, addAccount, asRole } from "../support/board.ts";
 import { useTestDatabase } from "../support/database.ts";
 
-// What account deletion may do to purchases and refunds (K-04, M4d-6;
-// migration 0028). Delete account refunds what is unused of each purchase
-// Stripe will still refund, in the transaction that erases the account
-// (plans/ai-buildout.md §7). So its role reads the few columns of a purchase
-// and of its refunds that work out the unused share, adds a reversal ledger
-// row that names the purchase, and adds a refund row that is asked. Nothing
-// more: it can't read Stripe's IDs, change or delete a refund, or touch a
-// purchase. Each line is plain SQL as that role.
+// What account deletion may do to purchases and refunds (K-04, M4d-6). The
+// builder decided on December 12 that deleting an account forfeits unused
+// bought credits, as OpenRouter and Google do: the write-off takes them with
+// the granted ones, and no refund is asked for. So the deletion role gains no
+// right on a purchase, a refund, or Stripe's events, and it still can't add a
+// ledger row that names a purchase. Each line is plain SQL as that role.
 
 const db = useTestDatabase({ migrated: true });
 const ids = createSeededIds(2631);
@@ -40,49 +38,29 @@ async function bought(name: string): Promise<{ person: string; purchase: string;
   return { person, purchase, refund };
 }
 
-describe("the deletion role and refunds", () => {
-  test("M4d-6, K-04: it reads what works out a purchase's unused share, and nothing of Stripe's", async () => {
+describe("the deletion role and purchases", () => {
+  test("M4d-6, K-04: it reads no purchase, no refund, and none of Stripe's events", async () => {
     const { purchase } = await bought("rg_ada");
 
-    const read = await asDeletion("select id, buyer, credits, cents, state, paid_at, disputed_at, credits_expire_at from credit_purchase where id = $1", [purchase]);
-    expect(read.rows).toHaveLength(1);
-    expect((await asDeletion("select purchase_id, cents, state from credit_refund where purchase_id = $1", [purchase])).rows).toEqual([{ purchase_id: purchase, cents: 100, state: "sent" }]);
-
-    for (const column of ["stripe_session", "stripe_payment", "pack", "price_version"]) {
-      await expect(asDeletion(`select ${column} from credit_purchase`)).rejects.toMatchObject(DENIED);
+    for (const column of ["id", "buyer", "credits", "cents", "state", "paid_at", "disputed_at", "credits_expire_at", "stripe_payment"]) {
+      await expect(asDeletion(`select ${column} from credit_purchase where id = $1`, [purchase])).rejects.toMatchObject(DENIED);
     }
-    for (const column of ["stripe_refund", "stripe_dispute", "id", "credits", "started_by", "taken_by", "returned_by"]) {
+    for (const column of ["purchase_id", "cents", "state", "stripe_refund"]) {
       await expect(asDeletion(`select ${column} from credit_refund`)).rejects.toMatchObject(DENIED);
     }
     await expect(asDeletion("select * from stripe_event")).rejects.toMatchObject(DENIED);
   });
 
-  test("M4d-6, K-04: it adds a reversal row naming the purchase and an asked refund row, and no other column of either", async () => {
+  test("M4d-6, K-04: it adds no refund row and no ledger row that names a purchase, but still writes off a balance", async () => {
     const { person, purchase } = await bought("rg_ben");
 
-    const taken = await asDeletion("insert into credit_ledger (account_id, amount, reason, purchase_id, at) values ($1, -60, 'reversal', $2, $3) returning id", [person, purchase, NOON]);
-    await asDeletion("insert into credit_refund (id, purchase_id, credits, cents, started_by, state, taken_by, created_at, updated_at) values ($1, $2, 60, 666, 'deletion', 'asked', $3, $4, $4)", [
-      ids.itemId(),
-      purchase,
-      taken.rows[0].id,
-      NOON,
-    ]);
-
+    await expect(asDeletion("insert into credit_ledger (account_id, amount, reason, purchase_id, at) values ($1, -60, 'reversal', $2, $3)", [person, purchase, NOON])).rejects.toMatchObject(DENIED);
     await expect(
-      asDeletion("insert into credit_refund (id, purchase_id, credits, cents, stripe_refund, started_by, state, created_at, updated_at) values ($1, $2, 1, 1, 're_test_x', 'deletion', 'asked', $3, $3)", [
-        ids.itemId(),
-        purchase,
-        NOON,
-      ]),
+      asDeletion("insert into credit_refund (id, purchase_id, credits, cents, started_by, state, created_at, updated_at) values ($1, $2, 60, 666, 'deletion', 'asked', $3, $3)", [ids.itemId(), purchase, NOON]),
     ).rejects.toMatchObject(DENIED);
-    await expect(
-      asDeletion("insert into credit_refund (id, purchase_id, credits, cents, started_by, state, returned_by, created_at, updated_at) values ($1, $2, 1, 1, 'deletion', 'asked', $3, $4, $4)", [
-        ids.itemId(),
-        purchase,
-        taken.rows[0].id,
-        NOON,
-      ]),
-    ).rejects.toMatchObject(DENIED);
+    // The write-off of main's 0023 and 0024, which takes bought credits with the granted ones.
+    await asDeletion("insert into credit_ledger (account_id, amount, reason, at) values ($1, -90, 'write_off', $2)", [person, NOON]);
+    expect((await db.client.query("select reason, amount, purchase_id from credit_ledger where account_id = $1", [person])).rows).toEqual([{ reason: "write_off", amount: -90, purchase_id: null }]);
   });
 
   test("M4d-6, K-04: it can't change or delete a refund, or write a purchase", async () => {
