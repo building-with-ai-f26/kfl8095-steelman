@@ -15,8 +15,9 @@
 //            unavailable, or with no web link, isn't fetched. A draft goes
 //            ahead when no source could be read.
 //   write    One model call with what was read and the asker's note, after a
-//            look for a stop. The wording that comes back has its spaces
-//            collapsed and is trimmed. One that is empty, longer than 500
+//            look for a stop. The wording that comes back is put in plain
+//            characters (NFKC, with control and format characters taken
+//            out), has its spaces collapsed, and is trimmed. One that is empty, longer than 500
 //            characters, or holds a web or email address or Markdown or HTML
 //            markup fails the job with draft_unusable.
 //
@@ -56,7 +57,7 @@ import { argumentNow } from "../votes.ts";
 import { writeToBoard } from "../write-path.ts";
 import type { Services, Trx } from "../write-path.ts";
 import { insertVersion } from "../writing.ts";
-import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, holdsAddress, readSource } from "./check.ts";
+import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, holdsAddress, plainCharacters, readSource } from "./check.ts";
 import type { Gateway } from "./gateway.ts";
 import { finishJobIn, setStep } from "./jobs.ts";
 import { priceOf } from "./prices.ts";
@@ -79,8 +80,8 @@ export interface WordingDraftInput {
   option: string;
   /** The row's wordings that are neither hidden nor deleted, in the row's order, the first one first. */
   wordings: { wording: string; context: string }[];
-  /** The text of each source of the first wording that was read, cut to 20,000 characters, and the address it came from. */
-  sources: { text: string; address: string }[];
+  /** The text of each source of the first wording that was read, cut to 20,000 characters. Not its address: the draft never cites one. */
+  sources: { text: string }[];
   /** The asker's note, or null when they wrote none. */
   focus: string | null;
 }
@@ -95,9 +96,13 @@ export interface DraftCounts {
   sourcesRead: number;
 }
 
-/** The model's wording with its spaces collapsed, trimmed. */
+/**
+ * The model's wording in plain characters (check.ts plainCharacters: compatibility forms made plain, and control and
+ * format characters taken out), with its spaces collapsed, trimmed. It is what is judged, compared for draft_same, and
+ * posted.
+ */
 export function cleanDraft(text: string): string {
-  return text.replace(/\s+/gu, " ").trim();
+  return plainCharacters(text).replace(/\s+/gu, " ").trim();
 }
 
 /** Anything with an @ between two characters, as an email address has. */
@@ -279,7 +284,7 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
     const slot = await readSource(services, reader, board, source.id, link, tally);
     if (slot.page === null) continue;
     if (slot.page.text.length > MAX_DRAFT_SOURCE_CHARS) tally.cut++;
-    sources.push({ text: slot.page.text.slice(0, MAX_DRAFT_SOURCE_CHARS), address: slot.page.address });
+    sources.push({ text: slot.page.text.slice(0, MAX_DRAFT_SOURCE_CHARS) });
   }
 
   // Write: one call, after a look for a stop.

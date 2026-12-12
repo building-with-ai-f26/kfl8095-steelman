@@ -25,6 +25,12 @@
 // check to run fails with the reason error and gets its credit back. The
 // wording draft (M4f-2) runs its own way too, in wording-draft.ts, handed in
 // as `kinds.wording_draft` in the same way.
+//
+// A kind that posts to the board (POSTS_TO_BOARD) never runs the generic steps
+// below, which post nothing: with no run of its own handed in, a delivered job
+// of that kind fails with the reason error and gets its credits back. So an
+// argument draft, whose run comes with M4g-3, can't end done with nothing
+// posted and nothing given back.
 
 import { JOB_STEPS } from "@steelman/shared";
 import type { Services } from "../write-path.ts";
@@ -35,6 +41,9 @@ import type { JobKind } from "./prices.ts";
 
 /** Every kind on the price list has its steps. */
 const STEPS: Record<JobKind, readonly string[]> = JOB_STEPS;
+
+/** Whether each kind posts to the board, and so runs only its own way. Only the test job, which posts nothing, runs the generic steps. */
+export const POSTS_TO_BOARD: Record<JobKind, boolean> = { test: false, check: true, wording_draft: true, argument_draft: true };
 
 /**
  * Why the runner failed a job. A check also fails with read_nothing when no source gave a verdict, and with
@@ -79,6 +88,8 @@ export interface KindRuns {
   check?: KindRun;
   /** A row's wording draft (M4f-2, wording-draft.ts). */
   wording_draft?: KindRun;
+  /** A side's argument draft, which M4g-3 builds. Until then a delivered one fails with the reason error. */
+  argument_draft?: KindRun;
 }
 
 /** Adds two costs in dollars, rounded to a billionth so that sums of small costs stay exact. */
@@ -107,8 +118,8 @@ export async function runJob(services: Services, gateway: Gateway, job: string, 
     const row = await services.db.selectFrom("ai_job").select(["kind", "cost_cap_usd", "prompt_version"]).where("id", "=", job).executeTakeFirstOrThrow();
     if (!isJobKind(row.kind)) return await fail("error");
     const kind = row.kind;
-    if (kind === "check" || kind === "wording_draft") {
-      const own = kinds[kind];
+    if (POSTS_TO_BOARD[kind]) {
+      const own = kind === "test" ? undefined : kinds[kind];
       return own ? await own(services, gateway, job) : await fail("error");
     }
     // The cap the job was started with, which is its kind's cap on the price list that day.

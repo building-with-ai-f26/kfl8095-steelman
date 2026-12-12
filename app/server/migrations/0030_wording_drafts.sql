@@ -30,6 +30,14 @@
 --     given one, so a draft can name the wording it posted, and no role can
 --     change or clear it after (a trigger). The app's role may update the
 --     two columns, and the existing check keeps them whole.
+--   * A job is the origin of at most one revision (a unique index).
+--   * A revision's origin is a job asked for by the revision's author (a
+--     trigger on insert). A job that isn't on the revision's board is left
+--     to the foreign key, which refuses it.
+--   * A job given its revision after it started names a revision whose
+--     origin is that job (the same trigger as above). The job's foreign key
+--     to its revision (migration 0024) already makes the wording come first
+--     in the save's transaction, so this is checked when the job is updated.
 --
 -- The kinds of job, the note's 200 characters, and the names of the counts
 -- are the app's to check, not the database's (Q24).
@@ -64,10 +72,34 @@ end $$;
 create trigger version_revision_origin_set_once before update on version_revision
   for each row execute function version_revision_origin_set_once();
 
+create unique index version_revision_origin_once on version_revision (origin_job) where origin_job is not null;
+
+create function version_revision_origin_asker() returns trigger language plpgsql as $$
+declare
+  asker text;
+begin
+  if new.origin_job is not null then
+    select asked_by into asker from ai_job where board_id = new.board_id and id = new.origin_job;
+    if found and asker is distinct from new.created_by then
+      raise exception 'A revision''s origin must be a job asked for by the revision''s author' using errcode = 'check_violation';
+    end if;
+  end if;
+  return new;
+end $$;
+
+create trigger version_revision_origin_asker before insert on version_revision
+  for each row execute function version_revision_origin_asker();
+
 create function ai_job_draft_set_once() returns trigger language plpgsql as $$
 begin
   if old.version_id is not null and (new.version_id is distinct from old.version_id or new.rev is distinct from old.rev) then
     raise exception 'A job''s revision is set once and never changed' using errcode = 'check_violation';
+  end if;
+  if old.version_id is null and new.version_id is not null and not exists (
+    select 1 from version_revision r
+    where r.board_id = new.board_id and r.version_id = new.version_id and r.rev = new.rev and r.origin_job = new.id
+  ) then
+    raise exception 'A job given its revision after it started names a revision whose origin is that job' using errcode = 'check_violation';
   end if;
   if new.focus is not null and new.focus is distinct from old.focus then
     raise exception 'A job''s note can only be cleared' using errcode = 'check_violation';

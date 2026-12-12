@@ -17,6 +17,7 @@
 // of spaces made one and cut to 150 characters at a word. An argument whose
 // every wording is hidden or deleted gives no line.
 
+import { DRAFT_FOCUS_MAX } from "@steelman/shared";
 import type { BoardSnapshot } from "@steelman/shared";
 
 /** The most characters in one argument's line. */
@@ -29,7 +30,7 @@ export interface SearchView {
   side: string;
   /** One line for each argument on the side, in the side's order. */
   lines: string[];
-  /** The asker's note, or null when they gave none. */
+  /** The asker's note, trimmed and cut to 200 characters, or null when they gave none. */
   note: string | null;
 }
 
@@ -50,7 +51,8 @@ export function searchView(steelman: BoardSnapshot, option: string, note: string
     if (first) lines.push(cutAtWord(first.wording!, SEARCH_LINE_MAX));
   }
 
-  const trimmed = note?.trim() ?? "";
+  // Trimmed, and cut to the route's 200 characters, so no later caller can pass on a longer note.
+  const trimmed = (note?.trim() ?? "").slice(0, DRAFT_FOCUS_MAX).trim();
   return { question: steelman.board.question, side: side.name, lines, note: trimmed === "" ? null : trimmed };
 }
 

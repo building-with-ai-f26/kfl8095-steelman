@@ -208,7 +208,7 @@ describe("what the model reads", () => {
       { wording: FIRST, context: "FIRST-CONTEXT-MARKER" },
       { wording: "VISIBLE-MARKER wording.", context: "SECOND-CONTEXT-MARKER" },
     ]);
-    expect(input!.sources).toEqual([{ text: page, address: link(1) }]);
+    expect(input!.sources).toEqual([{ text: page }]);
     const sent = JSON.stringify(input);
     for (const absent of ["HIDDEN-MARKER", "DELETED-MARKER", "COMMENT-MARKER", "Staff need a guaranteed day off.", b.ana, b.ben, ...usernames, "articulation", "vote"]) {
       expect(sent, absent).not.toContain(absent);
@@ -306,7 +306,7 @@ describe("what the model reads", () => {
     const { input, lines } = await run(job, reader, [wrote("Many people can only visit on Sunday.")]);
 
     expect(reader.calls).toEqual([]);
-    expect(input!.sources).toEqual([{ text: "A saved page about Sunday hours.", address: link(1) }]);
+    expect(input!.sources).toEqual([{ text: "A saved page about Sunday hours." }]);
     expect(lines[0]).toMatchObject({ sourcesReused: 1, sourcesRead: 0 });
   });
 });

@@ -396,7 +396,12 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
     // Their spaces next (M3d-17), each handed over or deleted.
     await handOverSpaces(trx, person, now);
 
-    // Every board they're on or left a mark on, in one order, so two deletions can't wait on each other.
+    // Every board they're on or left a mark on, in one order, so two deletions can't wait on each other. The boards of
+    // their queued and running AI jobs are among them (M4f-2): someone who reaches a steelman through its space has no
+    // member row there, and their draft's save may be about to post a wording under their ID. Taking each such board's
+    // change number here, before the jobs are stopped below, keeps the lock order in runner/jobs.ts: a save that holds
+    // the board first commits before the deletion credits what it wrote, and a save that comes after finds the job
+    // stopped and the account deleted.
     const touched = await sql<{ board_id: string }>`
       select board_id from board_member where account_id = ${person}
       union select board_id from importance_vote where account_id = ${person}
@@ -410,6 +415,7 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
       union select id from board where created_by = ${person}
       union select board_id from report where reporter_id = ${person} or resolved_by = ${person}
       union select board_id from comment where author_id = ${person} or hidden_by = ${person}
+      union select board_id from ai_job where asked_by = ${person} and state in ('queued', 'running')
       order by 1`.execute(trx);
 
     for (const { board_id: boardId } of touched.rows) {

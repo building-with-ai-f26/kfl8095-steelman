@@ -60,7 +60,10 @@
 //      waits for a start that holds the board, or the start waits for it.
 //   4. job rows, FOR UPDATE, in ID order when there are several. A check's
 //      save (check.ts) takes the board's change number first, which locks the
-//      board row, and then its job row, so it keeps this order too.
+//      board row, and then its job row, so it keeps this order too. So does a
+//      draft's save (wording-draft.ts), and Delete account takes the change
+//      number of every board where the person has a queued or running job
+//      before it stops their jobs (account.ts, M4f-2).
 //   5. the person's credit account row (credits.ts). A draft's start counts
 //      its own refusals (a draft of the same row, or side, running, and the
 //      drafts' hourly limit) while it holds this row, so two starts by one person
@@ -294,11 +297,19 @@ async function sideForDraft(trx: Trx, board: string, option: string): Promise<{ 
  * A draft's refusals that count the person's own jobs (M4f-1), while the start holds their credit account (step 5): a
  * draft of the same row (or, for an argument draft, the same side, M4g-1) queued or running, and the drafts' hourly
  * limit, which a stopped or failed draft of either kind still counts toward. Answers null when the draft may start.
+ * A running draft's row is followed through any combination, as the start follows its own (argumentNow): a draft of
+ * argument A, once A is combined into B, is a draft of B's row.
  */
-async function draftLimits(trx: Trx, person: string, target: { argument: string } | { option: string }, now: Date): Promise<StartRefusal | null> {
-  const [column, id] = "argument" in target ? (["argument_id", target.argument] as const) : (["option_id", target.option] as const);
-  const running = await trx.selectFrom("ai_job").select("id").where("asked_by", "=", person).where(column, "=", id).where("kind", "in", DRAFT_KINDS).where("state", "in", ACTIVE).executeTakeFirst();
-  if (running) return { reason: "already_drafting" };
+async function draftLimits(trx: Trx, board: string, person: string, target: { argument: string } | { option: string }, now: Date): Promise<StartRefusal | null> {
+  const mine = trx.selectFrom("ai_job").where("asked_by", "=", person).where("board_id", "=", board).where("kind", "in", DRAFT_KINDS).where("state", "in", ACTIVE);
+  if ("argument" in target) {
+    const rows = await mine.select("argument_id").where("argument_id", "is not", null).execute();
+    for (const { argument_id: argument } of rows) {
+      if ((await argumentNow(trx, board, argument!))?.id === target.argument) return { reason: "already_drafting" };
+    }
+  } else if (await mine.select("id").where("option_id", "=", target.option).executeTakeFirst()) {
+    return { reason: "already_drafting" };
+  }
   const lastHour = await trx
     .selectFrom("ai_job")
     .select((eb) => eb.fn.countAll<string>().as("n"))
@@ -406,11 +417,11 @@ export async function startJob(
     // come first, so a person who couldn't start one hears why before they hear about credits.
     const balance = await lockCredits(trx, person, now);
     if (argument !== null) {
-      const limited = await draftLimits(trx, person, { argument }, now);
+      const limited = await draftLimits(trx, board, person, { argument }, now);
       if (limited) return { status: "refused", ...limited };
     }
     if (option !== null) {
-      const limited = await draftLimits(trx, person, { option }, now);
+      const limited = await draftLimits(trx, board, person, { option }, now);
       if (limited) return { status: "refused", ...limited };
     }
     if (balance < price.credits) return { status: "refused", reason: "short", price: price.credits, balance };
