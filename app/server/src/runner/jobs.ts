@@ -95,11 +95,11 @@ export const DAILY_CEILING_LOCK = 4_242_001;
 /**
  * The new buyer's limit (K-04, M4e-6; ai-buildout.md §6, "Payment fraud"): in the NEW_BUYER_DAYS days after a person's
  * first paid purchase, they may spend at most NEW_BUYER_DAILY_CREDITS bought credits a day (UTC), counted from the
- * ledger. Granted credits and spends given back don't count. The numbers are the backlog's choice, for the builder to
- * confirm.
+ * ledger. Granted credits and spends given back don't count. The builder set the daily number to 235 on Dec 12 (it was
+ * the backlog's 30).
  */
 export const NEW_BUYER_DAYS = 7;
-export const NEW_BUYER_DAILY_CREDITS = 30;
+export const NEW_BUYER_DAILY_CREDITS = 235;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

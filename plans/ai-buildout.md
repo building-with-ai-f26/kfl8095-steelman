@@ -471,7 +471,7 @@ The 86% is the $50 pack: 3.5% to Stripe, the 2% allowance, and 10% more credits.
 - **Deleting an account** credits that person's posted AI drafts to `deleted_account`, like their arguments, and removes their agent grants and waiting drafts. Their credit account and ledger rows stay under their own erased account row, because a ledger must still add up and the stand-in can hold only one credit row (§4, "Data").
 - **Deleting a wording** erases the AI results about it (§4).
 - **Logs** never contain prompts, model output, or source text, only job IDs, timings, token counts, and costs (architecture.md §6).
-- **Retention:** source text 30 days, then only its hash, dropped by the daily job that already clears expired sign-in codes. Model inputs aren't stored separately; they're rebuilt from the board if needed.
+- **Retention:** source text 30 days. Then the daily job that already clears expired sign-in codes clears the page's text and keeps its address, status, type, size, and hash (the builder, Dec 12). Model inputs aren't stored separately; they're rebuilt from the board if needed.
 
 ## 9. Quality
 
@@ -647,7 +647,7 @@ From AGENTS.md's Ask first list and architecture.md §8:
 
 1. **What each AI action costs in credits, and what a credit sells for.** Both wait for Phase 0's measured costs (§7).
 2. **Two things the prototype doesn't show yet:** the price on a button's face, and a check's details in a panel. Both follow from §5, and the prototype still keeps them in hovers. Neither matters before Phase 3.
-3. **Six choices in Phase 3's backlog** ([build-plan.md](build-plan.md), M4e, "Chosen here, for the builder to confirm"). They are pdf.js in the image for the fetcher alone, naming who asked for a check to everyone who sees it, Check again only when something changed, at most 10 sources in a check (the builder raised it from 5 on Dec 12), no network-layer guard on the fetcher, and a limit of 30 bought credits a day in a new buyer's first week. The backlog builds to each until the builder says otherwise.
+3. **Six choices in Phase 3's backlog** ([build-plan.md](build-plan.md), M4e, "Chosen here, for the builder to confirm"). They are pdf.js in the image for the fetcher alone, naming who asked for a check to everyone who sees it, Check again only when something changed, at most 10 sources in a check (the builder raised it from 5 on Dec 12), no network-layer guard on the fetcher, and a limit of 235 bought credits a day in a new buyer's first week (the builder raised it from 30 on Dec 12). The backlog builds to each until the builder says otherwise.
 
 **Not checked, and needed before the phase that depends on it:**
 

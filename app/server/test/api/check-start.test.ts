@@ -212,34 +212,34 @@ describe("the first week's limit for a new buyer", () => {
   /** Ben spends this many credits today, outside any job: his granted ones first, then the ones he bought. */
   const spendToday = (b: CheckBoard, credits: number) => api.db.transaction().execute((trx) => spendCredits(trx, { account: b.ben, price: credits, at: api.clock.now() }));
 
-  test("M4e-6, K-04: on day 6 after his first purchase, a buyer who has spent 30 bought credits today answers new_buyer_limit with the limit", async () => {
+  test("M4e-6, K-04: on day 6 after his first purchase, a buyer who has spent 235 bought credits today answers new_buyer_limit with the limit", async () => {
     expect(NEW_BUYER_DAYS).toBe(7);
-    expect(NEW_BUYER_DAILY_CREDITS).toBe(30);
+    expect(NEW_BUYER_DAILY_CREDITS).toBe(235);
     const b = await world();
-    await bought(b, 40, 6);
-    // His 5 granted credits go first, so 30 of the 35 were bought.
-    await spendToday(b, 35);
+    await bought(b, 245, 6);
+    // His 5 granted credits go first, so 235 of the 240 were bought.
+    await spendToday(b, 240);
     await refusedForNothing(b, await ask(b), 429, { reason: "new_buyer_limit", limit: NEW_BUYER_DAILY_CREDITS }, { balance: 10, jobs: 0 });
   });
 
-  test("M4e-6, K-04: on day 6, a buyer who has spent 29 bought credits today may spend a 30th on a check", async () => {
+  test("M4e-6, K-04: on day 6, a buyer who has spent 234 bought credits today may spend a 235th on a check", async () => {
     const b = await world();
-    await bought(b, 40, 6);
-    await spendToday(b, 34);
+    await bought(b, 245, 6);
+    await spendToday(b, 239);
     expect((await ask(b)).status).toBe(200);
   });
 
   test("M4e-6, K-04: on day 8 after his first purchase, the limit no longer holds", async () => {
     const b = await world();
-    await bought(b, 40, 8);
-    await spendToday(b, 35);
+    await bought(b, 245, 8);
+    await spendToday(b, 240);
     expect((await ask(b)).status).toBe(200);
   });
 
   test("M4e-6, K-04: granted credits aren't counted, so a new buyer at the limit may still spend credits he was given", async () => {
     const b = await world();
-    await bought(b, 40, 6);
-    await spendToday(b, 35);
+    await bought(b, 245, 6);
+    await spendToday(b, 240);
     await grant(b.ben, 2);
     const answer = await ask(b);
     expect(answer.status).toBe(200);
@@ -248,9 +248,10 @@ describe("the first week's limit for a new buyer", () => {
 
   test("M4e-6, K-04: a later purchase doesn't start the week again, and a person who never bought has no limit", async () => {
     const b = await world();
-    await bought(b, 40, 9);
-    await bought(b, 40, 1);
-    await spendToday(b, 60);
+    await bought(b, 245, 9);
+    await bought(b, 245, 1);
+    // 240 of these were bought, more than the first week's limit, but the first purchase was 9 days ago.
+    await spendToday(b, 245);
     expect((await ask(b)).status).toBe(200);
 
     const never = await world();

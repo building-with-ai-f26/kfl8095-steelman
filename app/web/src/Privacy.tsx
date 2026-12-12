@@ -173,7 +173,7 @@ export function Privacy() {
         <li>Google Cloud keeps request logs, which hold your IP address, your browser, and the address of each page you visit, for 30 days. It keeps Steelman’s own log for 30 days too.</li>
         <li>We keep what you write, and the record of changes to a steelman, for as long as the steelman exists.</li>
         {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
-        <li>Steelman opens the links people cite from its own servers, keeps the text it read for 30 days, and then keeps only a fingerprint of it.</li>
+        <li>Steelman opens the links people cite from its own servers and keeps the text it read for 30 days. Then it deletes the text and keeps the page’s address, status, type, and size, and a fingerprint of the text.</li>
         <li>When two arguments are combined, we keep your earlier importance votes on them for as long as the steelman exists, so the combine can be undone.</li>
         <li>
           We keep daily backups of the database for 14 days and weekly backups for 8 weeks. Something deleted stays in a backup until it expires. The

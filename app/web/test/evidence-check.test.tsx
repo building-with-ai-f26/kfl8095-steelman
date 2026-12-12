@@ -102,7 +102,7 @@ test("M4e-8, K-04: every answer to Check gets a true sentence, and anything else
   expect(checkRefusal({ status: "refused", reason: "already_checking" })).toBe("Someone is already checking this wording. Its result shows beside the evidence meter when it’s done.");
   expect(checkRefusal({ status: "refused", reason: "not_allowed" })).toBe("Only people who can vote can ask for an AI check.");
   expect(checkRefusal({ status: "refused", reason: "short", price: 1, balance: 0 }, true)).toBe("You’re out of AI credits. You can buy more in your account.");
-  expect(checkRefusal({ status: "refused", reason: "new_buyer_limit", limit: 30 })).toBe("In the week after your first purchase, you can spend up to 30 bought credits a day. Try again tomorrow.");
+  expect(checkRefusal({ status: "refused", reason: "new_buyer_limit", limit: 235 })).toBe("In the week after your first purchase, you can spend up to 235 bought credits a day. Try again tomorrow.");
   expect(checkRefusal({ status: "queue_refused", job: "j1" })).toBe("Steelman couldn’t start the evidence check, and your credit came back.");
   const answers: Parameters<typeof checkRefusal>[0][] = [
     "unreachable",
@@ -193,7 +193,7 @@ test("M4e-8, K-02, K-04: the smaller sentences say what is true", () => {
   expect(sourceSentence("not_read", "too_many_redirects")).toBe("The link redirects too many times, so AI couldn’t read it. People with access can still assess it.");
   expect(sourceSentence("not_read", "no_text_layer")).toBe("The file holds no text AI can read. It may be a scanned page. People with access can still assess it.");
   expect(checkRefusal({ status: "refused", reason: "no_readable_source" })).toBe("None of this wording’s first 10 sources has a link AI can read.");
-  expect(checkRefusal({ status: "refused", reason: "new_buyer_limit", limit: 30 })).toBe("In the week after your first purchase, you can spend up to 30 bought credits a day. Try again tomorrow.");
+  expect(checkRefusal({ status: "refused", reason: "new_buyer_limit", limit: 235 })).toBe("In the week after your first purchase, you can spend up to 235 bought credits a day. Try again tomorrow.");
   expect(checkRefusal({ status: "refused", reason: "already_checking" })).toBe("Someone is already checking this wording. Its result shows beside the evidence meter when it’s done.");
   expect(STALE).toBe("The wording or its sources changed after this check, so it’s out of date.");
 });
