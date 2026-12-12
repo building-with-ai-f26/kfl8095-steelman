@@ -14,7 +14,7 @@ const STEPS: Record<string, Record<string, string>> = {
   // The evidence check (M4e-8): its steps are things it does, so the card says "is reading the sources".
   check: { read: "Reading the sources", judge: "Checking each source", save: "Saving the result" },
   // A row's wording draft (M4f-1), with the prototype's steps.
-  wording_draft: { read: "Reading the wordings in this row", sources: "Reading the sources the first wording cites", write: "Writing a clearer wording" },
+  wording_draft: { read: "Reading the wordings in this row", sources: "Reading the sources the top three wordings cite", write: "Writing a clearer wording" },
   // A side's argument draft (M4g-1), with the M4g backlog's steps.
   argument_draft: {
     search: "Searching the web for a reason none of these arguments makes",

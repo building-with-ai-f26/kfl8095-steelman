@@ -26,7 +26,8 @@ export function aiHint(asker: string, ai: VersionAi): string {
   const when = shortDate(ai.at);
   const asked = ai.kind === "wording_draft" ? `On ${when}, ${who} asked AI for a clearer wording of this argument.` : `On ${when}, ${who} asked AI to write this.`;
   const { wordings, sources, sourcesRead } = ai.counts;
-  const cites = wordings === 1 ? "it cites" : "the first one cites";
+  // A draft reads the sources of the row's top three wordings (the builder's decision of Dec 12).
+  const cites = wordings === 1 ? "it cites" : wordings > 3 ? "the top three cite" : "they cite";
   const theSources = sources === 1 ? "the source" : `the ${sources} sources`;
   const read =
     sources === 0

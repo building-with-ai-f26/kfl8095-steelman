@@ -29,7 +29,7 @@ test("M4f-1, K-03: the job is named AI wording, and each step has the prototype'
   expect(jobName("wording_draft")).toBe("AI wording");
   expect(JOB_STEPS.wording_draft.map((step) => stepWords("wording_draft", step))).toEqual([
     "Reading the wordings in this row",
-    "Reading the sources the first wording cites",
+    "Reading the sources the top three wordings cite",
     "Writing a clearer wording",
   ]);
 });
@@ -43,7 +43,7 @@ test("M4f-1, K-03: the name and each step are whole labels", () => {
 });
 
 test("M4f-1, K-03: a screen reader hears the AI wording's step as a sentence, with AI kept in capitals", () => {
-  expect(cardLabel(job("running", "sources"))).toBe("The AI wording is reading the sources the first wording cites.");
+  expect(cardLabel(job("running", "sources"))).toBe("The AI wording is reading the sources the top three wordings cite.");
   expect(cardLabel(job("queued"))).toBe("The AI wording is waiting to start.");
   expect(waitingSentence("wording_draft")).toBe("The AI wording is waiting to start.");
 });

@@ -135,7 +135,7 @@ test.describe("with the fake model's answer held", () => {
       await expect.poll(async () => (await tick(page), await running(page).locator('[data-state="now"]').textContent())).toBe("Writing a clearer wording");
       await expect(aiForm(page)).toHaveCount(0);
       await expect(running(page)).toContainText("jordan_w’s AI is drafting.");
-      await expect(running(page).locator('[data-state="done"]')).toHaveText(["Reading the wordings in this row", "Reading the sources the first wording cites"]);
+      await expect(running(page).locator('[data-state="done"]')).toHaveText(["Reading the wordings in this row", "Reading the sources the top three wordings cite"]);
       await expect(running(page)).toContainText(`You asked it to improve “${NOTE}”.`);
       await expect(running(page).getByRole("button", { name: "Stop the AI draft" })).toBeFocused();
       // The row's card shows the steps, so the progress card shows the job short, with its own Stop (M4f-4, K-03: the

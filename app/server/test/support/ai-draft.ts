@@ -6,8 +6,9 @@
 // the browser tests seed one with this.
 //
 // `draft_counts` holds three numbers: `wordings`, how many of the row's
-// wordings the draft read; `sources`, how many sources the row's first
-// wording cites; and `sourcesRead`, how many of those it could read.
+// wordings the draft read; `sources`, how many sources the row's top three
+// wordings cite; and `sourcesRead`, how many of those it could read, which are
+// the ones the draft cites.
 
 import { sql } from "kysely";
 import type { Kysely } from "kysely";
@@ -21,7 +22,7 @@ export interface AiDraftSeed {
   asker: string;
   wording: string;
   context?: string;
-  /** The sources the wording cites, which a draft takes from the row's first wording. */
+  /** The sources the wording cites, which a draft takes from those it read of the row's top three wordings. */
   sources?: string[];
   counts?: { wordings: number; sources: number; sourcesRead: number };
   /** The model as the job records it, such as "anthropic/claude-haiku-5.5" or "fake". */

@@ -78,7 +78,7 @@ for (const width of [1280, 375]) {
     await shot(page, "card-face", width);
 
     const said =
-      "On Nov 16, 2026, lin.zhao asked AI for a clearer wording of this argument. Claude Haiku 5.5 read the 2 wordings in this row and the source the first one cites. AI can be wrong, so read the sources before you vote.";
+      "On Nov 16, 2026, lin.zhao asked AI for a clearer wording of this argument. Claude Haiku 5.5 read the 2 wordings in this row and the source they cite. AI can be wrong, so read the sources before you vote.";
     await expect(robot(page, version)).toHaveAccessibleName("How AI wrote this");
     await expect(robot(page, version)).toHaveAttribute("aria-expanded", "false");
     await robot(page, version).hover();

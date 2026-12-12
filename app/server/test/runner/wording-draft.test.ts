@@ -24,12 +24,13 @@ import { draftBoard, draftReaders, link, queuedDraft, wrote } from "./draft-worl
 // The wording draft's job in the runner (M4f-2, K-03, K-04, A-05; plans/
 // build-plan.md, M4f). A draft reads the row (its wordings that aren't hidden
 // or deleted, in the row's order, with their contexts), the question, the
-// option's name, and the text of the sources the row's first wording cites (at
-// most 5, each cut to 20,000 characters, through the reader with a page saved
-// in the last 30 days reused), and the asker's note. It asks the model once,
-// cleans and judges the wording, and posts it as the asker's ordinary write:
-// at the end of the row, at revision 1 naming the job as its origin, citing the
-// first wording's sources, in one change. Every way it ends without a posted
+// option's name, and the text of the sources the row's top three wordings
+// cite (in the row's order, each source once, at most 10, each cut to 20,000
+// characters, through the reader with a page saved in the last 30 days
+// reused), and the asker's note. It asks the model once, cleans and judges the
+// wording, and posts it as the asker's ordinary write: at the end of the row,
+// at revision 1 naming the job as its origin, citing the sources it read, in
+// one change. Every way it ends without a posted
 // wording gives the 3 credits back, and the note is cleared whenever it ends.
 //
 // Every page comes from a fake reader of saved pages and every answer from the
@@ -81,10 +82,10 @@ async function expectFailedAndRefunded(b: CheckBoard, job: string, reason: strin
 }
 
 describe("the parts of a draft", () => {
-  test("M4f-2, K-03, K-04: a draft's steps are read, sources, and write, and it reads at most 5 sources of 20,000 characters and posts at most 500", () => {
+  test("M4f-2, K-03, K-04: a draft's steps are read, sources, and write, and it reads at most 10 sources of 20,000 characters and posts at most 500", () => {
     expect(JOB_STEPS.wording_draft).toEqual(["read", "sources", "write"]);
     expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 3, costCapUsd: 0.25, timeCapMinutes: 10 });
-    expect([MAX_DRAFT_SOURCES, MAX_DRAFT_SOURCE_CHARS, MAX_DRAFT_CHARS]).toEqual([5, 20_000, 500]);
+    expect([MAX_DRAFT_SOURCES, MAX_DRAFT_SOURCE_CHARS, MAX_DRAFT_CHARS]).toEqual([10, 20_000, 500]);
   });
 
   test("M4f-2, K-03: without the draft's runner, a draft job fails with the reason error, gives its 3 credits back, and clears the note", async () => {
@@ -112,7 +113,7 @@ describe("the parts of a draft", () => {
 });
 
 describe("a posted draft", () => {
-  test("M4f-2, K-03, A-05: it is the asker's wording at the end of the row, at revision 1 with the job as its origin, citing the first wording's sources and no others, with no votes", async () => {
+  test("M4f-2, K-03, A-05: it is the asker's wording at the end of the row, at revision 1 with the job as its origin, citing only the sources it read, with no votes", async () => {
     const { b, job } = await queued([link(1), { link: link(2), unavailable: true }, { text: "A printed leaflet" }], "Make it shorter.");
 
     const { result, calls } = await run(job, allPages(b), [wrote("  Many people   can only visit on Sunday.  ")]);
@@ -123,7 +124,7 @@ describe("a posted draft", () => {
     expect(posted).toHaveLength(1);
     const draft = posted[0]!;
     expect(draft).toMatchObject({ argument_id: b.argument, author_id: b.ben, created_by: b.ben, current_rev: 1, origin_job: job, wording: "Many people can only visit on Sunday.", context: "", articulation_voters: 0 });
-    expect(draft.sources).toEqual([...b.sources].sort());
+    expect(draft.sources).toEqual([b.sources[b.links.indexOf(link(1))]]);
     const others = await db.client.query("select max(created_seq)::text as last from version where argument_id = $1 and id <> $2", [b.argument, draft.id]);
     expect(Number(draft.created_seq)).toBeGreaterThan(Number(others.rows[0].last));
     expect((await db.client.query("select count(*)::int as n from articulation_vote where version_id = $1", [draft.id])).rows[0].n).toBe(0);
@@ -215,7 +216,7 @@ describe("what the model reads", () => {
     }
   });
 
-  test("M4f-2, K-03: the first wording is the one the row shows first, and the draft reads and cites its sources", async () => {
+  test("M4f-2, K-03: the row's order is the one the board shows, and the draft reads and cites the sources of the wording shown first", async () => {
     const b = await draftBoard(db.client, appDb, ids, clock, [link(1)]);
     const shownFirst = await write(db.client, b.board, async (seq) => {
       const id = ids.itemId();
@@ -247,8 +248,8 @@ describe("what the model reads", () => {
     const { input } = await run(job, reader, [wrote("Many people can only visit on Sunday.")]);
 
     expect(input!.wordings.map((wording) => wording.wording)).toEqual(["Most people work on weekdays.", FIRST]);
-    expect(reader.calls).toEqual([link(9)]);
-    expect((await read.posted(b.board))[0]!.sources).toEqual([shownFirst.source]);
+    expect(reader.calls).toEqual([link(9), link(1)]);
+    expect((await read.posted(b.board))[0]!.sources).toEqual([shownFirst.source, b.sources[0]!].sort());
   });
 
   test("M4f-2, K-03: a source over 20,000 characters is cut to 20,000", async () => {
@@ -262,19 +263,19 @@ describe("what the model reads", () => {
     expect(lines[0]).toMatchObject({ sourcesCut: 1 });
   });
 
-  test("M4f-2, K-03: of six cited sources the first five are read and the sixth isn't, and the draft cites all six", async () => {
-    const { b, job } = await queued([1, 2, 3, 4, 5, 6].map(link));
+  test("M4f-2, K-03: of eleven cited sources the first ten are read and the eleventh isn't, and the draft cites the ten it read", async () => {
+    const { b, job } = await queued([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(link));
     const reader = allPages(b);
 
     const { input } = await run(job, reader, [wrote("Many people can only visit on Sunday.")]);
 
-    expect(reader.calls).toEqual(b.links.slice(0, 5));
-    expect(input!.sources).toHaveLength(5);
-    expect((await read.posted(b.board))[0]!.sources).toEqual([...b.sources].sort());
-    expect(await read.job(job)).toMatchObject({ draft_counts: { wordings: 1, sources: 6, sourcesRead: 5 } });
+    expect(reader.calls).toEqual(b.links.slice(0, 10));
+    expect(input!.sources).toHaveLength(10);
+    expect((await read.posted(b.board))[0]!.sources).toEqual([...b.sources.slice(0, 10)].sort());
+    expect(await read.job(job)).toMatchObject({ draft_counts: { wordings: 1, sources: 11, sourcesRead: 10 } });
   });
 
-  test("M4f-2, K-03: with no source read, the draft is posted and its counts say 0 sources were read", async () => {
+  test("M4f-2, K-03: with no source read, the draft is posted citing none, and its counts say 0 sources were read", async () => {
     const { b, job } = await queued([link(1), link(2)]);
 
     const { result, input } = await run(job, savedPages({ [link(1)]: notRead(link(1), "dead_link") }), [wrote("Many people can only visit on Sunday.")]);
@@ -282,7 +283,7 @@ describe("what the model reads", () => {
     expect(result).toMatchObject({ status: "done" });
     expect(input!.sources).toEqual([]);
     expect(await read.job(job)).toMatchObject({ state: "done", draft_counts: { wordings: 1, sources: 2, sourcesRead: 0 } });
-    expect((await read.posted(b.board))[0]!.sources).toEqual([...b.sources].sort());
+    expect((await read.posted(b.board))[0]!.sources).toEqual([]);
   });
 
   test("M4f-2, K-03: a page read from the same link in the last 30 days is reused, and the reader isn't asked", async () => {
@@ -308,6 +309,99 @@ describe("what the model reads", () => {
     expect(reader.calls).toEqual([]);
     expect(input!.sources).toEqual([{ text: "A saved page about Sunday hours." }]);
     expect(lines[0]).toMatchObject({ sourcesReused: 1, sourcesRead: 0 });
+  });
+});
+
+/** Adds a wording to the row at revision 1 citing these sources, a link making a new source and an ID citing that source. */
+async function addWording(b: CheckBoard, wording: string, cites: { link?: string; source?: string }[]): Promise<{ id: string; sources: string[] }> {
+  return write(db.client, b.board, async (seq) => {
+    const id = ids.itemId();
+    await db.client.query(
+      "insert into version (id, board_id, argument_id, author_id, created_at, created_seq, current_rev, changed_seq) values ($1, $2, $3, $4, $5, $6, 1, $6)",
+      [id, b.board, b.argument, b.ana, NOON, seq],
+    );
+    await db.client.query("insert into version_revision (version_id, board_id, rev, wording, context, why, created_by, created_at) values ($1, $2, 1, $3, '', 'created', $4, $5)", [id, b.board, wording, b.ana, NOON]);
+    const sources: string[] = [];
+    for (const cite of cites) {
+      const source = cite.source ?? ids.itemId();
+      if (cite.link) {
+        await db.client.query(
+          "insert into source (id, board_id, name, locator, finding, backs_up, limits, added_by, created_at, changed_seq) values ($1, $2, 'A source', $3, '', '', '', $4, $5, $6)",
+          [source, b.board, cite.link, b.ana, NOON, seq],
+        );
+      }
+      await db.client.query("insert into revision_source (version_id, rev, source_id, board_id) values ($1, 1, $2, $3)", [id, source, b.board]);
+      sources.push(source);
+    }
+    return { id, sources };
+  });
+}
+
+/** These links, each of the source with the ID at the same place in `sources`, in the order of those IDs. */
+const inIdOrder = (sources: string[], links: string[]): string[] =>
+  sources
+    .map((source, index) => ({ source, link: links[index]! }))
+    .sort((x, y) => (x.source < y.source ? -1 : 1))
+    .map((pair) => pair.link);
+
+/** Sets the row's published order, the order the board shows it in. */
+async function showInOrder(b: CheckBoard, versions: string[]): Promise<void> {
+  await write(db.client, b.board, (seq) =>
+    db.client.query(
+      "insert into published_order (board_id, computed_at, arguments, versions, changed_seq) values ($1, $2, '{}', $3, $4) on conflict (board_id) do update set versions = excluded.versions",
+      [b.board, NOON, JSON.stringify({ [b.argument]: versions }), seq],
+    ),
+  );
+}
+
+describe("the top three wordings' sources (the builder's decision of Dec 12)", () => {
+  test("M4f-2, K-03: the draft reads the sources of the row's top three wordings in the row's order, reads a shared source once, and leaves the fourth wording's sources unread", async () => {
+    const b = await draftBoard(db.client, appDb, ids, clock, [link(1)]);
+    const second = await addWording(b, "Most people work on weekdays.", [{ link: link(21) }, { source: b.sources[0]! }, { link: link(22) }]);
+    const third = await addWording(b, "Weekend hours help working families.", [{ link: link(31) }]);
+    const fourth = await addWording(b, "Students study on Sundays.", [{ link: link(41) }]);
+    await showInOrder(b, [second.id, third.id, b.version, fourth.id]);
+    const job = await queuedDraft(services, b);
+    const reader = savedPages(Object.fromEntries([1, 21, 22, 31, 41].map((n) => [link(n), readPage(link(n), `Page ${n}.`)])));
+
+    const { input } = await run(job, reader, [wrote("Many people can only visit on Sunday.")]);
+
+    // Within one wording, its sources in the board's order (by ID); the second wording's shared source isn't read again.
+    expect(reader.calls).toEqual([...inIdOrder(second.sources, [link(21), link(1), link(22)]), link(31)]);
+    expect(reader.calls).not.toContain(link(41));
+    expect(input!.sources).toHaveLength(4);
+    expect(input!.wordings).toHaveLength(4);
+    expect((await read.posted(b.board))[0]!.sources).toEqual([b.sources[0]!, second.sources[0]!, second.sources[2]!, third.sources[0]!].sort());
+    expect(await read.job(job)).toMatchObject({ draft_counts: { wordings: 4, sources: 4, sourcesRead: 4 } });
+  });
+
+  test("M4f-2, K-03: a source the second wording cites that isn't read isn't cited, and the counts say how many of the top three's sources were read", async () => {
+    const b = await draftBoard(db.client, appDb, ids, clock, [link(1)]);
+    const second = await addWording(b, "Most people work on weekdays.", [{ link: link(21) }]);
+    await showInOrder(b, [b.version, second.id]);
+    const job = await queuedDraft(services, b);
+    const reader = savedPages({ [link(1)]: readPage(link(1)), [link(21)]: notRead(link(21), "dead_link") });
+
+    const { result } = await run(job, reader, [wrote("Many people can only visit on Sunday.")]);
+
+    expect(result).toMatchObject({ status: "done" });
+    expect(reader.calls).toEqual([link(1), link(21)]);
+    expect((await read.posted(b.board))[0]!.sources).toEqual([b.sources[0]!]);
+    expect(await read.job(job)).toMatchObject({ draft_counts: { wordings: 2, sources: 2, sourcesRead: 1 } });
+  });
+
+  test("M4f-2, K-03: of the top three wordings' sources the draft reads at most 10, in the row's order", async () => {
+    const b = await draftBoard(db.client, appDb, ids, clock, [1, 2, 3, 4, 5, 6].map(link));
+    const second = await addWording(b, "Most people work on weekdays.", [7, 8, 9, 10, 11, 12].map((n) => ({ link: link(n) })));
+    await showInOrder(b, [b.version, second.id]);
+    const job = await queuedDraft(services, b);
+    const reader = savedPages(Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => [link(n), readPage(link(n))])));
+
+    await run(job, reader, [wrote("Many people can only visit on Sunday.")]);
+
+    expect(reader.calls).toEqual([...b.links, ...inIdOrder(second.sources, [7, 8, 9, 10, 11, 12].map(link)).slice(0, 4)]);
+    expect((await read.posted(b.board))[0]!.sources).toHaveLength(10);
+    expect(await read.job(job)).toMatchObject({ draft_counts: { wordings: 2, sources: 12, sourcesRead: 10 } });
   });
 });
 

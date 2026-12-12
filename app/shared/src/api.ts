@@ -100,7 +100,7 @@ export const hideWordingInput = z.strictObject({ reason: z.enum(HIDE_REASONS) })
 
 /**
  * What an AI draft read (K-03, M4f-2, M4f-5), as `ai_job.draft_counts` holds it: how many of the row's wordings, how
- * many sources the row's first wording cites, and how many of those it could read.
+ * many sources the row's top three wordings cite, and how many of those it could read (and so cites).
  */
 export interface DraftCounts {
   wordings: number;

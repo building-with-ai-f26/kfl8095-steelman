@@ -25,15 +25,17 @@ test("M4f-5, K-01: the byline names the person who asked, as the prototype's doe
 
 test("M4f-5, K-01, K-03: the hint says who asked and when, what the model read, and to read the sources", () => {
   expect(aiHint("lin.zhao", mark({ wordings: 3, sources: 3, sourcesRead: 2 }))).toBe(
-    "On Dec 12, 2026, lin.zhao asked AI for a clearer wording of this argument. Claude Haiku 5.5 read the 3 wordings in this row and 2 of the 3 sources the first one cites. AI can be wrong, so read the sources before you vote.",
+    "On Dec 12, 2026, lin.zhao asked AI for a clearer wording of this argument. Claude Haiku 5.5 read the 3 wordings in this row and 2 of the 3 sources they cite. AI can be wrong, so read the sources before you vote.",
   );
 });
 
 test("M4f-5, K-01: the hint's counts read right for one and many wordings and sources, and for none read", () => {
   const read = (counts: VersionAi["counts"]) => sentences(aiHint("lin.zhao", mark(counts)))[1];
   expect(read({ wordings: 1, sources: 1, sourcesRead: 1 })).toBe("Claude Haiku 5.5 read the only wording in this row and the source it cites.");
-  expect(read({ wordings: 2, sources: 2, sourcesRead: 2 })).toBe("Claude Haiku 5.5 read the 2 wordings in this row and the 2 sources the first one cites.");
-  expect(read({ wordings: 2, sources: 1, sourcesRead: 0 })).toBe("Claude Haiku 5.5 read the 2 wordings in this row but couldn’t read the source the first one cites.");
+  expect(read({ wordings: 2, sources: 2, sourcesRead: 2 })).toBe("Claude Haiku 5.5 read the 2 wordings in this row and the 2 sources they cite.");
+  expect(read({ wordings: 2, sources: 1, sourcesRead: 0 })).toBe("Claude Haiku 5.5 read the 2 wordings in this row but couldn’t read the source they cite.");
+  // A draft reads the sources of the top three wordings only (the builder's decision of Dec 12).
+  expect(read({ wordings: 5, sources: 4, sourcesRead: 4 })).toBe("Claude Haiku 5.5 read the 5 wordings in this row and the 4 sources the top three cite.");
   expect(read({ wordings: 1, sources: 4, sourcesRead: 0 })).toBe("Claude Haiku 5.5 read the only wording in this row but couldn’t read the 4 sources it cites.");
   expect(read({ wordings: 4, sources: 0, sourcesRead: 0 })).toBe("Claude Haiku 5.5 read the 4 wordings in this row.");
   // With no sources, there are none to read, so the caution says to read the wording closely.
@@ -43,7 +45,7 @@ test("M4f-5, K-01: the hint's counts read right for one and many wordings and so
 test("M4f-5, K-01, M-07: a deleted asker is a deleted account, and the fake model names itself", () => {
   const hint = aiHint("deleted_account", mark({ wordings: 2, sources: 1, sourcesRead: 1 }, "Steelman’s test model"));
   expect(sentences(hint)[0]).toBe("On Dec 12, 2026, a deleted account asked AI for a clearer wording of this argument.");
-  expect(sentences(hint)[1]).toBe("Steelman’s test model read the 2 wordings in this row and the source the first one cites.");
+  expect(sentences(hint)[1]).toBe("Steelman’s test model read the 2 wordings in this row and the source they cite.");
 });
 
 test("M4f-5, K-01: every line of the hint is a whole sentence, for any counts", () => {
@@ -114,7 +116,7 @@ test("M4f-5, K-03: a job whose counts are missing never says it read 0 wordings"
   const hint = aiHint("lin.zhao", mark({ wordings: 0, sources: 0, sourcesRead: 0 }));
   expect(hint).not.toMatch(/\b0 wordings/);
   expect(sentences(hint)[1]).toBe("Claude Haiku 5.5 read the wordings in this row.");
-  expect(sentences(aiHint("lin.zhao", mark({ wordings: 0, sources: 2, sourcesRead: 2 })))[1]).toBe("Claude Haiku 5.5 read the wordings in this row and the 2 sources the first one cites.");
+  expect(sentences(aiHint("lin.zhao", mark({ wordings: 0, sources: 2, sourcesRead: 2 })))[1]).toBe("Claude Haiku 5.5 read the wordings in this row and the 2 sources they cite.");
 });
 
 test("M4f-5, K-01: an unknown model is named AI, and the sentence still starts with a capital", () => {

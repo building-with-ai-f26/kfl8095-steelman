@@ -6,10 +6,12 @@
 //   read     The job's argument as it is now, following a combination; its
 //            wordings that are neither hidden nor deleted, in the row's order,
 //            with their contexts; the steelman's question; and the option's
-//            name. The first wording is the one the row shows first.
-//   sources  The sources the first wording cites, in the order the board lists
-//            them (by the source's ID), at most 5, each read as the evidence
-//            check reads one (check.ts readSource: a page read from the same
+//            name. The row's order is the published order the board shows.
+//   sources  The sources the row's top three wordings cite (the builder's
+//            decision of Dec 12): the first wording's, then the second's, then
+//            the third's, each wording's in the order the board lists them (by
+//            the source's ID), a source two of them cite read once, at most 10
+//            in all, each read as the evidence check reads one (check.ts readSource: a page read from the same
 //            link in the last 30 days is reused, and a new one is saved as a
 //            snapshot), and cut to 20,000 characters. A source marked
 //            unavailable, or with no web link, isn't fetched. A draft goes
@@ -26,8 +28,8 @@
 // refuses a suspended or deleted account (no_longer_allowed) and asks again
 // whether AI and the space's drafts are on (ai_turned_off). In that one
 // transaction, under one change number, it adds the wording at the end of the
-// row at revision 1 naming the job as its origin, cites every source the first
-// wording cites, ends the job done with its cost (finishJobIn), and records on
+// row at revision 1 naming the job as its origin, cites the sources it read
+// (fetched now or reused) and no others, ends the job done with its cost (finishJobIn), and records on
 // the job the wording it posted, what it read (draft_counts), and the note
 // cleared. The board row is locked first (the change number), then the job's
 // row, as the lock order in jobs.ts sets. A wording equal to one already in
@@ -42,7 +44,10 @@
 // failJob clears the note. A stop, the sweep, or a switch that ends it
 // meanwhile ends it with no wording. The draft keeps the check's deadline:
 // a read starts only when it and the model call still fit before 30 s ahead
-// of the 10-minute time cap, so the write always has its time.
+// of the 10-minute time cap, so the write always has its time. A read's worst
+// case is 140 s and the call's 90 s, so a read starts only by 340 s after the
+// claim: at worst 3 reads that each hit their time limit, while ten reads of a
+// few seconds each fit easily. A source with no time left isn't read or cited.
 //
 // No transaction is open while the reader or the model is called. Each draft
 // logs one line with its job, its counts, and its cost, and never a wording,
@@ -65,8 +70,10 @@ import type { Reader } from "./reader.ts";
 import { failRun, plus } from "./run.ts";
 import type { KindRun, RunFailure, RunResult } from "./run.ts";
 
-/** The most sources a draft reads: the first 5 the first wording cites. It cites all of them. */
-export const MAX_DRAFT_SOURCES = 5;
+/** How many of the row's wordings, from the top, a draft reads the sources of. */
+export const DRAFT_SOURCE_WORDINGS = 3;
+/** The most sources a draft reads, as the evidence check's limit: the first 10 the top three wordings cite. */
+export const MAX_DRAFT_SOURCES = 10;
 /** Each source's text is cut to this many characters before the model reads it. */
 export const MAX_DRAFT_SOURCE_CHARS = 20_000;
 /** The longest wording a draft may post, as a person's wording may be. */
@@ -80,7 +87,7 @@ export interface WordingDraftInput {
   option: string;
   /** The row's wordings that are neither hidden nor deleted, in the row's order, the first one first. */
   wordings: { wording: string; context: string }[];
-  /** The text of each source of the first wording that was read, cut to 20,000 characters. Not its address: the draft never cites one. */
+  /** The text of each source of the top three wordings that was read, cut to 20,000 characters. Not its address: the draft never cites one. */
   sources: { text: string }[];
   /** The asker's note, or null when they wrote none. */
   focus: string | null;
@@ -90,9 +97,9 @@ export interface WordingDraftInput {
 export interface DraftCounts {
   /** How many wordings of the row it read. */
   wordings: number;
-  /** How many sources the first wording cites, all of which the draft cites. */
+  /** How many sources the row's top three wordings cite, each counted once. */
   sources: number;
-  /** How many of them it read: fetched now or reused from a page saved in the last 30 days. */
+  /** How many of them it read, fetched now or reused from a page saved in the last 30 days, which are the ones it cites. */
   sourcesRead: number;
 }
 
@@ -131,9 +138,9 @@ export interface DraftLine {
   reason?: RunFailure;
   /** How many wordings of the row it read. */
   wordingsRead: number;
-  /** How many sources the first wording cites. */
+  /** How many sources the top three wordings cite, each counted once. */
   sourcesCited: number;
-  /** How many of them it was given to read: the first 5. */
+  /** How many of them it was given to read: the first 10. */
   sourcesGiven: number;
   /** How many the fetcher read for this draft. */
   sourcesRead: number;
@@ -251,19 +258,26 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
       .where("a.board_id", "=", board)
       .executeTakeFirstOrThrow();
     const wordings = await rowWordings(trx, board, now.argument);
-    const first = wordings[0];
-    const cited = first
-      ? await trx
-          .selectFrom("revision_source as c")
-          .innerJoin("source as s", (join) => join.onRef("s.id", "=", "c.source_id").onRef("s.board_id", "=", "c.board_id"))
-          .select(["s.id", "s.locator", "s.unavailable_at"])
-          .where("c.board_id", "=", board)
-          .where("c.version_id", "=", first.id)
-          .where("c.rev", "=", first.rev)
-          // Byte order, as the evidence check takes them, whatever the database's collation.
-          .orderBy(sql`s.id collate "C"`)
-          .execute()
-      : [];
+    // The top three wordings' sources, wording by wording, each source once.
+    const cited: { id: string; locator: string; unavailable_at: Date | null }[] = [];
+    const seen = new Set<string>();
+    for (const wording of wordings.slice(0, DRAFT_SOURCE_WORDINGS)) {
+      const ofWording = await trx
+        .selectFrom("revision_source as c")
+        .innerJoin("source as s", (join) => join.onRef("s.id", "=", "c.source_id").onRef("s.board_id", "=", "c.board_id"))
+        .select(["s.id", "s.locator", "s.unavailable_at"])
+        .where("c.board_id", "=", board)
+        .where("c.version_id", "=", wording.id)
+        .where("c.rev", "=", wording.rev)
+        // Byte order, as the evidence check takes them, whatever the database's collation.
+        .orderBy(sql`s.id collate "C"`)
+        .execute();
+      for (const source of ofWording) {
+        if (seen.has(source.id)) continue;
+        seen.add(source.id);
+        cited.push(source);
+      }
+    }
     return { question: question.question, option: option.name, wordings, cited };
   });
   if ("stop" in read) return await fail(read.stop);
@@ -272,8 +286,9 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
   tally.wordings = read.wordings.length;
   tally.cited = read.cited.length;
 
-  // Sources: the first 5 the first wording cites, each read, reused, or skipped.
+  // Sources: the first 10 the top three wordings cite, each read, reused, or skipped. Only the ones read are cited.
   const sources: WordingDraftInput["sources"] = [];
+  const readIds: string[] = [];
   const given = read.cited.slice(0, MAX_DRAFT_SOURCES);
   tally.given = given.length;
   if (!(await stillRunning("sources"))) return endedMeanwhile();
@@ -285,6 +300,7 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
     if (slot.page === null) continue;
     if (slot.page.text.length > MAX_DRAFT_SOURCE_CHARS) tally.cut++;
     sources.push({ text: slot.page.text.slice(0, MAX_DRAFT_SOURCE_CHARS) });
+    readIds.push(source.id);
   }
 
   // Write: one call, after a look for a stop.
@@ -323,10 +339,10 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
       change: async (trx, argument, seq) => {
         if ((await finishJobIn(trx, job, { costUsd, model }, clock.now())) !== "done") throw new EndedMeanwhile();
         await insertVersion(trx, clock, { boardId: board, argumentId: argument.id, person: asker, seq, id: version, wording, context: "", originJob: job });
-        if (read.cited.length > 0) {
+        if (readIds.length > 0) {
           await trx
             .insertInto("revision_source")
-            .values(read.cited.map((source) => ({ version_id: version, rev: 1, source_id: source.id, board_id: board })))
+            .values(readIds.map((source) => ({ version_id: version, rev: 1, source_id: source, board_id: board })))
             .execute();
         }
         await trx.updateTable("ai_job").set({ version_id: version, rev: 1, draft_counts: JSON.stringify(counts), focus: null }).where("id", "=", job).execute();
