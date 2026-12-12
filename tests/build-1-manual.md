@@ -4255,8 +4255,9 @@ The builder asked for a backlog item, to take up relatively soon, that explores 
 
 | Check | Observed result |
 |---|---|
-| What was written | `plans/build-plan.md` has a new section, M5, with the builder's words, the agent's reading of them, one item (M5-1, the exploration), and eight questions for it to answer. The overview has a row for it. `plans/features.csv` has a new row, B-10, with the status "Planned only" and a readiness of 1. |
-| The agent's guesses | B-10's tier (T3 Enhance) and complexity (3) are guesses for the builder to change. The reading of "the argument itself" as a side's whole case is also a guess, and it is the first question in the list. |
+| What was written | `plans/build-plan.md` has a new section, M5, with the builder's words, what they mean, one item (M5-1, the exploration), and seven questions for it to answer. The overview has a row for it. `plans/features.csv` has a new row, B-10, with the status "Planned only" and a readiness of 1. |
+| The builder's confirmation | The agent read "the argument itself" as each side's whole case and asked. The builder answered the same day: "Yes, each case. You read correctly." |
+| The agent's guesses | B-10's tier (T3 Enhance) and complexity (3) are guesses for the builder to change. |
 | Compared first (AGENTS.md rule 12) | Nothing was compared yet. The item names four products to read live (Pol.is, Kialo, X's Community Notes, and GitHub's pull-request review), and they are from memory until it does. |
 | Checks | `python3 scripts/build-feature-audit.py` rebuilt the audit with 97 features, and `git diff --check` is clean. No code changed, so no test was written or run locally. |
 | Not checked | Whether the two votes are a good idea, and how they read to a person. That is what the item is for. |

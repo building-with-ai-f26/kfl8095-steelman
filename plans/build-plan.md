@@ -862,11 +862,11 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 
 ### M5. Votes on a side's whole case (to explore)
 
-> **Asked for by the builder on December 12, as a backlog item to explore relatively soon.** It is not designed and not approved to build. The builder's words, with two typing slips corrected in brackets: "explore voting on the argument itself. I think there should be [two] votes - I agree with this case and then if you [agree] with the case, that you validate the current arguments steelman the case". The builder couldn't say more that day, so everything below the quote is the agent's reading, for the builder to correct.
+> **Asked for by the builder on December 12, as a backlog item to explore relatively soon.** It is not designed and not approved to build. The builder's words, with two typing slips corrected in brackets: "explore voting on the argument itself. I think there should be [two] votes - I agree with this case and then if you [agree] with the case, that you validate the current arguments steelman the case". Asked the same day whether the votes are on each side's whole case, the builder answered: "Yes, each case. You read correctly." The questions at the end are still open.
 
 **Features:** B-10 (votes on a side's case, a new row) and B-08 (declaring the option you support, which the first vote overlaps).
 
-**What the agent takes it to mean.** Every vote today is about a part of a steelman: an argument's importance, a wording's articulation, and whether a wording's evidence holds up. Nothing asks about a side's case as a whole. The two votes would do that.
+**What it means, as the builder confirmed.** Every vote today is about a part of a steelman: an argument's importance, a wording's articulation, and whether a wording's evidence holds up. Nothing asks about a side's case as a whole. The two votes would do that.
 
 1. **I agree with this case.** A reader says that a side's case is their own view.
 2. **This is the strongest case for it.** Only a reader who gave the first vote on a side is offered the second. With it they confirm that the arguments now on that side make its strongest case. This is the product's own test of a steelman: the people who hold a view say that the page puts it as well as they would.
@@ -876,7 +876,6 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 | M5-1 | **Explore the two votes** (B-10, B-08) | Compare credible products first (rule 12) and put the comparison in the questions to the builder. The products to read live: Pol.is (agree, disagree, or pass on each statement), Kialo (impact votes on a claim), X's Community Notes (a note shows once people who usually disagree both rate it helpful), and GitHub's pull-request review (Approve, from the people asked). These four are from memory until the item reads them. Then answer the questions below with the builder, show two or three mock-ups one at a time, and write the backlog rows that build it. The item changes nothing in `app/`. | Done when the builder has answered the questions and picked a design, the rows that build it are written here, and B-10's row in `plans/features.csv` says what was decided. |
 
 **Questions the exploration answers.**
-- Does "the argument itself" mean a side's whole case, as read above, or each argument in it?
 - Where do the two votes sit, and can they be shown with little or no text (the builder's rule of December 12)?
 - May a person agree with more than one side, or with none, and what happens on a steelman with three or more options?
 - Does the second vote reset when the side's arguments change, as the credibility score resets when a wording changes?
