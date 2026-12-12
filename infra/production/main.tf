@@ -50,6 +50,7 @@ module "steelman" {
   alert_email     = var.alert_email
   posthog_key     = var.posthog_key
   payments_on     = false # stays off until the build plan's gate for live payments
+  ai_model_on     = false # stays off until the build plan's gate for the real model
 }
 
 output "dns_records" {

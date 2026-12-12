@@ -89,12 +89,26 @@ describe("AI_GATEWAY and the OpenRouter key", () => {
     }
   });
 
-  test("M4c-4, K-02: a well-formed key passes the key's checks, and the runner still refuses because it has only the fake model", () => {
+  test("M4c-4, M4e-4, K-02: a well-formed key passes the key's checks, and the runner still refuses while the evidence check has no model", () => {
     for (const environment of ["local", "staging", "production"] as const) {
-      const answer = gateway({ AI_GATEWAY: "openrouter", OPENROUTER_API_KEY: ` ${KEY}\n` }, environment);
-      expect(answer).toEqual({ ok: false, sentence: "This version of the runner has only the fake model, so it doesn't start with AI_GATEWAY set to openrouter." });
-      if (!answer.ok) expect(answer.sentence).not.toContain(KEY);
+      for (const answer of [gateway({ AI_GATEWAY: "openrouter", OPENROUTER_API_KEY: ` ${KEY}\n` }, environment), readGateway({ AI_GATEWAY: "openrouter", OPENROUTER_API_KEY: KEY }, environment, "")]) {
+        expect(answer).toEqual({ ok: false, sentence: "The evidence check has no model yet, so the runner doesn't start with AI_GATEWAY set to openrouter." });
+        if (!answer.ok) expect(answer.sentence).not.toContain(KEY);
+      }
     }
+  });
+
+  test("M4e-4, K-02: a well-formed key starts openrouter once the evidence check names a model, in every environment", () => {
+    for (const environment of ["local", "staging", "production"] as const) {
+      expect(readGateway({ AI_GATEWAY: "openrouter", OPENROUTER_API_KEY: ` ${KEY}\n` }, environment, "anthropic/claude-haiku-5.5")).toEqual({ ok: true, value: "openrouter" });
+    }
+  });
+
+  test("M4e-4, K-02: a named model doesn't let a missing key, the placeholder, or a key of the wrong shape through", () => {
+    const model = "anthropic/claude-haiku-5.5";
+    expect(readGateway({ AI_GATEWAY: "openrouter" }, "staging", model)).toMatchObject({ ok: false });
+    expect(readGateway({ AI_GATEWAY: "openrouter", OPENROUTER_API_KEY: "not-set-yet" }, "staging", model)).toMatchObject({ ok: false });
+    expect(readGateway({ AI_GATEWAY: "openrouter", OPENROUTER_API_KEY: "sk-or-short" }, "staging", model)).toMatchObject({ ok: false });
   });
 });
 

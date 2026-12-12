@@ -73,6 +73,12 @@ variable "runner_max_instances" {
   default     = 2
 }
 
+variable "fetcher_max_instances" {
+  description = "The most copies of the fetcher Cloud Run may run at once (M4e-9): the ceiling on reading sources' pages, however many checks run."
+  type        = number
+  default     = 2
+}
+
 variable "stop_database_nightly" {
   description = "Stop the database every night (staging: it bills for storage only while stopped; the deploy workflow starts it)."
   type        = bool
@@ -87,6 +93,12 @@ variable "export_bucket_project" {
 
 variable "payments_on" {
   description = "Give the service Stripe's two secrets as STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (M4d-9). Turn it on only after the builder has put real values in both secrets: the service refuses to start on Terraform's placeholder."
+  type        = bool
+  default     = false
+}
+
+variable "ai_model_on" {
+  description = "Give the runner OpenRouter's key as OPENROUTER_API_KEY, for the real model (M4e-9). Turn it on only after the builder has put a real key in openrouter-api-key: the runner refuses to start on Terraform's placeholder."
   type        = bool
   default     = false
 }

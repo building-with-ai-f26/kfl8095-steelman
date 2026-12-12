@@ -21,6 +21,8 @@ import { seedDemoBoard } from "../../server/src/demo-board.ts";
 import { fakeGateway } from "../../server/src/runner/gateway.ts";
 import type { RecordedAnswer } from "../../server/src/runner/fake-answers.ts";
 import { inProcessQueue } from "../../server/src/runner/queue.ts";
+import { checkRunner } from "../../server/src/runner/check.ts";
+import type { Reader, ReaderAnswer } from "../../server/src/runner/reader.ts";
 import { runJob } from "../../server/src/runner/run.ts";
 import type { Environment } from "../../server/src/runner/settings.ts";
 import { jobsWith } from "../../server/src/runner/start.ts";
@@ -76,6 +78,12 @@ export interface JobsOption {
   environment: Environment;
   script?: "steps" | "hold" | "fail";
   stepMs?: number;
+  /**
+   * The evidence check (M4e-8): the runner reads each link from `pages`, saved pages that never touch the network (a
+   * link not there gets no answer), and the fake model answers a check's sources with `answers`, in order. "hold" holds
+   * each answer until releaseStep(). Without it, as before, a check fails for want of a runner.
+   */
+  check?: { pages: Record<string, ReaderAnswer>; answers: readonly RecordedAnswer[] };
 }
 
 export interface OpenOptions {
@@ -229,10 +237,14 @@ function testJobs(option: JobsOption, services: { db: Db; clock: FakeClock; ids:
     costUsd: 0.001,
     outcome: fails ? { kind: "failure", reason: "The fake model failed this step." } : { kind: "answer", output: { step } },
   });
-  const answers = { test: option.script === "fail" ? [answer(1), answer(2, true)] : [answer(1), answer(2), answer(3)] };
+  const answers = { test: option.script === "fail" ? [answer(1), answer(2, true)] : [answer(1), answer(2), answer(3)], ...(option.check ? { check: option.check.answers } : {}) };
   const wait = option.script === "hold" ? () => new Promise<void>((resolve) => held.push(resolve)) : (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
   const gateway = fakeGateway({ answers, wait });
-  const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job)));
+  const pages = option.check?.pages;
+  const reader: Reader | undefined = pages ? { read: async (link) => (Object.hasOwn(pages, link) ? pages[link]! : { answered: false }) } : undefined;
+  // The check's one log line goes nowhere, so the test's output stays clean.
+  const kinds = reader ? { check: checkRunner({ reader, log: () => {} }) } : {};
+  const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job, kinds)));
   return jobsWith(services, queue, option.environment);
 }
 

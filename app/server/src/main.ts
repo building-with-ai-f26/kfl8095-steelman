@@ -5,7 +5,9 @@ import { resendEmail, terminalEmail } from "./email.ts";
 import { finishUnansweredRefunds } from "./payments/refunds.ts";
 import { readPaymentSettings } from "./payments/settings.ts";
 import { fakeGateway } from "./runner/gateway.ts";
+import { checkRunner } from "./runner/check.ts";
 import { cloudTasksQueue, inProcessQueue } from "./runner/queue.ts";
+import { localReader } from "./runner/reader.ts";
 import { runJob } from "./runner/run.ts";
 import { readEnvironment, readQueueSettings } from "./runner/settings.ts";
 import { jobsWith } from "./runner/start.ts";
@@ -111,7 +113,9 @@ function jobsFor(): AppDependencies["jobs"] {
   const services = { db: database, clock: systemClock, ids: systemIds };
   if (!deployed) {
     const gateway = fakeGateway();
-    const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job)));
+    // The evidence check reads its sources through the dev fetcher on this machine (scripts/dev.mjs), with no token.
+    const check = checkRunner({ reader: localReader() });
+    const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job, { check })));
     return jobsWith(services, queue, environmentName ?? "local");
   }
   if (queueSetUp && environmentName) return jobsWith(services, cloudTasksQueue(queueSetUp), environmentName);

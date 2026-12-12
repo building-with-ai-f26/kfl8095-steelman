@@ -1,10 +1,11 @@
-// Turns one PDF into text for the AI slice script (M4a-2, K-02). A PDF comes
-// from a stranger and pdf.js is a large parser, so this runs in its own child
-// process that scripts/ai-pdf.ts starts with no environment (so no key), a
-// memory cap, read access only to pdf.js and this file, and a kill after a
-// time limit. It reads the PDF's bytes on stdin and writes its text on
-// stdout. pdfjs-dist is a development-only package, so nothing the image
-// runs can reach it (app/test/image-unchanged.test.ts).
+// Turns one PDF into text for the fetcher (M4e-3) and the AI slice script
+// (M4a-2), K-02. A PDF comes from a stranger and pdf.js is a large parser, so
+// this runs in its own child process that pdf.ts starts with no environment
+// (so no key), a memory cap, read access only to pdf.js and this file's
+// folder, and a kill after a time limit. It reads the PDF's bytes on stdin and
+// writes its text on stdout. The build copies it into server/dist/ beside the
+// fetcher, and no other program the image runs starts it
+// (app/test/fetcher-image.test.ts).
 
 import { Buffer } from "node:buffer";
 import console from "node:console";

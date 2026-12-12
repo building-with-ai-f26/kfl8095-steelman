@@ -6,12 +6,15 @@
 // each model for a verdict through OpenRouter with a plain HTTPS request, and
 // writes table.csv, table.md, run.json, each saved text, and the summary of
 // the four numbers (summary.md and summary.json, M4a-3) to a new folder
-// under reports/ai-slice/. The key comes from OPENROUTER_API_KEY and nothing
+// under reports/ai-slice/. summary.json also lists each model's fingerprint,
+// so it can be committed as that model's result file (M4e-4). The key comes from OPENROUTER_API_KEY and nothing
 // else; the script stops before its first request when the key is missing,
 // and it stops sending once its own spending would pass --limit.
 //
 // A file of pairs needs the columns pair_id, wording, and source, and may
-// have label, label_by, kind, and hard_kind. The label is one of supports,
+// have label, label_by, kind, hard_kind, question, and side. The question and
+// side are the wording's context (M4e-5): the board's question and the side
+// the wording argues for, sent between their own tags. The label is one of supports,
 // partly, doesn't support, or not enough to judge. A label_by left empty on
 // the builder's pairs counts as the builder's. The kind column says preview,
 // paywall, or sign_in for a source the builder knows is one, so the summary
@@ -49,7 +52,8 @@ import {
   type Send,
 } from "../server/src/ai/model.ts";
 import { nodeConnect, nodeLocalAddresses, nodeResolve } from "../server/src/ai/node-network.ts";
-import { parsePairs, runSlice, withSavedPages, writeRun, type Pair } from "../server/src/ai/slice.ts";
+import { contextCounts, parsePairs, runSlice, withSavedPages, writeRun, type Pair } from "../server/src/ai/slice.ts";
+import { checkFingerprint } from "../server/src/runner/check-model.ts";
 import { summarize, writeSummary } from "../server/src/ai/summary.ts";
 import { pdfToText } from "./ai-pdf.ts";
 
@@ -201,7 +205,8 @@ function gitCommit(): string {
   }
 }
 const commit = gitCommit();
-const template = buildCheckRequest({ model: "", wording: "", sourceText: "", finalUrl: "", effort, tag: "" });
+// The template the fingerprint hashes: the runner always sends a context, so its frame is in it (check-model.ts).
+const template = buildCheckRequest({ model: "", wording: "", sourceText: "", finalUrl: "", effort, tag: "", context: { question: "", side: "" } });
 writeRun(outDir, result, {
   date: started.toISOString(),
   commit,
@@ -216,7 +221,10 @@ writeRun(outDir, result, {
   reading: { fetchLimits: FETCH_LIMITS, maxTries: MAX_TRIES, maxHtmlChars: MAX_HTML_CHARS, minTextChars: MIN_TEXT_CHARS, maxTextBytes: MAX_TEXT_BYTES, minQuoteWords: MIN_QUOTE_WORDS, maxQuoteWords: MAX_QUOTE_WORDS, userAgent: USER_AGENT },
   limitUsd,
 });
-writeSummary(outDir, summarize(result.rows));
+// Each model's fingerprint goes in summary.json, so the summary can be committed as that model's result file
+// (evals/results/<fingerprint>.json), which the guard in test/eval-fingerprint.test.ts asks for (M4e-4).
+// How many checks carried the wording's context: summary.md offers a result file only when every one did (M4e-4).
+writeSummary(outDir, { ...summarize(result.rows), context: contextCounts(pairs, result.rows), fingerprints: Object.fromEntries(models.map((model) => [model.id, checkFingerprint(model.id, effort)])) });
 
 const spent = `$${result.spentUsd.toFixed(4)}`;
 process.stdout.write(

@@ -5,8 +5,8 @@
 // runs them at the right moments and tells React when something changed.
 
 import { enqueue, leaveOut, openView, pillCount, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
-import type { Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
-import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable } from "../api.ts";
+import type { Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
+import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
 import { browserIds } from "../system.ts";
 import { accessAnnouncement } from "./spaceAccess.ts";
@@ -440,6 +440,27 @@ export class BoardSession {
       "You reported that this source can’t be opened. It shows as unavailable on every wording that cites it.",
       "Someone already reported that this source can’t be opened.",
     );
+  }
+
+  /**
+   * Asks AI to check a wording's revision as the reader sees it (K-02, M4e-8). Not queued: a check costs a credit, so it
+   * is sent now or not at all. A start the service took, or one refused because the wording changed first, reads the
+   * board again, so the card shows the wording as it stands.
+   */
+  async startCheck(versionId: string, rev: number): Promise<CheckStartAnswer | "not_found" | "invalid" | "unreachable"> {
+    const answer = await startCheck(this.board, versionId, rev);
+    if (typeof answer === "object" && (answer.status === "started" || ("reason" in answer && answer.reason === "revision_changed"))) await this.refresh();
+    return answer;
+  }
+
+  /** A wording's newest check in full, for its panel (M4e-8). */
+  readCheck(versionId: string): Promise<CheckDetails | null> {
+    return readCheck(this.board, versionId);
+  }
+
+  /** The reader's own check ended (M4e-8): the board is read now, so its result shows without waiting for the next poll. */
+  checkEnded(): void {
+    void this.refresh();
   }
 
   /** Takes back the reader's own report, or, for an Editor or the Owner, clears someone else's. */

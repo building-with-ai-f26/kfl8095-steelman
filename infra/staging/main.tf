@@ -50,6 +50,7 @@ module "steelman" {
   alert_email     = var.alert_email
   posthog_key     = var.posthog_key
   payments_on     = false # true only after the builder fills Stripe's two secrets (infra/README.md)
+  ai_model_on     = false # true only after the builder fills openrouter-api-key (infra/README.md)
 }
 
 output "dns_records" {

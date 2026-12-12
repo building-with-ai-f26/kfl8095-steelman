@@ -551,6 +551,11 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
       clearSourceReport: (sourceId, own) => session.clearSourceReport(sourceId, own),
       act: (action) => session.act(action),
       announce: (text) => session.announce(text),
+      // AI evidence checks (M4e-8): only while the board's latest answer says they're on for this reader.
+      checks: state.ai?.checks === true,
+      startCheck: (version) => session.startCheck(version.id, version.rev),
+      readCheck: (versionId) => session.readCheck(versionId),
+      checkEnded: () => session.checkEnded(),
     },
     toggle(id) {
       const next = openVersion === id ? null : id;

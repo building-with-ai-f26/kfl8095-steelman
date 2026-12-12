@@ -198,6 +198,8 @@ export function deleteWording({ db, clock }: Services, boardId: string, person: 
     change: async (trx, version, seq) => {
       if (version.deleted_at) return "already_done";
       await trx.updateTable("version_revision").set({ wording: null, context: null }).where("version_id", "=", versionId).execute();
+      // Its evidence checks quote it, so they go too, each result's sources with it (K-02, M4e-2). The board's snapshots stay.
+      await trx.deleteFrom("ai_result").where("board_id", "=", boardId).where("version_id", "=", versionId).execute();
       await trx.updateTable("version").set({ deleted_at: clock.now(), changed_seq: seq }).where("id", "=", versionId).execute();
 
       const others = await trx

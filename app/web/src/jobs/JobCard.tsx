@@ -19,7 +19,7 @@ import type { JobView } from "@steelman/shared";
 import { stopMyJob } from "../api.ts";
 import { Icon } from "../icons.tsx";
 import { jobStore, useJobs } from "./store.ts";
-import { STOP_FAILED, WAITING, cardLabel, jobName, outcomeSentence, stepWords } from "./words.ts";
+import { cardLabel, jobName, outcomeSentence, stepWords, stopFailedSentence, waitingSentence } from "./words.ts";
 
 /** How long an ended job stays on the card, unless it's closed first. */
 export const ENDED_SHOWN_MS = 10 * 60_000;
@@ -56,10 +56,13 @@ export function JobCard() {
   const ended = (jobs?.ended ?? []).filter(
     (job) => job.endedAt !== null && now - Date.parse(job.endedAt) <= ENDED_SHOWN_MS && !closed.includes(job.job) && job.endedReason !== "account_deleted",
   );
-  const shown = [...(jobs?.running ?? []), ...ended];
+  // The list reads running jobs and ended ones one after the other, so a job that ends between the two reads is in
+  // both: its end is the newer news (M4e-8).
+  const endedIds = new Set((jobs?.ended ?? []).map((job) => job.job));
+  const shown = [...(jobs?.running ?? []).filter((job) => !endedIds.has(job.job)), ...ended];
   const going = (job: JobView) => job.state === "queued" || job.state === "running";
   const failedStop = shown.some((job) => job.job === stopFailed && going(job)) ? stopFailed : null;
-  const said = [...shown.map((job) => (going(job) ? cardLabel(job) : outcomeSentence(job))), ...(failedStop ? [STOP_FAILED] : [])].join(" ");
+  const said = [...shown.map((job) => (going(job) ? cardLabel(job) : outcomeSentence(job))), ...shown.filter((job) => job.job === failedStop).map((job) => stopFailedSentence(job.kind))].join(" ");
 
   const stop = async (job: string) => {
     setStopping(job);
@@ -101,7 +104,7 @@ function JobRow({ job, stopping, stopFailed, onStop, onClose }: { job: JobView; 
       {!going ? (
         <p className="sm-job-outcome">{outcomeSentence(job)}</p>
       ) : job.state === "queued" ? (
-        <p className="sm-job-outcome">{WAITING}</p>
+        <p className="sm-job-outcome">{waitingSentence(job.kind)}</p>
       ) : (
         <ol className="sm-research-steps">
           {steps.map((step, index) => {
@@ -116,7 +119,7 @@ function JobRow({ job, stopping, stopFailed, onStop, onClose }: { job: JobView; 
         </ol>
       )}
       {/* The status line above says it to a screen reader. */}
-      {stopFailed ? <p className="sm-job-outcome">{STOP_FAILED}</p> : null}
+      {stopFailed ? <p className="sm-job-outcome">{stopFailedSentence(job.kind)}</p> : null}
       <div className="sm-card-meta">
         <span />
         {going ? (

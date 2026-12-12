@@ -14,18 +14,20 @@ import { itemIdInput } from "@steelman/shared";
 import type { Services } from "../write-path.ts";
 import type { Gateway } from "./gateway.ts";
 import { runJob } from "./run.ts";
-import type { RunResult } from "./run.ts";
+import type { KindRuns, RunResult } from "./run.ts";
 
 export interface RunnerDependencies {
   /** The database and the clock. The caller closes the database: the runner doesn't. */
   services: Services;
   gateway: Gateway;
+  /** The kinds that run their own way, such as the evidence check (check.ts). */
+  kinds?: KindRuns;
   /** Hears what each run did, for one log line. Without it, nothing is logged. */
   report?: (job: string, result: RunResult) => void;
 }
 
 /** Builds the runner without starting it, so tests can call its routes and runner-main.ts can listen on a port. */
-export function buildRunner({ services, gateway, report }: RunnerDependencies): FastifyInstance {
+export function buildRunner({ services, gateway, kinds, report }: RunnerDependencies): FastifyInstance {
   const app = Fastify({ logger: false });
 
   app.get("/health", () => ({ status: "ok" }));
@@ -35,7 +37,7 @@ export function buildRunner({ services, gateway, report }: RunnerDependencies): 
   app.post<{ Params: { job: string } }>("/jobs/:job/run", async (request, reply) => {
     const job = itemIdInput.safeParse(request.params.job);
     if (!job.success) return { status: "invalid" };
-    const result = await runJob(services, gateway, job.data);
+    const result = await runJob(services, gateway, job.data, kinds);
     report?.(job.data, result);
     if (result.status === "unreachable") return reply.code(503).send(result);
     return result;
