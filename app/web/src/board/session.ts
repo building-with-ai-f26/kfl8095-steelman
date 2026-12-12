@@ -463,6 +463,11 @@ export class BoardSession {
     void this.refresh();
   }
 
+  /** The reader's own AI draft posted a wording (M4f-4): the board is read now, so it shows without waiting for the next poll. */
+  draftEnded(): void {
+    void this.refresh();
+  }
+
   /** Takes back the reader's own report, or, for an Editor or the Owner, clears someone else's. */
   clearSourceReport(sourceId: string, own: boolean): Promise<boolean> {
     return this.moderate(

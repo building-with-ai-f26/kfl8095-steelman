@@ -50,9 +50,11 @@ import { StrongestCase } from "./StrongestCase.tsx";
 import { Tour } from "./Tour.tsx";
 import { tourSteps } from "./tour-steps.ts";
 import type { TourStep } from "./tour-steps.ts";
-import { markTourSeen, readTour } from "../api.ts";
+import { markTourSeen, readTour, startWordingDraft } from "../api.ts";
 import type { DraftText } from "./Forms.tsx";
 import { Track, TrackAxis } from "./Track.tsx";
+import { useDraftLanding } from "./WordingDraft.tsx";
+import type { RowDrafts } from "./WordingDraft.tsx";
 import { VoteControl, pollRecount } from "./Vote.tsx";
 import { WHY, columns, endQuote, finalArgument, importanceShown, isLive, isLiveVersion, leadWording, moderationItem, reportItem, short, versionMenu, whyNot } from "./display.ts";
 import { BoardSession, leaveOptionsOut } from "./session.ts";
@@ -673,7 +675,31 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
       keep(`a:${optionId}`, EMPTY_DRAFT);
       setWriting(null);
     },
+    drafts: state.ai?.drafts === true ? { board: boardId, start: (argumentId, focus) => startWordingDraft(boardId, argumentId, focus) } : null,
   };
+  // The reader's own AI draft lands (M4f-4): the board is read at once, the wording rises in at the end of its row as
+  // the reader's own new wording does (M3d-4), the row unfolds if it was folded, and it is said once.
+  useDraftLanding({
+    board: boardId,
+    on: state.ai?.drafts === true,
+    argumentOf: (versionId) => view?.rows.versions[versionId]?.argumentId ?? null,
+    onLanding(versionId, argumentId) {
+      if (argumentId) arriving.current.set(versionId, { versionId, scope: `[data-node="${CSS.escape(argumentId)}"] .sm-track`, movers: ".sm-add-card", queued: false, before: null });
+      session.draftEnded();
+    },
+    onLanded(versionId, argumentId, said) {
+      if (open !== argumentId) setOpen(argumentId);
+      session.announce(said);
+      // The row scrolls sideways to the new card once it's drawn, a few frames at most after the row unfolds.
+      const reveal = (tries: number) =>
+        requestAnimationFrame(() => {
+          const card = document.querySelector(`.sm-card[data-card="${CSS.escape(versionId)}"]`);
+          if (card) card.scrollIntoView({ block: "nearest", inline: "nearest" });
+          else if (tries > 0) reveal(tries - 1);
+        });
+      reveal(5);
+    },
+  });
   const anchor = useRef<{ id: string; top: number } | null>(null);
   // Where every row and card was drawn when Update was pressed, so that they move from there into the new order.
   const shuffle = useRef<Rects | null>(null);
@@ -1443,6 +1469,8 @@ export interface Writer {
   close(): void;
   addWording(argumentId: string, draft: DraftText): void;
   addArgument(optionId: string, draft: DraftText): void;
+  /** Starting a row's AI draft (M4f-4), only while AI drafts are on for the reader here. */
+  drafts: RowDrafts | null;
 }
 
 /**

@@ -8,7 +8,7 @@
 
 import { useEffect, useRef } from "react";
 import type { CreditRow } from "@steelman/shared";
-import { NO_CREDITS_YET, creditSentence, signedAmount, spokenAmount } from "./credits.ts";
+import { NO_CREDITS_YET, creditNote, creditSentence, signedAmount, spokenAmount } from "./credits.ts";
 import { busyButton } from "./busy.ts";
 import { refundNote } from "./jobs/words.ts";
 import { fullDate, shortDate } from "./when.ts";
@@ -44,7 +44,7 @@ export function CreditList({ rows, more, busy, onMore, focusId = null }: CreditL
             </time>
             <span className="sm-credit-what">
               {creditSentence(row)}
-              {row.note ? <small>{refundNote(row.note)}</small> : null}
+              {row.note ? <small>{refundNote(row.note, row.kind)}</small> : creditNote(row) ? <small>{creditNote(row)}</small> : null}
             </span>
             <span className="sm-credit-amount" data-sign={row.amount > 0 ? "up" : "down"}>
               <span aria-hidden="true">{signedAmount(row.amount)}</span>

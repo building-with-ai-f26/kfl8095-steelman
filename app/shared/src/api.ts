@@ -621,6 +621,8 @@ export interface CreditRow {
   at: string;
   /** Why a refund came back, when it says. */
   note?: string;
+  /** The kind of AI job a spend or its refund was for, such as "wording_draft" (M4f-4), when it was for one. */
+  kind?: string;
 }
 
 /** Your credits (K-04, M4b-4): the balance, and your ledger rows newest first, 50 at a time, with whether there are more. */
@@ -670,6 +672,11 @@ export interface AccountJobs {
   canBuy?: boolean;
   /** What an evidence check costs (M4e-8), for the Check button's face. The service always sends it. */
   checkPrice?: number;
+  /**
+   * What each AI draft costs (M4f-4), by kind, only where drafts are offered: outside production, until record 007 names
+   * a draft's model. The form's toggle is drawn only for a kind listed here, and Start's face carries its price.
+   */
+  draftPrices?: { wording_draft: number; argument_draft: number };
 }
 
 /** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */

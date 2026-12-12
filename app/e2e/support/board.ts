@@ -22,6 +22,7 @@ import { fakeGateway } from "../../server/src/runner/gateway.ts";
 import type { RecordedAnswer } from "../../server/src/runner/fake-answers.ts";
 import { inProcessQueue } from "../../server/src/runner/queue.ts";
 import { checkRunner } from "../../server/src/runner/check.ts";
+import { wordingDraftRunner } from "../../server/src/runner/wording-draft.ts";
 import type { Reader, ReaderAnswer } from "../../server/src/runner/reader.ts";
 import { runJob } from "../../server/src/runner/run.ts";
 import type { Environment } from "../../server/src/runner/settings.ts";
@@ -84,6 +85,13 @@ export interface JobsOption {
    * each answer until releaseStep(). Without it, as before, a check fails for want of a runner.
    */
   check?: { pages: Record<string, ReaderAnswer>; answers: readonly RecordedAnswer[] };
+  /**
+   * A row's wording draft (M4f-4): the runner reads each link from `pages`, as for a check, and the fake model answers
+   * each draft with `answers`, in order, or, without them, with its own answer (fakeWordingDraftAnswer), which opens
+   * with FAKE_DRAFT_OPENING. "hold" holds each answer until releaseStep(). Without it, as before, a draft fails for want
+   * of a runner.
+   */
+  wordingDraft?: { pages?: Record<string, ReaderAnswer>; answers?: readonly RecordedAnswer[] };
 }
 
 export interface OpenOptions {
@@ -237,13 +245,20 @@ function testJobs(option: JobsOption, services: { db: Db; clock: FakeClock; ids:
     costUsd: 0.001,
     outcome: fails ? { kind: "failure", reason: "The fake model failed this step." } : { kind: "answer", output: { step } },
   });
-  const answers = { test: option.script === "fail" ? [answer(1), answer(2, true)] : [answer(1), answer(2), answer(3)], ...(option.check ? { check: option.check.answers } : {}) };
+  const answers = {
+    test: option.script === "fail" ? [answer(1), answer(2, true)] : [answer(1), answer(2), answer(3)],
+    ...(option.check ? { check: option.check.answers } : {}),
+    ...(option.wordingDraft?.answers ? { wording_draft: option.wordingDraft.answers } : {}),
+  };
   const wait = option.script === "hold" ? () => new Promise<void>((resolve) => held.push(resolve)) : (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
   const gateway = fakeGateway({ answers, wait });
-  const pages = option.check?.pages;
+  const pages = option.check || option.wordingDraft ? { ...option.check?.pages, ...option.wordingDraft?.pages } : undefined;
   const reader: Reader | undefined = pages ? { read: async (link) => (Object.hasOwn(pages, link) ? pages[link]! : { answered: false }) } : undefined;
-  // The check's one log line goes nowhere, so the test's output stays clean.
-  const kinds = reader ? { check: checkRunner({ reader, log: () => {} }) } : {};
+  // Each kind's one log line goes nowhere, so the test's output stays clean.
+  const kinds = {
+    ...(reader && option.check ? { check: checkRunner({ reader, log: () => {} }) } : {}),
+    ...(reader && option.wordingDraft ? { wording_draft: wordingDraftRunner({ reader, ids: services.ids, log: () => {} }) } : {}),
+  };
   const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job, kinds)));
   return jobsWith(services, queue, option.environment);
 }

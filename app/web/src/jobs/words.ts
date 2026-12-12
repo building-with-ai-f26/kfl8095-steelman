@@ -82,8 +82,34 @@ const CHECK_FAILED: Record<string, string> = {
   no_longer_allowed: "You can no longer ask for checks on this steelman, so the check wasn’t saved, and your credit came back.",
 };
 
+/** How a row's wording draft ended (M4f-4), with the price it was started with: every ending but done gives it back. */
+function draftOutcome(job: JobView): string {
+  const back = `your ${credits(job.price)} came back`;
+  const notPosted = (why: string) => `${why}, so AI’s wording wasn’t posted, and ${back}.`;
+  if (job.state === "done") return "AI added a wording at the end of the row.";
+  if (job.state === "cancelled") return notPosted("AI was turned off here");
+  if (job.state === "stopped") return job.endedReason === "stopped_by_person" ? `Your AI stopped, and ${back}.` : `Steelman stopped the AI wording, and ${back}.`;
+  switch (job.endedReason) {
+    case "draft_same":
+      return `AI’s wording matched one already in the row, so it wasn’t posted, and ${back}.`;
+    case "argument_gone":
+      return notPosted("The argument was deleted");
+    case "no_longer_allowed":
+      return notPosted("You can no longer add to this steelman");
+    case "ai_turned_off":
+      return notPosted("AI was turned off here");
+    case "ran_too_long":
+    case "queued_too_long":
+      return `AI took too long to write a wording, and ${back}.`;
+    default:
+      // draft_unusable, a refusal, a failed or over-cap call, an error, or a queue that refused it.
+      return `AI couldn’t write a wording, and ${back}.`;
+  }
+}
+
 /** How a job ended, in one sentence. */
 export function outcomeSentence(job: JobView): string {
+  if (job.kind === "wording_draft") return draftOutcome(job);
   const name = named(job.kind);
   if (job.kind === "check" && job.state === "failed") return (job.endedReason !== null && Object.hasOwn(CHECK_FAILED, job.endedReason) ? CHECK_FAILED[job.endedReason] : undefined) ?? "AI couldn’t check this wording, and your credit came back.";
   if (job.state === "done") return `${name.charAt(0).toUpperCase() + name.slice(1)} finished.`;
@@ -151,10 +177,30 @@ const NOTES: Record<string, string> = {
   ai_turned_off: "AI was turned off while the check ran, so it wasn’t saved.",
   wording_hidden: "The wording was hidden while the check ran, so it wasn’t saved.",
   no_longer_allowed: "You can no longer ask for checks on this steelman, so the check wasn’t saved.",
+  // A row's wording draft's own reasons (M4f-4), which no other kind ends with.
+  draft_unusable: "AI couldn’t write a wording.",
+  draft_same: "AI’s wording matched one already in the row, so it wasn’t posted.",
+  argument_gone: "The argument was deleted, so AI’s wording wasn’t posted.",
 };
 
-/** A refund's note on the usage list: the reason word as a sentence. A note already written as a sentence stays. */
-export function refundNote(note: string): string {
+/** Why a row's wording draft gave its credits back (M4f-4), where the reason word alone would say it of a check. */
+const DRAFT_NOTES: Record<string, string> = {
+  stopped_by_person: "You stopped the AI draft.",
+  draft_unusable: "AI couldn’t write a wording.",
+  refused: "AI couldn’t write a wording.",
+  failed: "AI couldn’t write a wording.",
+  over_cap: "AI couldn’t write a wording.",
+  error: "AI couldn’t write a wording.",
+  no_longer_allowed: "You could no longer add to this steelman, so AI’s wording wasn’t posted.",
+  ai_turned_off: "AI was turned off, so AI’s wording wasn’t posted.",
+};
+
+/**
+ * A refund's note on the usage list: the reason word as a sentence, said of the job's kind when the row names it. A
+ * note already written as a sentence stays.
+ */
+export function refundNote(note: string, kind?: string): string {
+  if (kind === "wording_draft" && Object.hasOwn(DRAFT_NOTES, note)) return DRAFT_NOTES[note]!;
   if (Object.hasOwn(NOTES, note)) return NOTES[note]!;
   return /^[a-z0-9_]+$/.test(note) ? "The AI job ended early." : note;
 }

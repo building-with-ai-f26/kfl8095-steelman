@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -485,6 +485,22 @@ export async function startCheck(board: string, version: string, rev: number): P
     if (response.status === 400) return "invalid";
     // An answer that isn't the service's JSON gets the honest default: the check didn't start.
     return ((await response.json().catch(() => null)) as CheckStartAnswer | null) ?? "invalid";
+  } catch {
+    return "unreachable";
+  }
+}
+
+/**
+ * Asks AI for a clearer wording of a row (K-03, M4f-4), with the person's optional note. The job, or the refusal the
+ * service gave; "not_found" when the service has no such argument or offers no drafts, "invalid" when it couldn't read
+ * the request, and "unreachable" when it couldn't be reached.
+ */
+export async function startWordingDraft(board: string, argument: string, focus: string): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable"> {
+  try {
+    const response = await call("POST", `boards/${board}/arguments/${encodeURIComponent(argument)}/drafts`, { focus });
+    if (response.status === 404) return "not_found";
+    if (response.status === 400) return "invalid";
+    return ((await response.json().catch(() => null)) as DraftStartAnswer | null) ?? "invalid";
   } catch {
     return "unreachable";
   }

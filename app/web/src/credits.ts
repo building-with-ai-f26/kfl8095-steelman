@@ -47,3 +47,8 @@ export function signedAmount(amount: number): string {
 export function spokenAmount(amount: number): string {
   return amount > 0 ? `Your balance went up by ${credits(amount)}.` : `Your balance went down by ${credits(Math.abs(amount))}.`;
 }
+
+/** What a spend was for, under its sentence, when the service names a kind this page says (M4f-4), or null. */
+export function creditNote(row: Pick<CreditRow, "reason" | "kind">): string | null {
+  return row.reason === "spend" && row.kind === "wording_draft" ? "You asked AI for a clearer wording." : null;
+}
