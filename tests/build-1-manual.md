@@ -4339,6 +4339,30 @@ The mock-up takes back a reader's Yes or No on a side when they move their thumb
 | Checks | The coordinator's earlier run in headless Chromium at 1280×800 and 375×812, with the network off, covers it: after a Yes on Four-day week, a thumbs-up on Five-day week gave "You now agree with the case for Five-day week instead of Four-day week, so your answer for Four-day week was taken back.", and Five-day week's hexagon asked its question. `git diff --check` passes. |
 | Not checked | No person has tried the mock-up, so this entry makes no claim about what readers understand. |
 
+## December 12 — The mock-up shows both totals to everyone immediately (M5-1; B-10)
+
+The builder answered the last three questions: "Everyone sees the votes. They do nothing other than display. Show immediately." The mock-up at `docs/design/explorations/case-votes.html` now shows both counts and the hexagon's lit edges to every reader from the start, before they vote. Nothing in `app/` changed, and the page is for review only.
+
+| Check | Observed result |
+|---|---|
+| What was built | The Totals switch and the hidden-totals state are gone, along with the sentence that said the totals show after you vote. The locked hexagon still shows its count and edges, and its hint still says "Agree with this case first." The votes change nothing else on the page. The review bar now holds Sample and Start over, on one row at 1280 px and on two rows at 375 px. The top comment records the three answers and their date. It also says that Pol.is's "no totals before voting" and Discourse's "Only after voting" were considered, and that the builder chose to show the totals immediately. |
+| Compared first (AGENTS.md rule 12) | The earlier comparison still stands. Pol.is and Discourse are now recorded as considered rather than taken. |
+| Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. On first load, before any press, both sides showed their thumbs-up counts (14 and 8), their answer counts (12 and 7), and the hexagon's edges. Each Sample changed the first side's count and edges at once. The locked hexagon refused a press and gave its hint. Agree, Yes, take back, No, the move to the other side, and un-agree each gave the right state and status sentence. The file has no "after you vote" or "once you vote" text, and its only uses of "hidden" are HTML and CSS attributes. The status line stayed clear of the panel at 375 px. The console showed no errors, and the page body did not scroll sideways at either width. `git diff --check` on the file passed. |
+| Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. |
+
+## December 12 — The backlog that builds the two votes on a side's case (M5-1 to M5-4; B-10, B-08)
+
+The builder answered the last three questions on the two votes and asked for the backlog: "Everyone sees the votes. They do nothing other than display. Show immediately. Buildout the backlog item." Build plan M5 now has those answers under "Decided so far" and three items to build: M5-2 (the table, the two writes, and the totals on the service), M5-3 (the thumbs-up and the hexagon in each side's header), and M5-4 (the votes in Download your data, account deletion, the privacy page, and analytics). Nothing in `app/` changes.
+
+| Check | Observed result |
+|---|---|
+| Read before writing the items | `app/server/migrations/` (the vote tables and their change-number trigger), `app/shared/src/policy.ts` (the `vote` row: a Voter and up, refused on a closed steelman), `app/server/src/votes.ts` and `app.ts` (the importance and assessment writes under the `voting` limit), `app/server/src/account.ts` (the export and the deletion of votes), `app/shared/src/queue.ts` (the offline queue's kinds), `app/web/src/Privacy.tsx` ("no one is shown which ones are yours"), and `plans/architecture.md` §2 (invariants 1, 7, and 10) and §7 (votes and assessments are private). |
+| How "Everyone sees the votes" is read | As the totals, shown to everyone who can open the steelman, and not as a list of who voted. The privacy page and architecture §7 both say votes are private, so names would be a change to both. The plan says this is the agent's reading. |
+| M5-1's done mark | M5-1's row says it finished on December 12 but doesn't carry the done mark. `app/scripts/guards/feature-tests.ts` reads that mark as "the features this item names are built" and would ask for tests named B-10 and B-08 before anything is built. No check was changed. |
+| Feature rows | B-10's readiness goes from 3 to 4, and its gaps name the two choices that are the agent's. B-08's gaps say its declaring half is B-10's thumbs-up. Tier and complexity are unchanged. `python3 scripts/build-feature-audit.py` rebuilt the audit with 97 features. |
+| Mock-up after the builder's answers | The coordinator loaded the one-file copy in headless Chromium at 1280×800 and 375×812 with the network off. Before any press Four-day week showed 14 and 12; the locked hexagon said "You can answer after you agree with the case for Four-day week."; after a thumbs-up and a Yes it showed 15 and 13. The Totals switch is gone, there were no page errors, no dashed hexagon, and no sideways scroll. |
+| Not checked | A second reader checks the three items against the code before the merge. No person has tried the mock-up, and nothing is built, so this entry makes no claim about what readers understand or about the app. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
