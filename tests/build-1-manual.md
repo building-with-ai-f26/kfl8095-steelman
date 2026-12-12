@@ -3986,6 +3986,74 @@ The usage list under Credits on the account page now learns what each AI spend p
 | Waits for the builder | Download your data (`exportCredits`) still sends each credit row without its job's kind, as agreed. The builder decides whether the export should carry it later. |
 | Not checked | The full `npm run check` suite did not run locally, so CI runs it. Nobody checked the page in a browser or on staging yet. |
 
+## December 12 — A row's AI draft reads the top three wordings' sources (M4f-2; K-03, K-04, A-05)
+
+The builder answered "The top three wordings in the row." (decision 9). A row's AI draft now reads the sources that the row's top three wordings cite, in the row's published order, which is the order the board's read uses (`published_order.versions`, the same order `read.ts` sends and `rowWordings` already used). Each wording's sources are taken in the board's order by ID, and a source that two of them cite is read once. At most 10 are read, matching the evidence check's new limit (decision 8). The new wording cites only the sources the draft read, whether fetched now or reused from a page saved in the last 30 days. The price (3 credits) and the cost cap (25¢) are unchanged. The time limit holds: the deadline is 570 s after the claim, a read's worst case is 140 s and the model call's is 90 s, so a read starts only by 340 s. At worst that allows 3 reads that each hit their time limit (the existing race test shows exactly 3), and ten ordinary reads of a few seconds each fit easily. A source with no time left is neither read nor cited.
+
+| Check | Observed result |
+| --- | --- |
+| What changed | `app/server/src/runner/wording-draft.ts` gains `DRAFT_SOURCE_WORDINGS = 3`, raises `MAX_DRAFT_SOURCES` from 5 to 10, reads the top three wordings' sources without repeats, and cites only those it read. `DraftCounts.sources` now counts the top three's distinct sources, and `sourcesRead` counts those read, which are the ones cited. The robot's hint says "the sources they cite" (or "the top three cite" for a row of more than three), the step label says "Reading the sources the top three wordings cite", both privacy sentences say "up to 10 sources that the top three wordings cite", and `plans/build-plan.md` (M4f-2's "What the model reads" bullet and the M4f-1, M4f-2, and M4f-5 rows) and `plans/ai-buildout.md` (the list of choices for the builder) say so. The fake answers need no change, because the fake draft repeats the first wording's text and says nothing about sources. |
+| Tests first | In `app/server/test/runner/wording-draft.test.ts`, 3 new tests (the top three's sources in row order with a shared source read once and the fourth wording's sources unread; an unread source of the second wording isn't cited; at most 10 across two wordings) and 5 changed tests failed first: 8 failed and 26 passed of 34. In the web tests, 8 of 23 failed first (`ai-mark.test.ts` 4, `privacy-ai-drafts.test.ts` 2, `wording-draft-words.test.ts` 2). |
+| Checked by machine | `wording-draft.test.ts` 34 passed. `ai-mark.test.ts`, `wording-draft-words.test.ts`, and `privacy-ai-drafts.test.ts` 23 passed. `npm run typecheck` and eslint on the changed files passed. |
+| Departures from the decisions | The brief says the draft cites only the sources it read "as today", but until now it cited every source the first wording cites, read or not. This commit follows the brief: it cites only the sources it read. When no source is read, the draft cites none. |
+| Waits for the builder | Whether a draft should also cite an unread source of the first wording, as the first build did. |
+| Not checked | No real page was fetched and no real model was called. The time numbers come from the code's own limits, not from a timed run. |
+
+Tests created in this unmerged batch that changed: `app/server/test/runner/wording-draft.test.ts` (the limit is 10, the posted draft cites only what it read, the row-order test now reads both wordings' sources, the six-source test became an eleven-source test, and the no-source test now expects no citations), `app/web/test/ai-mark.test.ts` and `app/e2e/ai-mark.spec.ts` (the hint's "the first one cites" became "they cite"), `app/web/test/wording-draft-words.test.ts` and `app/e2e/wording-draft.spec.ts` (the step's words), and `app/web/test/privacy-ai-drafts.test.ts` (the sentence). Each changed because decision 9 changed what it describes.
+
+## December 12 — The row's AI draft and the AI mark say less (M4f-4, M4f-5; K-01, K-03, K-04, J-02)
+
+The builder said "the more important rule is to not use text at all, if possible" (decision 12). Every line M4f added to the row's draft and the AI mark was cut, moved into a hover and an accessible name, or kept as one sentence where a person would otherwise be lost. Screen readers still get every meaning: each new icon has `role="img"`, an accessible name, and a hover (`data-tooltip`), and it takes keyboard focus as Check's busy robot does (`Check.tsx`). Statuses still announce.
+
+| Line | Before | After | Why |
+| --- | --- | --- | --- |
+| History, after an edit of an AI draft | "Started from an AI draft." as text | The robot, named and hovered "This wording started as an AI draft." | The robot says it, as GitHub marks Copilot's work with its icon. |
+| Robot toggle's hover | "AI draft: AI reads the wordings in this row and writes a clearer one of the same idea. It costs 3 credits." | "AI reads the wordings in this row and writes a clearer one of the same idea. It costs 3 credits." | The button's name already says "AI draft". It stays the screen reader's description too. |
+| Note field placeholder | "What should it improve? (optional)" | None | It repeated the label "What to improve (optional)". GOV.UK's guidance is a label and no placeholder. |
+| Note field label | "What to improve (optional)" | Kept | A label is the field's name. |
+| Start's screen-reader description | "AI writes a clearer wording of this row." | Cut | The form is named "AI draft of a clearer wording", and Start's face says the price. |
+| Start's short-credits hint | "This costs 3 credits, and you have 1. …" | Kept | It is a refusal. |
+| Running card's title | "lin_zhao’s AI is drafting." | "lin_zhao’s AI" | The steps say what it is doing. The card's accessible name stays "lin_zhao’s AI is drafting a clearer wording." |
+| Running card's note | "You asked it to improve “…”." | “…” after an icon named and hovered "Your note" | The person wrote it moments ago, and the icon says what it is. |
+| Steps | "Reading the wordings in this row", "Reading the sources the top three wordings cite", "Writing a clearer wording" | "Reading the row", "Reading the sources", "Writing a clearer wording" | Short labels, as the check's "Reading the sources". The robot's hint says what was read. |
+| Stop failed | "Steelman couldn’t stop the AI wording. Try again." | Kept | It is an error. |
+| Stopped ending | "Your AI stopped, and your 3 credits came back." | "You stopped the AI draft, and your 3 credits came back." | The builder's wording. |
+| Other endings and refusals | "AI couldn’t write a wording, and your 3 credits came back." and the rest | Kept | Each is an error, a refund, or a refusal. |
+| Robot hint, first sentence | "On Dec 12, 2026, lin.zhao asked AI for a clearer wording of this argument." | "On Dec 12, 2026, lin.zhao asked AI to write this." | It is shorter, and the next sentence says what was read. The hint is already behind the robot. |
+| Robot hint, the rest | What the model read, and "AI can be wrong, so read the sources before you vote." | Kept | It is already a hover. The caution is the one line that guards against trusting AI. |
+| Byline | "lin.zhao’s AI" | Kept | It is a label. |
+| Hide reason | "AI draft" | Kept | It is a label. |
+| Removed note | "Removed by a moderator · AI draft" | Kept | The pattern is on main for every reason. M4f added only the label. |
+| Landing announcement (screen reader only) | "The new wording starts with no articulation votes." | Kept | Nothing shows it visibly. A sighted reader sees the empty votes, and a screen-reader user would otherwise not learn it. |
+| Names of the form, the group, and Stop | "AI draft of a clearer wording", "How to add the wording", "Stop the AI draft" | Kept | They are names. |
+
+| Check | Observed result |
+| --- | --- |
+| What changed | `app/web/src/board/draft-words.ts` drops `draftHint`, `DRAFT_FOCUS_PLACEHOLDER`, `DRAFT_START_WHAT`, and `draftFocusSentence`, and adds `YOUR_NOTE`. `draftRunningTitle` is now the byline alone. `WordingDraft.tsx`, `ai-words.ts`, `History.tsx`, `jobs/words.ts`, and `app.css` follow (the new icons use `--sm-ai-ink`, and `--sm-ai` is not touched). `plans/build-plan.md` (the M4f-4, M4f-5, and M4g-5 rows and the AI-mark bullet) and `plans/ai-buildout.md` §4 say the same. |
+| Tests first | 12 of 34 failed first in `ai-mark.test.ts`, `wording-draft-words.test.ts`, and `wording-draft-board.test.tsx`. |
+| Checked by machine | The same files plus `privacy-ai-drafts.test.ts`: 34 passed. Playwright `e2e/wording-draft.spec.ts` and `e2e/ai-mark.spec.ts` at 1280 and 375 px: 27 passed, including their axe scans. Typecheck and eslint passed. |
+| Products compared | From memory, because the agent rules forbid fetching real pages. On GitHub, Copilot's work carries the Copilot icon with a hover rather than a sentence, and that gave History's robot and its hover. Google Docs' "Help me write" and Notion AI mark AI help with an icon (a sparkle) and keep the explanation in a hover or menu, and that gave cutting the sentences that repeat what an icon or name says. GOV.UK's design system says to use a label and no placeholder, and that gave cutting the note's placeholder. |
+| Departures from the decisions | None. |
+| Waits for the builder | Whether the robot's hover should drop the caution sentence too. |
+| Not checked | No screenshot was redrawn. No saved screenshot in this batch shows these lines (`wording-draft.spec.ts` and `ai-mark.spec.ts` save report images through `shot`, not `toHaveScreenshot`), and no saved screenshot on main changed. |
+
+Tests created in this unmerged batch that changed: `app/web/test/wording-draft-board.test.tsx`, `app/web/test/wording-draft-words.test.ts`, `app/web/test/ai-mark.test.ts`, `app/e2e/wording-draft.spec.ts`, and `app/e2e/ai-mark.spec.ts`. Each changed only where decision 12 changed the words or moved them into an icon.
+
+## December 12 — Download your data names each credit row's job kind (M4f-4; K-04, M-07)
+
+The builder decided the export carries each credit row's job kind, as the usage list does (decision 16). `exportCredits` in `app/server/src/credits.ts` now reads the rows with the same left join of `ai_job` on `credit_ledger.job_id` that `readOwnCredits` uses. A row with no job has no `kind` key.
+
+| Check | Observed result |
+| --- | --- |
+| What changed | `exportCredits` joins the job and sends `kind`. No sentence on Download your data or on the privacy page lists what the credit rows hold, so neither changed. |
+| Tests first | The new `app/server/test/api/credit-export-kind.test.ts` has 3 tests. 2 failed first, and the third (another person's job adds nothing) passed, as it should have. |
+| Checked by machine | `credit-export-kind.test.ts`, `credit-row-kind.test.ts`, and, on main, `account-credits.test.ts` and `account.test.ts`: 36 passed. Typecheck and eslint passed. |
+| Departures from the decisions | None. `account-credits.test.ts` on main pins the export's rows with `toEqual`, but only for a grant and a spend with no job, so no assertion sees the new key. It was not edited. |
+| Waits for the builder | Nothing. |
+| Not checked | The staging export was not downloaded. |
+
+Decision 14 (an empty side can be drafted) needs no change. `sideForDraft` in `app/server/src/runner/jobs.ts` refuses only a missing or deleted option and never counts the side's arguments, and `searchView` accepts a snapshot with no arguments (`draft-fixes.test.ts`). No test starts a draft on a side with no arguments.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
