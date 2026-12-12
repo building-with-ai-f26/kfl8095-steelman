@@ -81,7 +81,7 @@ import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
 import { priceOf } from "./runner/prices.ts";
 import { packsOnSale, purchasesOf, startPurchase } from "./payments/purchases.ts";
-import { finishUnansweredRefunds, refundPurchase, sendDeletionRefunds } from "./payments/refunds.ts";
+import { finishUnansweredRefunds, refundPurchase } from "./payments/refunds.ts";
 import type { PaymentsDependencies } from "./payments/purchases.ts";
 import { STRIPE_WEBHOOK_PATH, WEBHOOK_BODY_MOST, printWebhookAlert, receiveStripeEvent } from "./payments/webhook.ts";
 
@@ -606,21 +606,9 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const body = deleteAccountInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
-    // With buying on, the deletion takes back what is unused of each purchase for a refund (M4d-6), and the refunds
-    // are sent after it commits. A refund that isn't sent now is finished at the service's next start.
-    const outcome = await deleteAccount(db, clock, request.person, body.data.username, payments ? { ids } : undefined);
+    const outcome = await deleteAccount(db, clock, request.person, body.data.username);
     if (outcome === "wrong_username") return reply.code(400).send({ status: "refused", reason: "wrong_username" });
     if (outcome === "not_found") return reply.code(401).send({ status: "refused", reason: "signed_out" });
-    if (payments) {
-      try {
-        await sendDeletionRefunds(services, payments, request.person);
-      } catch (error) {
-        request.log.warn(
-          { event: "credit_refund_send_failed", route: request.routeOptions.url, error: error instanceof Error ? error.message : String(error) },
-          "Steelman couldn't send the refunds of a deleted account, and finishes them at its next start.",
-        );
-      }
-    }
     return { status: "done" };
   });
 

@@ -217,7 +217,7 @@ describe("a refund that fails while a dispute is open", () => {
 });
 
 describe("a payment after the account was deleted", () => {
-  test("M4d-4, K-04: it adds no usable credits, refunds all of it with the deletion's machinery, alerts once, and a repeat changes nothing", async () => {
+  test("M4d-4, K-04: it adds no usable credits, refunds all of it, alerts once, and a repeat changes nothing", async () => {
     const b = await started("sr_cal");
     await grant(b.person, 5);
     await deleteAccount(b.person);
@@ -401,15 +401,16 @@ describe("a dispute that was won", () => {
     expect(await refund(b.person, b.purchase)).toEqual({ status: 200, body: { status: "refunded", credits: 90, cents: 1000 } });
   });
 
-  test("M4d-6, K-04: deleting the account refunds it instead of writing its credits off", async () => {
+  test("M4d-6, K-04: deleting the account writes its credits off and refunds nothing, as for any purchase", async () => {
     const b = await paid("sr_kai");
     expect(await deliver(disputeEvent(b, "charge.dispute.created", "du_test_kai"))).toBe(200);
     expect(await deliver(disputeEvent(b, "charge.dispute.closed", "du_test_kai", { status: "won" }))).toBe(200);
 
     await deleteAccount(b.person);
 
-    expect((await refundsOf(b.purchase)).filter((row) => row.started_by === "deletion")).toMatchObject([{ credits: 90, cents: 1000, state: "sent" }]);
-    expect((await ledgerOf(b.person)).map(([reason]) => reason)).not.toContain("write_off");
+    expect((await refundsOf(b.purchase)).filter((row) => row.started_by === "deletion")).toEqual([]);
+    expect((await ledgerOf(b.person)).at(-1)).toEqual(["write_off", -90, null]);
+    expect(await balanceOf(b.person)).toBe(0);
   });
 });
 

@@ -14,7 +14,11 @@
 // menu too (from memory). Your statistics (L-09, M3d-14) follows Username:
 // counts of what you wrote, each said as a sentence, as Wikipedia's
 // Special:Contributions says "A user with 15,156 edits." (checked Nov 25),
-// with zeros shown quieter, as the prototype's profile Points do.
+// with zeros shown quieter, as the prototype's profile Points do. With
+// bought credits left, Delete account says how many are lost and offers
+// Refund first (M4d-6), as OpenRouter warns that unused credits are forfeited
+// and Google asks you to spend a Play balance before closing an account (both
+// from memory).
 
 import { useEffect, useId, useRef, useState } from "react";
 import { CHOSEN, analyticsStatus, chooseAnalytics, turnOnAnalytics } from "./analytics.ts";
@@ -23,7 +27,7 @@ import type { AccountCredits, AccountPurchases, AccountStatistics } from "@steel
 import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyCredits, readMyPurchases, readMyStatistics, setMyAi } from "./api.ts";
 import { CreditList } from "./Credits.tsx";
 import { BuyCredits, PurchaseList, returnSaid, useStripeReturn } from "./Purchases.tsx";
-import { forgetSentToStripe } from "./purchases.ts";
+import { boughtLeft, deletionLoss, forgetSentToStripe } from "./purchases.ts";
 import { useJobs } from "./jobs/store.ts";
 import { OnOffRow } from "./OnOffRow.tsx";
 import { Icon } from "./icons.tsx";
@@ -57,6 +61,8 @@ export function Account() {
   const deleteLink = useRef<HTMLButtonElement>(null);
   const signOutButton = useRef<HTMLButtonElement>(null);
   const wasDeleting = useRef(false);
+  /** Set by Refund first, so the cursor goes to the first Refund button instead of back to Delete account. */
+  const toRefund = useRef(false);
   /** Set when signing out failed, so the cursor goes back to Sign out once it can be pressed again. */
   const backToSignOut = useRef(false);
   const end = useRef<HTMLDivElement>(null);
@@ -85,9 +91,16 @@ export function Account() {
     backToSignOut.current = false;
     signOutButton.current?.focus();
   }, [signingOut]);
-  // Cancel puts the cursor back on Delete account.
+  // Cancel puts the cursor back on Delete account, and Refund first puts it on the first Refund button.
   useEffect(() => {
-    if (wasDeleting.current && !deleting) deleteLink.current?.focus();
+    if (wasDeleting.current && !deleting) {
+      const refund = toRefund.current ? document.querySelector<HTMLElement>(".sm-purchases .sm-refund") : null;
+      toRefund.current = false;
+      if (refund) {
+        refund.scrollIntoView({ block: "center" });
+        refund.focus();
+      } else deleteLink.current?.focus();
+    }
     wasDeleting.current = deleting;
   }, [deleting]);
 
@@ -193,6 +206,10 @@ export function Account() {
               <DeleteForm
                 username={account.username ?? ""}
                 onCancel={() => setDeleting(false)}
+                onRefundFirst={() => {
+                  toRefund.current = true;
+                  setDeleting(false);
+                }}
                 onDeleted={() => {
                   forgetTestUser();
                   forgetPlaces();
@@ -375,13 +392,24 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-function DeleteForm({ username, onCancel, onDeleted }: { username: string; onCancel(): void; onDeleted(): void }) {
+function DeleteForm({ username, onCancel, onRefundFirst, onDeleted }: { username: string; onCancel(): void; onRefundFirst(): void; onDeleted(): void }) {
   const [typed, setTyped] = useState("");
+  /** The bought credits this deletion loses (M4d-6), read when the form opens; none until then, or when they can't be read. */
+  const [lost, setLost] = useState({ credits: 0, canRefund: false });
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const errorId = useId();
   useEffect(() => field.current?.focus(), []);
+  useEffect(() => {
+    let open = true;
+    void readMyPurchases().then((list) => {
+      if (open && list !== null && list !== "signed_out") setLost(boughtLeft(list));
+    });
+    return () => {
+      open = false;
+    };
+  }, []);
 
   const confirm = async () => {
     // As the service does, capitals don't matter.
@@ -405,6 +433,16 @@ function DeleteForm({ username, onCancel, onDeleted }: { username: string; onCan
       </p>
       <p>A board you own passes to its longest-standing contributor. A board with no other contributor is deleted.</p>
       <p>Your comments are deleted.</p>
+      {lost.credits > 0 ? (
+        <p className="sm-delete-credits">
+          {deletionLoss(lost.credits)}
+          {lost.canRefund ? (
+            <button type="button" className="sm-link-button cursor-interaction" onClick={onRefundFirst}>
+              Refund first
+            </button>
+          ) : null}
+        </p>
+      ) : null}
       <label>
         {`Type ${username} to confirm`}
         <input
