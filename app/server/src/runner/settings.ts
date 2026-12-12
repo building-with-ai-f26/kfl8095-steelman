@@ -64,10 +64,18 @@ export function readEnvironment(raw: string | undefined, { deployed, needed, who
 }
 
 /**
- * Reads AI_GATEWAY and, for openrouter, OPENROUTER_API_KEY, for the runner. M4c has only the fake model, so a key that
- * passes every check still stops the start, with its own sentence.
+ * Reads AI_GATEWAY and, for openrouter, OPENROUTER_API_KEY, for the runner. `checkModel` is the evidence check's model
+ * (runner/check-model.ts), which is empty until record 007 names one. While it is empty, a key that passes every check
+ * still stops the start, with its own sentence, because the OpenRouter gateway has no model to ask (M4e-4).
+ * `checkPriceIsEstimate` says whether the check's measured cost on the price list is still an estimate (prices.ts).
+ * While it is, the start stops too, with a second sentence, so no real check runs on a guessed price (M4e-5).
  */
-export function readGateway(settings: { AI_GATEWAY?: string | undefined; OPENROUTER_API_KEY?: string | undefined }, environment: Environment): Checked<GatewayName> {
+export function readGateway(
+  settings: { AI_GATEWAY?: string | undefined; OPENROUTER_API_KEY?: string | undefined },
+  environment: Environment,
+  checkModel = "",
+  checkPriceIsEstimate = false,
+): Checked<GatewayName> {
   const name = given(settings.AI_GATEWAY) ?? (environment === "local" ? "fake" : undefined);
   if (name === "fake") {
     if (environment === "production") return { ok: false, sentence: "AI_GATEWAY is fake in production, where people would pay for answers no model wrote, so the runner doesn't start." };
@@ -78,7 +86,9 @@ export function readGateway(settings: { AI_GATEWAY?: string | undefined; OPENROU
   if (key === undefined) return { ok: false, sentence: "OPENROUTER_API_KEY isn't set, and AI_GATEWAY is openrouter, so the runner doesn't start." };
   if (key === PLACEHOLDER) return { ok: false, sentence: "OPENROUTER_API_KEY still holds the placeholder that Terraform writes, so the runner doesn't start." };
   if (!OPENROUTER_KEY.test(key)) return { ok: false, sentence: "OPENROUTER_API_KEY doesn't look like an OpenRouter key, which starts with sk-or-, so the runner doesn't start." };
-  return { ok: false, sentence: "This version of the runner has only the fake model, so it doesn't start with AI_GATEWAY set to openrouter." };
+  if (checkModel === "") return { ok: false, sentence: "The evidence check has no model yet, so the runner doesn't start with AI_GATEWAY set to openrouter." };
+  if (checkPriceIsEstimate) return { ok: false, sentence: "The evidence check's price still rests on an estimate, so the runner doesn't start with AI_GATEWAY set to openrouter." };
+  return { ok: true, value: "openrouter" };
 }
 
 /** Where the service adds a job: the queue's full path, the runner's address, and the account Cloud Tasks signs as. */

@@ -7,11 +7,17 @@
 // (runner/settings.ts) and stops at once on a bad setting, with one sentence
 // on stderr, so a deploy with a bad setting never takes traffic.
 
+import { MODELS } from "./ai/model.ts";
 import { createDatabase } from "./db/database.ts";
-import { fakeGateway } from "./runner/gateway.ts";
+import { CHECK } from "./runner/check-model.ts";
+import { fakeGateway, type Gateway } from "./runner/gateway.ts";
+import { openRouterGateway } from "./runner/openrouter.ts";
 import { buildRunner } from "./runner/server.ts";
 import { readEnvironment, readGateway } from "./runner/settings.ts";
 import { systemClock } from "./system.ts";
+import { checkRunner } from "./runner/check.ts";
+import { PRICE_LIST } from "./runner/prices.ts";
+import { cloudRunReader, localReader } from "./runner/reader.ts";
 import { readFetcherUrl } from "./runner/settings.ts";
 
 function refuse(sentence: string): never {
@@ -25,16 +31,30 @@ const deployed = process.env.NODE_ENV !== "development" && Boolean(process.env.W
 
 const environment = readEnvironment(process.env.APP_ENVIRONMENT, { deployed, needed: true, who: "runner" });
 if (!environment.ok) refuse(environment.sentence);
-
-// The fetcher's address, which a deployed runner must have (M4e-5). The evidence check reads its sources through it,
-// once the check is wired into this start (waiting-M4e-5.patch, on top of M4e-4's OpenRouter gateway).
-const fetcherUrl = readFetcherUrl(process.env.AI_FETCHER_URL, { deployed });
-if (!fetcherUrl.ok) refuse(fetcherUrl.sentence);
 // A runner always needs its environment, so the check above never answers "unset" here.
 const named = environment.value ?? refuse("APP_ENVIRONMENT isn't set, so the runner doesn't start.");
 
-const gateway = readGateway(process.env, named);
+// OpenRouter starts only once the check names a model and its price is measured rather than estimated (M4e-4, M4e-5).
+const gateway = readGateway(process.env, named, CHECK.model, PRICE_LIST.kinds.check.measured.estimate === true);
 if (!gateway.ok) refuse(gateway.sentence);
+
+// The fetcher's address, which a deployed runner must have (M4e-5). Deployed, the check reads each source through it
+// with an identity token; locally, through the dev fetcher at this address or at its default one, with no token.
+const fetcherUrl = readFetcherUrl(process.env.AI_FETCHER_URL, { deployed });
+if (!fetcherUrl.ok) refuse(fetcherUrl.sentence);
+const fetcherAddress = fetcherUrl.value;
+const reader = deployed && fetcherAddress ? cloudRunReader({ fetcherUrl: fetcherAddress }) : localReader(fetcherAddress ? { fetcherUrl: fetcherAddress } : {});
+
+/** The fake gateway, or OpenRouter's for the check's model at its price in model.ts's table (M4e-4). */
+function chosenGateway(name: "fake" | "openrouter"): Gateway {
+  if (name === "fake") return fakeGateway();
+  const priced = MODELS.find((model) => model.id === CHECK.model);
+  // The guard (test/eval-fingerprint.test.ts) refuses a named model with no price, so this is a second net.
+  if (!priced) return refuse("The evidence check's model has no price in the table, so the runner doesn't start with AI_GATEWAY set to openrouter.");
+  // readGateway has checked the key's shape, so it is set here.
+  return openRouterGateway({ key: (process.env.OPENROUTER_API_KEY ?? "").trim(), model: priced.id, price: priced.price, effort: CHECK.effort });
+}
+const chosen = chosenGateway(gateway.value);
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) refuse("DATABASE_URL isn't set, so the runner can't reach the job table and doesn't start.");
@@ -42,8 +62,9 @@ if (!databaseUrl) refuse("DATABASE_URL isn't set, so the runner can't reach the 
 const db = createDatabase(databaseUrl);
 const runner = buildRunner({
   services: { db, clock: systemClock },
-  // The only gateway M4c has: readGateway refuses openrouter until a real model's gateway is built (M4d).
-  gateway: fakeGateway(),
+  gateway: chosen,
+  // The evidence check, which reads its sources through the fetcher and logs one line of counts for each check.
+  kinds: { check: checkRunner({ reader }) },
   // One JSON line for each run, as Cloud Logging reads them. It names the job and what happened, and no person.
   report: (job, result) => console.log(JSON.stringify({ severity: result.status === "failed" || result.status === "unreachable" ? "WARNING" : "INFO", message: "The runner ran a job.", job, ...result })),
 });

@@ -412,6 +412,11 @@ that matches nothing prints a sentence and fails the run.
   brought in after Stripe's estimated fee (granted credits bring in nothing), and the dollars the jobs cost,
   charged or not, with the margin with granted credits and without them. Then it gives the week's purchases,
   refunds, disputes, expired credits, and granted credits. It names no person and changes nothing.
+- `check-report` prints the evidence check's report for the last 7 days (K-02, M4e-7), several lines of plain
+  sentences. It gives the checks people asked for by state, the verdicts of those that saved a result, the
+  share of sources read in all and by kind of page (a web page, a PDF, another kind, or not fetched), the
+  reasons the rest weren't read, and the mean and 95th-percentile cost. It is how Phase 3 measures, from
+  Cloud Run, the share of sources read. It names no person, wording, or address and changes nothing.
 
 Why a job and not SQL by hand: finding F8 of `plans/reviews/public-spaces-security-review.md` says deleting
 someone's sessions alone lets them sign straight back in. Suspension has to be a mark on the account that
@@ -450,6 +455,9 @@ gcloud run jobs execute steelman-operator --project steelman-staging --region us
 ```
 ```bash
 gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=margin-report --wait
+```
+```bash
+gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=check-report --wait
 ```
 
 The sentence the job printed is in its log:
