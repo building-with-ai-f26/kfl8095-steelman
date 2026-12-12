@@ -8,11 +8,13 @@
 import type { JobView, TestJobAnswer } from "@steelman/shared";
 import { WHY } from "../board/display.ts";
 
-const NAMES: Record<string, string> = { test: "Test job", check: "Evidence check" };
+const NAMES: Record<string, string> = { test: "Test job", check: "Evidence check", wording_draft: "AI wording" };
 const STEPS: Record<string, Record<string, string>> = {
   test: { first: "First step", second: "Second step", third: "Third step" },
   // The evidence check (M4e-8): its steps are things it does, so the card says "is reading the sources".
   check: { read: "Reading the sources", judge: "Checking each source", save: "Saving the result" },
+  // A row's wording draft (M4f-1), with the prototype's steps.
+  wording_draft: { read: "Reading the wordings in this row", sources: "Reading the sources the first wording cites", write: "Writing a clearer wording" },
 };
 
 /** What a queued job shows in place of its steps. */
@@ -28,9 +30,10 @@ export function jobName(kind: string): string {
   return NAMES[kind] ?? "AI job";
 }
 
-/** The job's name inside a sentence: "the test job". */
+/** The job's name inside a sentence: "the test job", and "the AI wording", whose "AI" stays in capitals. */
 function named(kind: string): string {
-  return `the ${jobName(kind).toLowerCase()}`;
+  const name = jobName(kind);
+  return `the ${name.startsWith("AI ") ? name : name.toLowerCase()}`;
 }
 
 /** A step's words: "First step". */
@@ -57,7 +60,8 @@ export function stopFailedSentence(kind: string): string {
 export function cardLabel(job: JobView): string {
   if (job.state === "queued" || job.step === null) return waitingSentence(job.kind);
   const step = stepWords(job.kind, job.step).toLowerCase();
-  return job.kind === "check" ? `${opening(job.kind)} is ${step}.` : `${opening(job.kind)} is on the ${step}.`;
+  // The check's and the draft's steps say what they are doing, so the card says "is reading the sources".
+  return job.kind === "check" || job.kind === "wording_draft" ? `${opening(job.kind)} is ${step}.` : `${opening(job.kind)} is on the ${step}.`;
 }
 
 /** How a check that failed ended (M4e-8): its own reasons, or AI couldn't check it. */

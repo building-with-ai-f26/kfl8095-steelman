@@ -138,14 +138,19 @@ export interface Database {
   /**
    * One AI action (K-04, K-02; migration 0024). Its state is one of JobState (runner/jobs.ts). The revision, when it has
    * one, is the wording's three-part key with board_id. claimed_at is set once. Money columns are numeric, which reads
-   * back as a string.
+   * back as a string. A draft (migration 0030) names its argument or option, carries the asker's note until it is
+   * cleared, records what it read as numbers, and may be given its revision once, from empty.
    */
   ai_job: {
     id: ColumnType<string, string, never>;
     kind: ColumnType<string, string, never>;
     board_id: ColumnType<string, string, never>;
-    version_id: ColumnType<string | null, string | null | undefined, never>;
-    rev: ColumnType<number | null, number | null | undefined, never>;
+    version_id: ColumnType<string | null, string | null | undefined, string>;
+    rev: ColumnType<number | null, number | null | undefined, number>;
+    argument_id: ColumnType<string | null, string | null | undefined, never>;
+    option_id: ColumnType<string | null, string | null | undefined, never>;
+    focus: ColumnType<string | null, string | null | undefined, null>;
+    draft_counts: ColumnType<Record<string, number> | null, never, string>;
     asked_by: ColumnType<string, string, never>;
     price: ColumnType<number, number, never>;
     price_version: ColumnType<string, string, never>;
@@ -288,6 +293,8 @@ export interface Database {
     articulation_votes_before: number | null;
     created_by: string;
     created_at: Date;
+    /** The AI job a draft's first revision came from (migration 0030), set when it is added and never changed. */
+    origin_job: ColumnType<string | null, string | null | undefined, never>;
   };
   revision_source: { version_id: string; rev: number; source_id: string; board_id: string };
   comment: {

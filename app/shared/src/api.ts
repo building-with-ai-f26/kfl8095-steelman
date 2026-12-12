@@ -597,6 +597,10 @@ export interface JobView {
   kind: string;
   board: string;
   revision: { version: string; rev: number } | null;
+  /** The argument a row's wording draft is for (M4f-1). Left out for a job that isn't for one. */
+  argument?: string;
+  /** The option a side's argument draft is for (M4g). Left out for a job that isn't for one. */
+  option?: string;
   state: JobState;
   /** The step a running job is on, a key of JOB_STEPS, or null before its first. */
   step: string | null;
@@ -651,6 +655,29 @@ export const checkInput = z.strictObject({ rev: z.number().int().min(1) });
 export type CheckStartAnswer =
   | TestJobAnswer
   | { status: "refused"; reason: "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" };
+
+/** The most characters in the note a person gives AI with a draft (M4f-1). */
+export const DRAFT_FOCUS_MAX = 200;
+
+/** Asking AI for a draft (K-03, M4f-1): the asker's note, its ends trimmed, at most 200 characters, possibly empty or left out. */
+export const draftInput = z.strictObject({
+  focus: z
+    .string()
+    .transform((text) => text.trim())
+    .pipe(z.string().max(DRAFT_FOCUS_MAX))
+    .default(""),
+});
+
+/**
+ * The answer to asking for a row's wording draft (POST /api/boards/:board/arguments/:argument/drafts): the job, or a
+ * refusal with its reason and numbers. Besides every refusal a test job can get, a draft is refused when the argument
+ * was deleted, when the row has no wording that isn't hidden or deleted, when the asker's draft of the same row is
+ * already queued or running, and when the asker has started 5 drafts in the last hour.
+ */
+export type DraftStartAnswer =
+  | TestJobAnswer
+  | { status: "refused"; reason: "argument_deleted" | "no_wording" | "already_drafting" }
+  | { status: "refused"; reason: "draft_hourly_limit"; limit: number };
 
 /** The answer to Stop (POST /api/account/jobs/:job/stop) for one of your own jobs. */
 export type StopJobAnswer = { status: "stopped" } | { status: "already_ended" };
