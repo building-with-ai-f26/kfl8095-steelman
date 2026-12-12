@@ -22,7 +22,9 @@
 // sources and calls the model once for each. Whoever builds the runner hands
 // it in (`kinds.check`), so this file, and the service that runs jobs in its
 // own process, load the check only where it is wired. A check job with no
-// check to run fails with the reason error and gets its credit back.
+// check to run fails with the reason error and gets its credit back. The
+// wording draft (M4f-2) runs its own way too, in wording-draft.ts, handed in
+// as `kinds.wording_draft` in the same way.
 
 import { JOB_STEPS } from "@steelman/shared";
 import type { Services } from "../write-path.ts";
@@ -39,9 +41,24 @@ const STEPS: Record<JobKind, readonly string[]> = JOB_STEPS;
  * wording_gone when its wording or steelman was deleted before its result was saved. It asks again after its claim and
  * before its save (check.ts), and fails with ai_turned_off when AI or the space's checks were turned off for the
  * steelman, the space, or the asker meanwhile; with wording_hidden when the wording was hidden; and with
- * no_longer_allowed when the asker may no longer ask for a check there.
+ * no_longer_allowed when the asker may no longer ask for a check there. A wording draft (M4f-2) also fails with
+ * draft_unusable when the model's wording can't be posted (empty, too long, or holding an address or markup), with
+ * draft_same when it matches a wording already in the row, and with argument_gone when its argument or steelman was
+ * deleted; with ai_turned_off and no_longer_allowed as a check does.
  */
-export type RunFailure = "refused" | "failed" | "over_cap" | "error" | "read_nothing" | "wording_gone" | "ai_turned_off" | "wording_hidden" | "no_longer_allowed";
+export type RunFailure =
+  | "refused"
+  | "failed"
+  | "over_cap"
+  | "error"
+  | "read_nothing"
+  | "wording_gone"
+  | "ai_turned_off"
+  | "wording_hidden"
+  | "no_longer_allowed"
+  | "draft_unusable"
+  | "draft_same"
+  | "argument_gone";
 
 /** What one run did. */
 export type RunResult =
@@ -60,6 +77,8 @@ export type KindRun = (services: Services, gateway: Gateway, job: string) => Pro
 /** The kinds that run their own way. The test job runs the steps below and needs nothing here. */
 export interface KindRuns {
   check?: KindRun;
+  /** A row's wording draft (M4f-2, wording-draft.ts). */
+  wording_draft?: KindRun;
 }
 
 /** Adds two costs in dollars, rounded to a billionth so that sums of small costs stay exact. */
@@ -88,7 +107,10 @@ export async function runJob(services: Services, gateway: Gateway, job: string, 
     const row = await services.db.selectFrom("ai_job").select(["kind", "cost_cap_usd", "prompt_version"]).where("id", "=", job).executeTakeFirstOrThrow();
     if (!isJobKind(row.kind)) return await fail("error");
     const kind = row.kind;
-    if (kind === "check") return kinds.check ? await kinds.check(services, gateway, job) : await fail("error");
+    if (kind === "check" || kind === "wording_draft") {
+      const own = kinds[kind];
+      return own ? await own(services, gateway, job) : await fail("error");
+    }
     // The cap the job was started with, which is its kind's cap on the price list that day.
     const capUsd = Number(row.cost_cap_usd);
     let model = "";

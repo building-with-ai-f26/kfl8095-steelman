@@ -93,6 +93,11 @@ export const SAVE_ROOM_MS = 30_000;
 /** Anything in the model's free text that looks like a web address: a scheme and what follows, `www.` and what follows, or a bare name with a dot and a path. */
 const ADDRESS = /\b[a-z][a-z0-9+.-]*:\/\/\S*|\bwww\.\S*|\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}\b(?::\d+)?(?:\/\S*)?/giu;
 
+/** Whether the text holds anything that looks like a web address, by the same rule withoutAddresses takes them out (a wording draft refuses one, M4f-2). */
+export function holdsAddress(text: string): boolean {
+  return text.search(ADDRESS) !== -1;
+}
+
 /** What takes an address's place in the model's basis and limits. */
 export const ADDRESS_REMOVED = "(link removed)";
 
@@ -170,14 +175,14 @@ export type CheckLog = (line: CheckLine) => void;
 export const printCheckLine: CheckLog = (line) => console.log(JSON.stringify(line));
 
 /** A page the check has the text of: its saved text, the address it came from, and its snapshot. */
-interface Page {
+export interface Page {
   text: string;
   address: string;
   snapshot: string;
 }
 
-/** One source the check was given: a page to judge, or the outcome of a source that wasn't read. */
-type Slot = { source: string; page: Page } | { source: string; page: null; unread: NewCheckSource };
+/** One source the check was given: a page to judge, or the outcome of a source that wasn't read. A wording draft reads its sources the same way (M4f-2). */
+export type Slot = { source: string; page: Page } | { source: string; page: null; unread: NewCheckSource };
 
 /** What one check did, for its log line. */
 interface Tally {
@@ -234,8 +239,11 @@ export function wordingVerdict(sources: readonly NewCheckSource[]): CheckVerdict
   return "partly";
 }
 
-/** Reads one source with a web link: a page read from the same link in the last 30 days, or the reader's answer, saved as a snapshot. */
-async function readSource(services: Services, reader: Reader, board: string, source: string, link: string, tally: Tally): Promise<Slot> {
+/**
+ * Reads one source with a web link: a page read from the same link in the last 30 days, or the reader's answer, saved
+ * as a snapshot. A wording draft reads its sources through this too (M4f-2), counting what it read and reused.
+ */
+export async function readSource(services: Services, reader: Reader, board: string, source: string, link: string, tally: Pick<Tally, "read" | "reused">): Promise<Slot> {
   const { db, clock } = services;
   const now = clock.now();
   const kept = await db

@@ -509,12 +509,14 @@ export async function failJobIn(trx: Trx, job: string, reason: string, at: Date,
 
 /**
  * Ends a job that is in one of the `from` states, under its row's lock, and gives its spend back through refundSpend,
- * which refunds a spend once. `person`, when given, must be the one who asked, or the job isn't there.
+ * which refunds a spend once. `person`, when given, must be the one who asked, or the job isn't there. The asker's
+ * note on a draft is kept only while the job runs, so it is cleared here (M4f-2), except with `keepNote`, which Delete
+ * account passes because its role may not write the note's column; the sweep clears that note later (sweepJobs).
  */
 async function endJob(
   trx: Trx,
   job: string,
-  end: { state: "failed" | "stopped" | "cancelled"; reason: string; at: Date; from: JobState[]; costUsd?: number | undefined; person?: string },
+  end: { state: "failed" | "stopped" | "cancelled"; reason: string; at: Date; from: JobState[]; costUsd?: number | undefined; person?: string; keepNote?: boolean },
 ): Promise<"ended" | "already_ended" | "not_found"> {
   let query = trx.selectFrom("ai_job").select(["state", "spend_entry"]).where("id", "=", job);
   if (end.person !== undefined) query = query.where("asked_by", "=", end.person);
@@ -523,7 +525,7 @@ async function endJob(
   if (!end.from.includes(row.state as JobState)) return "already_ended";
   await trx
     .updateTable("ai_job")
-    .set({ state: end.state, ended_reason: end.reason, ended_at: end.at, ...(end.costUsd === undefined ? {} : { cost_usd: String(end.costUsd) }) })
+    .set({ state: end.state, ended_reason: end.reason, ended_at: end.at, ...(end.costUsd === undefined ? {} : { cost_usd: String(end.costUsd) }), ...(end.keepNote ? {} : { focus: null }) })
     .where("id", "=", job)
     .execute();
   if (row.spend_entry !== null) await refundSpend(trx, { spend: row.spend_entry, note: end.reason, job, at: end.at });
@@ -587,7 +589,7 @@ export async function stopJobsOfDeletedAccount(trx: Trx, person: string, at: Dat
   const active = await trx.selectFrom("ai_job").select("id").where("asked_by", "=", person).where("state", "in", ACTIVE).orderBy("id").forUpdate().execute();
   let stopped = 0;
   for (const { id } of active) {
-    if ((await endJob(trx, id, { state: "stopped", reason: "account_deleted", at, from: ACTIVE })) === "ended") stopped++;
+    if ((await endJob(trx, id, { state: "stopped", reason: "account_deleted", at, from: ACTIVE, keepNote: true })) === "ended") stopped++;
   }
   return stopped;
 }
@@ -608,6 +610,8 @@ function overdue(job: { kind: string; state: string; created_at: Date; claimed_a
  * Fails and refunds every job, or one person's, that ran past its kind's time cap or waited in the queue longer than
  * 30 minutes, and answers how many. Each job is checked again under its row's lock, as publishOrderIfDue checks again,
  * so a job that ended meanwhile is left alone and a job is never failed twice. Each failure writes one alert line.
+ * The sweep of every job, which the daily job runs, then clears the note of every ended job that still has one: only
+ * Delete account leaves one (endJob's keepNote), since its role may not clear it (M4f-2).
  */
 export async function sweepJobs({ db, clock }: Services, scope: { person?: string } = {}, log: AlertLog = printAlert): Promise<number> {
   const now = clock.now();
@@ -629,6 +633,7 @@ export async function sweepJobs({ db, clock }: Services, scope: { person?: strin
       log({ event: "ai_job_failed_by_sweep", job: candidate.id, kind: candidate.kind, was });
     }
   }
+  if (scope.person === undefined) await db.updateTable("ai_job").set({ focus: null }).where("focus", "is not", null).where("state", "not in", ACTIVE).execute();
   return failed;
 }
 
