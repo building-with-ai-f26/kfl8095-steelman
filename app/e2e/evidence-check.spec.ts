@@ -174,6 +174,43 @@ test.describe("with the fake model's answers held", () => {
     await expect(page.getByRole("status").filter({ hasText: "The evidence check finished." })).toHaveCount(1);
     await expect(page.getByRole("status").filter({ hasText: "AI says the sources support this wording." })).toHaveCount(1);
   });
+
+  // The runner saves the result before it marks the job done, so a poll of the board can bring the verdict while the
+  // job list still says the check is running (seen in CI on Dec 12). Here the job list is held at "running" until the
+  // board has the result, then let go.
+  test("M4e-8, K-02: the verdict is announced once when the board brings the result before the job list says the check ended", async ({ board }) => {
+    await ready(board, [SURVEY]);
+    const page = await board.open("jordan_w");
+    let held: string | null = null;
+    let lastRunning = "";
+    await page.route("**/api/account/jobs", async (route) => {
+      if (held !== null) return route.fulfill({ status: 200, contentType: "application/json", body: held });
+      const response = await route.fetch();
+      const body = await response.text();
+      if ((JSON.parse(body) as { running: unknown[] }).running.length > 0) lastRunning = body;
+      await route.fulfill({ response, body });
+    });
+    let resultSeen = false;
+    page.on("response", (response) => {
+      if (!response.url().includes("/changes?")) return;
+      void response.text().then((text) => {
+        if (text.includes('"verdict":"supports"')) resultSeen = true;
+      });
+    });
+    await openCard(page, 1280);
+    await checkButton(page).click();
+    await expect.poll(async () => (await tick(page), await progress(page).locator('[data-state="now"]').textContent())).toBe("Checking each source");
+
+    held = lastRunning;
+    expect(board.releaseStep()).toBe(0);
+    await expect.poll(async () => (await tick(page), resultSeen)).toBe(true);
+    await expect(robot(page)).toHaveClass(/sm-ai-busy/);
+
+    held = null;
+    await expect.poll(async () => (await tick(page), await progress(page).textContent())).toContain("The evidence check finished.");
+    await expect(robot(page)).toHaveAttribute("data-verdict", "supports");
+    await expect(page.getByRole("status").filter({ hasText: "AI says the sources support this wording." })).toHaveCount(1);
+  });
 });
 
 test.describe("with a source that partly supports", () => {

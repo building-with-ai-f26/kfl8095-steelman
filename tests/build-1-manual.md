@@ -3958,6 +3958,23 @@ The builder approved one evaluation run of up to $1 on the public hard pairs aft
 | What it doesn't show | The hard pairs carry no question or side, so every request was sent without context. The run measures the new system prompt, and it can't show whether context changes a verdict. The builder's private pairs come from real boards and could. Eleven answers a model is too few for a 95th percentile. Gemini 4 Hydrogen isn't in this branch's script until pull request 208 merges. |
 | Not checked | Nothing ran on staging, and no check ran through the runner on a real model. |
 
+## December 12 — The evidence check's verdict is announced whichever fact arrives first (M4e-8; K-02)
+
+CI's Docker job failed the keyboard check test twice because the page can learn the check's result before it learns that the check ended. The runner saves the result, then marks the job done, so a board poll can carry the verdict while the job list still says "running" (step "save"). The card noted the wording's old check only when the job ended, so when the result came first, the "old" check it noted was already the new one, and the verdict was never said. The card now notes the wording's check when the reader presses Check (or when a page loads with the check already running), and says the verdict once the result has arrived and the check has ended, in either order.
+
+| Check | Observed result |
+| --- | --- |
+| What changed | `app/web/src/board/Check.tsx`: the awaited check is taken at Check (and when a running check is first seen), cleared when Check is refused, and the verdict is said only when the run is over and the wording's check differs from the one awaited. `app/e2e/evidence-check.spec.ts` gains one test. |
+| Tests first | The new test, "M4e-8, K-02: the verdict is announced once when the board brings the result before the job list says the check ended", holds the job list at its last "running" answer until a board poll has brought the verdict, then lets it go. Before the fix it failed 3 of 3 runs at the verdict's announcement (0 found, 1 expected), the same assertion CI failed. After the fix it passed 3 of 3. |
+| Reproduced the CI failure | The unchanged keyboard test failed 1 of 20 runs with `TEST_DATABASE=docker`, at line 175. Its trace showed the board's changes answer (seq 26, verdict "supports") arriving at 55657 ms while the job list answered at 55586 ms with the job still running at step "save"; the job list said it had ended only at 55836 ms. |
+| Checked by machine | After the fix, the keyboard test passed 20 of 20 with `TEST_DATABASE=docker`. The whole evidence-check spec with one worker passed 21 of 21 under embedded and 21 of 21 under Docker, and `web/test/evidence-check.test.tsx` passed 14 of 14. Typecheck and eslint on the two changed files pass, and `git diff --check` is clean. |
+| AI draft landing (M4f, `f0216eb`) | `useDraftLanding` does not have this race. It does not compare against a remembered value: when the job list says a draft ended it adds the new wording to a pending set, and after every render it announces each pending wording the board already shows. If the board brought the wording first, the announcement happens in the same commit as the job's end; if the job ended first, it waits for the render that shows the wording. |
+| Second failure (card-details, B-03, B-04, M-02) | The test passed 15 of 15 runs with `TEST_DATABASE=docker`, so it was not reproduced. M4d and M4e do not touch the assessment path: the click still calls `session.act`, which fills the meter from the reader's own queue at once, without waiting for the service. With AI off, as on that board, the card's new check controls draw only the heading that was there before. The job list request was already made on every page by the progress card on `main`. The board reads gained a join for checks, but the meter does not wait for a read. No product bug was found, and nothing was changed. |
+| Products compared | No UI changed, so none were compared. |
+| Departures from the decisions | None. |
+| Waits for the builder | Nothing. |
+| Not checked | Two older edge cases remain as before: a check that ends with no new result leaves the card waiting, so a later check by someone else would be announced to this reader; and "Check again" whose new result has the same time as the old one would not be announced (possible only on the test clock). The second CI failure's cause is unknown. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
