@@ -4307,6 +4307,17 @@ The builder is unsure about the thumbs-up and asked for mock-ups of all nine can
 | Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. For each of the nine icons, both headers in both views showed that icon. Pressing agree turned the button white, raised the count from 14 to 15, and unlocked the hexagon. The name, agree, hexagon, and comments fit in the header at 375 px with every icon. After the reader agreed and answered Yes, switching icons twice kept both votes. The console showed no errors, and the page body did not scroll sideways at either width. The contact sheets `v4-agree-all.png` and `v4-agree-all-phone.png` show each header before and after pressing, at 2× scale. `git diff --check` passed. |
 | Not checked | Nobody has tested the icons with a screen reader or on a real phone. No person has tried the mock-up, so this entry makes no claim about which icon readers understand. The ballot's check, the person's small check and plus, and the equals sign are small at the header's size, and they read less clearly than the filled shapes. |
 
+## December 12 — The builder chose the thumbs-up for agreeing with a case (M5-1; B-10)
+
+The builder looked at twenty icons for agreeing and chose the thumbs-up as the most intuitive. The mock-up at `docs/design/explorations/case-votes.html` now draws only the thumbs-up, exactly as it did in ba35db3, and the Agree switch is gone. Nothing in `app/` changed, and the page is for review only.
+
+| Check | Observed result |
+|---|---|
+| What was built | The Agree switch and the other eight icons were removed, and the thumbs-up is back as it was in ba35db3. The review bar fits on one row at 1280 px, because its gaps are smaller, the "Case votes" tag hides below 1360 px, and the two buttons stay together. At 375 px it stacks as before. The top comment lists the twenty icons the builder looked at and records the choice. It also names the risk that a thumbs-up can read as a rating of the case, and says what answers that risk in the mock-up. |
+| Compared first (AGENTS.md rule 12) | The earlier comparison still stands, and nothing new was compared. |
+| Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. It pressed agree, opened the hexagon, and answered Yes, took it back, answered No, and took back the agreement, and every status sentence was correct. The locked hexagon refused a press and said why. Every Sample and "The case changes" behaved as before, and no hexagon had a dash pattern. The status line never covered the panel. The console showed no errors, and the page body did not scroll sideways at either width. `git diff --check` passed. |
+| Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
