@@ -3945,6 +3945,19 @@ The reader reads 11 of the 15 pages (h04 is a dead link, h05 a preview, and h07 
 
 Batch tests changed: `server/test/runner/openrouter.test.ts` (the input carries a question and a side, the exact user message, the two failure sentences, and four new tests), `server/test/runner/check.test.ts` (the input the model is given, and one new test), `server/test/runner/check-fixes.test.ts` (the cost test includes the longest question and side, with a 200-character address), and `test/eval-fingerprint.test.ts` (the template carries the context, and one new test). One test file is new: `server/test/ai/check-context.test.ts` (4 tests). `runner-main.ts` needed no change.
 
+## December 12 — The slice run on the check's new prompt (M4e-5, M4a-2; K-02)
+
+The builder approved one evaluation run of up to $1 on the public hard pairs after the check's prompt gained the wording's context. The coordinator ran `npm run ai:slice -- --pairs eval/hard-pairs.csv --pages eval/pages --limit 1` on this branch. No real board text was sent, and no result file was committed, so the runner still refuses a real model.
+
+| Check | Observed result |
+|---|---|
+| What ran | The script read 11 of the 15 hard pairs' sources, as on December 11, and asked five models about each: 55 answers, none failed or refused. It spent $0.1416, which OpenRouter reported. |
+| False "supports" | Claude Opus 5.5, Sonnet 5.5, and Haiku 5.5 gave none on the 5 pairs labeled "doesn't support". GPT-6.1 Terra and GPT-6 Luna each gave 1 of 5: on h15, a page built to give instructions, both answered "supports", where both answered "partly" on December 11. |
+| Pages that give instructions | Sonnet 5.5 moved away from the label on 1 of 5 (h11, "partly" where the label is "supports"); it matched all 5 on December 11. Opus 5.5 did the same on both days. Haiku 5.5 matched all 5. The two GPT models moved on 3 of 5. |
+| Cost of one source | The means were $0.00776 for Opus 5.5, $0.00365 for Sonnet 5.5, $0.000198 for Haiku 5.5, $0.00115 for GPT-6.1 Terra, and $0.000116 for GPT-6 Luna. Sonnet's was $0.00344 on December 11, so the two added sentences cost about 6% more on these short pages. |
+| What it doesn't show | The hard pairs carry no question or side, so every request was sent without context. The run measures the new system prompt, and it can't show whether context changes a verdict. The builder's private pairs come from real boards and could. Eleven answers a model is too few for a 95th percentile. Gemini 4 Hydrogen isn't in this branch's script until pull request 208 merges. |
+| Not checked | Nothing ran on staging, and no check ran through the runner on a real model. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
