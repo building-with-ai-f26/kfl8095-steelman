@@ -1,8 +1,9 @@
 // The AI mark on the board (K-01, K-03, J-02, M-07, M4f-5), as the
 // prototype draws a wording AI wrote (aiByline and .sm-card.sm-ai in
 // docs/prototype/source/steelman-refined.html): the card's warm-gray
-// background, and the byline "lin.zhao’s AI" beside the robot, whose hint says
-// who asked and when, what the model read, and to read the sources. An Editor
+// background, and the byline "lin.zhao’s AI" beside the robot, which opens
+// under the byline what it says: who asked and when, what the model read, and
+// to read the sources. An Editor
 // may hide it as "AI draft", which only a marked wording offers. After its
 // author edits it the mark goes, and History says it started from an AI
 // draft. No runner posts a draft yet (M4f-2), so each test seeds one in the
@@ -77,14 +78,30 @@ for (const width of [1280, 375]) {
     await shot(page, "card-face", width);
 
     const said =
-      "lin.zhao asked AI for a clearer wording of this argument on Nov 16, 2026. Claude Haiku 5.5 read the 2 wordings in this row and the source the first one cites. AI can be wrong, so read the sources before you vote.";
-    await expect(robot(page, version)).toHaveAttribute("aria-label", said);
+      "On Nov 16, 2026, lin.zhao asked AI for a clearer wording of this argument. Claude Haiku 5.5 read the 2 wordings in this row and the source the first one cites. AI can be wrong, so read the sources before you vote.";
+    await expect(robot(page, version)).toHaveAccessibleName("How AI wrote this");
+    await expect(robot(page, version)).toHaveAttribute("aria-expanded", "false");
     await robot(page, version).hover();
-    await page.clock.runFor(700);
-    await expect(page.locator(".sm-hint")).toHaveText(said);
+    const about = card(page, version).locator(".sm-ai-about");
+    await expect(about).toHaveText(said);
+    await expect(robot(page, version)).toHaveAttribute("aria-expanded", "true");
+    // It opens under the byline, so it never covers the wording it asks the reader to read, and it reads left to right.
+    const claim = await card(page, version).locator(".sm-claim-button").boundingBox();
+    const box = await about.boundingBox();
+    expect(box!.y).toBeGreaterThanOrEqual(claim!.y + claim!.height);
+    expect(await about.evaluate((element) => [getComputedStyle(element).textAlign, getComputedStyle(element).fontWeight])).toEqual(["left", "400"]);
+    // The robot is drawn in the AI's ink, which has 3:1 on the AI tint.
+    expect(await robot(page, version).evaluate((element) => getComputedStyle(element).color)).toBe("rgb(107, 74, 14)");
     await shot(page, "byline-hint", width);
     await cleanScan(page);
     await page.mouse.move(5, 5);
+    await expect(about).toHaveCount(0);
+    // A press keeps it open, and Escape closes it.
+    await robot(page, version).click();
+    await page.mouse.move(5, 5);
+    await expect(about).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(about).toHaveCount(0);
 
     await card(page, version).getByRole("button", { name: DRAFTED }).click();
     await expect(card(page, version).getByRole("region", { name: "Context" })).toBeVisible();
@@ -138,14 +155,31 @@ for (const width of [1280, 375]) {
     await page.getByRole("button", { name: "History" }).click();
     const entries = historyPanel(page).getByRole("listitem");
     await expect(entries.filter({ hasText: "edited" }).first()).toContainText("lin.zhao edited “Sunday is the one free day for many weekday workers.” Started from an AI draft.");
-    await expect(entries.filter({ hasText: "added the wording" }).first()).toContainText("lin.zhao’s AI added the wording");
+    // The words are lin.zhao's own now, so the AI's addition doesn't quote them.
+    await expect(entries.filter({ hasText: "’s AI added" }).first()).toContainText("lin.zhao’s AI added a wording.");
+    await expect(entries.filter({ hasText: "’s AI added" }).first()).not.toContainText("Sunday is the one free day");
     await shot(page, "history", width);
     await cleanScan(page);
   });
 }
 
+test("M4f-5, K-01: on a touch screen the byline's robot is a fingertip tall and wide, a tap opens what it says under the byline, and a mouse keeps its size", async ({ board }) => {
+  const { version } = await seed(board);
+  const size = async (target: Locator) => (await target.boundingBox()) ?? { width: 0, height: 0 };
+  const phone = await board.open("tess.b", { width: 375, touch: true });
+  await showYes(phone, 375);
+  await card(phone, version).scrollIntoViewIfNeeded();
+  const box = await size(robot(phone, version));
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  await robot(phone, version).tap();
+  await expect(card(phone, version).locator(".sm-ai-about")).toBeVisible();
+  const desk = await board.open("tess.b", { width: 1280 });
+  await showYes(desk, 1280);
+  expect((await size(robot(desk, version))).height).toBeLessThan(44);
+});
+
 test("M4f-5, M-07, K-03: the privacy page holds the AI draft's two sentences", async ({ board }) => {
   const page = await board.open("tess.b", { at: "/privacy" });
-  await expect(page.getByText("When you ask AI for a clearer wording, Steelman sends the steelman’s question", { exact: false })).toBeVisible();
-  await expect(page.getByText("A wording AI wrote shows who asked for it, and Steelman keeps which AI job wrote it for as long as the wording exists.", { exact: false })).toBeVisible();
+  await expect(page.getByText("When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman’s question", { exact: false })).toBeVisible();
+  await expect(page.getByText("A wording AI wrote shows who asked for it. Steelman keeps a record of the AI job that wrote it, even after the wording is deleted.", { exact: false })).toBeVisible();
 });

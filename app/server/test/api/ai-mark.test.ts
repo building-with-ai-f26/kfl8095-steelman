@@ -124,7 +124,7 @@ describe("the AI mark on a wording's row", () => {
     const fake = await addAiDraft(direct, ids, { board: b.board, argument: b.otherArgument, asker: b.ben, wording: "Staff need a day off they can count on.", model: "fake", at: new Date(NOON) });
     expect((await opened(b, b.viewer, fake.version)).ai).toMatchObject({ model: "Steelman’s test model", counts: { wordings: 2, sources: 1, sourcesRead: 1 } });
     for (const model of MODELS) expect(modelName(model.id)).toBe(model.name);
-    expect(modelName("someone/new-model")).toBe("someone/new-model");
+    expect(modelName("someone/new-model")).toBe("AI");
   });
 
   test("M4f-5, K-01, M-07: deleting the asker's account keeps the mark and names deleted_account", async () => {
@@ -178,5 +178,46 @@ describe("the export", () => {
     const jobs = (await api.get("/api/account/data", { as: b.ben })).body.aiJobs as { job: string; draft?: unknown }[];
     expect(jobs.find((job) => job.job === b.job)?.draft).toEqual({ argument: b.argument, wording: DRAFTED });
     expect("draft" in jobs.find((job) => job.job === check)!).toBe(false);
+  });
+});
+
+// The second reader's fixes (M4f-5; K-01, J-02).
+describe("the second reader's fixes", () => {
+  test("M4f-5, K-01: a dated or variant model ID gets its model's name, and an unknown one is called AI", () => {
+    expect(modelName("anthropic/claude-haiku-5.5-20261101")).toBe("Claude Haiku 5.5");
+    expect(modelName("anthropic/claude-sonnet-5.5:thinking")).toBe("Claude Sonnet 5.5");
+    expect(modelName("openai/gpt-6.1-terra")).toBe("GPT-6.1 Terra");
+    // Only a date or a variant after the name: a different model that starts the same way isn't taken for it.
+    expect(modelName("anthropic/claude-haiku-5.55")).toBe("AI");
+    expect(modelName("openai/gpt-6.1-terra-mini")).toBe("AI");
+    expect(modelName("someone/new-model")).toBe("AI");
+    expect(modelName("fake")).toBe("Steelman’s test model");
+  });
+
+  test("M4f-5, K-01: a deleted draft's row leaves `ai` out, for a moderator too", async () => {
+    const b = await board();
+    expect((await api.delete(`/api/boards/${b.board}/versions/${b.draft}`, { as: b.ben })).body).toMatchObject({ status: "done" });
+    const row = await opened(b, b.viewer);
+    expect(row).toMatchObject({ deleted: true });
+    expect("ai" in row).toBe(false);
+    expect("ai" in (await opened(b, b.ana))).toBe(false);
+    expect("ai" in ((await polled(b, b.viewer, 1)) ?? {})).toBe(false);
+  });
+
+  test("M4f-5, K-01, J-02: a hidden draft leaves `ai` out for a reader who isn't a moderator, and keeps it for one", async () => {
+    const b = await board();
+    expect((await hide(b, b.draft, "ai_draft")).body).toMatchObject({ status: "done" });
+    expect("ai" in (await opened(b, b.viewer))).toBe(false);
+    expect("ai" in (await opened(b, b.ben))).toBe(false);
+    expect((await opened(b, b.editor)).ai).toEqual(MARK);
+  });
+
+  test("M4f-5, K-01: someone who opens a link-shared steelman by its link sees the mark, and no one signed out reads the board", async () => {
+    const b = await board();
+    expect((await api.put(`/api/boards/${b.board}/access`, { as: b.ana, body: { general: "link", linkRole: "viewer" } })).status).toBe(200);
+    const stranger = await addAccount(db.client, ids, "lou", { confirmed: true });
+    expect((await opened(b, stranger)).ai).toEqual(MARK);
+    // Steelman has no signed-out reading of a board (the policy's read refuses signed_out), so the mark can't reach one.
+    expect((await api.get(`/api/boards/${b.board}`)).status).toBe(401);
   });
 });

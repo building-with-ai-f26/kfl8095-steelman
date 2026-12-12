@@ -111,7 +111,10 @@ export function Privacy() {
         {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
         <li>Everyone who can see a wording sees its AI check, including who asked for it.</li>
         {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
-        <li>A wording AI wrote shows who asked for it, and Steelman keeps which AI job wrote it for as long as the wording exists.</li>
+        <li>
+          A wording AI wrote shows who asked for it. Steelman keeps a record of the AI job that wrote it, even after the wording is deleted. If the person who asked deletes their account, the wording shows
+          deleted_account instead of their name, and the record of the job stays.
+        </li>
         <li>No one but you sees your email.</li>
         <li>Steelman shows you counts of what you wrote, worked out from what it already keeps, and no one else sees them.</li>
       </ul>
@@ -139,7 +142,8 @@ export function Privacy() {
         </li>
         {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
         <li>
-          When you ask AI for a clearer wording, Steelman sends the steelman’s question, the option’s name, the row’s wordings, and the text of the sources the first wording cites to OpenRouter, which passes them to the company that makes the AI model.
+          When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman’s question, the option’s name, the row’s visible wordings and their context, your note if you wrote one, and the text and
+          web address of up to 5 sources that the first wording cites. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.
         </li>
         <li>
           <b>Cloudflare</b> manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.

@@ -20,7 +20,7 @@ import type { ReactNode, RefObject } from "react";
 import { useExit } from "./drawer.ts";
 import { createPortal } from "react-dom";
 import { REPORT_REASONS, credibility, credibilityLabel } from "@steelman/shared";
-import type { HideReason, ReportReason, VersionRow } from "@steelman/shared";
+import type { HideReason, ReportReason, VersionAi, VersionRow } from "@steelman/shared";
 import { Icon } from "../icons.tsx";
 import type { IconName } from "../icons.tsx";
 import { assessmentShown, editShown, isLiveVersion } from "./display.ts";
@@ -121,7 +121,7 @@ export function Card({ version, opening, inTrack = false, row }: { version: Vers
         ) : null}
         <p className="sm-removed-note">
           <Icon name="eye-off" />
-          {`Removed by a moderator · ${version.hiddenReason ? HIDE_REASON_SHOWN[version.hiddenReason].label : "Removed"}`}
+          {removedNote(version.hiddenReason)}
         </p>
         {/* ph-no-capture: PostHog's autocapture would send this text, which someone wrote. */}
         {version.wording !== null ? <p className="sm-removed-claim ph-no-capture">{version.wording}</p> : null}
@@ -361,6 +361,15 @@ export const REASONS: Record<ReportReason, { icon: IconName; label: string }> = 
 /** Each hide reason's words and icon: the report reasons, and "AI draft" (M4f-5). */
 const HIDE_REASON_SHOWN: Record<HideReason, { icon: IconName; label: string }> = { ...REASONS, ai_draft: AI_DRAFT_REASON };
 
+/**
+ * The note on a hidden wording. A reason this page doesn't know, which a newer service may send to a tab opened before
+ * it, gets the generic line, as no reason does, instead of breaking the card (M4f-5).
+ */
+export function removedNote(reason: string | null): string {
+  const known = reason !== null && Object.hasOwn(HIDE_REASON_SHOWN, reason) ? HIDE_REASON_SHOWN[reason as HideReason].label : "Removed";
+  return `Removed by a moderator · ${known}`;
+}
+
 /** "Spam ×2, Something else: “It names a student.”", as the prototype's reasonsOf says them, with what was written for Something else. */
 export function reasonsSaid(reasons: Partial<Record<ReportReason, number>>, notes: string[] = []): string {
   return (Object.keys(REASONS) as ReportReason[])
@@ -583,22 +592,60 @@ function VersionMenu({ trigger, items, onClose, onChoose, onReport, onHide, hide
  * keeps it open until pressed again.
  */
 function Byline({ version }: { version: VersionRow }) {
-  if (version.ai) {
-    // The prototype's aiByline: the robot, whose hint says who asked, what the model read, and to read the sources, then
-    // the person's name with "’s AI", which links to their profile as every byline does.
-    const hint = aiHint(version.authorName, version.ai);
-    return (
-      <div className="sm-byline-wrap">
-        <p className="sm-byline sm-ai-byline">
-          <span className="sm-ai-glyph" role="img" tabIndex={0} aria-label={hint} data-tooltip={hint}>
-            <Icon name="bot" />
-          </span>
-          <UserLink name={version.authorName}>{aiByline(version.authorName)}</UserLink>
-        </p>
-      </div>
-    );
-  }
+  if (version.ai) return <AiByline version={version} ai={version.ai} />;
   return <PersonByline version={version} />;
+}
+
+/**
+ * The prototype's aiByline: the robot, then the person's name with "’s AI", which links to their profile as every
+ * byline does. The robot's hint says who asked, what the model read, and to read the sources. It opens under the
+ * byline as "edited" opens what it replaced (M4f-5's second reader), so on a phone it never covers the wording it
+ * asks the reader to read: on hover with a mouse, and a press (a tap, on a phone) keeps it open until pressed again.
+ */
+function AiByline({ version, ai }: { version: VersionRow; ai: VersionAi }) {
+  const [pinned, setPinned] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const shown = pinned || hovered;
+  const about = `sm-ai-about-${version.id}`;
+  const hint = aiHint(version.authorName, ai);
+  // Escape hides it without moving the pointer (WCAG 1.4.13).
+  useEffect(() => {
+    if (!shown) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setHovered(false);
+      setPinned(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [shown]);
+  return (
+    // The pointer can move from the robot onto what it shows without it going (WCAG 1.4.13).
+    <div className="sm-byline-wrap" onPointerLeave={(event) => event.pointerType === "mouse" && setHovered(false)}>
+      <p className="sm-byline sm-ai-byline">
+        <button
+          type="button"
+          className="sm-ai-glyph cursor-interaction"
+          aria-label="How AI wrote this"
+          aria-expanded={shown}
+          aria-controls={about}
+          onClick={() => {
+            setPinned(!pinned);
+            setHovered(false);
+          }}
+          onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(true)}
+        >
+          <Icon name="bot" />
+        </button>
+        <UserLink name={version.authorName}>{aiByline(version.authorName)}</UserLink>
+      </p>
+      {shown ? (
+        <p id={about} className="sm-ai-about">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function PersonByline({ version }: { version: VersionRow }) {

@@ -23,7 +23,7 @@
 // A wording whose first revision an AI job wrote carries the AI mark (K-01,
 // M4f-5) as `ai`, for every reader whatever their AI switch, until its author
 // edits it (ai-mark.ts). Like `check`, it is left out with the text when the
-// wording is hidden from the reader.
+// wording is hidden from the reader, and once the wording is deleted.
 
 import { sql } from "kysely";
 import type { Kysely } from "kysely";
@@ -289,8 +289,9 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
           },
         }
       : {}),
-    // Left out with no origin, once edited, and with the text when hidden from the reader, so an ordinary row keeps its shape.
-    ...(row.ai_kind !== null && !(row.hidden && !moderator) ? { ai: aiMarkOf({ kind: row.ai_kind, model: row.ai_model, createdAt: row.ai_at!, counts: row.ai_counts }) } : {}),
+    // Left out with no origin, once edited, once deleted, and with the text when hidden from the reader, so an ordinary
+    // row keeps its shape.
+    ...(row.ai_kind !== null && !row.deleted && !(row.hidden && !moderator) ? { ai: aiMarkOf({ kind: row.ai_kind, model: row.ai_model, createdAt: row.ai_at!, counts: row.ai_counts }) } : {}),
   }));
 }
 

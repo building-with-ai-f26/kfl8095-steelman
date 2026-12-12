@@ -786,6 +786,12 @@ body { margin:0; }
   #steelman-study button.sm-ai-glyph { min-width:44px; min-height:44px; justify-content:center; }
   #steelman-study .sm-ai-check { min-height:44px; }
 }
+/* The AI mark's byline (K-01, M4f-5): the robot is a button, so on touch it takes the 44 px rule above, and a mouse keeps
+   the prototype's 18 px. Its ochre (--sm-ai) is 2.3:1 on the AI tint, under the 3:1 an icon needs, so this robot uses
+   --sm-ai-ink (7:1), the AI's own text colour. What it says opens under the byline, as "edited" opens .sm-prev, in
+   regular weight and to the left, so on a phone it never covers the wording it asks the reader to read. */
+#steelman-study .sm-ai-byline .sm-ai-glyph { color:var(--sm-ai-ink); }
+#steelman-study .sm-ai-about { margin:2px 18px 12px; padding:9px 12px 10px; border:1px dotted var(--sm-ai); border-radius:6px; background:var(--sm-card); font:400 12px/1.45 var(--sm-sans); color:var(--sm-ink); text-align:left; overflow-wrap:anywhere; }
 #steelman-study .sm-evcheck-said { margin:0; font-size:12px; line-height:1.45; color:var(--sm-ink); }
 #steelman-study .sm-evcheck-said:not(:empty) { margin-top:6px; }
 #steelman-study .sm-evcheck-panel { margin:8px 0 0; overflow-wrap:anywhere; }

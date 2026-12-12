@@ -376,7 +376,8 @@ export interface VersionRow {
   check?: CheckSummary;
   /**
    * The AI mark (K-01, M4f-5): present when its first revision came from an AI job and its author hasn't edited it, for
-   * every reader whatever their own AI switch. Left out otherwise, and with the text when it is hidden from the reader.
+   * every reader whatever their own AI switch. Left out otherwise, once it is deleted, and with the text when it is hidden
+   * from the reader.
    */
   ai?: VersionAi;
 }

@@ -18,7 +18,9 @@ import type { Trx } from "./write-path.ts";
 /**
  * The display names of the models a job may record, as OpenRouter names them (server/src/ai/model.ts MODELS, which the
  * running service may not import; a test keeps the two the same). The fake model says it is Steelman's own, so a fake
- * draft on staging isn't taken for a real one. Any other model shows as the job recorded it.
+ * draft on staging isn't taken for a real one. OpenRouter may record a model with a date or a variant after its ID
+ * ("anthropic/claude-haiku-5.5-20261101", "…:thinking"), which still names it. Any other model is called "AI", so a
+ * hint never starts with a raw lowercase ID.
  */
 const MODEL_NAMES: Record<string, string> = {
   fake: "Steelman’s test model",
@@ -29,9 +31,15 @@ const MODEL_NAMES: Record<string, string> = {
   "openai/gpt-6-luna": "GPT-6 Luna",
 };
 
+/** What may follow a known model's ID and still name it: a date ("-20261101") or a variant (":thinking"), or both. */
+const DATED_OR_VARIANT = /^(?:-\d{8})?(?::[a-z0-9-]+)?$/u;
+
 export function modelName(model: string | null): string {
   if (model === null || model === "") return "AI";
-  return Object.hasOwn(MODEL_NAMES, model) ? MODEL_NAMES[model]! : model;
+  for (const [id, name] of Object.entries(MODEL_NAMES)) {
+    if (model.startsWith(id) && DATED_OR_VARIANT.test(model.slice(id.length))) return name;
+  }
+  return "AI";
 }
 
 /** A count from `draft_counts`, which the database keeps as JSON: a whole number of at least 0, or 0. */
