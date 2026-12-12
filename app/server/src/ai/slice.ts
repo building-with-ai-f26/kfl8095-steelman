@@ -392,6 +392,16 @@ function baseRow(pair: Pair, model: ModelPrice, effort: Effort, reading: Reading
   };
 }
 
+/**
+ * How many of the run's checks reached a model, and how many of those carried both a question and a side (M4e-4). A run
+ * is an evaluation of the check's prompt only when every one did (model.ts contextGap).
+ */
+export function contextCounts(pairs: readonly Pair[], rows: readonly SliceRow[]): { sentToModel: number; withContext: number } {
+  const hasContext = new Map(pairs.map((pair) => [pair.pairId, pair.context !== undefined && pair.context.question !== "" && pair.context.side !== ""]));
+  const sent = rows.filter((row) => row.model_ms !== null);
+  return { sentToModel: sent.length, withContext: sent.filter((row) => hasContext.get(row.pair_id) === true).length };
+}
+
 /** The pair's context as buildCheckRequest takes it, or nothing when the pair has none. */
 function contextOf(pair: Pair): { context?: CheckContext } {
   return pair.context ? { context: pair.context } : {};

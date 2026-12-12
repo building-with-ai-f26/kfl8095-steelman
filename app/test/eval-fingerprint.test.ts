@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { buildCheckRequest, sha256 } from "../server/src/ai/model.ts";
-import { summarize, summaryMarkdown } from "../server/src/ai/summary.ts";
+import { contextCounts, type Pair } from "../server/src/ai/slice.ts";
+import { summarize, summaryMarkdown, type Summary } from "../server/src/ai/summary.ts";
 import { CHECK, checkFingerprint, evalResultProblems, resultFileName } from "../server/src/runner/check-model.ts";
 import { MODEL_A, MODEL_B, pair, scriptedSend, slice, answer, ARTICLE_QUOTE } from "../server/test/ai/slice-support.ts";
 
@@ -17,11 +18,18 @@ import { MODEL_A, MODEL_B, pair, scriptedSend, slice, answer, ARTICLE_QUOTE } fr
 const APP = join(import.meta.dirname, "..");
 const MODEL = "anthropic/claude-haiku-5.5";
 
-/** A result file as the slice writes it: its summary, with the fingerprint of each model it ran. */
-async function sliceSummary(models = [MODEL_A, MODEL_B]) {
+const CONTEXT = { question: "Should the town lower its speed limit?", side: "Lower it" };
+/** Two pairs that carry the wording's context, as the runner's checks always do. */
+const WITH_CONTEXT: Pair[] = [
+  { ...pair("p1", "https://ledger.test/article.html"), context: CONTEXT },
+  { ...pair("p2", "https://ledger.test/missing.html", "doesn't support"), context: CONTEXT },
+];
+
+/** A result file as the slice writes it: its summary, how many checks carried a context, and the fingerprint of each model it ran. */
+async function sliceSummary(models = [MODEL_A, MODEL_B], pairs: Pair[] = WITH_CONTEXT) {
   const send = scriptedSend(() => answer({ verdict: "supports", quote: ARTICLE_QUOTE }));
-  const result = await slice({ pairs: [pair("p1", "https://ledger.test/article.html"), pair("p2", "https://ledger.test/missing.html", "doesn't support")], models, send });
-  return { ...summarize(result.rows), fingerprints: Object.fromEntries(models.map((model) => [model.id, checkFingerprint(model.id)])) };
+  const result = await slice({ pairs, models, send });
+  return { ...summarize(result.rows), context: contextCounts(pairs, result.rows), fingerprints: Object.fromEntries(models.map((model) => [model.id, checkFingerprint(model.id)])) };
 }
 
 describe("the guard on the check's prompt and model", () => {
@@ -85,6 +93,44 @@ describe("the guard on the check's prompt and model", () => {
 
   test("M4e-4, K-02: a result file that isn't JSON fails", () => {
     expect(evalResultProblems(MODEL, "not json")).toEqual([`evals/results/${resultFileName(MODEL)} isn't JSON.`]);
+  });
+});
+
+describe("a run whose checks lacked the wording's context", () => {
+  const NOT_RECORDABLE = (sent: number, without: number) =>
+    `This run sent ${without} of its ${sent} checks without a question and a side, so it can't be recorded as the evaluation of the check's prompt.`;
+
+  test("M4e-4, K-02: the slice counts the checks that reached a model and those that carried both a question and a side", async () => {
+    const pairs: Pair[] = [WITH_CONTEXT[0]!, { ...pair("p3", "https://ledger.test/article.html"), context: { question: "Should the town lower it?", side: "" } }, pair("p4", "https://ledger.test/missing.html")];
+    const send = scriptedSend(() => answer({ verdict: "supports", quote: ARTICLE_QUOTE }));
+    const result = await slice({ pairs, models: [MODEL_A], send });
+    // p4's page is missing, so it never reaches a model; p3 has a question but no side.
+    expect(contextCounts(pairs, result.rows)).toEqual({ sentToModel: 2, withContext: 1 });
+  });
+
+  test("M4e-4, K-02: a run with no context offers no result file, and the guard refuses its summary", async () => {
+    const summary = await sliceSummary([{ ...MODEL_A, id: MODEL }], [pair("p1", "https://ledger.test/article.html"), pair("p2", "https://ledger.test/missing.html", "doesn't support")]);
+    expect(summary.context).toEqual({ sentToModel: 1, withContext: 0 });
+    const text = summaryMarkdown(summary);
+    expect(text).toContain(NOT_RECORDABLE(1, 1));
+    expect(text).not.toContain("To record this run");
+    expect(text).not.toContain("evals/results/");
+    expect(evalResultProblems(MODEL, JSON.stringify(summary))).toEqual([`evals/results/${resultFileName(MODEL)} comes from a run that sent 1 of its 1 checks without a question and a side, so it isn't an evaluation of the check's prompt.`]);
+  });
+
+  test("M4e-4, K-02: a run where only some checks had context offers no result file either, and the guard refuses it", async () => {
+    const summary = await sliceSummary([{ ...MODEL_A, id: MODEL }], [WITH_CONTEXT[0]!, pair("p5", "https://ledger.test/article.html")]);
+    expect(summary.context).toEqual({ sentToModel: 2, withContext: 1 });
+    expect(summaryMarkdown(summary)).toContain(NOT_RECORDABLE(2, 1));
+    expect(summaryMarkdown(summary)).not.toContain("To record this run");
+    expect(evalResultProblems(MODEL, JSON.stringify(summary))).toEqual([`evals/results/${resultFileName(MODEL)} comes from a run that sent 1 of its 2 checks without a question and a side, so it isn't an evaluation of the check's prompt.`]);
+  });
+
+  test("M4e-4, K-02: a summary that doesn't say how many checks had context is refused", async () => {
+    const summary: Summary = await sliceSummary([{ ...MODEL_A, id: MODEL }]);
+    delete summary.context;
+    expect(evalResultProblems(MODEL, JSON.stringify(summary))).toEqual([`evals/results/${resultFileName(MODEL)} comes from a run that doesn't say how many of its checks carried a question and a side, so it isn't an evaluation of the check's prompt.`]);
+    expect(summaryMarkdown(summary)).not.toContain("To record this run");
   });
 });
 

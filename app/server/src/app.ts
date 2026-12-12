@@ -79,6 +79,7 @@ import { addSource, citeSource, clearUnavailable, editSource, reportUnavailable,
 import { setArticulation, setAssessment, setImportance } from "./votes.ts";
 import { addArgument, addWording, deleteWording, editWording } from "./writing.ts";
 import type { WriteResult } from "./write-path.ts";
+import { CHECK } from "./runner/check-model.ts";
 import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
 import { priceOf } from "./runner/prices.ts";
@@ -475,7 +476,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(version).success) return reply.code(404).send({ reason: "not_found" });
     const body = checkInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
-    return jobStartReply(reply, await jobs.startAndQueue({ kind: "check", board, person: request.person, revision: { version, rev: body.data.rev } }));
+    // The job records the version of the check's prompt and model it was started for, which the gateway checks (M4e-4).
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "check", board, person: request.person, revision: { version, rev: body.data.rev }, promptVersion: CHECK.promptVersion }));
   });
 
   // Asking AI for a clearer wording of a row (K-03, K-04, M4f-1): by whoever may add a wording, with an optional note

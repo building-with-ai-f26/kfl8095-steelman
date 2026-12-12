@@ -113,7 +113,8 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   const head = useRef<HTMLDivElement>(null);
   const check = board.checks ? version.check : undefined;
   const open = (pinned || hovered) && check !== undefined;
-  const wasRunning = useRef(running);
+  // False at first, so a card opened while the reader's check runs awaits its result too.
+  const wasRunning = useRef(false);
   /**
    * The check the wording had when the reader's own check started, while its result is awaited, so the new verdict is
    * said once. It is taken at the start, not the end: the runner saves the result before it marks the job done, so a
@@ -127,10 +128,20 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   latest.current = board;
 
   /** The reader's own check ended: the board is asked at once, so its result shows without waiting for the next poll. */
-  const ended = () => latest.current.checkEnded();
+  const ended = () => {
+    // A check that ended without a result (stopped, failed, or cancelled) brings no verdict, so none is awaited.
+    const last = jobStore.get()?.ended.find((job) => job.kind === "check" && job.revision?.version === version.id);
+    if (last && last.state !== "done") awaited.current = null;
+    latest.current.checkEnded();
+  };
   useEffect(() => {
-    // A check already running when the page loads is awaited from the check the wording has now.
-    if (!wasRunning.current && running && awaited.current === null) awaited.current = { at: version.check?.at };
+    // A check seen running before this card saw it start (a page loaded, or the card opened again, mid-check) is awaited
+    // from the wording's check made before the job, so a result that already arrived is said too.
+    if (!wasRunning.current && running && awaited.current === null) {
+      const job = jobs?.running.find((each) => each.kind === "check" && each.revision?.version === version.id);
+      const before = version.check && job && version.check.at < job.createdAt ? version.check.at : undefined;
+      awaited.current = { at: before };
+    }
     if (wasRunning.current && !running) ended();
     wasRunning.current = running;
   }, [running]);

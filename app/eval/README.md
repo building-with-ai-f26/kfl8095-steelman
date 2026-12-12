@@ -19,6 +19,10 @@ A file of pairs needs `pair_id`, `wording`, and `source`, and may have `label`, 
 - `hard_kind` is filled only in `hard-pairs.csv`, and it marks a pair as part of the hard set.
 - `question` and `side` are the wording's context: the board's question and the name of the side the wording argues for. The runner sends both with every check, and the script sends them when either is filled. A pair with both empty is sent with no context. The hard pairs leave them empty, because no board stands behind them.
 
+## What a run needs to be recorded
+
+The runner sends every check with the board's question and the wording's side, and the check's fingerprint covers them. So a run counts as the evaluation of the check's prompt only when every check it sent to a model carried both a question and a side. `summary.json` records how many checks reached a model and how many of them had both. When any lacked them, `summary.md` says the run can't be recorded and names no result file, and the guard refuses such a summary. A run on `hard-pairs.csv` alone, whose pairs have no context, is therefore never recordable; the builder's own pairs, with `question` and `side` filled from their boards, are.
+
 A preview the reader misses whose `kind` is empty can't be told apart from an ordinary page. If the person labeled it `not enough to judge`, a model's verdict on it is still counted, on the summary's line for verdicts where the label is "not enough to judge".
 
 ## The labels are the agent's until the builder confirms them

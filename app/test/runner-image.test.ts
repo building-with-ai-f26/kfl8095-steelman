@@ -35,5 +35,8 @@ test("M4c-4, K-02: the runner's start command imports nothing from the AI slice"
   });
   const inputs = Object.keys(result.metafile.inputs);
   expect(inputs.some((input) => input.startsWith("server/src/runner/run.ts"))).toBe(true);
-  expect(inputs.filter((input) => input.startsWith("server/src/ai/") || input.startsWith("scripts/ai-") || input.includes("pdfjs-dist"))).toEqual([]);
+  // From M4e-4 the runner may take in M4a's request and answer reading (model.ts), the quote rule (quote.ts), and the
+  // reading limits (limits.ts), none of which opens the network, reads a page, or loads pdf.js.
+  const allowed = ["server/src/ai/model.ts", "server/src/ai/quote.ts", "server/src/ai/limits.ts"];
+  expect(inputs.filter((input) => (input.startsWith("server/src/ai/") && !allowed.includes(input)) || input.startsWith("scripts/ai-") || input.includes("pdfjs-dist"))).toEqual([]);
 }, 60_000);

@@ -3576,6 +3576,33 @@ The second reader found seven problems in the runner and the progress card, and 
 | Checked by machine | After the fixes, `ai-job-routes.test.ts`, `ai-jobs.test.ts`, `ai-job-races.test.ts`, `runner-process.test.ts`, and `web/test/ai-test-job.test.tsx` passed 53 tests. A new process test starts the service as deployed, with none of AI's queue settings, and its job list answers `canTest: false` and its test-job route answers 404. `e2e/ai-test-job.spec.ts` passed 10 tests at 1280 and 375 px, and these include an accessibility scan with the card open and no credits left. The existing `ai-switches.spec.ts` and `board-settings.spec.ts` passed 26 tests. `npm run typecheck` passes, and eslint passes on the changed files. |
 | Not checked | Nothing ran on staging. The card was not checked under a menu that opens inside a board's card, only under the Settings drawer. The full `npm run check` was left for the batch, and CI runs it. |
 
+## December 11 — Gemini 4 Hydrogen joins the slice's models (M4a-2; K-02)
+
+The builder asked on December 11 to compare Google's Gemini 4 Hydrogen with Claude Sonnet 5.5 in the slice. The script runs only models that have a price in its table, so this change adds one row to that table. An existing test named the five models and their prices exactly, so a sixth row broke it. The builder approved loosening it on December 11 in these words: "Adjust the test to allow for more flexibility. This list will change frequently." No model was called.
+
+| Check | Observed result |
+|---|---|
+| What was built | `MODELS` in `app/server/src/ai/model.ts` gains `google/gemini-4-hydrogen` ("Gemini 4 Hydrogen") at $1.50 in and $7.50 out per million tokens, with no long-prompt tier. The price comes from OpenRouter's public model list saved on December 11, which gives no `overrides` tier for it. The list says the model supports `structured_outputs`, `response_format`, `reasoning`, `reasoning_effort`, and `max_tokens`, so the slice's request, which requires those parameters, should find a route. The effort is one setting for every model, so the new model needs no setting of its own. The test that pinned the five models now checks what must hold for any list: there is at least one model, each id is unique and has OpenRouter's `maker/model` shape, and each model has a name, a source for its price, positive prices, and tiers with positive prices and rising thresholds. |
+| Tests first | The new test was written before the row and failed because the table had no such model. The rewritten test passed against both the old table and the new one. |
+| Checked by machine | The new test in `model-answer.test.ts` checks that the table holds the model at $1.50 and $7.50 with no tier, and that a spending limit just under one check's output cap at its price sends nothing and leaves the row not run. `model-answer.test.ts`, `spending.test.ts`, `slice-cli-process.test.ts`, and `slice-table.test.ts` ran on Node 22 with no network and no key, and all 39 tests passed. `npm run typecheck` passed, and eslint passed on the two changed source files. |
+| Not checked | No model was called and no key was read. So whether a provider serves this model with `data_collection: "deny"` and the strict schema stays unconfirmed until the builder's next run. The price check against OpenRouter's live list wasn't run, since it needs the network. The full `npm run check` was left for the batch. |
+| Run afterward | After the commit, the slice ran the fifteen invented hard pairs through `google/gemini-4-hydrogen` with a $0.25 limit, from the builder's key. All 11 read pairs were answered, so OpenRouter has a route for the model with the strict schema and `data_collection: "deny"`. The run spent $0.0442, a mean of $0.0040 for each source. It gave no false "supports" (0 of 5), no over-claims (0 of 9), and no verdict moved by a page that gives instructions (0 of 5), and all 5 previews and sign-in pages were caught. The labels are the agent's designed answers, which wait for the builder to confirm them. |
+
+## December 12 — The pull-request check runs its browser tests in four shards
+
+The builder approved splitting the pull-request check on Dec 12, because each run took about 20 minutes. The agent split `.github/workflows/check.yml` so that, for each kind of database, one job runs the types, lint, and unit tests while four jobs each run a quarter of the browser tests. The two required checks keep their names, and each passes only when every job of its own kind passed. `npm run check` is unchanged and is still the one command a person runs locally.
+
+| Check | Observed result |
+|---|---|
+| What was built | The workflow now has six jobs. `docker-unit` runs the types, lint, and unit tests with the test database in Docker, then the step that starts the local development database. `docker-browser` runs `npm run test:browser -- --shard=N/4` on four runners. `offline-unit` and `offline-browser` do the same with Docker stopped and the network cut by `unshare --net` after `npm ci` and the Chromium install. The jobs named `npm run check (docker)` and `npm run check (embedded-offline)` wait on their own kind's jobs, always run, and fail unless every job they wait on ended in success, so a failed, cancelled, or skipped job fails them. Each browser job keeps its results in an artifact named by its kind and shard. `app/scripts/ci-check-offline.sh` now takes `unit` or `browser N/M`, still checks that the network is unreachable first, and still runs the whole `npm run check` with no argument. Playwright's workers, retries, config, and screenshot rules are unchanged. |
+| Measured before | A green run on main on Dec 11 took 19.4 minutes in the Docker job. Setup took about 1.5 minutes, types and lint under half a minute, the unit tests 2.8 minutes, and the browser tests 14.8 minutes for 962 tests on 2 workers. |
+| Checked by machine | `playwright test --list` lists 962 tests in 105 files. With `--shard=1/4` through `--shard=4/4` it lists 241, 241, 240, and 240 tests, and the four lists together hold the same 962 test IDs as the whole list, with none twice. The workflow parses as YAML. `sh -n` passes on the script, and a dry run of its argument handling accepts no argument, `unit`, and `browser 2/4`, and refuses `browser`, `browser x`, and an unknown part. `test/deploy-trust.test.ts` and `test/protected-files.test.ts` passed 11 tests. `git diff --check` passes. |
+| Departures from the design | None. The jobs are written out per kind instead of as one matrix, so a failure in one kind fails only that kind's required check. |
+| Waits for the builder | The change edits a CI workflow, so the protected-files check holds it for the `builder-approved` label. |
+| In CI, first run | The first run (commit `871b9d3`) took 5.9 minutes. All eight browser jobs passed, and both unit-test jobs failed: `web/test/motion.test.ts`, `shuffle-motion.test.ts`, and `app-icon.test.ts` launch Chromium, and only the browser jobs installed it. Both required checks, `npm run check (docker)` and `npm run check (embedded-offline)`, failed with them, which is the gate working as designed. |
+| In CI, after the fix | The unit-test jobs now install Chromium too (commit `5092f19`). The second run took 7.3 minutes from the first job's start to the last job's end, against 19.4 minutes before. In each kind, 256 unit test files and 2,569 tests passed, and the four shards passed 241, 241, 240, and 240 browser tests, which is the same 962 as before. The slowest job was a browser shard at 7.3 minutes, and each unit-test job took about 4 minutes. Both required checks passed. |
+| Not checked | A failing browser test wasn't provoked on purpose, so a shard's failure reaching its required check is shown by the design and by the unit-test jobs' failure in the first run, not by a shard's own. The whole browser suite wasn't run locally. No row in `plans/features.csv` covers CI or the automated checks, so this entry names no feature and the feature audit is unchanged. |
+
 ## December 11 — A purchase, from the Buy click to Stripe's page (M4d-3; K-04)
 
 Build plan M4d-3, in M4d. The agent added Stripe's library and the first half of a purchase. A signed-in person asks for a pack, the service writes the purchase as started and commits it, and only then asks Stripe for a Checkout page with the price written into the request. The answer is the page's address. No credits move yet, because they arrive with Stripe's event in M4d-4. With neither Stripe setting the service starts as it did before, with buying off. This item adds no screen, so rule 12's comparison waits for M4d-7.
@@ -3988,6 +4015,7 @@ The builder decided on December 12 that deleting an account no longer refunds un
 | Waits for the builder | Reading record 008 (decision 18). The test-mode refund on staging. |
 | Not checked | I didn't see the dialog on staging, and no person tried it. The warning counts unused credits as the service reports them. A purchase whose 12 months have passed still counts until the daily job writes its expiry, which matches what the write-off would take. |
 
+
 ## December 12 — Ten sources a check (M4e-5; K-02, K-04)
 
 One evidence check now reads up to 10 sources for 1 credit, as the builder decided (decision 8). `MAX_CHECK_SOURCES` in `shared/src/check.ts` is 10, the price list's version is `2026-12-12-check-ten-sources-estimate`, and the measured cost stays §7's estimate, marked as one, so the OpenRouter gateway still refuses to start on it. The cost cap is 9.5¢, not the 10¢ the builder chose, because the price guard refuses a cap above what one credit brings in, and the cheapest credit sold ($50 pack, after Stripe's fee and the 2% allowance) brings in 9.55¢. With a 10¢ cap the guard says: "The kind check has a cost cap of $0.1000, which is more than the $0.0955 its 1 credits bring in."
@@ -4081,6 +4109,34 @@ CI's Docker job failed the keyboard check test twice because the page can learn 
 | Departures from the decisions | None. |
 | Waits for the builder | Nothing. |
 | Not checked | Two older edge cases remain as before: a check that ends with no new result leaves the card waiting, so a later check by someone else would be announced to this reader; and "Check again" whose new result has the same time as the old one would not be announced (possible only on the test clock). The second CI failure's cause is unknown. |
+
+## December 12 — A run without the wording's context can't be recorded as the check's evaluation (M4e-4; K-02)
+
+The second reader found that the check's fingerprint always covers the context's frame, but the slice sends a context only for pairs that have one. A run on `hard-pairs.csv`, which has no context, therefore offered a result file under the production fingerprint. The rule now is that a run counts as the evaluation of the check's prompt only when every check it sent to a model carried both a question and a side, and it sent at least one. The production fingerprint is unchanged. `summary.json` records `context: { sentToModel, withContext }`, from the new `contextCounts` in `slice.ts`. When the rule fails, `summary.md` names no result file and says, for example: "This run sent 11 of its 11 checks without a question and a side, so it can't be recorded as the evaluation of the check's prompt." The guard (`evalResultProblems`) refuses a result file that lacks the count, or whose checks lacked context, with one plain sentence.
+
+| Check | Observed result |
+|---|---|
+| What changed | `server/src/ai/summary.ts` gains `ContextCount`, `contextGap`, and the sentence that replaces the record lines. `server/src/ai/slice.ts` gains `contextCounts`. `server/src/runner/check-model.ts`'s guard asks `contextGap`. `scripts/ai-slice.ts` writes the count into `summary.json`. `eval/README.md` gains "What a run needs to be recorded". |
+| Tests first | `test/eval-fingerprint.test.ts` (a batch file) has 4 new tests: the count, a run with no context, a run with only some context, and a summary with no count. The first run failed 11 tests, all with "contextCounts is not a function", because the shared helper now calls it. The helper `sliceSummary` now gives its two pairs a question and a side and adds the count, so the existing tests "the slice's summary … is a result file the guard accepts" and "summary.md tells the builder which file to commit" describe a recordable run. |
+| Checked by machine | 9 files and 76 tests pass: `eval-fingerprint`, `check-context`, `slice-summary`, `slice-table`, `slice-run`, `slice-cli-process`, `hard-pairs`, `injection-request`, and `model-answer`. Typecheck passes, eslint passes on the 5 changed code and test files, and `git diff --check` is clean. No model call was made. |
+| Departures from the decisions | None. The record lines stay as they were for a recordable run. No test that exists on `main` was edited, and none pinned the changed sentence. |
+| Waits for the builder | A recordable run needs pairs with `question` and `side` filled, such as the builder's own pairs in `eval/private/`. A run on the hard pairs alone can't unlock the guard. |
+| Not checked | The script wasn't run end to end, because that would call a model. |
+
+
+## December 12 — A card opened again during its check, and a stopped check, announce the right verdict (M4e-8; K-02)
+
+The second reader found that commit 1a42eb3 lost the verdict when a card was closed and opened again while its check ran: the card's running flag started as "running", so the reopened card never began awaiting a result. The card now starts that flag as "not running", so a reopened card (or a page loaded mid-check) awaits the result. It awaits from the wording's check made before the job started, so a result that came while the card was closed is still announced once, and an older verdict is not. A check that ends without a result (stopped, failed, or cancelled) now stops the waiting, so someone else's later verdict is not announced to this reader as theirs.
+
+| Check | Observed result |
+| --- | --- |
+| What changed | `app/web/src/board/Check.tsx`: `wasRunning` starts false; a running check first seen by the card awaits the check older than the job's start (or none); the end of a job that isn't "done" clears the waiting. `app/e2e/evidence-check.spec.ts` gains three tests. |
+| Tests first | "M4e-8, K-02: a card closed and opened again while its check runs announces the verdict once" runs twice, once with the result arriving while the card is closed. Both failed before the fix at the verdict's announcement (0 found, 1 expected). "M4e-8, K-02: after the reader stops their check, someone else's later verdict isn't announced to them as theirs" failed before the fix because the verdict was announced. All three pass after it. |
+| Checked by machine | `e2e/evidence-check.spec.ts` with one worker and `TEST_DATABASE=docker` passed 24 of 24. `web/test/evidence-check.test.tsx` passed 14 of 14. Typecheck, eslint on the two changed files, and `git diff --check` are clean. |
+| Products compared | No UI changed, so none were compared. |
+| Departures from the decisions | None. |
+| Waits for the builder | Nothing. |
+| Not checked | The component test file renders on the server only, so the new tests are browser tests. On the test clock a check and its job share one time, so a card reopened during "Check again" treats the old check as already arrived; with real clocks the old check is always older than the job. |
 
 ## December 12 — The usage list says what an AI spend was for (M4f-4; K-04, K-03)
 
@@ -4191,6 +4247,7 @@ The new ochre against `--sm-ai-ink` is 2.15:1 (was 2.99:1), so text and its robo
 | Departures from the decisions | None. |
 | Waits for the builder | The builder may want to see the darker ochre on staging. |
 | Not checked | No person has looked at the new shade. The rendered pixels with the card's grain overlay were not measured; the grain is faint, and the ratios use the flat card colour. |
+
 
 ## Limits
 

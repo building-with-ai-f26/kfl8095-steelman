@@ -33,7 +33,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Verdict } from "./model.ts";
+import { contextGap, type ContextCount, type Verdict } from "./model.ts";
 import type { SliceRow } from "./slice.ts";
 
 export type Count = { k: number; n: number };
@@ -80,6 +80,8 @@ export type Summary = {
   /** Pairs that every model ran, which the numbers for each model rest on. */
   commonPairs: number;
   sets: SetSummary[];
+  /** How many checks reached a model and how many carried the wording's context, which the slice script adds (slice.ts contextCounts). */
+  context?: ContextCount;
   /** Each model's fingerprint (runner/check-model.ts), which the slice script adds, so the summary can be committed as a result file. */
   fingerprints?: Record<string, string>;
 };
@@ -370,8 +372,14 @@ export function summaryMarkdown(summary: Summary): string {
   } else {
     lines.push("Every model ran every pair.");
   }
-  for (const [model, fingerprint] of Object.entries(summary.fingerprints ?? {})) {
-    lines.push(`To record this run as the evaluation of ${model}, commit summary.json as evals/results/${fingerprint}.json.`);
+  const fingerprints = Object.entries(summary.fingerprints ?? {});
+  const gap = contextGap(summary.context);
+  if (fingerprints.length > 0 && gap !== null) {
+    lines.push(`This run ${gap}, so it can't be recorded as the evaluation of the check's prompt.`);
+  } else {
+    for (const [model, fingerprint] of fingerprints) {
+      lines.push(`To record this run as the evaluation of ${model}, commit summary.json as evals/results/${fingerprint}.json.`);
+    }
   }
   lines.push("");
   for (const set of summary.sets) lines.push(...setLines(set));

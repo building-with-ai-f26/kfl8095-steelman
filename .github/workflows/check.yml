@@ -1,11 +1,30 @@
 # Runs `npm run check` on every pull request: the one command a change must
-# pass (plans/architecture.md §8). It runs twice, because the command has to
-# work in two kinds of place:
+# pass (plans/architecture.md §8). It runs in two kinds of place, because the
+# command has to work in both:
 #
 # - docker:           the test database runs in Docker, as on most laptops.
 # - embedded-offline: Docker is stopped and the network is cut off after
 #                     `npm ci`, as in a cloud sandbox. This is the proof that
 #                     the check needs nothing but `npm install`.
+#
+# Run in one job, each kind took about 20 minutes, almost all of it browser
+# tests (measured Dec 11). So each kind is split into jobs that run side by
+# side, and the whole check finishes in about 7 minutes:
+#
+# - One job runs the types, lint, and unit tests.
+# - Four jobs each run a quarter of the browser tests (`--shard=N/4`). Each
+#   test runs exactly as before; only the runner it lands on changes.
+# - One last job carries the name `main` requires: `npm run check (docker)`
+#   or `npm run check (embedded-offline)`. It passes only when every job of
+#   its own kind passed.
+#
+# Each kind has its own jobs, written out rather than folded into one matrix,
+# so a failure in one kind fails only that kind's required check, and a reader
+# can follow each kind from top to bottom. The last job always runs, because
+# GitHub counts a skipped required check as passing; it fails when any job it
+# waits on failed, was cancelled, or was skipped.
+#
+# Locally, `npm run check` still runs everything in one go.
 name: check
 
 on:
@@ -21,14 +40,136 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: npm run check (${{ matrix.database }})
+  # ---- docker: the test database runs in Docker ----
+
+  docker-unit:
+    name: docker / types, lint, unit tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      # Three unit test files drive a real browser (the motion tests and the
+      # app icon's), so this job needs Chromium as the browser jobs do.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Unit tests (test database in Docker)
+        run: npm run test
+        env:
+          TEST_DATABASE: docker
+
+      - name: The local development database starts
+        run: |
+          docker compose up --detach --wait db
+          docker compose exec db psql --username steelman --dbname steelman --command "select version()"
+          docker compose down --volumes
+
+  docker-browser:
+    name: docker / browser tests ${{ matrix.shard }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        database: [docker, embedded-offline]
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      # The browser the browser tests drive. npm can't install it, so this is
+      # the one download besides `npm ci`.
+      - run: npx playwright install --with-deps chromium
+
+      - name: Browser tests, part ${{ matrix.shard }} of 4 (test database in Docker)
+        run: npm run test:browser -- --shard=${{ matrix.shard }}/4
+        env:
+          TEST_DATABASE: docker
+
+      # What the browser tests leave: traces of failures, and any saved
+      # screenshot this system didn't have yet (e2e/screenshots), to review
+      # and commit.
+      - name: Keep the browser tests' results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests-docker-${{ matrix.shard }}-of-4
+          path: |
+            app/e2e/results/
+            app/e2e/report/
+            app/e2e/screenshots/
+          if-no-files-found: ignore
+
+  docker:
+    name: npm run check (docker)
+    needs: [docker-unit, docker-browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every docker job passed
+        env:
+          UNIT: ${{ needs.docker-unit.result }}
+          BROWSER: ${{ needs.docker-browser.result }}
+        run: |
+          echo "Types, lint, and unit tests: $UNIT. Browser tests: $BROWSER."
+          if [ "$UNIT" != success ] || [ "$BROWSER" != success ]; then
+            echo "The check fails, because not every docker job passed." >&2
+            exit 1
+          fi
+
+  # ---- embedded-offline: Docker stopped, no network ----
+
+  offline-unit:
+    name: embedded-offline / types, lint, unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      # Chromium for the unit tests that drive a browser, as in docker-unit
+      # above; it comes before the network is cut.
+      - run: npx playwright install --with-deps chromium
+
+      - name: Types, lint, and unit tests (Docker stopped, no network)
+        run: |
+          sudo systemctl stop docker.socket docker.service
+          # A new network namespace has only its own loopback, so nothing in
+          # it can reach the internet. Postgres won't run as root, so step
+          # back down to the normal user inside it.
+          sudo unshare --net sh -c "ip link set lo up && exec sudo --user=$USER env PATH=\"$PATH\" sh scripts/ci-check-offline.sh unit"
+
+  offline-browser:
+    name: embedded-offline / browser tests ${{ matrix.shard }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: app
@@ -44,38 +185,38 @@ jobs:
       # the one download besides `npm ci`; it comes before the network is cut.
       - run: npx playwright install --with-deps chromium
 
-      - name: Check (test database in Docker)
-        if: matrix.database == 'docker'
-        run: npm run check
-        env:
-          TEST_DATABASE: docker
-
-      - name: The local development database starts
-        if: matrix.database == 'docker'
-        run: |
-          docker compose up --detach --wait db
-          docker compose exec db psql --username steelman --dbname steelman --command "select version()"
-          docker compose down --volumes
-
-      - name: Check (Docker stopped, no network)
-        if: matrix.database == 'embedded-offline'
+      - name: Browser tests, part ${{ matrix.shard }} of 4 (Docker stopped, no network)
         run: |
           sudo systemctl stop docker.socket docker.service
-          # A new network namespace has only its own loopback, so nothing in
-          # it can reach the internet. Postgres won't run as root, so step
-          # back down to the normal user inside it.
-          sudo unshare --net sh -c "ip link set lo up && exec sudo --user=$USER env PATH=\"$PATH\" sh scripts/ci-check-offline.sh"
+          # The same network cut as in offline-unit above.
+          sudo unshare --net sh -c "ip link set lo up && exec sudo --user=$USER env PATH=\"$PATH\" sh scripts/ci-check-offline.sh browser ${{ matrix.shard }}/4"
 
-      # What the browser tests leave: traces of failures, and any saved
-      # screenshot this system didn't have yet (e2e/screenshots), to review
-      # and commit.
+      # What the browser tests leave, as in docker-browser above.
       - name: Keep the browser tests' results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-tests-${{ matrix.database }}
+          name: browser-tests-embedded-offline-${{ matrix.shard }}-of-4
           path: |
             app/e2e/results/
             app/e2e/report/
             app/e2e/screenshots/
           if-no-files-found: ignore
+
+  embedded-offline:
+    name: npm run check (embedded-offline)
+    needs: [offline-unit, offline-browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every embedded-offline job passed
+        env:
+          UNIT: ${{ needs.offline-unit.result }}
+          BROWSER: ${{ needs.offline-browser.result }}
+        run: |
+          echo "Types, lint, and unit tests: $UNIT. Browser tests: $BROWSER."
+          if [ "$UNIT" != success ] || [ "$BROWSER" != success ]; then
+            echo "The check fails, because not every embedded-offline job passed." >&2
+            exit 1
+          fi

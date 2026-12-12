@@ -14,9 +14,12 @@
 //                            credits.ts);
 //   margin-report            prints the weekly margin report, which names no
 //                            person and changes nothing (K-04, M4d-8;
-//                            payments/margin.ts).
+//                            payments/margin.ts);
+//   check-report             prints the evidence check's report for the last
+//                            7 days, which names no person, wording, or address
+//                            and changes nothing (K-02, M4e-7; check-report.ts).
 //
-// Each but margin-report says one plain sentence. All but grant-credits change nothing when run
+// Each but the two reports says one plain sentence. All but grant-credits change nothing when run
 // twice; a grant run twice grants twice, and the usage line says so. Only a
 // name or ID that matches nothing fails, and a grant also fails for a bad
 // amount or a deleted or suspended account. What a suspended person wrote stays, and
@@ -29,6 +32,7 @@ import { sql } from "kysely";
 import type { Clock } from "@steelman/shared";
 import type { Db } from "../db/database.ts";
 import { OPERATOR_ACCOUNT } from "../account.ts";
+import { checkReport, checkReportText } from "../check-report.ts";
 import { grantCredits } from "../credits.ts";
 import { marginReport, reportText } from "../payments/margin.ts";
 import { makeSpacePrivate } from "../spaces.ts";
@@ -37,7 +41,8 @@ export type OperatorCommand =
   | { command: "suspend" | "unsuspend"; username: string }
   | { command: "make-private"; space: string }
   | { command: "grant-credits"; username: string; amount: number }
-  | { command: "margin-report" };
+  | { command: "margin-report" }
+  | { command: "check-report" };
 
 /** What a command did, before it's put in a sentence. `ended` is how many sessions a suspend deleted. */
 export type OperatorOutcome =
@@ -49,7 +54,7 @@ export type OperatorOutcome =
   | { command: "grant-credits"; result: "unknown" | "deleted" | "suspended"; username: string };
 
 const USAGE =
-  "Run one command: suspend <username>, unsuspend <username>, make-private <space ID>, grant-credits <username> <amount>, or margin-report. Running grant-credits twice grants the credits twice.";
+  "Run one command: suspend <username>, unsuspend <username>, make-private <space ID>, grant-credits <username> <amount>, margin-report, or check-report. Running grant-credits twice grants the credits twice.";
 
 /** The most credits one grant may give (M4b-5). */
 const MOST_GRANTED = 10_000;
@@ -59,7 +64,7 @@ const AMOUNT = "The amount must be a whole number from 1 to 10,000.";
 export function parseOperatorArgs(args: readonly string[]): OperatorCommand | { error: string } {
   const words = args.map((word) => word.trim());
   const [command, target, amount] = words;
-  if (command === "margin-report") return words.length === 1 ? { command } : { error: USAGE };
+  if (command === "margin-report" || command === "check-report") return words.length === 1 ? { command } : { error: USAGE };
   if (command === "grant-credits") {
     if (words.length !== 3 || !target) return { error: USAGE };
     // Digits only, so "1.5", "1e3", and "10,000" are refused rather than read as some other number.
@@ -108,6 +113,7 @@ export async function runOperator(db: Db, clock: Clock, command: OperatorCommand
   if (command.command === "grant-credits") return report(await grant(db, clock, command.username, command.amount));
   // Several lines of plain sentences, printed together.
   if (command.command === "margin-report") return { ok: true, sentence: reportText(await marginReport(db, { now: clock.now() })).join("\n") };
+  if (command.command === "check-report") return { ok: true, sentence: checkReportText(await checkReport(db, { now: clock.now() })).join("\n") };
   const { command: which, username: typed } = command;
   return report(
     await db.transaction().execute(async (trx): Promise<OperatorOutcome> => {

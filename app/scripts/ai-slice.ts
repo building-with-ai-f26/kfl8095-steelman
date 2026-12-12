@@ -52,7 +52,7 @@ import {
   type Send,
 } from "../server/src/ai/model.ts";
 import { nodeConnect, nodeLocalAddresses, nodeResolve } from "../server/src/ai/node-network.ts";
-import { parsePairs, runSlice, withSavedPages, writeRun, type Pair } from "../server/src/ai/slice.ts";
+import { contextCounts, parsePairs, runSlice, withSavedPages, writeRun, type Pair } from "../server/src/ai/slice.ts";
 import { checkFingerprint } from "../server/src/runner/check-model.ts";
 import { summarize, writeSummary } from "../server/src/ai/summary.ts";
 import { pdfToText } from "./ai-pdf.ts";
@@ -223,7 +223,8 @@ writeRun(outDir, result, {
 });
 // Each model's fingerprint goes in summary.json, so the summary can be committed as that model's result file
 // (evals/results/<fingerprint>.json), which the guard in test/eval-fingerprint.test.ts asks for (M4e-4).
-writeSummary(outDir, { ...summarize(result.rows), fingerprints: Object.fromEntries(models.map((model) => [model.id, checkFingerprint(model.id, effort)])) });
+// How many checks carried the wording's context: summary.md offers a result file only when every one did (M4e-4).
+writeSummary(outDir, { ...summarize(result.rows), context: contextCounts(pairs, result.rows), fingerprints: Object.fromEntries(models.map((model) => [model.id, checkFingerprint(model.id, effort)])) });
 
 const spent = `$${result.spentUsd.toFixed(4)}`;
 process.stdout.write(
