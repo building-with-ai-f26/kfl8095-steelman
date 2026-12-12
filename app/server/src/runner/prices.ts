@@ -86,7 +86,7 @@ const KINDS = {
 } as const;
 
 export const PRICE_LIST = {
-  version: "2026-12-12-check-ten-sources-and-drafts-estimate",
+  version: "2026-12-12-check-ten-sources-and-wording-draft-estimate",
   kinds: KINDS satisfies PriceKinds<typeof KINDS>,
 } as const satisfies { version: string; kinds: Record<string, Price> };
 
