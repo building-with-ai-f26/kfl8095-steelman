@@ -6,6 +6,7 @@ import { SIGN_IN_EMAILS_KEPT_HOURS } from "@steelman/shared";
 import type { Clock } from "@steelman/shared";
 import { releaseHeldUsernames } from "../account.ts";
 import type { Db } from "../db/database.ts";
+import { expireCredits } from "../payments/expiry.ts";
 import { sweepJobs } from "../runner/jobs.ts";
 import type { AlertLog } from "../runner/jobs.ts";
 import { releaseEndedHolds } from "../username.ts";
@@ -32,9 +33,12 @@ export async function dailyCleanUp(db: Db, clock: Pick<Clock, "now">): Promise<{
 
 /**
  * The whole daily call: the clean-up above, then the AI jobs' sweep for everyone (K-04, M4c-2), the backstop for a job
- * that died while nobody read its person's list. The sweep prints one alert line for each job it fails (`log`).
+ * that died while nobody read its person's list, and then expiry of purchases' credits (M4d-5). The sweep prints one
+ * alert line for each job it fails (`log`).
  */
-export async function dailyRun(db: Db, clock: Clock, log?: AlertLog): Promise<Awaited<ReturnType<typeof dailyCleanUp>> & { aiJobsFailed: number }> {
+export async function dailyRun(db: Db, clock: Clock, log?: AlertLog): Promise<Awaited<ReturnType<typeof dailyCleanUp>> & { aiJobsFailed: number; creditsExpired: number }> {
   const cleaned = await dailyCleanUp(db, clock);
-  return { ...cleaned, aiJobsFailed: await sweepJobs({ db, clock }, {}, log) };
+  const aiJobsFailed = await sweepJobs({ db, clock }, {}, log);
+  // Purchases whose credits expired, each given one expiry row for what was left (K-04, M4d-5).
+  return { ...cleaned, aiJobsFailed, creditsExpired: await expireCredits({ db, clock }) };
 }

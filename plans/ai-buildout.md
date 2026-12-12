@@ -244,7 +244,7 @@ New tables, each added by a migration that only adds (AGENTS.md rule 7), and a f
 
 **A switch reaches open browsers on the next poll.** A board has no stamp of its own. Each poll already works out afresh whether the board is closed and who may do what, and AI on or off joins that answer.
 
-**Deleting an account.** The app keeps a deleted account's row with its email and name erased, and moves what the person wrote to one shared stand-in. The credit account and its ledger rows can't move there, because the stand-in is one account and each person has one credit row. They stay under the erased account's own row. What's left of a bought balance is refunded where Stripe still allows it, and the rest is written off with a ledger row, so the ledger still adds up and names nobody.
+**Deleting an account.** The app keeps a deleted account's row with its email and name erased, and moves what the person wrote to one shared stand-in. The credit account and its ledger rows can't move there, because the stand-in is one account and each person has one credit row. They stay under the erased account's own row. What's left, bought credits included, is written off with a ledger row, so the ledger still adds up and names nobody. Nothing is refunded, as OpenRouter and Google do: the delete dialog says how many bought credits are lost and offers Refund first (the builder, December 12).
 
 ### Credits, step by step
 
@@ -400,7 +400,7 @@ Payments are Phase 2. They come before any AI feature reaches people, because th
 - **Who pays:** each person has their own credits, and the person who clicks pays, wherever the board is. A space has no credits. Its Owner and Admins decide only whether AI is allowed there, and which features. *(The builder's decision, December 10. It removes space budgets, limits that Admins set per person, and every question about who may spend a space's money.)*
 - **Who buys:** anyone, for themselves.
 - **Packs:** one-time purchases through Stripe Checkout, no subscriptions at first. The packs are $10, $25, and $50. The $25 pack holds about 5% more credits per dollar and the $50 pack about 10% more (the builder's choice). The pricing rule below is checked against the cheapest credit sold, which is in the $50 pack.
-- **Expiry and refunds:** credits last 12 months from purchase (the builder's choice), unused credits are refundable for 14 days, and spent credits are not. A balance left in a deleted account is refunded to its buyer where Stripe still allows it. These need the terms of service the memo already lists as missing. Prepaid balances that expire are regulated in some places, and Stripe itself forbids using its own credits as stored value, so someone qualified should read the terms, expiry included, before live payments.
+- **Expiry and refunds:** credits last 12 months from purchase (the builder's choice), unused credits are refundable for 14 days, and spent credits are not. A bought balance left in a deleted account is forfeited, and the delete dialog warns first (the builder, December 12). A payment that arrives after its account was deleted is refunded in full. These need the terms of service the memo already lists as missing. Prepaid balances that expire are regulated in some places, and Stripe itself forbids using its own credits as stored value, so someone qualified should read the terms, expiry included, before live payments.
 - **Tax:** selling credits may mean collecting sales tax on digital goods in some states. Stripe Tax can calculate it. Whether to register anywhere is the builder's decision, with advice.
 - **Test and live:** staging only ever uses Stripe's test mode. Live mode is turned on by the builder at a release, after the gate in §10.
 - **No free credits** (the builder's choice). Nobody starts with any. The builder can still grant credits to one person by hand for a stated reason, with a new command of the operator job that already suspends accounts. Each grant is a ledger row with the builder as its cause, and it shows in the margin report.
@@ -614,7 +614,7 @@ From AGENTS.md's Ask first list and architecture.md §8:
 
 ## 13. The builder's decisions, and what's still open
 
-**Decided by the builder in an interview on December 10.** Where an answer overrules the audit, the table says so.
+**Decided by the builder in an interview on December 10,** and, for answers 23 and 24, on December 11. Where an answer overrules the audit or the agent, the table says so.
 
 | # | Question | The builder's answer | Where it lands |
 |---|---|---|---|
@@ -640,6 +640,8 @@ From AGENTS.md's Ask first list and architecture.md §8:
 | 20 | Do agents have their own rate limits? | **Yes.** Each agent has its own, counted inside its person's. | §6 |
 | 21 | How many pull requests? | **About seven.** A phase is one pull request, and small phases share one. *(The plan had one for each item, then one or two for each phase.)* | §10 |
 | 22 | What is built first? | **M3d-48** (the narrow view in the app), **then Phase 0.** | The build plan |
+| 23 | How does the app talk to Stripe? | **With Stripe's library,** a new run-time package. *(The agent recommended plain requests with no package. Decided December 11.)* | Record 008, and the build plan's M4d |
+| 24 | Who makes a refund of unused credits? | **The person, with a Refund button in the app,** within 14 days. *(The agent recommended that the builder refund by hand. Decided December 11.)* | §7, and the build plan's M4d |
 
 **Still open:**
 

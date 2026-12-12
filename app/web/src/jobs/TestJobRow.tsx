@@ -25,7 +25,7 @@ export function TestJobRow({ board, onStarted }: { board: string; onStarted(): v
   const shortId = useId();
   if (!jobs?.canTest) return null;
   const price = jobs.testPrice;
-  const short = jobs.balance < price ? shortSentence(price, jobs.balance) : null;
+  const short = jobs.balance < price ? shortSentence(price, jobs.balance, jobs.canBuy ?? false) : null;
 
   const start = async () => {
     if (short || sending.current) return;
@@ -35,7 +35,8 @@ export function TestJobRow({ board, onStarted }: { board: string; onStarted(): v
     sending.current = false;
     await jobStore.refresh();
     if (answer !== "unreachable" && answer.status === "started") return onStarted();
-    setSaid(refusalSentence(answer));
+    // The list as it stands after the refusal says whether buying is on.
+    setSaid(refusalSentence(answer, jobStore.get()?.canBuy ?? false));
   };
 
   return (

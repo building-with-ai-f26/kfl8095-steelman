@@ -1,0 +1,28 @@
+{
+  "id": "evt_1DisputeCreated00000000",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1763298000,
+  "data": {
+    "object": {
+      "id": "du_test_0000000000000000",
+      "object": "dispute",
+      "amount": 1000,
+      "balance_transactions": [],
+      "charge": "ch_test_0000000000000000",
+      "created": 1763298000,
+      "currency": "usd",
+      "evidence_details": { "due_by": 1764028799, "has_evidence": false, "past_due": false, "submission_count": 0 },
+      "is_charge_refundable": false,
+      "livemode": false,
+      "metadata": {},
+      "payment_intent": "pi_test_0000000000000000",
+      "reason": "fraudulent",
+      "status": "needs_response"
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": { "id": null, "idempotency_key": null },
+  "type": "charge.dispute.created"
+}

@@ -2,6 +2,8 @@ import { buildApp } from "./app.ts";
 import type { AppDependencies } from "./app.ts";
 import { createDatabase } from "./db/database.ts";
 import { resendEmail, terminalEmail } from "./email.ts";
+import { finishUnansweredRefunds } from "./payments/refunds.ts";
+import { readPaymentSettings } from "./payments/settings.ts";
 import { fakeGateway } from "./runner/gateway.ts";
 import { cloudTasksQueue, inProcessQueue } from "./runner/queue.ts";
 import { runJob } from "./runner/run.ts";
@@ -43,6 +45,15 @@ if (!environment.ok) {
 const queueSetUp = queueSettings.value;
 const environmentName = environment.value;
 
+// Buying credits (M4d-3): Stripe's two settings are both set or both unset, have a key's shape, and match the
+// environment. With neither, the service starts as it did before M4d, with buying off.
+const paymentSettings = readPaymentSettings(process.env, environmentName);
+if (!paymentSettings.ok) {
+  console.error(paymentSettings.sentence);
+  process.exit(1);
+}
+const paymentsSetUp = paymentSettings.value;
+
 // Sign-in. Locally, codes are printed to the terminal. Deployed, they're
 // emailed through Resend (M1-14a), and the service needs its address and a
 // signing secret; without all of them it runs without sign-in rather than
@@ -68,6 +79,13 @@ function signInFor(): AppDependencies["signIn"] {
   return { origin: origin!, secret: secret!, email: resendEmail({ apiKey: apiKey!.trim(), from: from! }), ...googleFor() };
 }
 const signIn = databaseUrl ? signInFor() : undefined;
+
+// Stripe's settings with no sign-in (or no database) would serve with buying off and no webhook route, so Stripe's
+// events would go unanswered. A service handed Stripe's settings must be able to take payments, so it doesn't start.
+if (paymentsSetUp && !signIn) {
+  console.error("Stripe's settings are set, but sign-in isn't set up, and nobody can buy credits or reach Stripe's webhook without it, so the service doesn't start.");
+  process.exit(1);
+}
 
 // Google sign-in, when both of its settings are there. Locally, the staging
 // OAuth client, which lists http://localhost:5173 (plans/build-plan.md, M1).
@@ -101,6 +119,16 @@ function jobsFor(): AppDependencies["jobs"] {
 }
 const jobs = jobsFor();
 
+// Buying credits (M4d-3), when Stripe's settings were taken. Stripe's page sends the person back to the site's own
+// address, the one sign-in uses (APP_ORIGIN), never one taken from a request. Without sign-in nobody can buy, so
+// buying stays off. Stripe's library is loaded only then, so a service with buying off never loads it.
+async function paymentsFor(): Promise<AppDependencies["payments"]> {
+  if (!database || !signIn || !paymentsSetUp) return undefined;
+  const { stripePayments } = await import("./payments/stripe.ts");
+  return { stripe: stripePayments(paymentsSetUp.secretKey, { webhookSecret: paymentsSetUp.webhookSecret }), origin: signIn.origin };
+}
+const payments = await paymentsFor();
+
 const app = buildApp({
   clock: systemClock,
   ids: systemIds,
@@ -117,8 +145,21 @@ const app = buildApp({
   ...(database ? { database } : {}),
   ...(signIn ? { signIn } : {}),
   ...(jobs ? { jobs } : {}),
+  ...(payments ? { payments } : {}),
 });
 // In a container the service must listen on every address (HOST=0.0.0.0); on a laptop, only this machine.
 const host = process.env.HOST || "127.0.0.1";
 await app.listen({ port, host });
 console.log(`Steelman service listening on http://${host}:${port} (${mode})`);
+
+// Refunds left unanswered when a service stopped between the two steps (M4d-6, payments/refunds.ts) are finished once
+// the service listens. It doesn't hold up the start, and an error is printed in one line and stops nothing.
+if (payments && database) {
+  finishUnansweredRefunds({ db: database, clock: systemClock }, payments)
+    .then((done) => {
+      if (done.recorded + done.sent + done.failed + done.left > 0) console.log(JSON.stringify({ severity: "INFO", message: "Steelman finished refunds left unanswered.", ...done }));
+    })
+    .catch((error: unknown) => {
+      console.error(JSON.stringify({ severity: "ERROR", message: "Steelman couldn't finish the refunds left unanswered, and tries again at its next start.", error: error instanceof Error ? error.message : String(error) }));
+    });
+}

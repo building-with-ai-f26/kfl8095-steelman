@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { readMyAccount } from "./api.ts";
 import { forgetPlaces } from "./places.ts";
+import { forgetSentToStripe } from "./purchases.ts";
 import { signOut } from "./signIn/account.ts";
 import { AuthCard } from "./signIn/AuthCard.tsx";
 import { busyButton } from "./busy.ts";
@@ -52,6 +53,7 @@ export function NoAccess() {
     }
     forgetTestUser();
     forgetPlaces();
+    forgetSentToStripe();
     // A fresh page at the same address: signed out, it shows Sign in, and signing in opens this link (App.tsx).
     window.location.reload();
   };

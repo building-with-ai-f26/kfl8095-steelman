@@ -57,25 +57,25 @@ export function startFace(price: number): string {
   return `Start · ${credits(price)}`;
 }
 
-/**
- * What a button's hint says when the credits can't cover it (plans/ai-buildout.md §5). Nobody can buy credits until
- * M4d, so the sentence that says where to buy them waits until then.
- */
-export function shortSentence(price: number, balance: number): string {
-  return balance > 0 ? `This costs ${credits(price)}, and you have ${balance}.` : "You’re out of AI credits.";
+/** Where a person can buy more credits, said only where buying is on (M4d-7). */
+const BUY_MORE = " You can buy more in your account.";
+
+/** What a button's hint says when the credits can't cover it (plans/ai-buildout.md §5), and where to buy more when `canBuy`. */
+export function shortSentence(price: number, balance: number, canBuy = false): string {
+  return (balance > 0 ? `This costs ${credits(price)}, and you have ${balance}.` : "You’re out of AI credits.") + (canBuy ? BUY_MORE : "");
 }
 
 const OFF_BY = { steelman: "AI is off for this steelman.", space: "AI is off for this space.", reader: "AI is off for you." } as const;
 
 /** Why a start was refused, in one sentence, where the person pressed. */
-export function refusalSentence(answer: Exclude<TestJobAnswer, { status: "started" }> | "unreachable"): string {
+export function refusalSentence(answer: Exclude<TestJobAnswer, { status: "started" }> | "unreachable", canBuy = false): string {
   if (answer === "unreachable") return "Steelman couldn’t be reached. Try again.";
   if (answer.status === "queue_refused") return "Steelman couldn’t start the test job, and your credit came back.";
   switch (answer.reason) {
     case "ai_off":
       return OFF_BY[answer.offBy];
     case "short":
-      return shortSentence(answer.price, answer.balance);
+      return shortSentence(answer.price, answer.balance, canBuy);
     case "hourly_limit":
       return `You’ve started ${answer.limit} AI jobs in the last hour. Try again later.`;
     case "daily_ceiling":

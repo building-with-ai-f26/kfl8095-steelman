@@ -25,6 +25,11 @@ import { runJob } from "../../server/src/runner/run.ts";
 import type { Environment } from "../../server/src/runner/settings.ts";
 import { jobsWith } from "../../server/src/runner/start.ts";
 import type { DemoBoard, DemoPerson } from "../../server/src/demo-board.ts";
+import { fakePayments } from "../../server/src/payments/stripe.ts";
+import type { FakePayments } from "../../server/src/payments/stripe.ts";
+import type { PaymentsDependencies } from "../../server/src/payments/purchases.ts";
+import { STRIPE_WEBHOOK_PATH } from "../../server/src/payments/webhook.ts";
+import { WEBHOOK_SECRET, signed, stripeEvent } from "../../server/test/support/stripe-events.ts";
 import { TEMPLATE_DATABASE } from "./global-setup.ts";
 
 const NOON = new Date("2026-11-16T12:00:00Z");
@@ -55,6 +60,10 @@ export interface TestBoard {
   inDatabase<T>(work: (db: Db) => Promise<T>): Promise<T>;
   /** With `test.use({ jobs })`: lets the fake model answer the oldest step it is holding, and answers how many it held (M4c-5). */
   releaseStep(): number;
+  /** With `test.use({ payments: true })`: the fake Stripe the service was given (M4d-7), or null without it. */
+  stripe: FakePayments | null;
+  /** With `test.use({ payments: true })`: sends the service Stripe's signed event that a started purchase is paid (M4d-7). */
+  payPurchase(purchase: string): Promise<void>;
 }
 
 /**
@@ -95,7 +104,9 @@ export interface Caller {
   delete(path: string): Promise<unknown>;
 }
 
-export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: Limits | undefined; tour: boolean; jobs: JobsOption | undefined }>({
+export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: Limits | undefined; tour: boolean; jobs: JobsOption | undefined; payments: boolean }>({
+  // `test.use({ payments: true })` gives the service the fake Stripe (M4d-7), so buying is on. Without it, as before, it's off.
+  payments: [false, { option: true }],
   // `test.use({ jobs })` gives the service AI's jobs with the fake model (M4c-5). Without it, as before, there are none.
   jobs: [undefined, { option: true }],
   // `test.use({ analytics: true })` gives the service a PostHog key (M-08). Without it, as when deployed without one, analytics are off.
@@ -105,7 +116,7 @@ export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: 
   // `test.use({ tour: true })` leaves the demo people never shown the tour (L-02), so it opens on their first board.
   // Without it they've been shown it, so it doesn't cover the board a test is about.
   tour: [false, { option: true }],
-  board: async ({ browser, playwright, analytics, limits, tour, jobs }, use) => {
+  board: async ({ browser, playwright, analytics, limits, tour, jobs, payments }, use) => {
     const databaseUrl = await copyTemplate();
     const clock = createFakeClock(NOON);
     const ids = createSeededIds(7);
@@ -117,12 +128,25 @@ export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: 
     const held: (() => void)[] = [];
     const jobsDb = jobs ? createDatabase(databaseUrl.href) : undefined;
     const jobsPiece = jobs && jobsDb ? testJobs(jobs, { db: jobsDb, clock, ids }, held) : undefined;
-    const app = buildApp({ clock, ids, database: createDatabase(databaseUrl.href), mode: "test", ...(analytics ? { analytics: TEST_POSTHOG } : {}), ...(limits ? { limits } : {}), ...(jobsPiece ? { jobs: jobsPiece } : {}) });
+    const stripe = payments ? fakePayments({ webhookSecret: WEBHOOK_SECRET }) : null;
+    // The service's own address, which Stripe's page sends the person back to, is known only once it listens.
+    const paying: PaymentsDependencies | undefined = stripe ? { stripe, origin: "", alerts: () => {}, refundAlerts: () => {} } : undefined;
+    const app = buildApp({
+      clock,
+      ids,
+      database: createDatabase(databaseUrl.href),
+      mode: "test",
+      ...(analytics ? { analytics: TEST_POSTHOG } : {}),
+      ...(limits ? { limits } : {}),
+      ...(jobsPiece ? { jobs: jobsPiece } : {}),
+      ...(paying ? { payments: paying } : {}),
+    });
     serveWebApp(app);
     await app.listen({ port: 0, host: "127.0.0.1" });
     const address = app.server.address();
     if (address === null || typeof address === "string") throw new Error("The service has no port");
     const origin = `http://127.0.0.1:${address.port}`;
+    if (paying) paying.origin = origin;
 
     const errors: string[] = [];
     const requests: APIRequestContext[] = [];
@@ -153,6 +177,14 @@ export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: 
       releaseStep() {
         held.shift()?.();
         return held.length;
+      },
+      stripe,
+      async payPurchase(purchase) {
+        if (!stripe) throw new Error("The test didn't ask for payments");
+        const row = await board.inDatabase((direct) => direct.selectFrom("credit_purchase").select(["stripe_session", "cents"]).where("id", "=", purchase).executeTakeFirstOrThrow());
+        const body = stripeEvent("checkout.session.completed", { object: { id: row.stripe_session, client_reference_id: purchase, payment_intent: `pi_test_${purchase}`, amount_total: row.cents, amount_subtotal: row.cents } });
+        const response = await app.inject({ method: "POST", url: STRIPE_WEBHOOK_PATH, headers: { "content-type": "application/json; charset=utf-8", "stripe-signature": signed(body, clock.now()) }, payload: body });
+        expect(response.statusCode, response.body).toBe(200);
       },
       api(person) {
         const header = { "x-steelman-test-user": demo.people[person] };

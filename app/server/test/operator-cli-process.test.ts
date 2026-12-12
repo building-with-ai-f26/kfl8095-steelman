@@ -17,7 +17,7 @@ const APP = join(import.meta.dirname, "..", "..");
 const TSX = join(APP, "node_modules", ".bin", "tsx");
 const CLI = join(APP, "server", "src", "jobs", "operator-cli.ts");
 const USAGE =
-  "Run one command: suspend <username>, unsuspend <username>, make-private <space ID>, or grant-credits <username> <amount>. Running grant-credits twice grants the credits twice.";
+  "Run one command: suspend <username>, unsuspend <username>, make-private <space ID>, grant-credits <username> <amount>, or margin-report. Running grant-credits twice grants the credits twice.";
 
 const db = useTestDatabase({ migrated: true });
 const ids = createSeededIds(3603);

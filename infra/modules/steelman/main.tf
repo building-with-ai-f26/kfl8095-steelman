@@ -6,8 +6,9 @@
 #   database       Cloud SQL for Postgres 17: backups 14 days, restore to any
 #                  moment of the last 7, a weekly export kept 8 weeks
 #   secrets        Secret Manager: the database's logins and the sign-in secret,
-#                  which Terraform makes; Resend's key and Google's client
-#                  secret, which the builder adds (see infra/README.md)
+#                  which Terraform makes; Resend's key, Google's client
+#                  secret, and Stripe's two, which the builder adds (see
+#                  infra/README.md)
 #   identities     a service account for each job to be done, each with only
 #                  what that job needs, and GitHub's way in without a key
 #   the service    Cloud Run: the service at the domain, the migration job,
@@ -17,8 +18,8 @@
 #                  staging the nightly stop
 #   logs           Cloud Logging: request logs and Steelman's own log kept
 #                  30 days, as the privacy page says
-#   monitoring     an uptime check, the budget, and two log lines about AI
-#                  jobs, alerting by email
+#   monitoring     an uptime check, the budget, and four log lines about AI
+#                  jobs and payments, alerting by email
 #
 # The service and jobs start on Google's sample container; the deploy workflow
 # (M1-14c) puts Steelman's own image in, so Terraform leaves the image alone.
@@ -139,7 +140,8 @@ resource "google_sql_user" "owner" {
 # ── Secrets ──
 #
 # Terraform makes the first four, so their values are in Terraform's state, which is kept in a private bucket
-# with versioning (infra/README.md). The builder adds the last two: Terraform gives them a placeholder only.
+# with versioning (infra/README.md). The builder adds the rest: Terraform gives them a placeholder only. Stripe's
+# two (M4d-9) are read by the service's account alone.
 
 resource "random_password" "auth" {
   length  = 48
@@ -153,7 +155,7 @@ locals {
     "service-database-password" = random_password.service.result
     "better-auth-secret"        = random_password.auth.result
   }
-  builder_secrets = ["resend-api-key", "google-client-secret"]
+  builder_secrets = ["resend-api-key", "google-client-secret", "stripe-secret-key", "stripe-webhook-secret"]
 }
 
 resource "google_secret_manager_secret" "made" {
@@ -254,6 +256,8 @@ locals {
     "service/better-auth-secret"        = ["service", google_secret_manager_secret.made["better-auth-secret"].id]
     "service/resend-api-key"            = ["service", google_secret_manager_secret.builder["resend-api-key"].id]
     "service/google-client-secret"      = ["service", google_secret_manager_secret.builder["google-client-secret"].id]
+    "service/stripe-secret-key"         = ["service", google_secret_manager_secret.builder["stripe-secret-key"].id]
+    "service/stripe-webhook-secret"     = ["service", google_secret_manager_secret.builder["stripe-webhook-secret"].id]
     "migrate/migrate-database-url"      = ["migrate", google_secret_manager_secret.made["migrate-database-url"].id]
     "migrate/service-database-password" = ["migrate", google_secret_manager_secret.made["service-database-password"].id]
     "runner/database-url"               = ["runner", google_secret_manager_secret.made["database-url"].id]
@@ -369,12 +373,19 @@ locals {
     },
     var.posthog_key == "" ? {} : { POSTHOG_KEY = var.posthog_key },
   )
-  service_secrets = {
+  service_secrets = merge({
     DATABASE_URL         = google_secret_manager_secret.made["database-url"].secret_id
     BETTER_AUTH_SECRET   = google_secret_manager_secret.made["better-auth-secret"].secret_id
     RESEND_API_KEY       = google_secret_manager_secret.builder["resend-api-key"].secret_id
     GOOGLE_CLIENT_SECRET = google_secret_manager_secret.builder["google-client-secret"].secret_id
-  }
+  }, local.payment_secrets)
+  # Stripe's two settings reach the service only once the builder turns payments_on on (M4d-9). The service
+  # refuses to start on the placeholder Terraform writes, so an apply made before the builder has filled both
+  # secrets must not give the service these settings, or its next version would never start.
+  payment_secrets = var.payments_on ? {
+    STRIPE_SECRET_KEY     = google_secret_manager_secret.builder["stripe-secret-key"].secret_id
+    STRIPE_WEBHOOK_SECRET = google_secret_manager_secret.builder["stripe-webhook-secret"].secret_id
+  } : {}
 }
 
 resource "google_cloud_run_v2_service" "app" {
@@ -921,13 +932,18 @@ resource "google_monitoring_alert_policy" "down" {
   notification_channels = [google_monitoring_notification_channel.email.id]
 }
 
-# Two log lines about AI jobs, each of which needs a person to look (M4c-6). Either can come from the service, the
-# runner, or the daily job, which all write one JSON line per entry, so each alert matches the field and not one
-# resource. Google sends at most one email for each every 5 minutes.
+# Log lines that each need a person to look: two about AI jobs (M4c-6) and two about payments (M4d-9). Any can come
+# from the service, the runner, or the daily job, which all write one JSON line per entry, so each alert matches the
+# field and not one resource. Google sends at most one email for each every 5 minutes. The name ai_log stays, so the
+# two alerts that exist already are kept rather than made again.
 locals {
   ai_log_alerts = {
-    ai_job_failed_by_sweep   = "The sweep failed an AI job"
-    ai_daily_ceiling_reached = "AI jobs reached the daily ceiling"
+    ai_job_failed_by_sweep       = "The sweep failed an AI job"
+    ai_daily_ceiling_reached     = "AI jobs reached the daily ceiling"
+    stripe_webhook_refused       = "Steelman refused a call to Stripe's webhook"
+    credit_refund_failed         = "A refund of credits failed"
+    credit_refund_unanswered     = "Stripe couldn't be asked about a refund of credits for a day"
+    credit_refund_after_deletion = "A payment came after its account was deleted and is refunded"
   }
 }
 

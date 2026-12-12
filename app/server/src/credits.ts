@@ -23,8 +23,11 @@ import type { AccountCredits, CreditRow } from "@steelman/shared";
 import type { Database } from "./db/database.ts";
 import type { Trx } from "./write-path.ts";
 
-/** The reasons a ledger row gives. M4d adds purchase, reversal, expiry, and adjustment. */
-export type CreditReason = "grant" | "spend" | "refund" | "write_off";
+/**
+ * The reasons a ledger row gives. A purchase adds a pack's credits, a reversal takes credits back for money returned at
+ * Stripe, and an adjustment gives back what a reversal took (a dispute won). M4d-5 adds expiry.
+ */
+export type CreditReason = "grant" | "spend" | "refund" | "write_off" | "purchase" | "reversal" | "adjustment";
 
 /** A ledger row that was added, by ID, and the balance after it. */
 export interface Movement {
@@ -58,12 +61,32 @@ export async function lockCredits(trx: Trx, account: string, at: Date): Promise<
 /** Adds one ledger row; the database moves the balance in the same statement. */
 async function addRow(
   trx: Trx,
-  row: { account: string; amount: number; reason: CreditReason; causedBy: string | null; note: string | null; refundOf: string | null; job?: string | undefined; at: Date },
+  row: {
+    account: string;
+    amount: number;
+    reason: CreditReason;
+    causedBy: string | null;
+    note: string | null;
+    refundOf: string | null;
+    job?: string | undefined;
+    purchase?: string | undefined;
+    at: Date;
+  },
 ): Promise<string> {
   const added = await trx
     .insertInto("credit_ledger")
-    // The job is named only when there is one, so a row with none asks for no right to the column.
-    .values({ account_id: row.account, amount: row.amount, reason: row.reason, caused_by: row.causedBy, note: row.note, refund_of: row.refundOf, ...(row.job ? { job_id: row.job } : {}), at: row.at })
+    // The job and the purchase are named only when there is one, so a row with none asks for no right to the column.
+    .values({
+      account_id: row.account,
+      amount: row.amount,
+      reason: row.reason,
+      caused_by: row.causedBy,
+      note: row.note,
+      refund_of: row.refundOf,
+      ...(row.job ? { job_id: row.job } : {}),
+      ...(row.purchase ? { purchase_id: row.purchase } : {}),
+      at: row.at,
+    })
     .returning("id")
     .executeTakeFirstOrThrow();
   return added.id;
@@ -113,6 +136,29 @@ export async function refundSpend(trx: Trx, refund: { spend: string; causedBy?: 
     at: refund.at,
   });
   return { status: "refunded", entry, balance: before - spend.amount };
+}
+
+/**
+ * Moves a purchase's credits (K-04, M4d-4): a `purchase` row adds a paid pack's credits, caused by the buyer; a
+ * `reversal` takes credits back for money Stripe returned, and may leave the balance below zero; an `adjustment` gives
+ * a reversal's credits back (a dispute won). Each row names its purchase. The caller holds the buyer's credit account
+ * row already (lockCredits), in the transaction that also records why the credits moved.
+ */
+export async function movePurchaseCredits(
+  trx: Trx,
+  move: { account: string; purchase: string; reason: "purchase" | "reversal" | "adjustment"; credits: number; at: Date },
+): Promise<string> {
+  wholeAboveZero(move.credits, move.reason);
+  return addRow(trx, {
+    account: move.account,
+    amount: move.reason === "reversal" ? -move.credits : move.credits,
+    reason: move.reason,
+    causedBy: move.reason === "purchase" ? move.account : null,
+    note: null,
+    refundOf: null,
+    purchase: move.purchase,
+    at: move.at,
+  });
 }
 
 /** A person's balance, or zero when their credits have never moved. It reads and locks nothing. */
