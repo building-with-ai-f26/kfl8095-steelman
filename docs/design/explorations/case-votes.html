@@ -9,8 +9,8 @@
   A mock-up for review only (Dec 12, 2026), for M5-1 (B-10, B-08): two votes on each side's whole case.
   A reader says "I agree with this case" with a thumbs-up in the option's header. Beside it a hexagon asks
   "Is this the strongest case for …?", and only a reader who agrees with that side answers it, Yes or No.
-  The hexagon shows the ratio of Yes to No in the colours of the app's credibility meter, drawn one of three
-  ways (Fill, Edges, or Meter), and the review bar switches between them.
+  The hexagon's six edges are the scale: the share of Yes, rounded to sixths, lights that many edges in the
+  colours of the app's credibility meter.
   It reads the real tokens from ../tokens.css; the board is a simplified copy of the app, not the app.
   Serve docs/ over HTTP and open /design/explorations/case-votes.html, or open the file directly.
 
@@ -22,16 +22,25 @@
     yet the strongest. Its ratio shows by colour or scale. Variant B, the one button that grew, is gone.
   - A Sample control sets the first side's answers, so each colour state can be seen without voting.
 
+  What changed after the builder's second look (Dec 12):
+  - Edges is the one drawing. Fill, Meter, and the Ratio switch are gone.
+  - No hexagon is dotted or dashed, because a dotted outline read as a verification badge. Under 5 answers
+    the lit edges are the meter's neutral gray instead of red or green. An out-of-date answer is a plain
+    solid hexagon with a small dot at its corner.
+  - The reader's own answer is a small plain check or cross inside the hexagon, in the stroke style, on the
+    button's pressed background. The circled badge on the corner is gone, for the same reason.
+  - On a phone the status line moves out of the way of the open Yes/No panel.
+
   Products compared first (AGENTS.md rule 12), read live on Dec 12 unless marked:
   - Pol.is: no totals before a person votes, and its docs suggest turning the visualization off so that
     results don't sway votes. Taken: totals and the ratio stay hidden until the reader votes.
-  - Kialo: a turnout gauge that fills at 10 voters. Taken: a small turnout is drawn as small, dashed under 5.
+  - Kialo: a turnout gauge that fills at 10 voters. Taken: a small turnout looks different, with the edges in gray under 5 answers.
   - X's Community Notes: a note waits for 5 ratings, and ratings are independent. Taken: the threshold
     of 5, and nobody sees who voted, only totals.
   - GitHub pull-request review: Approve shows greyed with a reason to someone who may not approve, and a
     stale approval is dismissed when the diff changes and the reviewer is asked again. Taken: the hexagon is
     visible to everyone and locked with "Agree with this case first." for a reader who doesn't agree, and
-    an answer goes stale (dotted, with a dot) instead of vanishing when the case changes.
+    an answer goes out of date (marked with a small dot) instead of vanishing when the case changes.
   - Discourse polls: results "Only after voting". Taken: the default of the Totals switch.
   - Stack Overflow's help on accepted answers: an endorsement that only one kind of person may give.
     Taken: only a reader who agrees with a side answers whether it is the strongest case.
@@ -39,8 +48,9 @@
     with check and cross icons, pressed buttons filled dark, and the reader's answer pressed again to take
     it back. Taken: the panel's question, its two buttons, their icons, and their pressed state.
   - The app's own credibility meter (Meter in app/web/src/board/Card.tsx): red through gray to green,
-    dashed under 5 assessments, empty gray when unreviewed. Taken: every colour and both rules, for all
-    three ratio drawings. Each meter colour holds at least 4.4:1 against the dark column head.
+    dashed under 5 assessments, empty gray when unreviewed. Taken: every colour, and the rule that a few
+    answers don't count as a verdict, drawn in the meter's neutral gray instead of dashes. Each meter colour
+    holds at least 4.4:1 against the dark column head.
   - From memory, not read live: Stack Overflow's arrow-and-number vote, with its meaning in a tooltip and
     a filled pressed state. Taken: an icon and its count, a tooltip for the meaning, a filled pressed state.
 
@@ -113,17 +123,14 @@
   .cv[aria-pressed="true"] .thumb { fill: currentColor; }
   .cv[aria-pressed="true"] .cuff { stroke: #fff; }
 
-  /* Vote 2: the hexagon. Its ratio is drawn in the meter's colours, so the button itself stays plain. */
+  /* Vote 2: the hexagon. Its edges carry the ratio; the reader's own answer is a small glyph inside, on a pressed fill. */
   .hx { color: #ffffffc7; }
   .hx[aria-disabled="true"] { cursor: not-allowed; }
   .hx[aria-disabled="true"]:hover { background: transparent; }
-  .hx .icon { position: relative; display: grid; place-items: center; margin-right: 5px; }
+  .hx .icon { position: relative; display: grid; place-items: center; }
   .hx svg.hex { width: 19px; height: 19px; overflow: visible; }
-  .hx svg.meter { margin-left: 3px; }
-  .hx .mark { position: absolute; right: -5px; bottom: -4px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; background: #fff; color: var(--sm-ink); box-shadow: 0 0 0 1.5px var(--sm-ink); }
-  .hx .mark svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+  .hx[data-answered] { background: #ffffff24; color: #fff; }
   .hx.stale { box-shadow: inset 0 0 0 1px #ffffff73; }
-  .hx.stale .mark { background: transparent; color: #fff; box-shadow: 0 0 0 1px #ffffffa6; border: 1px dashed #ffffffa6; }
   .sm-head-button .dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px var(--sm-ink); }
 
   /* The answer panel: the app's small menu, holding the evidence assessment's question and buttons */
@@ -156,6 +163,8 @@
   .status { position: fixed; left: 50%; bottom: 20px; z-index: 900; max-width: min(34rem, calc(100vw - 24px)); translate: -50% 0; padding: 8px 14px; border-radius: 16px; background: var(--sm-ink); color: #fff; font: 500 13px/1.4 var(--sm-sans); text-align: center; box-shadow: var(--sm-shadow); pointer-events: none; transition: opacity var(--sm-medium) var(--sm-ease); }
   .status:empty { display: none; }
   .status.fade { opacity: 0; }
+  /* While the Yes/No panel is open and the line would cover it, the line moves to the top of the window. */
+  .status.top { top: 12px; bottom: auto; }
 
   @media (max-width: 860px) {
     .topbar { position: static; padding: 10px 12px; }
@@ -197,11 +206,6 @@
   <div class="brand"><img src="../logo.svg" alt="">steelman.</div>
   <span class="crumb">Case votes</span>
   <span class="grow"></span>
-  <div class="ctl"><span id="l-ratio">Ratio</span><div class="seg" role="group" aria-labelledby="l-ratio">
-    <button type="button" data-set="ratio" data-val="fill" aria-pressed="true">Fill</button>
-    <button type="button" data-set="ratio" data-val="edges" aria-pressed="false">Edges</button>
-    <button type="button" data-set="ratio" data-val="meter" aria-pressed="false">Meter</button>
-  </div></div>
   <div class="ctl"><span id="l-sample">Sample</span><div class="seg" role="group" aria-labelledby="l-sample">
     <button type="button" data-set="sample" data-val="yes" aria-pressed="true">Mostly yes</button>
     <button type="button" data-set="sample" data-val="split" aria-pressed="false">Split</button>
@@ -276,22 +280,21 @@
       + (pct === null ? '<span>Unreviewed</span>' : `<span class="sm-percentage">${pct}%</span><span class="${n < 5 ? 'sm-few' : ''}">· ${n}${n < 5 ? ' · few' : ''}</span>`) + '</span>';
   }
 
-  // The hexagon in one of three drawings. `show` is false until the reader may see totals.
-  function hexSvg(id, yes, no, show) {
-    const n = yes + no, pct = ratioOf(yes, n), color = meterColor(pct), dash = n < 5 ? 'stroke-dasharray="2 1.7"' : '';
-    const plain = `<polygon points="${hexPoints}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>`;
-    if (!show || S.ratio === 'meter') return `<svg class="hex" viewBox="0 0 24 24" aria-hidden="true">${plain}</svg>`;
-    if (S.ratio === 'fill') {
-      const top = (C + R) - 2 * R * (pct ?? 0) / 100;
-      return `<svg class="hex" viewBox="0 0 24 24" aria-hidden="true"><clipPath id="f-${id}"><rect x="0" y="${top.toFixed(2)}" width="24" height="24"/></clipPath>`
-        + (pct ? `<polygon points="${hexPoints}" clip-path="url(#f-${id})" style="fill:${color}"/>` : '')
-        + `<polygon points="${hexPoints}" fill="none" style="stroke:${color}" stroke-width="1.75" stroke-linejoin="round" ${dash}/></svg>`;
-    }
-    const lit = pct === null ? 0 : Math.round(pct / 100 * 6);
+  // The hexagon: its six edges are the scale. The share of Yes, rounded to sixths, lights that many edges,
+  // clockwise from the top, in the meter's colour; under 5 answers they are the meter's neutral gray.
+  // Unlit edges stay a faint solid line, so the shape always shows. `show` is false until the reader may
+  // see totals; `mine` is the reader's own current answer, drawn small and plain inside.
+  const UNLIT = '#5b5b5b';
+  const GLYPH = { yes: '<path d="M8.4 12.3 10.9 14.8 15.6 9.6"/>', no: '<path d="M9.4 9.4l5.2 5.2M14.6 9.4l-5.2 5.2"/>' };
+  function hexSvg(yes, no, show, mine) {
+    const n = yes + no, pct = ratioOf(yes, n), color = n < 5 ? 'var(--sm-cred-mid)' : meterColor(pct);
+    const inner = mine ? `<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLYPH[mine]}</g>` : '';
+    if (!show || n === 0) return `<svg class="hex" viewBox="0 0 24 24" aria-hidden="true"><polygon points="${hexPoints}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>${inner}</svg>`;
+    const lit = Math.round(pct / 100 * 6);
     return `<svg class="hex" viewBox="0 0 24 24" aria-hidden="true">${EDGES.map(([a, b], i) => {
       const on = i < lit;
-      return `<line x1="${a[0].toFixed(2)}" y1="${a[1].toFixed(2)}" x2="${b[0].toFixed(2)}" y2="${b[1].toFixed(2)}" style="stroke:${on ? color : pct === null ? GRAY : '#ffffff40'}" stroke-width="${on ? 2.4 : 1.5}" stroke-linecap="round" ${dash}/>`;
-    }).join('')}</svg>`;
+      return `<line x1="${a[0].toFixed(2)}" y1="${a[1].toFixed(2)}" x2="${b[0].toFixed(2)}" y2="${b[1].toFixed(2)}" style="stroke:${on ? color : UNLIT}" stroke-width="${on ? 2.5 : 1.25}" stroke-linecap="round"/>`;
+    }).join('')}${inner}</svg>`;
   }
 
   // ---------- Content ----------
@@ -320,9 +323,9 @@
   // ---------- State ----------
   let S;
   function fresh() {
-    const keep = S || { ratio: 'fill', sides: 'one', totals: 'after', zoom: 'read', sample: 'yes' };
+    const keep = S || { sides: 'one', totals: 'after', zoom: 'read' };
     S = {
-      ratio: keep.ratio, sides: keep.sides, totals: keep.totals, zoom: keep.zoom, sample: 'yes',
+      sides: keep.sides, totals: keep.totals, zoom: keep.zoom, sample: 'yes',
       side: 0, voted: false, panel: null, settle: null, added: null,
       opts: OPTIONS.map(o => ({ ...o, yes: o.yes ?? SAMPLES.yes[0], no: o.no ?? SAMPLES.yes[1], stale: 0, cards: o.cards.map(c => ({ ...c })), extra: o.extra.map(c => ({ ...c })) })),
       me: { agree: {}, ans: {}, stale: {} }, // ans: null | 'yes' | 'no'; stale: the case changed after the answer
@@ -346,6 +349,7 @@
     let s = n === 0 ? 'Nobody has answered yet.'
       : n === 1 ? (yes ? 'The one person who answered says that this is the strongest case.' : 'The one person who answered says that this is not yet the strongest case.')
       : `${yes} of the ${n} people who answered say that this is the strongest case.`;
+    if (n > 0 && n < 5) s += ' The colour shows after 5 answers.';
     if (o.stale) s += o.stale === 1 ? ' One person answered before the case changed.' : ` ${o.stale} people answered before the case changed.`;
     return s;
   }
@@ -362,18 +366,17 @@
   function votes(o) {
     const id = o.id, agreed = !!S.me.agree[id], show = shown(), t = totals(o), n = t.yes + t.no;
     const agreeTip = (agreed ? 'You agree with this case.' : 'I agree with this case.') + (show && t.agree < 5 ? ' ' + agreeTotal(o) : '');
-    const mine = answerSentence(id);
+    const said = answerSentence(id);
     const question = `Is this the strongest case for ${o.name}?`;
-    const hexTip = [mine || question, show ? ratioSentence(o) : ''].filter(Boolean).join(' ');
-    const ans = S.me.ans[id], stale = !!S.me.stale[id];
-    const mark = agreed && ans ? `<span class="mark" aria-hidden="true">${icon(ans === 'yes' ? 'check' : 'x').replace('class="i"', '')}</span>` : '';
+    const hexTip = [said || question, show ? ratioSentence(o) : ''].filter(Boolean).join(' ');
+    const stale = !!S.me.stale[id], mine = agreed && !stale ? S.me.ans[id] : null;
     return `
       <button type="button" class="sm-head-button cv" data-key="agree-${id}" data-act="agree" data-id="${id}" aria-pressed="${agreed}"
         aria-label="I agree with the case for ${o.name}." aria-describedby="d-agree-${id}" data-tooltip="${agreeTip}">${thumb()}${show ? `<span class="sm-count">${num(t.agree)}</span>` : ''}</button>
       <span class="sr" id="d-agree-${id}">${show ? agreeTotal(o) : HIDDEN}</span>
-      <button type="button" class="sm-head-button hx ${stale ? 'stale' : ''}" data-key="hex-${id}" data-act="hex" data-id="${id}" aria-haspopup="dialog" aria-expanded="${S.panel === id}"
-        ${agreed ? '' : 'aria-disabled="true"'} aria-label="${question}" aria-describedby="d-hex-${id}" data-tooltip="${hexTip}"><span class="icon">${hexSvg(id, t.yes, t.no, show)}${mark}</span>${show && S.ratio === 'meter' ? meterSvg(t.yes, t.no, 'meter') : ''}${show ? `<span class="sm-count">${n}</span>` : ''}${stale ? '<i class="dot" aria-hidden="true"></i>' : ''}</button>
-      <span class="sr" id="d-hex-${id}">${[mine || 'You have not answered.', show ? ratioSentence(o) : HIDDEN].join(' ')}</span>`;
+      <button type="button" class="sm-head-button hx ${stale ? 'stale' : ''}" ${mine ? `data-answered="${mine}"` : ''} data-key="hex-${id}" data-act="hex" data-id="${id}" aria-haspopup="dialog" aria-expanded="${S.panel === id}"
+        ${agreed ? '' : 'aria-disabled="true"'} aria-label="${question}" aria-describedby="d-hex-${id}" data-tooltip="${hexTip}"><span class="icon">${hexSvg(t.yes, t.no, show, mine)}</span>${show ? `<span class="sm-count">${n}</span>` : ''}${stale ? '<i class="dot" aria-hidden="true"></i>' : ''}</button>
+      <span class="sr" id="d-hex-${id}">${[said || 'You have not answered.', show ? ratioSentence(o) : HIDDEN].join(' ')}</span>`;
   }
 
   function head(o) {
@@ -425,6 +428,7 @@
       </div>
       ${S.panel ? panel(opt(S.panel)) : ''}`;
     placePanel();
+    placeStatus();
     if (keep) { const el = frame.querySelector(`[data-key="${keep}"]`); if (el) el.focus({ preventScroll: true }); }
     const moved = S.settle ? frame.querySelector(`[data-key="${S.settle}"] .icon`) : null;
     if (moved && !reduce) moved.animate([{ transform: 'scale(.8)' }, { transform: 'none' }], { duration: SLOW, easing: SETTLE });
@@ -447,12 +451,19 @@
 
   // ---------- Status line ----------
   let statusTimer = 0;
+  function placeStatus() {
+    statusEl.classList.remove('top');
+    const p = $('#panel'); if (!p || !statusEl.textContent) return;
+    const a = statusEl.getBoundingClientRect(), b = p.getBoundingClientRect();
+    if (a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right) statusEl.classList.add('top');
+  }
   function say(text) {
     clearTimeout(statusTimer);
     statusEl.classList.remove('fade');
     statusEl.textContent = '';
     requestAnimationFrame(() => {
       statusEl.textContent = text;
+      placeStatus();
       statusTimer = setTimeout(() => { statusEl.classList.add('fade'); statusTimer = setTimeout(() => { statusEl.textContent = ''; statusEl.classList.remove('fade'); }, 300); }, 5000);
     });
   }
