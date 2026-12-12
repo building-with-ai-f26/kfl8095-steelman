@@ -4263,6 +4263,17 @@ The builder asked for a backlog item, to take up relatively soon, that explores 
 | Not checked | Whether the two votes are a good idea, and how they read to a person. That is what the item is for. |
 
 
+## December 12 — A clickable mock-up of the two votes on a side's case (M5-1; B-10)
+
+The mock-up at `docs/design/explorations/case-votes.html` shows a simplified board for "Should our team move to a four-day week?" with two votes in each option's header. Variant A uses two icon buttons, and variant B uses one button that grows. A review bar above the frame switches the variant, whether a reader may agree with one side or any, and whether totals show before the reader votes. It can also change the first side's case and start over. Nothing in `app/` changed, and the page is for review only.
+
+| Check | Observed result |
+|---|---|
+| What was built | One self-contained page uses the real tokens and copies the app's column head, head buttons, hint box, vote control, evidence meter, Strongest case ranks, and phone side tabs. In variant A a raised hand says "I agree with this case", and a seal with a check confirms the strongest case. The seal stays visible but locked until the reader agrees. In variant B one seal fills halfway on the first press, fills with a check on the second, and clears on the third. Totals hide until the reader votes, and a total under 5 shows as "–". A change to the case marks a confirmation stale with a dotted seal and a dot instead of clearing it. A visible status line, which is also a polite live region, says what each press did. |
+| Compared first (AGENTS.md rule 12) | A researcher read Pol.is, Kialo, Community Notes, GitHub pull-request review, Discourse polls, and Stack Overflow's help on accepted answers live on December 12. Stack Overflow's arrow-and-number vote comes from memory. The page's top comment says what was taken from each product. |
+| Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. It pressed agree, confirm, and un-agree, the locked seal, "The case changes", both side rules, and both totals settings in both variants, and it read each button's aria-pressed, aria-disabled, tooltip, count, and description after each press. Every result matched the rules in the brief. The console showed no errors or warnings, and the page body did not overflow at 375 px. At 375 px the votes and their numbers fit in the header beside the option's name. Keyboard focus stayed on the pressed button after each press, and its hint updated. `git diff --check` passed. |
+| Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. Comments, importance votes, and the evidence meter do not work, by design. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
