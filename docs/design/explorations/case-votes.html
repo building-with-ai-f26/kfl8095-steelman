@@ -25,11 +25,19 @@
   What changed after the builder's second look (Dec 12):
   - Edges is the one drawing. Fill, Meter, and the Ratio switch are gone.
   - No hexagon is dotted or dashed, because a dotted outline read as a verification badge. Under 5 answers
-    the lit edges are the meter's neutral gray instead of red or green. An out-of-date answer is a plain
-    solid hexagon with a small dot at its corner.
+    the lit edges are the meter's neutral gray instead of red or green.
   - The reader's own answer is a small plain check or cross inside the hexagon, in the stroke style, on the
     button's pressed background. The circled badge on the corner is gone, for the same reason.
   - On a phone the status line moves out of the way of the open Yes/No panel.
+
+  The builder's answers to the open questions (December 12, 2026), in their words:
+  1. Only people who gave that side a thumbs-up may answer Yes or No: "Yes".
+  2. What happens to answers when a side's arguments change: "Don't change votes when cases change". A
+     reader's Yes or No and the totals stay as they are whatever happens to the side's arguments, so the
+     mock-up no longer marks any answer, and the review bar's "The case changes" is gone.
+  3. One side or any side: "One side". A thumbs-up on another side moves the reader's agreement there and
+     takes back their Yes or No on the side they left. The review bar's Sides switch is gone.
+  4. What counts as the case changing: "Not relevant? I don't think." It doesn't matter once votes don't change.
 
   Products compared first (AGENTS.md rule 12), read live on Dec 12 unless marked:
   - Pol.is: no totals before a person votes, and its docs suggest turning the visualization off so that
@@ -37,10 +45,10 @@
   - Kialo: a turnout gauge that fills at 10 voters. Taken: a small turnout looks different, with the edges in gray under 5 answers.
   - X's Community Notes: a note waits for 5 ratings, and ratings are independent. Taken: the threshold
     of 5, and nobody sees who voted, only totals.
-  - GitHub pull-request review: Approve shows greyed with a reason to someone who may not approve, and a
-    stale approval is dismissed when the diff changes and the reviewer is asked again. Taken: the hexagon is
-    visible to everyone and locked with "Agree with this case first." for a reader who doesn't agree, and
-    an answer goes out of date (marked with a small dot) instead of vanishing when the case changes.
+  - GitHub pull-request review: Approve shows greyed with a reason to someone who may not approve. Taken:
+    the hexagon is visible to everyone and locked with "Agree with this case first." for a reader who
+    doesn't agree. GitHub also dismisses a stale approval when the diff changes and asks the reviewer again;
+    that was considered, and the builder decided that votes don't change when a case changes.
   - Discourse polls: results "Only after voting". Taken: the default of the Totals switch.
   - Stack Overflow's help on accepted answers: an endorsement that only one kind of person may give.
     Taken: only a reader who agrees with a side answers whether it is the strongest case.
@@ -140,8 +148,6 @@
   .hx .icon { position: relative; display: grid; place-items: center; }
   .hx svg.hex { width: 19px; height: 19px; overflow: visible; }
   .hx[data-answered] { background: #ffffff24; color: #fff; }
-  .hx.stale { box-shadow: inset 0 0 0 1px #ffffff73; }
-  .sm-head-button .dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px var(--sm-ink); }
 
   /* The answer panel: the app's small menu, holding the evidence assessment's question and buttons */
   .sm-menu { position: absolute; z-index: 40; width: 244px; max-width: calc(100% - 16px); padding: 12px; background: var(--sm-card); border: 1px solid var(--sm-line); border-radius: 10px; box-shadow: var(--sm-shadow-lg), 0 10px 28px #00000024; color: var(--sm-ink); }
@@ -222,16 +228,11 @@
     <button type="button" data-set="sample" data-val="no" aria-pressed="false">Mostly no</button>
     <button type="button" data-set="sample" data-val="few" aria-pressed="false">Few</button>
   </div></div>
-  <div class="ctl"><span id="l-sides">Sides</span><div class="seg" role="group" aria-labelledby="l-sides">
-    <button type="button" data-set="sides" data-val="one" aria-pressed="true">One side only</button>
-    <button type="button" data-set="sides" data-val="any" aria-pressed="false">Any side</button>
-  </div></div>
   <div class="ctl"><span id="l-totals">Totals</span><div class="seg" role="group" aria-labelledby="l-totals">
     <button type="button" data-set="totals" data-val="after" aria-pressed="true">After you vote</button>
     <button type="button" data-set="totals" data-val="always" aria-pressed="false">Always</button>
   </div></div>
   <div class="acts">
-    <button type="button" class="btn" id="change">The case changes</button>
     <button type="button" class="btn" id="reset">Start over</button>
   </div>
 </header>
@@ -247,7 +248,6 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const css = getComputedStyle(document.documentElement);
   const SETTLE = css.getPropertyValue('--sm-settle').trim() || 'cubic-bezier(.2,.7,.2,1)';
-  const EASE = css.getPropertyValue('--sm-ease').trim() || 'cubic-bezier(.2,.7,.2,1)';
   const SLOW = parseFloat(css.getPropertyValue('--sm-slow')) || 420;
   const frame = $('#frame'), statusEl = $('#status'), hint = $('#hint');
 
@@ -317,38 +317,32 @@
         { t: 'Teams that trialled a four-day week kept their output steady while sick days fell.', imp: 14, yes: 8, no: 2 },
         { t: 'A longer weekend gives people time for care, errands, and rest, so fewer of them burn out.', imp: 9, yes: 4, no: 2 },
         { t: 'Offering a four-day week helps a small team hire people whom larger firms would otherwise win.', imp: 6, yes: 2, no: 1 },
-      ],
-      extra: [
-        { t: 'Fewer commuting days cut each person’s travel costs and the office’s energy bill.', imp: 7, yes: 0, no: 0 },
-        { t: 'A regular free weekday lets people book medical visits without taking sick leave.', imp: 3, yes: 0, no: 0 },
       ] },
     { id: 'five', name: 'Five-day week', comments: 1, agree: 8, yes: 2, no: 5,
       cards: [
         { t: 'Clients expect replies on Fridays, and a team that is away on Fridays loses their trust.', imp: 11, yes: 6, no: 2 },
         { t: 'Fitting five days of work into four makes each day longer and more tiring.', imp: 8, yes: 5, no: 4 },
         { t: 'A shorter week makes it harder to find a time when the whole team can meet.', imp: 5, yes: 1, no: 3 },
-      ],
-      extra: [] },
+      ] },
   ];
   const QUESTION = 'Should our team move to a four-day week?';
 
   // ---------- State ----------
   let S;
   function fresh() {
-    const keep = S || { sides: 'one', totals: 'after', zoom: 'read' };
+    const keep = S || { totals: 'after', zoom: 'read' };
     S = {
-      sides: keep.sides, totals: keep.totals, zoom: keep.zoom, sample: 'yes',
-      side: 0, voted: false, panel: null, settle: null, added: null,
-      opts: OPTIONS.map(o => ({ ...o, yes: o.yes ?? SAMPLES.yes[0], no: o.no ?? SAMPLES.yes[1], stale: 0, cards: o.cards.map(c => ({ ...c })), extra: o.extra.map(c => ({ ...c })) })),
-      me: { agree: {}, ans: {}, stale: {} }, // ans: null | 'yes' | 'no'; stale: the case changed after the answer
-      lastAgreed: null,
+      totals: keep.totals, zoom: keep.zoom, sample: 'yes',
+      side: 0, voted: false, panel: null, settle: null,
+      opts: OPTIONS.map(o => ({ ...o, yes: o.yes ?? SAMPLES.yes[0], no: o.no ?? SAMPLES.yes[1], cards: o.cards.map(c => ({ ...c })) })),
+      me: { agree: {}, ans: {} }, // ans: null | 'yes' | 'no'
     };
   }
   fresh();
   const opt = id => S.opts.find(o => o.id === id);
-  // Totals count the reader's own votes; an answer that went stale leaves the ratio until it is given again.
+  // Totals count the reader's own votes. Votes stay as they are when a side's arguments change (the builder, Dec 12).
   const totals = o => {
-    const mine = S.me.stale[o.id] ? null : S.me.ans[o.id];
+    const mine = S.me.ans[o.id];
     return { agree: o.agree + (S.me.agree[o.id] ? 1 : 0), yes: o.yes + (mine === 'yes' ? 1 : 0), no: o.no + (mine === 'no' ? 1 : 0) };
   };
   const shown = () => S.totals === 'always' || S.voted;
@@ -362,13 +356,11 @@
       : n === 1 ? (yes ? 'The one person who answered says that this is the strongest case.' : 'The one person who answered says that this is not yet the strongest case.')
       : `${yes} of the ${n} people who answered say that this is the strongest case.`;
     if (n > 0 && n < 5) s += ' The colour shows after 5 answers.';
-    if (o.stale) s += o.stale === 1 ? ' One person answered before the case changed.' : ` ${o.stale} people answered before the case changed.`;
     return s;
   }
   const HIDDEN = 'The totals show after you vote.';
   const answerSentence = id => {
     if (!S.me.agree[id]) return 'Agree with this case first.';
-    if (S.me.stale[id]) return 'The case changed after you answered. Answer again.';
     if (S.me.ans[id] === 'yes') return 'You said that this is the strongest case.';
     if (S.me.ans[id] === 'no') return 'You said that this is not yet the strongest case.';
     return null;
@@ -381,13 +373,13 @@
     const said = answerSentence(id);
     const question = `Is this the strongest case for ${o.name}?`;
     const hexTip = [said || question, show ? ratioSentence(o) : ''].filter(Boolean).join(' ');
-    const stale = !!S.me.stale[id], mine = agreed && !stale ? S.me.ans[id] : null;
+    const mine = agreed ? S.me.ans[id] : null;
     return `
       <button type="button" class="sm-head-button cv" data-key="agree-${id}" data-act="agree" data-id="${id}" aria-pressed="${agreed}"
         aria-label="I agree with the case for ${o.name}." aria-describedby="d-agree-${id}" data-tooltip="${agreeTip}">${thumb()}${show ? `<span class="sm-count">${num(t.agree)}</span>` : ''}</button>
       <span class="sr" id="d-agree-${id}">${show ? agreeTotal(o) : HIDDEN}</span>
-      <button type="button" class="sm-head-button hx ${stale ? 'stale' : ''}" ${mine ? `data-answered="${mine}"` : ''} data-key="hex-${id}" data-act="hex" data-id="${id}" aria-haspopup="dialog" aria-expanded="${S.panel === id}"
-        ${agreed ? '' : 'aria-disabled="true"'} aria-label="${question}" aria-describedby="d-hex-${id}" data-tooltip="${hexTip}"><span class="icon">${hexSvg(t.yes, t.no, show, mine)}</span>${show ? `<span class="sm-count">${n}</span>` : ''}${stale ? '<i class="dot" aria-hidden="true"></i>' : ''}</button>
+      <button type="button" class="sm-head-button hx" ${mine ? `data-answered="${mine}"` : ''} data-key="hex-${id}" data-act="hex" data-id="${id}" aria-haspopup="dialog" aria-expanded="${S.panel === id}"
+        ${agreed ? '' : 'aria-disabled="true"'} aria-label="${question}" aria-describedby="d-hex-${id}" data-tooltip="${hexTip}"><span class="icon">${hexSvg(t.yes, t.no, show, mine)}</span>${show ? `<span class="sm-count">${n}</span>` : ''}</button>
       <span class="sr" id="d-hex-${id}">${[said || 'You have not answered.', show ? ratioSentence(o) : HIDDEN].join(' ')}</span>`;
   }
 
@@ -397,7 +389,7 @@
   }
 
   function panel(o) {
-    const ans = S.me.stale[o.id] ? null : S.me.ans[o.id];
+    const ans = S.me.ans[o.id];
     return `<div class="sm-menu" id="panel" role="dialog" aria-labelledby="panel-q">
       <p id="panel-q">Is this the strongest case for ${o.name}?</p>
       <div class="sm-assess-actions" role="group" aria-labelledby="panel-q">
@@ -445,9 +437,6 @@
     const moved = S.settle ? frame.querySelector(`[data-key="${S.settle}"] .icon`) : null;
     if (moved && !reduce) moved.animate([{ transform: 'scale(.8)' }, { transform: 'none' }], { duration: SLOW, easing: SETTLE });
     S.settle = null;
-    if (S.added && !reduce) { const el = $$('.sm-column')[0]?.querySelector(`[data-card="${S.added}"]`); el?.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: SLOW, easing: EASE }); }
-    S.added = null;
-    $('#change').disabled = !S.opts[0].extra.length;
     $$('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(S[b.dataset.set] === b.dataset.val)));
     refreshHint();
   }
@@ -481,7 +470,7 @@
   }
 
   // ---------- Votes ----------
-  const clearAnswer = id => { S.me.ans[id] = null; S.me.stale[id] = false; };
+  const clearAnswer = id => { S.me.ans[id] = null; };
   function agree(id) {
     const o = opt(id);
     S.voted = true;
@@ -492,24 +481,24 @@
       return had ? `You took back your agreement and your answer for ${o.name}.` : `You took back your agreement with the case for ${o.name}.`;
     }
     let said = `You agree with the case for ${o.name}.`;
-    if (S.sides === 'one') {
-      const other = S.opts.find(x => x.id !== id && S.me.agree[x.id]);
-      if (other) {
-        const had = S.me.ans[other.id];
-        S.me.agree[other.id] = false; clearAnswer(other.id);
-        said = `You now agree with the case for ${o.name} instead of ${other.name}.${had ? ` Your answer for ${other.name} was taken back too.` : ''}`;
-      }
+    // A reader agrees with one side (the builder, Dec 12): agreeing here moves their agreement from the other side.
+    const other = S.opts.find(x => x.id !== id && S.me.agree[x.id]);
+    if (other) {
+      const had = S.me.ans[other.id];
+      S.me.agree[other.id] = false; clearAnswer(other.id);
+      if (S.panel === other.id) S.panel = null;
+      said = had ? `You now agree with the case for ${o.name} instead of ${other.name}, so your answer for ${other.name} was taken back.` : `You now agree with the case for ${o.name} instead of ${other.name}.`;
     }
-    S.me.agree[id] = true; S.lastAgreed = id; S.settle = `hex-${id}`;
+    S.me.agree[id] = true; S.settle = `hex-${id}`;
     return said;
   }
   function answer(id, value) {
     const o = opt(id);
     S.voted = true;
-    const current = S.me.stale[id] ? null : S.me.ans[id];
+    const current = S.me.ans[id];
     S.settle = `hex-${id}`;
     if (current === value) { clearAnswer(id); return 'You took back your answer.'; }
-    S.me.ans[id] = value; S.me.stale[id] = false;
+    S.me.ans[id] = value;
     return value === 'yes' ? `You said that this is the strongest case for ${o.name}.` : `You said that this is not yet the strongest case for ${o.name}.`;
   }
   function closePanel(focusHex) {
@@ -526,7 +515,7 @@
     else if (act === 'hex') {
       if (!S.me.agree[id]) said = `You can answer after you agree with the case for ${opt(id).name}.`;
       else if (S.panel === id) return closePanel(true);
-      else { S.panel = id; const a = S.me.stale[id] ? null : S.me.ans[id]; hide(); render(a === 'no' ? 'ans-no' : 'ans-yes'); return; }
+      else { S.panel = id; const a = S.me.ans[id]; hide(); render(a === 'no' ? 'ans-no' : 'ans-yes'); return; }
     }
     else if (act === 'answer') said = answer(S.panel, id);
     else if (act === 'comments') said = 'This mock-up does not open comments.';
@@ -562,28 +551,8 @@
     const k = b.dataset.set, v = b.dataset.val;
     if (S[k] === v) return;
     S[k] = v;
-    let said = null;
     if (k === 'sample') { const o = S.opts[0]; [o.yes, o.no] = SAMPLES[v]; }
-    if (k === 'sides' && v === 'one') {
-      const both = S.opts.filter(o => S.me.agree[o.id]);
-      if (both.length > 1) {
-        const keep = S.lastAgreed || both[both.length - 1].id;
-        both.filter(o => o.id !== keep).forEach(o => { S.me.agree[o.id] = false; clearAnswer(o.id); });
-        said = `You agree with the case for ${opt(keep).name} only.`;
-      }
-    }
     render();
-    if (said) say(said);
-  });
-  $('#change').addEventListener('click', () => {
-    const o = S.opts[0], c = o.extra.shift(); if (!c) return;
-    o.cards.push(c);
-    S.added = `${c.t.length}-${byImportance(o.cards).indexOf(c)}`;
-    o.stale += o.yes + o.no; o.yes = 0; o.no = 0;
-    const mine = S.me.agree[o.id] && S.me.ans[o.id] && !S.me.stale[o.id];
-    if (mine) S.me.stale[o.id] = true;
-    render();
-    say(mine ? `Someone added an argument to ${o.name}, so your answer is out of date.` : `Someone added an argument to ${o.name}, so the answers about its case are out of date.`);
   });
   $('#reset').addEventListener('click', () => { fresh(); render(); say('The mock-up started over.'); });
 
