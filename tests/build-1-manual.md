@@ -4017,6 +4017,20 @@ The second reader found that the check's fingerprint always covers the context's
 | Not checked | The script wasn't run end to end, because that would call a model. |
 
 
+## December 12 — A card opened again during its check, and a stopped check, announce the right verdict (M4e-8; K-02)
+
+The second reader found that commit 1a42eb3 lost the verdict when a card was closed and opened again while its check ran: the card's running flag started as "running", so the reopened card never began awaiting a result. The card now starts that flag as "not running", so a reopened card (or a page loaded mid-check) awaits the result. It awaits from the wording's check made before the job started, so a result that came while the card was closed is still announced once, and an older verdict is not. A check that ends without a result (stopped, failed, or cancelled) now stops the waiting, so someone else's later verdict is not announced to this reader as theirs.
+
+| Check | Observed result |
+| --- | --- |
+| What changed | `app/web/src/board/Check.tsx`: `wasRunning` starts false; a running check first seen by the card awaits the check older than the job's start (or none); the end of a job that isn't "done" clears the waiting. `app/e2e/evidence-check.spec.ts` gains three tests. |
+| Tests first | "M4e-8, K-02: a card closed and opened again while its check runs announces the verdict once" runs twice, once with the result arriving while the card is closed. Both failed before the fix at the verdict's announcement (0 found, 1 expected). "M4e-8, K-02: after the reader stops their check, someone else's later verdict isn't announced to them as theirs" failed before the fix because the verdict was announced. All three pass after it. |
+| Checked by machine | `e2e/evidence-check.spec.ts` with one worker and `TEST_DATABASE=docker` passed 24 of 24. `web/test/evidence-check.test.tsx` passed 14 of 14. Typecheck, eslint on the two changed files, and `git diff --check` are clean. |
+| Products compared | No UI changed, so none were compared. |
+| Departures from the decisions | None. |
+| Waits for the builder | Nothing. |
+| Not checked | The component test file renders on the server only, so the new tests are browser tests. On the test clock a check and its job share one time, so a card reopened during "Check again" treats the old check as already arrived; with real clocks the old check is always older than the job. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

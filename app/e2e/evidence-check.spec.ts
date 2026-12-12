@@ -211,6 +211,76 @@ test.describe("with the fake model's answers held", () => {
     await expect(robot(page)).toHaveAttribute("data-verdict", "supports");
     await expect(page.getByRole("status").filter({ hasText: "AI says the sources support this wording." })).toHaveCount(1);
   });
+
+  for (const resultFirst of [false, true]) {
+    test(`M4e-8, K-02: a card closed and opened again while its check runs announces the verdict once${resultFirst ? ", when the result came while it was closed" : ""}`, async ({ board }) => {
+      await ready(board, [SURVEY]);
+      const page = await board.open("jordan_w");
+      let held: string | null = null;
+      let lastRunning = "";
+      await page.route("**/api/account/jobs", async (route) => {
+        if (held !== null) return route.fulfill({ status: 200, contentType: "application/json", body: held });
+        const response = await route.fetch();
+        const body = await response.text();
+        if ((JSON.parse(body) as { running: unknown[] }).running.length > 0) lastRunning = body;
+        await route.fulfill({ response, body });
+      });
+      let resultSeen = false;
+      page.on("response", (response) => {
+        if (!response.url().includes("/changes?")) return;
+        void response.text().then((text) => {
+          if (text.includes('"verdict":"supports"')) resultSeen = true;
+        });
+      });
+      await openCard(page, 1280);
+      await checkButton(page).click();
+      await expect.poll(async () => (await tick(page), await progress(page).locator('[data-state="now"]').textContent())).toBe("Checking each source");
+
+      // The card closes while the check runs.
+      await card(page).getByRole("button", { name: LEAD }).click();
+      await expect(evidence(page)).toHaveCount(0);
+      if (resultFirst) {
+        held = lastRunning;
+        expect(board.releaseStep()).toBe(0);
+        await expect.poll(async () => (await tick(page), resultSeen)).toBe(true);
+      }
+      // It opens again while the job list still says the check is running.
+      await openCard(page, 1280);
+      await expect(robot(page)).toHaveClass(/sm-ai-busy/);
+
+      if (resultFirst) held = null;
+      else expect(board.releaseStep()).toBe(0);
+      await expect.poll(async () => (await tick(page), await progress(page).textContent())).toContain("The evidence check finished.");
+      await expect(robot(page)).toHaveAttribute("data-verdict", "supports");
+      await expect(page.getByRole("status").filter({ hasText: "AI says the sources support this wording." })).toHaveCount(1);
+    });
+  }
+});
+
+test.describe("with two checks' answers held", () => {
+  test.use({ jobs: checks([said("supports"), said("supports")], "hold") });
+
+  test("M4e-8, K-02: after the reader stops their check, someone else's later verdict isn't announced to them as theirs", async ({ board }) => {
+    await ready(board, [SURVEY]);
+    const page = await board.open("jordan_w");
+    await openCard(page, 1280);
+    await checkButton(page).click();
+    await expect.poll(async () => (await tick(page), await progress(page).locator('[data-state="now"]').textContent())).toBe("Checking each source");
+    await progress(page).getByRole("button", { name: "Stop the evidence check" }).click();
+    board.releaseStep();
+    await expect.poll(async () => (await tick(page), await progress(page).textContent())).toContain("You stopped the evidence check");
+    await expect(robot(page)).toHaveCount(0);
+
+    // Someone else checks the same wording, and the reader's next poll brings their verdict.
+    const { version, rev } = await find(board, LEAD);
+    await board.inDatabase((db) => db.transaction().execute((trx) => grantCredits(trx, { account: board.demo.people["maya.chen"], amount: 1, causedBy: null, at: board.clock.now() })));
+    await board.api("maya.chen").post(`versions/${version}/checks`, { rev });
+    // Their answer is held too: it is let go on each try until their check is done.
+    const theirs = () => board.inDatabase(async (db) => (await db.selectFrom("ai_job").select("state").where("asked_by", "=", board.demo.people["maya.chen"]).executeTakeFirst())?.state);
+    await expect.poll(async () => (board.releaseStep(), await theirs()), { timeout: 15_000 }).toBe("done");
+    await expect.poll(async () => (await tick(page), await robot(page).getAttribute("data-verdict"))).toBe("supports");
+    await expect(page.getByRole("status").filter({ hasText: "AI says the sources support this wording." })).toHaveCount(0);
+  });
 });
 
 test.describe("with a source that partly supports", () => {
