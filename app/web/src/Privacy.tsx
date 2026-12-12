@@ -142,8 +142,8 @@ export function Privacy() {
         </li>
         {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
         <li>
-          When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman’s question, the option’s name, the row’s visible wordings and their context, your note if you wrote one, and the text and
-          web address of up to 5 sources that the first wording cites. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.
+          When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman’s question, the option’s name, the row’s visible wordings and their context, your note if you wrote one, and the text of up to 5
+          sources that the first wording cites. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.
         </li>
         <li>
           <b>Cloudflare</b> manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.

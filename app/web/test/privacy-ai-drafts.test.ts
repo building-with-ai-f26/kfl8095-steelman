@@ -11,7 +11,7 @@ import { expect, test } from "vitest";
 import { Privacy } from "../src/Privacy.tsx";
 
 const SENTENCES = [
-  "When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman's question, the option's name, the row's visible wordings and their context, your note if you wrote one, and the text and web address of up to 5 sources that the first wording cites. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.",
+  "When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman's question, the option's name, the row's visible wordings and their context, your note if you wrote one, and the text of up to 5 sources that the first wording cites. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.",
   "A wording AI wrote shows who asked for it. Steelman keeps a record of the AI job that wrote it, even after the wording is deleted. If the person who asked deletes their account, the wording shows deleted_account instead of their name, and the record of the job stays.",
 ];
 
