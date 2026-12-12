@@ -862,7 +862,7 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 
 ### M5. Votes on a side's whole case (to explore)
 
-> **Asked for by the builder on December 12, as a backlog item to explore relatively soon.** It is not designed and not approved to build. The builder's words, with two typing slips corrected in brackets: "explore voting on the argument itself. I think there should be [two] votes - I agree with this case and then if you [agree] with the case, that you validate the current arguments steelman the case". Asked the same day whether the votes are on each side's whole case, the builder answered: "Yes, each case. You read correctly." The questions at the end are still open.
+> **Asked for by the builder on December 12, as a backlog item to explore relatively soon.** It is not designed and not approved to build. The builder's words, with two typing slips corrected in brackets: "explore voting on the argument itself. I think there should be [two] votes - I agree with this case and then if you [agree] with the case, that you validate the current arguments steelman the case". Asked the same day whether the votes are on each side's whole case, the builder answered: "Yes, each case. You read correctly." The builder answered several of the questions at the end the same day, after seeing a clickable mock-up; "Decided so far" lists the answers and what is still open.
 
 **Features:** B-10 (votes on a side's case, a new row) and B-08 (declaring the option you support, which the first vote overlaps).
 
@@ -883,6 +883,26 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 - Do the votes change anything else, such as the order of arguments or whose votes count, or are they only shown?
 - Are the totals shown before a person votes, and is there a least number of votes before they are shown, as the credibility meter is dashed under 5 assessments?
 - The original PRD says "Declaring a supporter identity is optional and does not unlock voting rights" (`docs/reference/steelman-prd-v0.4.md`). Offering the second vote only to people who agree departs from that sentence for this one vote, so it is the builder's call.
+
+**Decided so far (the builder, December 12, on the mock-up at `docs/design/explorations/case-votes.html`).**
+
+| Question | The builder's answer | What it means |
+|---|---|---|
+| The icon for agreeing | "Stick with thumbs up." | A thumbs-up with the count sits in each side's header. The builder looked at twenty icons and found the thumbs-up the most intuitive, and doesn't want a word in its place ("I don't like text."). |
+| The mark for the second vote | "the steelman verification should be a [hexagon] to fit the theme" | A hexagon sits beside the thumbs-up. Its lines are solid in every state, because a dotted outline "looks like the twitter verification badge". |
+| Voting against | "people should be able to vote against it being a steelman" | The second vote is a Yes or a No to "Is this the strongest case for it?". |
+| Showing the ratio | "I like the incremental outline version the most" | The share of Yes lights the hexagon's six edges, one edge for each sixth. |
+| Who may answer Yes or No | "Yes" (to: only people who gave that side a thumbs-up) | The hexagon is locked until the reader agrees with the side. This departs from the PRD's sentence that declaring support "does not unlock voting rights", for this one vote, and the builder chose it. |
+| Answers when a case changes | "Don't change votes when cases change" | A Yes or No stays as it is when arguments are added, reworded, or reordered. Nothing goes out of date, and the totals don't reset. |
+| One side or any side | "One side" | A reader agrees with one side at a time. A thumbs-up on another side moves it. |
+| What counts as a case changing | "Not relevant? I don't think." | It no longer matters, because answers stay when a case changes. |
+
+**Still open.**
+- A reader who moves their thumbs-up to another side: the mock-up takes back their Yes or No on the side they left, because they no longer agree with it. This follows from the builder's first answer but the builder hasn't said it.
+- Who sees what. Every vote today shows only totals. Agreeing with a side says more about a person than an importance vote does, so the answer changes the privacy page and Download your data.
+- Whether the votes change anything else, such as the order of arguments or whose votes count, or are only shown.
+- Whether totals show before a person votes (the mock-up shows them after), and the least number of answers before the edges take a colour (the mock-up uses 5, as the credibility meter does).
+- The backlog rows that build it. None is written, so nothing here is approved to build.
 
 **Cost:** hosting doesn't change.
 

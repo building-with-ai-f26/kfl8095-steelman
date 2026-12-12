@@ -4318,6 +4318,17 @@ The builder looked at twenty icons for agreeing and chose the thumbs-up as the m
 | Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. It pressed agree, opened the hexagon, and answered Yes, took it back, answered No, and took back the agreement, and every status sentence was correct. The locked hexagon refused a press and said why. Every Sample and "The case changes" behaved as before, and no hexagon had a dash pattern. The status line never covered the panel. The console showed no errors, and the page body did not scroll sideways at either width. `git diff --check` passed. |
 | Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. |
 
+## December 12 — The builder's answers in the mock-up: votes stay when a case changes, and a reader agrees with one side (M5-1; B-10)
+
+The builder answered the four open questions. Asked whether only people who gave a side a thumbs-up may answer Yes or No, they said "Yes". On out-of-date answers they said "Don't change votes when cases change". Asked whether a reader agrees with one side or any side, they said "One side". Asked what counts as the case changing, they said "Not relevant? I don't think." The mock-up at `docs/design/explorations/case-votes.html` now follows those answers. Nothing in `app/` changed, and the page is for review only.
+
+| Check | Observed result |
+|---|---|
+| What was built | The out-of-date state is gone, along with its dot, its hint, its status sentences, the "The case changes" button, and the extra argument cards. A reader's Yes or No and the totals stay as they are. The Sides switch is gone. A thumbs-up on the other side moves the reader's agreement there and takes back their answer on the side they left, and one sentence on the status line says so. The review bar now holds Sample, Totals, and Start over. It fits on one row at 1280 px and on two rows at 375 px. The top comment records the four answers and their date. It also says that GitHub's stale approvals were considered and that the builder decided votes don't change when a case changes. |
+| Compared first (AGENTS.md rule 12) | The earlier comparison still stands, apart from GitHub's stale approvals, which no longer shape anything in the page. |
+| Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. Agree, Yes, take back, No, the move to the other side, and un-agree each gave the right status sentence and state. The move said "You now agree with the case for Five-day week instead of Four-day week, so your answer for Four-day week was taken back." The locked hexagon refused a press and said why. Every Sample and both Totals settings behaved as before. No hexagon showed a dot, and the page has no "out of date" or stale text. Its only uses of "changed" are in the top comment's history. The status line stayed clear of the panel at 375 px. The console showed no errors, and the page body did not scroll sideways at either width. `git diff --check` on the file passed. |
+| Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
