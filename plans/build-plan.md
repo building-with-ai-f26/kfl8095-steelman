@@ -30,6 +30,7 @@
 | **M4e. AI: the evidence check** | A person pays 1 credit for AI to read a wording's sources and say whether they back it, with a quote from each. Everyone on the steelman sees the verdict beside the people's meter, and a check that could read nothing costs nothing ([ai-buildout.md](ai-buildout.md) §10, Phase 3) | K-02; K-04, C-02, M-07 | 1 PR, stacked on M4d | A little more: the fetcher scales to zero. Model calls on staging come from a key with a cap of a few dollars |
 | **M4f. AI: drafts in a row** | A person who can add to a steelman pays 3 credits for AI to write a clearer wording of an argument. It reads the row's wordings and the sources the first one cites, and the wording joins the end of the row under the asker's name with the AI byline, the same sources, and no votes ([ai-buildout.md](ai-buildout.md) §10, Phase 4) | K-03, K-01; K-04, A-05, J-02, M-07 | 1 PR, shared with M4g, stacked on M4e | unchanged. Model calls on staging come from the capped key |
 | **M4g. AI: drafts at the bottom of a side** | A person pays 10 credits for AI to look for a reason none of a side's arguments makes. It searches the web with little of the steelman, opens what it found through the fetcher, and posts one argument that cites only sources its own evidence check found to support it, or posts nothing and gives the credits back ([ai-buildout.md](ai-buildout.md) §10, Phase 5) | K-03; K-02, K-04, A-03, C-01, M-07 | The same PR as M4f | unchanged. Web searches on staging come from the capped key |
+| **M5. Votes on a side's whole case** (to explore) | Nothing yet. An exploration of two new votes on a side as a whole: "I agree with this case", and, from the people who agree, that its arguments are the strongest case for it | B-10 (a new row), B-08 | 1 exploration, then a backlog of its own | unchanged |
 | **M3e. Invitations and email** | Invitations by email, the daily email, and notification settings | H-01, H-05, L-07, M-07 | 6 PRs | unchanged; Resend's $20 plan if email passes 100 a day |
 | *Before public communities (T4)* | *Not planned in detail* | *G-xx, A-09, H-04, I-02–I-04, …* | — | *~$100–200* |
 
@@ -856,6 +857,35 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 **Gate to production** (ai-buildout.md §10): record 007 names the argument draft's model and confirms the search route and its price, with a result file for its fingerprint; the builder accepts the evaluation's numbers, including its injection and leak cases; the measured cost replaces the estimate and still meets the multiplier at 10 credits, or the price changes; the privacy page holds the sentence; and M4f's gate has passed. Until then production offers only the kinds whose models are named (M4f's `draftKinds`).
 
 **Cost:** hosting doesn't change. Searches and model calls on staging come from the capped key, and in production people's credits pay for them.
+
+---
+
+### M5. Votes on a side's whole case (to explore)
+
+> **Asked for by the builder on December 12, as a backlog item to explore relatively soon.** It is not designed and not approved to build. The builder's words, with two typing slips corrected in brackets: "explore voting on the argument itself. I think there should be [two] votes - I agree with this case and then if you [agree] with the case, that you validate the current arguments steelman the case". The builder couldn't say more that day, so everything below the quote is the agent's reading, for the builder to correct.
+
+**Features:** B-10 (votes on a side's case, a new row) and B-08 (declaring the option you support, which the first vote overlaps).
+
+**What the agent takes it to mean.** Every vote today is about a part of a steelman: an argument's importance, a wording's articulation, and whether a wording's evidence holds up. Nothing asks about a side's case as a whole. The two votes would do that.
+
+1. **I agree with this case.** A reader says that a side's case is their own view.
+2. **This is the strongest case for it.** Only a reader who gave the first vote on a side is offered the second. With it they confirm that the arguments now on that side make its strongest case. This is the product's own test of a steelman: the people who hold a view say that the page puts it as well as they would.
+
+| Item | Scope | Tests / done |
+|---|---|---|
+| M5-1 | **Explore the two votes** (B-10, B-08) | Compare credible products first (rule 12) and put the comparison in the questions to the builder. The products to read live: Pol.is (agree, disagree, or pass on each statement), Kialo (impact votes on a claim), X's Community Notes (a note shows once people who usually disagree both rate it helpful), and GitHub's pull-request review (Approve, from the people asked). These four are from memory until the item reads them. Then answer the questions below with the builder, show two or three mock-ups one at a time, and write the backlog rows that build it. The item changes nothing in `app/`. | Done when the builder has answered the questions and picked a design, the rows that build it are written here, and B-10's row in `plans/features.csv` says what was decided. |
+
+**Questions the exploration answers.**
+- Does "the argument itself" mean a side's whole case, as read above, or each argument in it?
+- Where do the two votes sit, and can they be shown with little or no text (the builder's rule of December 12)?
+- May a person agree with more than one side, or with none, and what happens on a steelman with three or more options?
+- Does the second vote reset when the side's arguments change, as the credibility score resets when a wording changes?
+- Who sees what? Every vote today shows only totals. Agreeing with a side says more about a person than an importance vote does, so the answer changes the privacy page and Download your data.
+- Do the votes change anything else, such as the order of arguments or whose votes count, or are they only shown?
+- Are the totals shown before a person votes, and is there a least number of votes before they are shown, as the credibility meter is dashed under 5 assessments?
+- The original PRD says "Declaring a supporter identity is optional and does not unlock voting rights" (`docs/reference/steelman-prd-v0.4.md`). Offering the second vote only to people who agree departs from that sentence for this one vote, so it is the builder's call.
+
+**Cost:** hosting doesn't change.
 
 ---
 
