@@ -17,7 +17,7 @@ Because of this, AI needs no new mechanics: one visual rule ("ochre means AI") a
 
 ## Visual language: ochre always means "AI did this"
 
-- The token already exists: `--sm-ai: #C9952B` and `--sm-ai-ink: #6b4a0e` in `docs/design/tokens.css`. The design README says ochre is always paired with a **dotted** treatment, so color never carries the meaning alone. (PRD v0.4 proposed light blue; the tokens have since replaced it with ochre.)
+- The token already exists: `--sm-ai: #A87D24` (darkened from `#C9952B` on Dec 12 so that it has 3:1 as an icon) and `--sm-ai-ink: #6b4a0e` in `docs/design/tokens.css`. The design README says ochre is always paired with a **dotted** treatment, so color never carries the meaning alone. (PRD v0.4 proposed light blue; the tokens have since replaced it with ochre.)
 - **Every AI mark is an ochre robot icon** (Lucide `bot`) with a small verdict dot (full / half / empty / dashed, like the people's meter), because with AI checks on it appears on every card. It sits inside the component it's about: after the evidence meter, on a source row, on an AI draft's tag. Hovering it (tap on touch screens) explains *what it concluded, what it based that on, and its limitations*. There is no separate AI panel. PRD v0.4: "'AI checked' alone is insufficient." *(Built in A0; the sketches below predate the briefer version.)*
 - **Ochre is reserved.** Nothing else in the product may use it. That's what makes "take it with a grain of salt" become instinctive.
 

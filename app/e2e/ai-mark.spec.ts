@@ -90,8 +90,8 @@ for (const width of [1280, 375]) {
     const box = await about.boundingBox();
     expect(box!.y).toBeGreaterThanOrEqual(claim!.y + claim!.height);
     expect(await about.evaluate((element) => [getComputedStyle(element).textAlign, getComputedStyle(element).fontWeight])).toEqual(["left", "400"]);
-    // The robot is drawn in the AI's ink, which has 3:1 on the AI tint.
-    expect(await robot(page, version).evaluate((element) => getComputedStyle(element).color)).toBe("rgb(107, 74, 14)");
+    // The robot is drawn in the AI's ochre (--sm-ai, #A87D24), as every robot is, which has 3.26:1 on the AI tint.
+    expect(await robot(page, version).evaluate((element) => getComputedStyle(element).color)).toBe("rgb(168, 125, 36)");
     await shot(page, "byline-hint", width);
     await cleanScan(page);
     await page.mouse.move(5, 5);

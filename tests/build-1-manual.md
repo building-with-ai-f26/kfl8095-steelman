@@ -4133,6 +4133,35 @@ The builder decided the export carries each credit row's job kind, as the usage 
 
 Decision 14 (an empty side can be drafted) needs no change. `sideForDraft` in `app/server/src/runner/jobs.ts` refuses only a missing or deleted option and never counts the side's arguments, and `searchView` accepts a snapshot with no arguments (`draft-fixes.test.ts`). No test starts a draft on a side with no arguments.
 
+## December 12 — The robot's ochre passes 3:1 (M4f-5; K-01, M-04)
+
+The builder chose to darken `--sm-ai` (decision 13). It moves from `#C9952B` to `#A87D24`, the same ochre with the same HSL hue (40°) and saturation and a lower lightness, so it keeps OKLCH hue 81°, as the old value had (80.5°). It is the lightest shade in that line that reaches 3.2:1 on the AI tint: one step lighter, `#AC8025`, has only 3.12:1. A version that kept OKLCH chroma (`#AD7C04`) was rejected because its blue channel falls to almost nothing and it reads as mustard. Every robot is now ochre again: the byline's robot and History's robot no longer use `--sm-ai-ink`, and the comments that said the ochre failed now say it passes.
+
+Where `--sm-ai` is drawn, and on what. The prototype source (which the app imports as its stylesheet) draws the robot in `.sm-ai-glyph` (card meter, source rows, the evidence heading, the byline), `.sm-ai-tag`'s robot and dotted edge, `.sm-ai-run`'s robot and dotted edge, the add form's AI toggle icon and its pressed ring, the running card's title robot and step icons, the agent draft's dashed edge, the eye-off icon on an agent draft, the agent name's robot, the AI rows' robots in Settings and the usage list, the focus outline of a robot or tag, and an AI card's textarea focus underline. `app/web/src/app.css` adds Check's and Start's dotted edges and robots, the "how AI wrote this" box's dotted edge, a quoted passage's left rule, and History's robot. These sit on white or `--sm-card` (#fdfdfd, under a faint grain), `--sm-ai-tint` (an AI card, or an AI card's toggle, whose background is transparent), `--sm-ai-hover` (a hovered robot, Check, or Start), `--sm-panel`, and `--sm-soft` (#eee, the hover behind the add form's AI toggle). None is drawn straight on a canvas. The specimen (`docs/design/index.html`) reads the token at run time and copies no hex; the Product Page (`docs/index.html`) doesn't use it.
+
+| Background | Old `#C9952B` | New `#A87D24` | `--sm-ai-ink` `#6b4a0e` (unchanged) |
+| --- | --- | --- | --- |
+| White `#ffffff` | 2.69:1 | 3.73:1 | 8.04:1 |
+| `--sm-card` `#fdfdfd` | 2.64:1 | 3.67:1 | 7.91:1 |
+| `--sm-panel` `#f7f7f7` | 2.51:1 | 3.49:1 | 7.51:1 |
+| `--sm-ai-hover` `#fbf5e8` | 2.47:1 | 3.44:1 | 7.40:1 |
+| `--sm-ai-tint` `#f3efe7` | 2.34:1 | 3.26:1 | 7.01:1 |
+| `--sm-soft` `#eeeeee` (toggle hover) | 2.32:1 | 3.22:1 | 6.93:1 |
+| Canvas `--sm-paper` `#dcd8cf` (nothing ochre is drawn here) | 1.89:1 | 2.63:1 | 5.66:1 |
+
+The new ochre against `--sm-ai-ink` is 2.15:1 (was 2.99:1), so text and its robot still read as two colours, and the ink stays the darker. Its OKLab distance from each other meaning colour is at least 0.14 (green `#3d9a64` 0.141, red `#E06C78` 0.153, gray `#a9a6ae` 0.167, alert `#B4232F` 0.192), and its hue (81°) is far from theirs (15°, 23°, 155°, and a gray). The ratios were computed in Python in `/private/tmp/claude-501/s/551009479800/scratchpad/robot/` with WCAG 2.2's relative-luminance formula.
+
+| Check | Observed result |
+| --- | --- |
+| What changed | `docs/design/tokens.css` sets `--sm-ai` to `#A87D24`, and `scripts/sync-prototype.py` copied it into `docs/prototype/index.html` (one line). `docs/design/README.md` gives the new hex and why it changed. `app/web/src/app.css` drops the byline robot's `--sm-ai-ink` override, draws History's robot in `--sm-ai`, and its two comments now say the ochre passes. `plans/ai-integrations.md`'s sentence naming the old hex now names the new one. `app/e2e/ai-mark.spec.ts` (made in M4f, not on `main`) now expects the byline robot in `rgb(168, 125, 36)` rather than the ink, because the decision changes what it describes. |
+| Tests first | `app/web/test/ai-colour.test.ts` adds 4 tests (K-01, M-04, M4f-5) that read `tokens.css` and work out the ratios. Before the change, 2 of the 4 failed: the ochre had 2.69:1 on white where 3.2:1 is asked, and 2.32:1 on `--sm-soft` where 3:1 is asked. After it, all 4 pass. |
+| Checked by machine | Vitest ran `ai-colour.test.ts`, `ai-mark.test.ts`, and `canvas-tokens.test.ts`: 26 of 26 pass. `npm run typecheck` passes, and eslint passes on the two changed test files. Playwright ran `ai-mark.spec.ts`, `evidence-check.spec.ts`, and `wording-draft.spec.ts`, whose axe scans include the AI card, Check, the row draft, and History: 47 of 47 pass. Running the sync script a second time leaves `docs/prototype/index.html` unchanged (same SHA-1). With `docs/` served by `python3 -m http.server` on 127.0.0.1 (stopped afterward), `/`, `/prototype/`, `/design/`, `/design/tokens.css`, and `/privacy.html` return 200, and Chromium loads the Product Page, the prototype, and the specimen with `--sm-ai` = `#A87D24` and no console errors. `git diff --check` is clean. |
+| Saved screenshots | None of the 64 files in `app/e2e/screenshots/` shows anything drawn in `--sm-ai`, so none was redrawn. The 13 specs that save them (`screen`, `roles-on-screen`, `card-details`, `phone`, `tour`, `list`, `new-steelman`, `sharing`, `people-list`, `spaces`, `comments`, `comment-links`, `sign-in`) never turn AI on (`put("ai", …)`) or seed an AI draft (`addAiDraft`), every AI switch is off by default (migration 0022), and every robot in the app is drawn only when AI, checks, drafts, or a job is on. The 64 files are also byte-identical to `main`'s, which has none of the M4e or M4f screens. |
+| Products compared | From memory, not checked live: GitHub's Primer keeps two shades of its yellow, a light "emphasis" one for fills and a darker "fg" one (about `#9a6700`) for icons and text on white. GOV.UK's design system uses its bright yellow only as the focus fill behind black text, never as an icon on white. Steelman already keeps a text shade (`--sm-ai-ink`); this change makes the icon shade itself pass rather than adding a third shade, because the identity brief wants one ochre for AI. |
+| Departures from the decisions | None. |
+| Waits for the builder | The builder may want to see the darker ochre on staging. |
+| Not checked | No person has looked at the new shade. The rendered pixels with the card's grain overlay were not measured; the grain is faint, and the ratios use the flat card colour. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
