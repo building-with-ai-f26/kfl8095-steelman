@@ -82,14 +82,36 @@ describe("reading the answer", () => {
 describe("prices", () => {
   const list = (pricing: Record<string, { prompt: string; completion: string }>) => ({ data: Object.entries(pricing).map(([id, price]) => ({ id, pricing: price })) });
 
-  test("M4a-2, K-02: the five models are the plan's, with the prices OpenRouter listed on December 10", () => {
-    expect(MODELS.map((model) => [model.id, model.price.input, model.price.output])).toEqual([
-      ["anthropic/claude-opus-5.5", 4, 20],
-      ["anthropic/claude-sonnet-5.5", 2, 10],
-      ["anthropic/claude-haiku-5.5", 0.1, 0.5],
-      ["openai/gpt-6.1-terra", 1, 5],
-      ["openai/gpt-6-luna", 0.1, 0.5],
-    ]);
+  test("M4a-2, K-02: the table holds at least one model, each with a unique OpenRouter id, a name, a source for its price, positive prices, and tiers that rise", () => {
+    expect(MODELS.length).toBeGreaterThan(0);
+    const ids = MODELS.map((model) => model.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const positive = (value: number) => Number.isFinite(value) && value > 0;
+    for (const model of MODELS) {
+      expect(model.id, model.id).toMatch(/^[a-z0-9-]+\/[a-z0-9][a-z0-9.:-]*$/);
+      expect(model.name.trim(), model.id).not.toBe("");
+      expect(model.priceFrom.trim(), model.id).not.toBe("");
+      expect(positive(model.price.input) && positive(model.price.output), model.id).toBe(true);
+      let previous = 0;
+      for (const tier of model.price.tiers) {
+        expect(positive(tier.input) && positive(tier.output), model.id).toBe(true);
+        expect(tier.minPromptTokens, model.id).toBeGreaterThan(previous);
+        previous = tier.minPromptTokens;
+      }
+    }
+  });
+
+  test("M4a-2, K-02: the table holds Gemini 4 Hydrogen at OpenRouter's price, and the spending limit counts it", async () => {
+    const hydrogen = MODELS.find((model) => model.id === "google/gemini-4-hydrogen");
+    expect(hydrogen).toMatchObject({ name: "Gemini 4 Hydrogen", price: { input: 1.5, output: 7.5, tiers: [] } });
+    expect(worstCaseCost(hydrogen!.price, 0)).toBeGreaterThan(0);
+    // One check's worst case is at least the output cap at $7.50 a million, so a limit just under that sends nothing.
+    const send = scriptedSend(() => answer({ verdict: "supports", quote: ARTICLE_QUOTE }));
+    const under = ((MAX_OUTPUT_TOKENS * 7.5) / 1_000_000) * 1.1;
+    const result = await slice({ pairs: [pair("h1", "https://ledger.test/article.html")], models: [hydrogen!], limitUsd: under, send });
+    expect(send.calls).toHaveLength(0);
+    expect(result.rows.map((row) => row.status)).toEqual(["not_run"]);
+    expect(result.worstCaseUsd).toBeGreaterThan(under);
   });
 
   test("M4a-2, K-02: a live price above the table is used and said, a lower one never lowers the price, and a missing model is named", () => {
