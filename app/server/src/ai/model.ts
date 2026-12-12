@@ -358,3 +358,18 @@ export function computedCost(price: Price, usage: Usage): number {
   const rate = priceFor(price, usage.inputTokens);
   return (usage.inputTokens * rate.input + usage.outputTokens * rate.output) / 1_000_000;
 }
+
+/** How many checks reached a model, and how many of them carried both a question and a side (M4e-4). */
+export type ContextCount = { sentToModel: number; withContext: number };
+
+/**
+ * Why a run can't be recorded as the evaluation of the check's prompt, ending "so it …", or null when it can. The
+ * runner sends every check with a question and a side, and the fingerprint covers them, so a run counts only when
+ * every check it sent to a model carried both. It lives here, beside the request, because the runner's guard reads it and the image takes in nothing else of the slice.
+ */
+export function contextGap(context: ContextCount | undefined): string | null {
+  if (context === undefined) return "doesn't say how many of its checks carried a question and a side";
+  if (context.sentToModel === 0) return "sent no checks to a model";
+  const without = context.sentToModel - context.withContext;
+  return without === 0 ? null : `sent ${without} of its ${context.sentToModel} checks without a question and a side`;
+}

@@ -15,8 +15,7 @@
 // way for each model it runs and writes it into summary.json, so that summary,
 // committed as evals/results/<fingerprint>.json, is the check's result file.
 
-import { EFFORT, MODELS, buildCheckRequest, sha256, type Effort } from "../ai/model.ts";
-import { contextGap, type ContextCount } from "../ai/summary.ts";
+import { EFFORT, MODELS, buildCheckRequest, contextGap, sha256, type ContextCount, type Effort } from "../ai/model.ts";
 
 /** The check's model as OpenRouter names it, empty until record 007 names one. */
 const MODEL: string = "";

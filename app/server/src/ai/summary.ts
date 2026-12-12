@@ -33,7 +33,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Verdict } from "./model.ts";
+import { contextGap, type ContextCount, type Verdict } from "./model.ts";
 import type { SliceRow } from "./slice.ts";
 
 export type Count = { k: number; n: number };
@@ -85,21 +85,6 @@ export type Summary = {
   /** Each model's fingerprint (runner/check-model.ts), which the slice script adds, so the summary can be committed as a result file. */
   fingerprints?: Record<string, string>;
 };
-
-/** How many checks reached a model, and how many of them carried both a question and a side (M4e-4). */
-export type ContextCount = { sentToModel: number; withContext: number };
-
-/**
- * Why a run can't be recorded as the evaluation of the check's prompt, ending "so it …", or null when it can. The
- * runner sends every check with a question and a side, and the fingerprint covers them, so a run counts only when
- * every check it sent to a model carried both.
- */
-export function contextGap(context: ContextCount | undefined): string | null {
-  if (context === undefined) return "doesn't say how many of its checks carried a question and a side";
-  if (context.sentToModel === 0) return "sent no checks to a model";
-  const without = context.sentToModel - context.withContext;
-  return without === 0 ? null : `sent ${without} of its ${context.sentToModel} checks without a question and a side`;
-}
 
 /** A 95th percentile needs at least this many values to mean anything. */
 export const MIN_FOR_P95 = 20;
