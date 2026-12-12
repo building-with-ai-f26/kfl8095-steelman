@@ -3973,6 +3973,19 @@ The second reader found sixteen problems in M4f-4's row draft, and fifteen are f
 | Waits for the builder | The usage list's job kind (`creditNote`, `DRAFT_NOTES`) is not done. Two sentences are kept as the backlog row quotes them. The first is "Your AI stopped, and your 3 credits came back.", with the alternative "You stopped the AI draft, and your 3 credits came back.". The second is the toggle's hint "AI draft: AI reads the wordings …", with the alternative of the hint without "AI draft:". |
 | Not checked | Nobody listened with a real screen reader. The landing's sideways scroll was not checked at widths where the track doesn't scroll. The browser's own scroll anchoring can still shift the page when the row above changes height, as it does for any new wording. The e2e test checks that no script moves the page or takes the focus. |
 
+## December 12 — The usage list says what an AI spend was for (M4f-4; K-04, K-03)
+
+The usage list under Credits on the account page now learns what each AI spend paid for. `readOwnCredits` in `app/server/src/credits.ts` left-joins `ai_job` on `credit_ledger.job_id` and sends the job's kind on a row only when the row names a job. A wording draft's spend now reads "You asked AI for a clearer wording.", and its refund reads the draft's own sentence instead of the check's. A grant, a purchase, an expiry, or a spend with no job is sent exactly as before, with no `kind` key. The web side already read the kind, so it needed no change.
+
+| Check | Observed result |
+| --- | --- |
+| What was built | The service's query for `GET /api/account/credits` joins each ledger row to its job by the job's primary key, with every column qualified, so the page size of 50, the newest-first order, and the `before` cursor are unchanged. The row builder adds `kind` only when the join found a job. |
+| Tests first | `app/server/test/api/credit-row-kind.test.ts` holds 5 tests, and 4 of them failed before the change because no row carried a kind. The fifth, which says a grant and a spend with no job carry no kind, passed before and after, as it should. `app/web/test/credit-row-kind.test.tsx` holds 1 test, which passed before the change because the page already read the kind. |
+| Checked by machine | The 2 new files and 5 existing files (`account-credits.test.ts`, `credits.test.ts`, `credits.test.tsx`, `wording-draft-board.test.tsx`, and `refunds.test.ts`) ran together, and all 59 tests passed. `npm run typecheck`, eslint on the 3 changed files, and `git diff --check` passed. No existing assertion sees the new key, because none of their ledger rows names a job. |
+| Departures from the design | There are none. No migration, package, policy, or stored data changed. |
+| Waits for the builder | Download your data (`exportCredits`) still sends each credit row without its job's kind, as agreed. The builder decides whether the export should carry it later. |
+| Not checked | The full `npm run check` suite did not run locally, so CI runs it. Nobody checked the page in a browser or on staging yet. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
