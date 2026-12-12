@@ -38,6 +38,8 @@ interface DraftCardProps {
   className?: string;
   /** A warning above the buttons. */
   note?: ReactNode;
+  /** What sits above the fields: the toggle to an AI draft, where drafts are on (M4f-4). */
+  top?: ReactNode;
   draft: DraftText;
   onChange(draft: DraftText): void;
   onClose(): void;
@@ -66,6 +68,7 @@ export function DraftCard(props: DraftCardProps) {
         }
       }}
     >
+      {props.top}
       <textarea
         ref={wording}
         className="sm-draft-claim"
@@ -111,6 +114,18 @@ interface SlotProps {
  */
 const AFTER_SAVE = <p className="sm-draft-hint">You can add source links after you save.</p>;
 
+/** The words of a row's form to write a better version, which the AI draft's toggle shares (M4f-4). */
+export const WORDING_CARD = {
+  label: "Suggest a version",
+  wordingLabel: "Your version",
+  wordingPlaceholder: "A better version of this argument",
+  contextLabel: "What your version improves",
+  contextPlaceholder: "What it improves",
+  closeLabel: "Close draft",
+  addLabel: "Add your version",
+  note: AFTER_SAVE,
+} as const;
+
 /** The last place in an unfolded row: a better version of this argument. */
 export function WordingSlot({ open, draft, onOpen, onChange, onClose, onAdd }: SlotProps) {
   return (
@@ -118,14 +133,7 @@ export function WordingSlot({ open, draft, onOpen, onChange, onClose, onAdd }: S
       <span aria-hidden="true" />
       {open ? (
         <DraftCard
-          label="Suggest a version"
-          wordingLabel="Your version"
-          wordingPlaceholder="A better version of this argument"
-          contextLabel="What your version improves"
-          contextPlaceholder="What it improves"
-          closeLabel="Close draft"
-          addLabel="Add your version"
-          note={AFTER_SAVE}
+          {...WORDING_CARD}
           draft={draft}
           onChange={onChange}
           onClose={onClose}

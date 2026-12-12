@@ -70,11 +70,11 @@ export function addWording(
   });
 }
 
-/** Saves a new wording at revision 1. */
-async function insertVersion(
+/** Saves a new wording at revision 1. A wording AI drafted names its job as the revision's origin (M4f-2). */
+export async function insertVersion(
   trx: Trx,
   clock: Clock,
-  v: { boardId: string; argumentId: string; person: string; seq: number; id: string; wording: string; context: string },
+  v: { boardId: string; argumentId: string; person: string; seq: number; id: string; wording: string; context: string; originJob?: string },
 ): Promise<void> {
   await trx
     .insertInto("version")
@@ -82,7 +82,7 @@ async function insertVersion(
     .execute();
   await trx
     .insertInto("version_revision")
-    .values({ version_id: v.id, board_id: v.boardId, rev: 1, wording: v.wording, context: v.context, why: "created", created_by: v.person, created_at: clock.now() })
+    .values({ version_id: v.id, board_id: v.boardId, rev: 1, wording: v.wording, context: v.context, why: "created", created_by: v.person, created_at: clock.now(), origin_job: v.originJob ?? null })
     .execute();
 }
 

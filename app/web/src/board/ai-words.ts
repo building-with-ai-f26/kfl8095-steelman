@@ -1,0 +1,54 @@
+// What a person reads about the AI mark (K-01, K-03, J-02, M4f-5): the
+// byline "lin.zhao’s AI", as the prototype's aiByline names the person who
+// asked, and the robot's hint, which code writes from the job's kind, model,
+// date, and counts (VersionRow.ai), never from anything the model wrote. Each
+// line of the hint is a whole plain sentence (AGENTS.md rule 13). "AI draft"
+// is a hide reason only on a wording with the mark.
+
+import { REPORT_REASONS } from "@steelman/shared";
+import type { HideReason, VersionAi, VersionRow } from "@steelman/shared";
+import type { IconName } from "../icons.tsx";
+import { shortDate } from "../when.ts";
+
+/** The name the service sends for someone who has deleted their account (server/src/account.ts). */
+const DELETED_ACCOUNT = "deleted_account";
+
+/** The byline of a wording AI wrote: the person who asked, and their AI. */
+export const aiByline = (name: string): string => `${name}’s AI`;
+
+/**
+ * The robot's hint: when and who asked, what the model read, and a caution, in three sentences. The first starts with
+ * the date, so it starts with a capital whatever the username. The runner always reads at least one wording, so a 0
+ * means the job's counts are missing, and the sentence then gives no number.
+ */
+export function aiHint(asker: string, ai: VersionAi): string {
+  const who = asker === DELETED_ACCOUNT ? "a deleted account" : asker;
+  const when = shortDate(ai.at);
+  const asked = ai.kind === "wording_draft" ? `On ${when}, ${who} asked AI for a clearer wording of this argument.` : `On ${when}, ${who} asked AI to write this.`;
+  const { wordings, sources, sourcesRead } = ai.counts;
+  const cites = wordings === 1 ? "it cites" : "the first one cites";
+  const theSources = sources === 1 ? "the source" : `the ${sources} sources`;
+  const read =
+    sources === 0
+      ? ""
+      : sourcesRead >= sources
+        ? ` and ${theSources} ${cites}`
+        : sourcesRead === 0
+          ? ` but couldn’t read ${theSources} ${cites}`
+          : ` and ${sourcesRead} of the ${sources} sources ${cites}`;
+  const theWordings = wordings === 0 ? "the wordings" : wordings === 1 ? "the only wording" : `the ${wordings} wordings`;
+  const what = `${ai.model} read ${theWordings} in this row${read}.`;
+  const caution = sources === 0 ? "AI can be wrong, so read it closely before you vote." : "AI can be wrong, so read the sources before you vote.";
+  return `${asked} ${what} ${caution}`;
+}
+
+/** The hide reason only a wording with the AI mark offers, with the robot (J-02, M4f-5). */
+export const AI_DRAFT_REASON: { icon: IconName; label: string } = { icon: "bot", label: "AI draft" };
+
+/** The reasons the Hide menu lists for this wording: the report reasons, and "AI draft" when it carries the mark. */
+export function hideReasonsFor(version: Pick<VersionRow, "ai">): HideReason[] {
+  return version.ai ? [...REPORT_REASONS, "ai_draft"] : [...REPORT_REASONS];
+}
+
+/** What History says under the first edit of a wording AI wrote. */
+export const STARTED_FROM_AI = "Started from an AI draft.";

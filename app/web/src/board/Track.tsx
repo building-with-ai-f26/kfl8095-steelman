@@ -10,6 +10,7 @@ import { Card } from "./Card.tsx";
 import { ArticulationKey } from "./Texture.tsx";
 import type { Opening } from "./Card.tsx";
 import { WordingSlot } from "./Forms.tsx";
+import { RowDraftSlot } from "./WordingDraft.tsx";
 import { articulationShown, isLiveVersion, short, whyNot } from "./display.ts";
 import { useReader } from "../reader.ts";
 import type { BoardSession, SessionState } from "./session.ts";
@@ -109,7 +110,20 @@ export function Track({ versions, argumentId, writer, state, session, opening, o
         );
       })}
       {/* Someone who can't write isn't offered a new version at all, as in the prototype. */}
-      {whyNot(reader, state.role, "add", state.closing?.closed) ? null : (
+      {whyNot(reader, state.role, "add", state.closing?.closed) ? null : writer.drafts ? (
+        // With AI drafts on for the reader, the same slot also offers an AI draft, and shows one while it runs (M4f-4).
+        <RowDraftSlot
+          argumentId={argumentId}
+          drafts={writer.drafts}
+          open={writer.writing?.kind === "wording" && writer.writing.argumentId === argumentId}
+          draft={writer.draft(key)}
+          onOpen={() => writer.start({ kind: "wording", argumentId })}
+          onChange={(draft) => writer.change(key, draft)}
+          onClose={writer.close}
+          onAdd={(draft) => writer.addWording(argumentId, draft)}
+          onStarted={() => writer.start(null)}
+        />
+      ) : (
         <WordingSlot
           open={writer.writing?.kind === "wording" && writer.writing.argumentId === argumentId}
           draft={writer.draft(key)}

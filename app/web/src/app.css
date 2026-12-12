@@ -786,6 +786,12 @@ body { margin:0; }
   #steelman-study button.sm-ai-glyph { min-width:44px; min-height:44px; justify-content:center; }
   #steelman-study .sm-ai-check { min-height:44px; }
 }
+/* The AI mark's byline (K-01, M4f-5): the robot is a button, so on touch it takes the 44 px rule above, and a mouse keeps
+   the prototype's 18 px. Its ochre (--sm-ai) is 2.3:1 on the AI tint, under the 3:1 an icon needs, so this robot uses
+   --sm-ai-ink (7:1), the AI's own text colour. What it says opens under the byline, as "edited" opens .sm-prev, in
+   regular weight and to the left, so on a phone it never covers the wording it asks the reader to read. */
+#steelman-study .sm-ai-byline .sm-ai-glyph { color:var(--sm-ai-ink); }
+#steelman-study .sm-ai-about { margin:2px 18px 12px; padding:9px 12px 10px; border:1px dotted var(--sm-ai); border-radius:6px; background:var(--sm-card); font:400 12px/1.45 var(--sm-sans); color:var(--sm-ink); text-align:left; overflow-wrap:anywhere; }
 #steelman-study .sm-evcheck-said { margin:0; font-size:12px; line-height:1.45; color:var(--sm-ink); }
 #steelman-study .sm-evcheck-said:not(:empty) { margin-top:6px; }
 #steelman-study .sm-evcheck-panel { margin:8px 0 0; overflow-wrap:anywhere; }
@@ -801,3 +807,34 @@ body { margin:0; }
 #steelman-study .sm-evcheck-notes dt { font:600 10px/1.6 var(--sm-sans); letter-spacing:.08em; text-transform:uppercase; color:var(--sm-quiet); }
 #steelman-study .sm-evcheck-notes dd { margin:0; }
 #steelman-study .sm-evcheck-sources .sm-link-button { justify-self:start; display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
+
+/* A row's AI draft (M4f-4), in the prototype's styles: the toggle (.sm-mode-toggle), the AI form's one field
+   (.sm-draft-solo), and the running card (.sm-research). Start carries its price on its face in the AI's dotted ochre
+   edge, as Check does (.sm-ai-check), and faded with the lock when the credits are short ([data-locked]). A refused
+   start says why between the field and the buttons. */
+#steelman-study .sm-ai-start { position:relative; display:inline-flex; align-items:center; height:28px; padding:0 11px; border:1px dotted var(--sm-ai); border-radius:999px; background:var(--sm-card); color:var(--sm-ai-ink); font:600 12px/1 var(--sm-sans); white-space:nowrap; }
+#steelman-study .sm-ai-start > span { display:inline-flex; align-items:center; gap:5px; }
+#steelman-study .sm-ai-start svg { width:13px; height:13px; color:var(--sm-ai); }
+#steelman-study .sm-ai-start:not([aria-disabled]):hover { background:var(--sm-ai-hover); }
+/* The refused start's line stays in the page while empty, with no height, so a screen reader announces what's written
+   into it; display:none would take the live region away. */
+#steelman-study .sm-compose-card .sm-draft-said { margin:0; padding:0 18px; font-size:12px; line-height:1.45; color:var(--sm-ink); }
+/* The note's label sits above it, in the weight and size of the app's other field labels (.sm-field > label), so it
+   stays once the note is typed. */
+#steelman-study .sm-compose-card .sm-draft-label { display:block; margin:0; padding:12px 18px 0; font:600 12px/1.4 var(--sm-sans); color:var(--sm-ink); }
+#steelman-study .sm-compose-card .sm-draft-label + .sm-draft-solo { padding-top:6px; min-height:120px; }
+/* The row's Stop looks like the progress card's (.sm-job .sm-link-button). */
+#steelman-study .sm-research .sm-link-button { font-size:12px; font-weight:600; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
+/* Short credits: the lock takes the robot's place on Start's face, and the price stays readable at half strength,
+   where the prototype's lock ([data-locked]) would sit over the middle of the words. */
+#steelman-study .sm-ai-start[data-locked] > span, #steelman-study .sm-ai-start[data-locked]:is(:hover,:focus-visible) > span { opacity:.5; }
+#steelman-study .sm-ai-start[data-locked]::after { inset:0 auto 0 11px; width:13px; height:13px; margin:auto 0; }
+#steelman-study .sm-ai-start[data-locked]:is(:hover,:focus-visible) svg { visibility:hidden; }
+@media (hover:none) { #steelman-study .sm-ai-start[data-locked] svg { visibility:hidden; } }
+/* On a touch screen the toggle's two icons, Start, Close, and Stop are a fingertip tall and wide (44 px). */
+@media(pointer:coarse) {
+  #steelman-study .sm-sort.sm-mode-toggle button { width:44px; height:44px; }
+  #steelman-study .sm-ai-start { min-height:44px; }
+  #steelman-study .sm-compose-card.sm-ai .sm-icon-button { min-width:44px; min-height:44px; }
+  #steelman-study .sm-research .sm-link-button { min-width:44px; min-height:44px; }
+}

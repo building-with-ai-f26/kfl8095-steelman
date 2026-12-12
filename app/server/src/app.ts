@@ -5,11 +5,13 @@ import {
   boardSpaceInput,
   reportInput,
   hideInput,
+  hideWordingInput,
   memberRoleInput,
   assessmentInput,
   boardIdInput,
   can,
   checkInput,
+  draftInput,
   deleteAccountInput,
   usernameChangeInput,
   posthogAssetsHost,
@@ -41,7 +43,7 @@ import {
   purchaseInput,
   spaceAiInput,
 } from "@steelman/shared";
-import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer } from "@steelman/shared";
+import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
@@ -195,6 +197,7 @@ const STATUS_FOR: Record<RefusalReason, number> = {
   version_deleted: 409,
   revision_changed: 409,
   needs_evidence: 409,
+  not_ai_draft: 409,
   id_taken: 409,
   needs_username: 403,
   wrong_origin: 403,
@@ -443,7 +446,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const list = jobs ? await jobsOf(services, person) : { running: [], ended: [] };
     // Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more.
-    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString(), canBuy: payments !== undefined, checkPrice: priceOf("check").credits } satisfies AccountJobs;
+    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString(), canBuy: payments !== undefined, checkPrice: priceOf("check").credits, ...(jobs && jobs.environment !== "production" ? { draftPrices: { wording_draft: priceOf("wording_draft").credits, argument_draft: priceOf("argument_draft").credits } } : {}) } satisfies AccountJobs;
   });
 
   // Stop (K-02, M4c-5): one of your own jobs. Another person's job, or one that doesn't exist, isn't there.
@@ -473,6 +476,32 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const body = checkInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     return jobStartReply(reply, await jobs.startAndQueue({ kind: "check", board, person: request.person, revision: { version, rev: body.data.rev } }));
+  });
+
+  // Asking AI for a clearer wording of a row (K-03, K-04, M4f-1): by whoever may add a wording, with an optional note
+  // for AI. Without a queue there is nothing to run it, and in production no draft's model is named yet (record 007),
+  // so the route isn't there. Each refusal carries its reason and its numbers (jobStartReply).
+  app.post<{ Params: { board: string; argument: string } }>("/api/boards/:board/arguments/:argument/drafts", async (request, reply) => {
+    if (!jobs || jobs.environment === "production") return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const { board, argument } = request.params;
+    if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(argument).success) return reply.code(404).send({ reason: "not_found" });
+    const body = draftInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "wording_draft", board, person: request.person, argument, focus: body.data.focus }));
+  });
+
+  // Asking AI for a new argument at the bottom of a side (K-03, K-04, M4g-1): as a row's draft, by whoever may add, with
+  // an optional note that steers AI's search. The same 404s as a row's draft: no queue, or production before a draft's
+  // model is named.
+  app.post<{ Params: { board: string; option: string } }>("/api/boards/:board/options/:option/drafts", async (request, reply) => {
+    if (!jobs || jobs.environment === "production") return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const { board, option } = request.params;
+    if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(option).success) return reply.code(404).send({ reason: "not_found" });
+    const body = draftInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "argument_draft", board, person: request.person, option, focus: body.data.focus }));
   });
 
   // Your purchases of credits (K-04, M4d-3): whether buying is on here, the packs, and your own purchases, newest first.
@@ -886,9 +915,9 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     answer(reply, await withdrawReport(services, request.params.board, request.person, request.params.id)),
   );
 
-  // Hide and restore (M2-4): an Editor or the Owner.
+  // Hide and restore (M2-4): an Editor or the Owner. "AI draft" only on a wording with the AI mark (M4f-5).
   app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/versions/:id/hidden", async (request, reply) => {
-    const body = hideInput.safeParse(request.body);
+    const body = hideWordingInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     return answer(reply, await hideWording(services, request.params.board, request.person, request.params.id, body.data.reason));
   });
@@ -1160,10 +1189,11 @@ function answer(reply: FastifyReply, result: WriteResult | SpaceWriteResult, onS
 }
 
 /**
- * A job's start as the service answers it, for the test job (M4c-5) and a check (M4e-6). The statuses follow the app's:
- * a role that may not is 403 and a closed board 409 (STATUS_FOR); AI off, too few credits, and a check's refusals for
- * the wording's state are conflicts with how things stand, 409; the hourly limit, the daily ceiling, and the new buyer's
- * limit are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
+ * A job's start as the service answers it, for the test job (M4c-5), a check (M4e-6), and a draft (M4f-1, M4g-1). The statuses
+ * follow the app's: a role that may not is 403 and a closed board 409 (STATUS_FOR); AI off, too few credits, a check's
+ * refusals for the wording's state, and a draft's for the row's and for a draft of it already running are conflicts
+ * with how things stand, 409; the hourly limit, the drafts' hourly limit, the daily ceiling, and the new buyer's limit
+ * are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
  * credit came back.
  */
 function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): FastifyReply {
@@ -1194,5 +1224,13 @@ function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): Fastif
     case "already_checking":
     case "already_checked":
       return reply.code(409).send({ status: "refused", reason: result.reason } satisfies CheckStartAnswer);
+    case "argument_deleted":
+    case "no_wording":
+    case "already_drafting":
+      return reply.code(409).send({ status: "refused", reason: result.reason } satisfies DraftStartAnswer);
+    case "draft_hourly_limit":
+      return reply.code(429).send({ status: "refused", reason: "draft_hourly_limit", limit: result.limit } satisfies DraftStartAnswer);
+    case "option_deleted":
+      return reply.code(409).send({ status: "refused", reason: result.reason } satisfies SideDraftStartAnswer);
   }
 }

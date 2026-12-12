@@ -18,6 +18,11 @@
 // A board put in a space, or shared with everyone in one (G-05, M3d-18), logs
 // the space's ID. History names the space only to a reader who is in it, so
 // no one else learns its name, as the board's answers name it (access.ts).
+//
+// A wording an AI draft wrote (K-01, M4f-5) has a first revision that names
+// its job. Its addition is marked `aiDraft`, so History says the asker's AI
+// added it, and so is its first edit, which made it the person's own, so
+// History says it started from an AI draft.
 
 import type { HistoryEntry, Role } from "@steelman/shared";
 import type { Db } from "./db/database.ts";
@@ -33,7 +38,7 @@ const SPACE_KINDS = new Set(["access_changed", "space_changed"]);
 
 export async function readHistory(db: Db, boardId: string, reader: string | null = null): Promise<HistoryEntry[]> {
   // The newest of each kind, so the newest of both together are among them.
-  const [rows, added] = await Promise.all([
+  const [rows, added, firstEdits] = await Promise.all([
     db
       .selectFrom("change as c")
       .innerJoin("account as actor", "actor.id", "c.actor_id")
@@ -43,6 +48,7 @@ export async function readHistory(db: Db, boardId: string, reader: string | null
       .limit(MOST)
       .execute(),
     additions(db, boardId),
+    firstEditsOfDrafts(db, boardId),
   ]);
   // A role change, an addition, and a removal name the person by ID; History says their username.
   const accounts = [...new Set(rows.flatMap((row) => (PERSON_KINDS.has(row.kind) ? [String(field(row.after, "account"))] : [])))];
@@ -73,7 +79,10 @@ export async function readHistory(db: Db, boardId: string, reader: string | null
     subjectKind: row.subject_kind,
     subjectId: row.subject_id,
     reason: row.reason,
-    detail: detailOf(row.kind, row.subject_id, row.after, names, spaces),
+    detail: {
+      ...detailOf(row.kind, row.subject_id, row.after, names, spaces),
+      ...(row.kind === "version_edited" && firstEdits.get(row.subject_id) === Number(row.seq) ? { aiDraft: true as const } : {}),
+    },
   }));
   return [...changes, ...added].sort(newestFirst).slice(0, MOST);
 }
@@ -93,7 +102,9 @@ async function additions(db: Db, boardId: string): Promise<HistoryEntry[]> {
       (eb) => eb.selectFrom("argument").select("created_seq").distinct().where("board_id", "=", boardId).as("began"),
       (join) => join.onRef("began.created_seq", "=", "v.created_seq"),
     )
-    .select(["v.id", "v.created_seq", "v.created_at", "author.username", "began.created_seq as argument_seq"])
+    // Its first revision, which names the AI job that wrote it, if one did (M4f-5).
+    .innerJoin("version_revision as first", (join) => join.onRef("first.version_id", "=", "v.id").onRef("first.board_id", "=", "v.board_id").on("first.rev", "=", 1))
+    .select(["v.id", "v.created_seq", "v.created_at", "author.username", "began.created_seq as argument_seq", "first.origin_job"])
     .where("v.board_id", "=", boardId)
     .orderBy("v.created_seq", "desc")
     .orderBy("v.id")
@@ -108,8 +119,22 @@ async function additions(db: Db, boardId: string): Promise<HistoryEntry[]> {
     subjectKind: "version",
     subjectId: row.id,
     reason: null,
-    detail: {},
+    detail: row.origin_job !== null ? { aiDraft: true } : {},
   }));
+}
+
+/** The change number of the first edit of each wording an AI draft wrote (M4f-5), by the wording's ID. */
+async function firstEditsOfDrafts(db: Db, boardId: string): Promise<Map<string, number>> {
+  const rows = await db
+    .selectFrom("change as c")
+    .innerJoin("version_revision as first", (join) => join.onRef("first.version_id", "=", "c.subject_id").onRef("first.board_id", "=", "c.board_id").on("first.rev", "=", 1))
+    .select(["c.subject_id", (eb) => eb.fn.min("c.seq").as("seq")])
+    .where("c.board_id", "=", boardId)
+    .where("c.kind", "=", "version_edited")
+    .where("first.origin_job", "is not", null)
+    .groupBy("c.subject_id")
+    .execute();
+  return new Map(rows.map((row) => [row.subject_id, Number(row.seq)]));
 }
 
 /**

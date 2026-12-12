@@ -5,7 +5,7 @@
 // runs them at the right moments and tells React when something changed.
 
 import { enqueue, leaveOut, openView, pillCount, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
-import type { Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
+import type { Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
 import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
 import { browserIds } from "../system.ts";
@@ -425,7 +425,7 @@ export class BoardSession {
   }
 
   /** An Editor or the Owner hides a wording (M2-4), in the prototype's words. Not queued, like a report. */
-  hide(versionId: string, reason: ReportReason): Promise<boolean> {
+  hide(versionId: string, reason: HideReason): Promise<boolean> {
     return this.moderate(() => setHidden(this.board, versionId, reason), "Hidden.");
   }
 
@@ -460,6 +460,11 @@ export class BoardSession {
 
   /** The reader's own check ended (M4e-8): the board is read now, so its result shows without waiting for the next poll. */
   checkEnded(): void {
+    void this.refresh();
+  }
+
+  /** The reader's own AI draft posted a wording (M4f-4): the board is read now, so it shows without waiting for the next poll. */
+  draftEnded(): void {
     void this.refresh();
   }
 
@@ -1243,6 +1248,9 @@ function refusalNote(answer: Answer): string {
         return "Something was combined or separated since, so this can’t be undone yet.";
       case "cant_undo":
         return "That change can’t be undone this way.";
+      case "not_ai_draft":
+        // Its author edited it since, so it no longer carries the AI mark (M4f-5).
+        return "This wording was edited, so it can no longer be hidden as an AI draft.";
       default:
         return "1 action couldn't be sent.";
     }

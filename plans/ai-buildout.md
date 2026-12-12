@@ -648,6 +648,7 @@ From AGENTS.md's Ask first list and architecture.md §8:
 1. **What each AI action costs in credits, and what a credit sells for.** Both wait for Phase 0's measured costs (§7).
 2. **Two things the prototype doesn't show yet:** the price on a button's face, and a check's details in a panel. Both follow from §5, and the prototype still keeps them in hovers. Neither matters before Phase 3.
 3. **Six choices in Phase 3's backlog** ([build-plan.md](build-plan.md), M4e, "Chosen here, for the builder to confirm"). They are pdf.js in the image for the fetcher alone, naming who asked for a check to everyone who sees it, Check again only when something changed, at most 5 sources in a check, no network-layer guard on the fetcher, and a limit of 30 bought credits a day in a new buyer's first week. The backlog builds to each until the builder says otherwise.
+4. **Six choices in Phases 4 and 5's backlogs** ([build-plan.md](build-plan.md), M4f and M4g, "Chosen here, for the builder to confirm"). They are asking for a draft with the existing `add` action, so the policy table doesn't change; a row draft that reads and keeps only the sources of the row's first wording; a byline hover written by code rather than by the model; the asker's note sent to the search step; a code check for repeats at 60% word overlap; and keeping only citations whose check says "supports", with the check's result saved on the new argument. The backlogs build to each until the builder says otherwise.
 
 **Not checked, and needed before the phase that depends on it:**
 
