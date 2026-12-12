@@ -1,18 +1,25 @@
 import { renderToString } from "react-dom/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { JobView } from "@steelman/shared";
 import { creditNote } from "../src/credits.ts";
-import { DraftToggle, DraftRunningCard, DraftStart } from "../src/board/WordingDraft.tsx";
+import { DraftAiForm, DraftToggle, DraftRunningCard, DraftStart } from "../src/board/WordingDraft.tsx";
 import { WordingSlot } from "../src/board/Forms.tsx";
+import { Track } from "../src/board/Track.tsx";
+import type { Writer } from "../src/board/Board.tsx";
+import type { Opening } from "../src/board/Card.tsx";
+import type { BoardSession, SessionState } from "../src/board/session.ts";
+import { ReaderContext } from "../src/reader.ts";
+import { jobStore, runningJobs } from "../src/jobs/store.ts";
 import {
   DRAFT_FOCUS_LABEL,
   DRAFT_FOCUS_PLACEHOLDER,
+  DRAFT_LANDED,
+  DRAFT_START_WHAT,
+  draftAbout,
   draftFocusSentence,
   draftHint,
-  draftLandedSentence,
   draftRefusal,
   draftRunningTitle,
-  draftStartName,
 } from "../src/board/draft-words.ts";
 import { outcomeSentence, refundNote, shortSentence, startFace } from "../src/jobs/words.ts";
 
@@ -47,13 +54,17 @@ test("M4f-4, K-03, K-04: each way a row's draft ends is said in one sentence tha
   expect(outcomeSentence(job("failed", "no_longer_allowed"))).toBe("You can no longer add to this steelman, so AI’s wording wasn’t posted, and your 3 credits came back.");
   expect(outcomeSentence(job("failed", "ai_turned_off"))).toBe("AI was turned off here, so AI’s wording wasn’t posted, and your 3 credits came back.");
   // AI turned off before the draft started, which cancels it.
-  for (const reason of ["ai_off_steelman", "ai_off_space", "ai_off_reader"]) expect(outcomeSentence(job("cancelled", reason))).toBe("AI was turned off here, so AI’s wording wasn’t posted, and your 3 credits came back.");
-  for (const reason of ["ran_too_long", "queued_too_long"]) expect(outcomeSentence(job("failed", reason))).toBe("AI took too long to write a wording, and your 3 credits came back.");
-  expect(outcomeSentence(job("stopped", "something_new"))).toBe("Steelman stopped the AI wording, and your 3 credits came back.");
-  expect(outcomeSentence(job("failed", "queue"))).toBe("AI couldn’t write a wording, and your 3 credits came back.");
+  // AI turned off before the draft started, which cancels it (M4f-4, K-03: the second reader's fix says when, and whose switch).
+  for (const reason of ["ai_off_steelman", "ai_off_space"]) expect(outcomeSentence(job("cancelled", reason))).toBe("AI was turned off before the draft started, and your 3 credits came back.");
+  expect(outcomeSentence(job("cancelled", "ai_off_reader"))).toBe("You turned your AI off before the draft started, and your 3 credits came back.");
+  expect(outcomeSentence(job("failed", "ran_too_long"))).toBe("AI took too long to write a wording, and your 3 credits came back.");
+  expect(outcomeSentence(job("failed", "queued_too_long"))).toBe("The AI draft waited too long to start, and your 3 credits came back.");
+  expect(outcomeSentence(job("failed", "queue"))).toBe("Steelman couldn’t start the AI draft, and your 3 credits came back.");
+  // Only a person's Stop stops a draft the card shows (runner/jobs.ts stopJob; Delete account's stop never shows).
+  expect(outcomeSentence(job("stopped", "account_deleted"))).toBe("Your AI stopped, and your 3 credits came back.");
   // The price the job was started with, whatever it is.
   expect(outcomeSentence(job("stopped", "stopped_by_person", 1))).toBe("Your AI stopped, and your 1 credit came back.");
-  const endings = [job("done"), ...["draft_unusable", "draft_same", "argument_gone", "no_longer_allowed", "ai_turned_off", "ran_too_long"].map((reason) => job("failed", reason)), job("stopped", "stopped_by_person"), job("cancelled", "ai_off_space")];
+  const endings = [job("done"), ...["draft_unusable", "draft_same", "argument_gone", "no_longer_allowed", "ai_turned_off", "ran_too_long", "queued_too_long", "queue"].map((reason) => job("failed", reason)), job("stopped", "stopped_by_person"), job("cancelled", "ai_off_space"), job("cancelled", "ai_off_reader")];
   for (const ended of endings) {
     const said = outcomeSentence(ended);
     expect(said).toMatch(sentence);
@@ -63,14 +74,15 @@ test("M4f-4, K-03, K-04: each way a row's draft ends is said in one sentence tha
 
 test("M4f-4, K-04: Start's face carries the price and is its name, its description says it in a sentence, and short credits say why", () => {
   expect(startFace(3)).toBe("Start · 3 credits");
-  expect(draftStartName(3)).toBe("Start the AI draft. It costs 3 credits.");
   expect(shortSentence(3, 1, true)).toBe("This costs 3 credits, and you have 1. You can buy more in your account.");
   const start = renderToString(<DraftStart price={3} balance={5} canBuy={false} sending={false} noteId="n1" onStart={() => {}} />);
-  expect(start).toContain("Start · 3 credits");
-  // Its name is its face (WCAG 2.5.3), and the sentence describes it.
+  // The middle dot is hidden from a screen reader, so its name is "Start 3 credits" (M4f-4, K-03: the second reader's fix).
+  expect(start.replaceAll("<!-- -->", "")).toContain('Start <span aria-hidden="true">·</span> 3 credits');
+  // Its name is its face (WCAG 2.5.3), and the sentence describes what it does without saying the price again.
   expect(start).not.toContain("aria-label");
   expect(start).toContain('aria-describedby="n1-what"');
-  expect(start).toContain('<span id="n1-what" class="sm-sr">Start the AI draft. It costs 3 credits.</span>');
+  expect(start).toContain('<span id="n1-what" class="sm-sr">AI writes a clearer wording of this row.</span>');
+  expect(DRAFT_START_WHAT).toBe("AI writes a clearer wording of this row.");
   expect(start).not.toContain("data-locked");
   const locked = renderToString(<DraftStart price={3} balance={1} canBuy={true} sending={false} noteId="n1" onStart={() => {}} />);
   expect(locked).toContain("data-locked");
@@ -88,7 +100,27 @@ test("M4f-4, K-03: the toggle's buttons have their names and hints, and the pres
   expect(toggle).toContain(`data-tooltip="${draftHint(3)}"`);
   expect(draftHint(3)).toBe("AI draft: AI reads the wordings in this row and writes a clearer one of the same idea. It costs 3 credits.");
   expect(DRAFT_FOCUS_PLACEHOLDER).toBe("What should it improve? (optional)");
-  expect(DRAFT_FOCUS_LABEL).toBe("What AI should improve (optional)");
+});
+
+test("M4f-4, K-03: a screen reader hears what an AI draft does and costs from the robot's description, not only from its hint", () => {
+  const toggle = renderToString(<DraftToggle mode="write" price={3} onMode={() => {}} />);
+  const described = /aria-label="AI draft"[^>]*aria-describedby="([^"]+)"|aria-describedby="([^"]+)"[^>]*aria-label="AI draft"/.exec(toggle);
+  expect(described).not.toBeNull();
+  const id = described![1] ?? described![2]!;
+  expect(toggle).toContain(`<span id="${id}" class="sm-sr">AI reads the wordings in this row and writes a clearer one of the same idea. It costs 3 credits.</span>`);
+  expect(draftAbout(1)).toBe("AI reads the wordings in this row and writes a clearer one of the same idea. It costs 1 credit.");
+});
+
+test("M4f-4, K-03: the note has a short visible label above it, which is its name, and the status line is always drawn", () => {
+  expect(DRAFT_FOCUS_LABEL).toBe("What to improve (optional)");
+  const form = renderToString(<DraftAiForm price={3} note="" onNote={() => {}} onMode={() => {}} onClose={() => {}} onStart={async () => null} />);
+  const labelled = /<label for="([^"]+)" class="sm-draft-label">What to improve \(optional\)<\/label><textarea id="([^"]+)"/.exec(form);
+  expect(labelled).not.toBeNull();
+  expect(labelled![1]).toBe(labelled![2]);
+  expect(form).not.toContain('aria-label="What');
+  expect(form).toContain('<p class="sm-draft-said" role="status"></p>');
+  // The note it's given is the one the row keeps, so switching to the pen and back keeps it.
+  expect(renderToString(<DraftAiForm price={3} note="the second clause" onNote={() => {}} onMode={() => {}} onClose={() => {}} onStart={async () => null} />)).toContain(">the second clause</textarea>");
 });
 
 test("M4f-4, K-03: with AI off for the reader, the row's form is drawn as before, with no toggle", () => {
@@ -96,6 +128,38 @@ test("M4f-4, K-03: with AI off for the reader, the row's form is drawn as before
   expect(slot(true)).not.toContain("sm-mode-toggle");
   expect(slot(true)).toContain('aria-label="Suggest a version"');
   expect(slot(false)).toContain('aria-label="Suggest a better version"');
+});
+
+test("M4f-4, K-03: the row chooses the form by whether AI drafts are on for the reader: off draws the form as before, and on adds the toggle", async () => {
+  // The job list says drafts are offered at 3 credits, as the service does outside production.
+  const jobs = { running: [], ended: [], canTest: false, testPrice: 1, balance: 5, now: "2026-12-11T12:00:00.000Z", canBuy: false, checkPrice: 1, draftPrices: { wording_draft: 3, argument_draft: 5 } };
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(jobs), { status: 200, headers: { "content-type": "application/json" } }));
+  await jobStore.refresh();
+  vi.unstubAllGlobals();
+  expect(jobStore.get()?.draftPrices).toEqual({ wording_draft: 3, argument_draft: 5 });
+  const writer = (drafts: Writer["drafts"]): Writer => ({
+    writing: { kind: "wording", argumentId: "a1" },
+    draft: () => ({ wording: "", context: "" }),
+    change: () => {},
+    start: () => {},
+    close: () => {},
+    addWording: () => {},
+    addArgument: () => {},
+    drafts,
+  });
+  const state = { role: "contributor", closing: null, mine: [] } as unknown as SessionState;
+  const track = (drafts: Writer["drafts"]) =>
+    renderToString(
+      <ReaderContext.Provider value="ben">
+        <Track versions={[]} argumentId="a1" writer={writer(drafts)} state={state} session={{} as BoardSession} opening={{} as Opening} onAt={() => {}} />
+      </ReaderContext.Provider>,
+    );
+  const off = track(null);
+  expect(off).toContain('aria-label="Suggest a version"');
+  expect(off).not.toContain("sm-mode-toggle");
+  const on = track({ board: "b1", start: async () => "invalid", rowOf: (argument) => argument });
+  expect(on).toContain('aria-label="Suggest a version"');
+  expect(on).toContain("sm-mode-toggle");
 });
 
 test("M4f-4, K-03: the running card names who asked, marks the current step, says the note as text, and offers Stop", () => {
@@ -116,8 +180,8 @@ test("M4f-4, K-03: the running card's lines, the landing, and each refused start
   expect(draftRunningTitle("lin_zhao")).toBe("lin_zhao’s AI is drafting.");
   expect(draftRunningTitle(null)).toBe("Your AI is drafting.");
   expect(draftFocusSentence("the second clause")).toBe("You asked it to improve “the second clause”.");
-  expect(draftLandedSentence("lin_zhao")).toBe("lin_zhao’s AI added a wording at the end of the row. It starts with no articulation votes.");
-  expect(draftLandedSentence(null)).toBe("Your AI added a wording at the end of the row. It starts with no articulation votes.");
+  // The progress card says the wording was added, so the board adds only what's new (M4f-4, K-03: the second reader's fix).
+  expect(DRAFT_LANDED).toBe("The new wording starts with no articulation votes.");
   expect(draftRefusal({ status: "refused", reason: "already_drafting" }, 3)).toBe("Your AI is already drafting a wording for this row.");
   expect(draftRefusal({ status: "refused", reason: "draft_hourly_limit", limit: 5 }, 3)).toBe("You’ve started 5 AI drafts in the last hour. Try again later.");
   const refusals: unknown[] = [
@@ -155,4 +219,12 @@ test("M4f-4, K-04: the usage list says a spend was for a clearer wording, and wh
   expect(refundNote("ai_turned_off")).toBe("AI was turned off while the check ran, so it wasn’t saved.");
   expect(refundNote("draft_same")).toBe("AI’s wording matched one already in the row, so it wasn’t posted.");
   for (const reason of ["draft_unusable", "draft_same", "argument_gone", "no_longer_allowed", "ai_turned_off", "stopped_by_person", "ran_too_long"]) expect(refundNote(reason, "wording_draft")).toMatch(sentence);
+});
+
+test("M4f-4, K-03: a job that ended between the list's two reads isn't running", () => {
+  const ended = { ...job("failed", "draft_unusable"), job: "j2" };
+  const going = { ...job("running"), job: "j2" };
+  const other = { ...job("running"), job: "j3" };
+  expect(runningJobs({ running: [going, other], ended: [ended] } as never).map((each) => each.job)).toEqual(["j3"]);
+  expect(runningJobs(null)).toEqual([]);
 });

@@ -11,24 +11,28 @@
 //
 // While the draft runs, the row's slot shows the asker's running card, fed by
 // their job list: whose AI is drafting, its steps with the current one
-// marked, their note, and Stop. The shell's progress card shows the same job
-// and speaks for both, so this card says nothing on its own. When the draft
-// lands, Board.tsx (useDraftLanding) unfolds the row, lets the wording rise in
-// at its end as the person's own new wording does (M3d-4), and says so once.
+// marked, their note, and Stop. A row combined into another meanwhile shows it
+// on the row it went into. The shell's progress card shows the same job short,
+// with its own Stop, and speaks for both, so this card says nothing on its
+// own. When the draft lands, Board.tsx (useDraftLanding) unfolds its row if no
+// row is unfolded and no form is open, lets the wording rise in at its end as
+// the person's own new wording does (M3d-4), and adds what the progress card
+// doesn't say.
 //
 // Where drafts aren't on for the reader, or aren't offered here, none of this
 // is drawn and the form is as it was (WordingSlot).
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { DraftStartAnswer, JobView } from "@steelman/shared";
-import { DRAFT_FOCUS_MAX, JOB_STEPS } from "@steelman/shared";
+import { DRAFT_FOCUS_MAX } from "@steelman/shared";
 import { readMyAccount, stopMyJob } from "../api.ts";
 import { Icon } from "../icons.tsx";
-import { jobStore, useJobs } from "../jobs/store.ts";
-import { shortSentence, startFace, stepWords, stopFailedSentence } from "../jobs/words.ts";
+import { JobSteps } from "../jobs/JobCard.tsx";
+import { jobStore, runningJobs, showStepsInRow, useJobs } from "../jobs/store.ts";
+import { shortSentence, stopFailedSentence } from "../jobs/words.ts";
 import { DraftCard, WORDING_CARD } from "./Forms.tsx";
 import type { DraftText } from "./Forms.tsx";
-import { DRAFT_FOCUS_LABEL, DRAFT_FOCUS_PLACEHOLDER, draftFocusSentence, draftHint, draftLandedSentence, draftRefusal, draftRunningLabel, draftRunningTitle, draftStartName } from "./draft-words.ts";
+import { DRAFT_FOCUS_LABEL, DRAFT_FOCUS_PLACEHOLDER, DRAFT_LANDED, DRAFT_START_WHAT, draftAbout, draftFocusSentence, draftHint, draftRefusal, draftRunningLabel, draftRunningTitle } from "./draft-words.ts";
 
 type Refused = Exclude<DraftStartAnswer, { status: "started" }> | "not_found" | "invalid" | "unreachable";
 
@@ -36,7 +40,11 @@ type Refused = Exclude<DraftStartAnswer, { status: "started" }> | "not_found" | 
 export interface RowDrafts {
   board: string;
   start(argumentId: string, focus: string): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable">;
+  /** The row an argument's wordings are in now: itself, or the one it was combined into (display.ts finalArgument). */
+  rowOf(argumentId: string): string;
 }
+
+const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 
 /** Drafts started in this tab, so one that ends before the job list sees it running still lands. */
 const startedHere = new Set<string>();
@@ -65,17 +73,26 @@ function useMyName(on: boolean): string | null {
   return name;
 }
 
-/** The pen and the robot at the top of the row's form. */
+/**
+ * The pen and the robot at the top of the row's form. The robot's hint is drawn only for the eye (Hints.tsx), so a
+ * screen reader hears what an AI draft does and costs from its description.
+ */
 export function DraftToggle({ mode, price, onMode }: { mode: "write" | "ai"; price: number; onMode(mode: "write" | "ai"): void }) {
+  const aboutId = useId();
   return (
-    <div className="sm-sort sm-mode-toggle" role="group" aria-label="How to add the wording">
-      <button type="button" className="cursor-interaction" data-action="compose" aria-pressed={mode === "write"} aria-label="Write it yourself" data-tooltip="Write" onClick={() => onMode("write")}>
-        <Icon name="pen-line" />
-      </button>
-      <button type="button" className="cursor-interaction" data-action="wording-open" aria-pressed={mode === "ai"} aria-label="AI draft" data-tooltip={draftHint(price)} onClick={() => onMode("ai")}>
-        <Icon name="bot" />
-      </button>
-    </div>
+    <>
+      <div className="sm-sort sm-mode-toggle" role="group" aria-label="How to add the wording">
+        <button type="button" className="cursor-interaction" data-action="compose" aria-pressed={mode === "write"} aria-label="Write it yourself" data-tooltip="Write" onClick={() => onMode("write")}>
+          <Icon name="pen-line" />
+        </button>
+        <button type="button" className="cursor-interaction" data-action="wording-open" aria-pressed={mode === "ai"} aria-label="AI draft" aria-describedby={aboutId} data-tooltip={draftHint(price)} onClick={() => onMode("ai")}>
+          <Icon name="bot" />
+        </button>
+      </div>
+      <span id={aboutId} className="sm-sr">
+        {draftAbout(price)}
+      </span>
+    </>
   );
 }
 
@@ -83,7 +100,8 @@ export function DraftToggle({ mode, price, onMode }: { mode: "write" | "ai"; pri
 export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }: { price: number; balance: number; canBuy: boolean; sending: boolean; noteId: string; onStart(): void }) {
   const short = balance < price ? shortSentence(price, balance, canBuy) : null;
   // Its name is its face, as Check's is, so a person who says what they see can press it (WCAG 2.5.3), and a screen
-  // reader then hears what it does and, when the credits are short, why it's faded.
+  // reader then hears what it does and, when the credits are short, why it's faded. The face's middle dot is only for
+  // the eye, so the name is "Start 3 credits".
   return (
     <>
       <button
@@ -95,11 +113,11 @@ export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }:
       >
         <span>
           <Icon name="bot" />
-          {startFace(price)}
+          Start <span aria-hidden="true">·</span> {credits(price)}
         </span>
       </button>
       <span id={`${noteId}-what`} className="sm-sr">
-        {draftStartName(price)}
+        {DRAFT_START_WHAT}
       </span>
       {short ? (
         <span id={noteId} className="sm-sr">
@@ -110,33 +128,42 @@ export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }:
   );
 }
 
+interface RunningCardProps {
+  job: JobView;
+  name: string | null;
+  focus: string | null;
+  stopping: boolean;
+  onStop(): void;
+  stopFailed?: boolean;
+  /** Told as the card leaves the page, before it's taken out, whether the focus was in it. */
+  onGone?(heldFocus: boolean): void;
+}
+
 /** The running card in the row's slot: whose AI, its steps, the note as text, and Stop. */
-export function DraftRunningCard({ job, name, focus, stopping, onStop, stopFailed = false }: { job: JobView; name: string | null; focus: string | null; stopping: boolean; onStop(): void; stopFailed?: boolean }) {
+export function DraftRunningCard({ job, name, focus, stopping, onStop, stopFailed = false, onGone }: RunningCardProps) {
+  const card = useRef<HTMLElement>(null);
   const stop = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (focusStopFor !== job.job) return;
     focusStopFor = null;
     stop.current?.focus();
   }, [job.job]);
-  const steps = JOB_STEPS.wording_draft;
-  const at = job.step === null ? -1 : steps.indexOf(job.step as (typeof steps)[number]);
+  // While this card shows the steps, the progress card shows the job short (JobCard.tsx).
+  useEffect(() => showStepsInRow(job.job), [job.job]);
+  // A layout effect's cleanup runs before React takes the card out, so the focus can still be seen inside it.
+  const gone = useRef(onGone);
+  gone.current = onGone;
+  useLayoutEffect(() => {
+    const element = card.current;
+    return () => gone.current?.(element !== null && element.contains(document.activeElement));
+  }, []);
   return (
-    <article className="sm-card sm-ai sm-research" aria-busy="true" aria-label={draftRunningLabel(name)}>
+    <article ref={card} className="sm-card sm-ai sm-research" aria-busy="true" aria-label={draftRunningLabel(name)}>
       <p className="sm-research-title">
         <Icon name="bot" />
         {draftRunningTitle(name)}
       </p>
-      <ol className="sm-research-steps">
-        {steps.map((step, index) => {
-          const state = index < at ? "done" : index === at ? "now" : "next";
-          return (
-            <li key={step} data-state={state} aria-current={state === "now" ? "step" : undefined}>
-              <Icon name={state === "done" ? "check" : state === "now" ? "loader-circle" : "circle-dashed"} />
-              <span>{stepWords(job.kind, step)}</span>
-            </li>
-          );
-        })}
-      </ol>
+      <JobSteps job={job} />
       {/* ph-no-capture: the note is the person's own words. */}
       {focus ? <p className="sm-research-focus ph-no-capture">{draftFocusSentence(focus)}</p> : null}
       {stopFailed ? <p className="sm-research-focus">{stopFailedSentence(job.kind)}</p> : null}
@@ -150,19 +177,29 @@ export function DraftRunningCard({ job, name, focus, stopping, onStop, stopFaile
   );
 }
 
-/** The AI form: the toggle, the note, Close, and Start. */
-function AiForm({ price, onMode, onClose, onStart }: { price: number; onMode(mode: "write" | "ai"): void; onClose(): void; onStart(focus: string): Promise<Refused | null> }) {
+interface AiFormProps {
+  price: number;
+  /** The note, which the row keeps while its form is open, so switching to the pen and back keeps it. */
+  note: string;
+  onNote(note: string): void;
+  onMode(mode: "write" | "ai"): void;
+  onClose(): void;
+  onStart(focus: string): Promise<Refused | null>;
+}
+
+/** The AI form: the toggle, the note under its label, Close, and Start. */
+export function DraftAiForm({ price, note, onNote, onMode, onClose, onStart }: AiFormProps) {
   const jobs = useJobs();
-  const [focus, setFocus] = useState("");
   const [sending, setSending] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const noteId = useId();
+  const fieldId = useId();
   useEffect(() => field.current?.focus(), []);
   const go = async () => {
     setSending(true);
     setSaid(null);
-    const refused = await onStart(focus.trim());
+    const refused = await onStart(note.trim());
     // A start the service took closes the form, so only a refusal comes back here.
     if (refused === null) return;
     setSending(false);
@@ -181,15 +218,18 @@ function AiForm({ price, onMode, onClose, onStart }: { price: number; onMode(mod
       }}
     >
       <DraftToggle mode="ai" price={price} onMode={onMode} />
+      {/* Labelled above the field, as GOV.UK's text inputs are, so the label stays once the note is typed. */}
+      <label htmlFor={fieldId} className="sm-draft-label">{DRAFT_FOCUS_LABEL}</label>
       <textarea
         ref={field}
+        id={fieldId}
         className="sm-draft-claim sm-draft-solo ph-no-capture"
         maxLength={DRAFT_FOCUS_MAX}
         placeholder={DRAFT_FOCUS_PLACEHOLDER}
-        aria-label={DRAFT_FOCUS_LABEL}
-        value={focus}
-        onChange={(event) => setFocus(event.target.value)}
+        value={note}
+        onChange={(event) => onNote(event.target.value)}
       />
+      {/* Always drawn, though empty, so a screen reader announces a refusal when it's written here. */}
       <p className="sm-draft-said" role="status">
         {said}
       </p>
@@ -220,27 +260,30 @@ interface RowDraftSlotProps {
 export function RowDraftSlot({ argumentId, drafts, open, draft, onOpen, onChange, onClose, onAdd, onStarted }: RowDraftSlotProps) {
   const jobs = useJobs();
   const [mode, setMode] = useState<"write" | "ai">("write");
+  const [note, setNote] = useState("");
   const [stopping, setStopping] = useState(false);
-  const [stopFailed, setStopFailed] = useState(false);
-  const before = useRef<HTMLSpanElement>(null);
+  /** The job whose last Stop the service didn't take, as the progress card keeps it. */
+  const [stopFailed, setStopFailed] = useState<string | null>(null);
+  const plus = useRef<HTMLButtonElement>(null);
   const price = jobs?.draftPrices?.wording_draft;
-  // A job that ended between the list's two reads is in both lists, and has ended.
-  const ended = new Set((jobs?.ended ?? []).map((job) => job.job));
-  const running = jobs?.running.find((job) => job.kind === "wording_draft" && job.board === drafts.board && job.argument === argumentId && !ended.has(job.job));
+  // The draft's argument may have been combined into this row since it started.
+  const running = runningJobs(jobs).find((job) => job.kind === "wording_draft" && job.board === drafts.board && job.argument !== undefined && drafts.rowOf(job.argument) === argumentId);
   const name = useMyName(running !== undefined);
 
-  // A closed form opens in writing mode again, as the prototype's does.
+  // A closed form opens in writing mode again, as the prototype's does, and its note starts empty.
   useEffect(() => {
-    if (!open) setMode("write");
+    if (open) return;
+    setMode("write");
+    setNote("");
   }, [open]);
 
-  // When the running card goes (the draft ended, or Stop), the focus it held goes to the plus, rather than the page.
-  const wasRunning = useRef(false);
+  // When the running card goes (the draft ended, or Stop) while the focus was in it, the focus goes to the plus in its
+  // place, without moving the page. Focus anywhere else stays where it is.
+  const cardHadFocus = useRef(false);
   useEffect(() => {
-    const lost = document.activeElement === null || document.activeElement === document.body;
-    const next = before.current?.nextElementSibling;
-    if (wasRunning.current && !running && lost && next instanceof HTMLElement && next.matches(".sm-add-card")) next.focus();
-    wasRunning.current = running !== undefined;
+    if (running || !cardHadFocus.current) return;
+    cardHadFocus.current = false;
+    plus.current?.focus({ preventScroll: true });
   });
 
   const start = async (focus: string): Promise<Refused | null> => {
@@ -259,29 +302,39 @@ export function RowDraftSlot({ argumentId, drafts, open, draft, onOpen, onChange
   };
   const stop = async (job: string) => {
     setStopping(true);
-    setStopFailed(false);
-    if ((await stopMyJob(job)) === "failed") setStopFailed(true);
+    setStopFailed(null);
+    if ((await stopMyJob(job)) === "failed") setStopFailed(job);
     await jobStore.refresh();
     setStopping(false);
   };
 
   let slot;
   if (running) {
-    slot = <DraftRunningCard job={running} name={name} focus={notes.get(running.job) ?? null} stopping={stopping} stopFailed={stopFailed} onStop={() => void stop(running.job)} />;
+    slot = (
+      <DraftRunningCard
+        job={running}
+        name={name}
+        focus={notes.get(running.job) ?? null}
+        stopping={stopping}
+        stopFailed={stopFailed === running.job}
+        onStop={() => void stop(running.job)}
+        onGone={(heldFocus) => (cardHadFocus.current = heldFocus)}
+      />
+    );
   } else if (!open) {
     slot = (
-      <button type="button" className="sm-add-card cursor-interaction" aria-label="Suggest a better version" data-tooltip="Suggest a version" onClick={onOpen}>
+      <button ref={plus} type="button" className="sm-add-card cursor-interaction" aria-label="Suggest a better version" data-tooltip="Suggest a version" onClick={onOpen}>
         <Icon name="plus" />
       </button>
     );
   } else if (price !== undefined && mode === "ai") {
-    slot = <AiForm price={price} onMode={setMode} onClose={onClose} onStart={start} />;
+    slot = <DraftAiForm price={price} note={note} onNote={setNote} onMode={setMode} onClose={onClose} onStart={start} />;
   } else {
     slot = <DraftCard {...WORDING_CARD} top={price === undefined ? undefined : <DraftToggle mode="write" price={price} onMode={setMode} />} draft={draft} onChange={onChange} onClose={onClose} onAdd={onAdd} />;
   }
   return (
     <>
-      <span ref={before} aria-hidden="true" />
+      <span aria-hidden="true" />
       {slot}
     </>
   );
@@ -292,20 +345,18 @@ export function RowDraftSlot({ argumentId, drafts, open, draft, onOpen, onChange
  * ends with a wording, `onLanding` is told at once, so the board can read it and its card can rise in, and `onLanded`
  * once the board shows it, with the sentence to say.
  */
-export function useDraftLanding({ board, on, argumentOf, onLanding, onLanded }: { board: string; on: boolean; argumentOf(versionId: string): string | null; onLanding(versionId: string, argumentId: string | undefined): void; onLanded(versionId: string, argumentId: string, said: string): void }) {
+export function useDraftLanding({ board, argumentOf, onLanding, onLanded }: { board: string; argumentOf(versionId: string): string | null; onLanding(versionId: string, argumentId: string | undefined): void; onLanded(versionId: string, argumentId: string, said: string): void }) {
   const jobs = useJobs();
-  const name = useMyName(on);
   const seen = useRef(new Set<string>());
   /** Wordings that landed and that the board doesn't show yet. */
   const pending = useRef(new Set<string>());
   // The board's callbacks are built anew on every render, so the effects reach them through a ref.
-  const latest = useRef({ argumentOf, onLanding, onLanded, name });
-  latest.current = { argumentOf, onLanding, onLanded, name };
+  const latest = useRef({ argumentOf, onLanding, onLanded });
+  latest.current = { argumentOf, onLanding, onLanded };
 
   useEffect(() => {
     if (!jobs) return;
-    const ended = new Set(jobs.ended.map((job) => job.job));
-    for (const job of jobs.running) if (job.kind === "wording_draft" && job.board === board && !ended.has(job.job)) seen.current.add(job.job);
+    for (const job of runningJobs(jobs)) if (job.kind === "wording_draft" && job.board === board) seen.current.add(job.job);
     for (const job of jobs.ended) {
       if (job.kind !== "wording_draft" || job.board !== board || !(seen.current.has(job.job) || startedHere.has(job.job))) continue;
       seen.current.delete(job.job);
@@ -324,7 +375,7 @@ export function useDraftLanding({ board, on, argumentOf, onLanding, onLanded }: 
       const argument = latest.current.argumentOf(version);
       if (argument === null) continue;
       pending.current.delete(version);
-      latest.current.onLanded(version, argument, draftLandedSentence(latest.current.name));
+      latest.current.onLanded(version, argument, DRAFT_LANDED);
     }
   });
 }

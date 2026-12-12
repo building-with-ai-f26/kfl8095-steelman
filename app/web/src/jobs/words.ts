@@ -38,7 +38,7 @@ export function jobName(kind: string): string {
 }
 
 /** The job's name inside a sentence: "the test job", and "the AI wording", whose "AI" stays in capitals. */
-function named(kind: string): string {
+export function jobNamed(kind: string): string {
   const name = jobName(kind);
   return `the ${name.startsWith("AI ") ? name : name.toLowerCase()}`;
 }
@@ -49,7 +49,7 @@ export function stepWords(kind: string, step: string): string {
 }
 
 const opening = (kind: string) => {
-  const name = named(kind);
+  const name = jobNamed(kind);
   return name.charAt(0).toUpperCase() + name.slice(1);
 };
 
@@ -60,7 +60,7 @@ export function waitingSentence(kind: string): string {
 
 /** What the card says when the service didn't take a Stop. */
 export function stopFailedSentence(kind: string): string {
-  return `Steelman couldn’t stop ${named(kind)}. Try again.`;
+  return `Steelman couldn’t stop ${jobNamed(kind)}. Try again.`;
 }
 
 /** The card's name for a screen reader while the job runs: "The test job is on the second step.", "The evidence check is reading the sources." */
@@ -87,8 +87,10 @@ function draftOutcome(job: JobView): string {
   const back = `your ${credits(job.price)} came back`;
   const notPosted = (why: string) => `${why}, so AI’s wording wasn’t posted, and ${back}.`;
   if (job.state === "done") return "AI added a wording at the end of the row.";
-  if (job.state === "cancelled") return notPosted("AI was turned off here");
-  if (job.state === "stopped") return job.endedReason === "stopped_by_person" ? `Your AI stopped, and ${back}.` : `Steelman stopped the AI wording, and ${back}.`;
+  // A switch cancels only a queued draft (runner/jobs.ts cancelQueuedJobs): ai_off_reader is the asker's own switch.
+  if (job.state === "cancelled") return job.endedReason === "ai_off_reader" ? `You turned your AI off before the draft started, and ${back}.` : `AI was turned off before the draft started, and ${back}.`;
+  // Only a person's Stop stops a job the card shows: Delete account's stop (account_deleted) never shows.
+  if (job.state === "stopped") return `Your AI stopped, and ${back}.`;
   switch (job.endedReason) {
     case "draft_same":
       return `AI’s wording matched one already in the row, so it wasn’t posted, and ${back}.`;
@@ -99,10 +101,13 @@ function draftOutcome(job: JobView): string {
     case "ai_turned_off":
       return notPosted("AI was turned off here");
     case "ran_too_long":
-    case "queued_too_long":
       return `AI took too long to write a wording, and ${back}.`;
+    case "queued_too_long":
+      return `The AI draft waited too long to start, and ${back}.`;
+    case "queue":
+      return `Steelman couldn’t start the AI draft, and ${back}.`;
     default:
-      // draft_unusable, a refusal, a failed or over-cap call, an error, or a queue that refused it.
+      // draft_unusable, a refusal, a failed or over-cap call, or an error.
       return `AI couldn’t write a wording, and ${back}.`;
   }
 }
@@ -110,7 +115,7 @@ function draftOutcome(job: JobView): string {
 /** How a job ended, in one sentence. */
 export function outcomeSentence(job: JobView): string {
   if (job.kind === "wording_draft") return draftOutcome(job);
-  const name = named(job.kind);
+  const name = jobNamed(job.kind);
   if (job.kind === "check" && job.state === "failed") return (job.endedReason !== null && Object.hasOwn(CHECK_FAILED, job.endedReason) ? CHECK_FAILED[job.endedReason] : undefined) ?? "AI couldn’t check this wording, and your credit came back.";
   if (job.state === "done") return `${name.charAt(0).toUpperCase() + name.slice(1)} finished.`;
   if (job.state === "stopped" && job.endedReason === "stopped_by_person") return `You stopped ${name}, and your credit came back.`;

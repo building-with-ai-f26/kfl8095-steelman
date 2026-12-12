@@ -33,7 +33,9 @@ const unfold = (page: Page): Promise<void> => leadRow(page).getByRole("button", 
 const plus = (page: Page): Locator => track(page).getByRole("button", { name: "Suggest a better version" });
 const writeForm = (page: Page): Locator => page.getByRole("form", { name: "Suggest a version" });
 const aiForm = (page: Page): Locator => page.getByRole("form", { name: "AI draft of a clearer wording" });
-const start = (page: Page): Locator => aiForm(page).getByRole("button", { name: "Start · 3 credits" });
+// The middle dot on its face is hidden from a screen reader (M4f-4, K-03: the second reader's fix), so its name is this.
+const start = (page: Page): Locator => aiForm(page).getByRole("button", { name: "Start 3 credits", exact: true });
+const note = (page: Page): Locator => aiForm(page).getByRole("textbox", { name: "What to improve (optional)" });
 const running = (page: Page): Locator => track(page).locator(".sm-research");
 const progress = (page: Page): Locator => page.getByRole("region", { name: "AI wording" });
 const drafted = (page: Page): Locator => track(page).locator(".sm-card").filter({ has: page.locator(".sm-claim", { hasText: FAKE_DRAFT_OPENING }) });
@@ -44,9 +46,28 @@ async function cleanScan(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll").toBe(true);
 }
 
-async function shot(page: Page, name: string, width: number): Promise<void> {
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${width}.png`, fullPage: false });
+async function shot(page: Page, name: string, width: number, pointerAway = false): Promise<void> {
+  if (!SHOTS) return;
+  // In the form's shots the pointer leaves the toggle, so its hint doesn't cover the row.
+  if (pointerAway) await page.mouse.move(width - 2, 898);
+  await page.screenshot({ path: `${SHOTS}/${name}-${width}.png`, fullPage: false });
 }
+
+/** Each sentence the page's live regions hold, from the outermost regions only, so a region inside another counts once. */
+async function liveText(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const live = '[role="status"], [role="alert"], [aria-live]:not([aria-live="off"])';
+    return [...document.querySelectorAll(live)]
+      .filter((region) => !region.parentElement?.closest(live))
+      .map((region) => region.textContent ?? "")
+      .join(" ");
+  });
+}
+
+const times = (text: string, sentence: string) => text.split(sentence).length - 1;
+
+const STUDENTS = "Students need a quiet place to study before Monday exams.";
+const studentsRow = (page: Page): Locator => page.locator(".sm-idea").filter({ has: page.locator(".sm-claim", { hasText: STUDENTS }) }).first();
 
 /** AI on for the demo board, and `credits` for jordan_w, a Contributor. */
 async function ready(board: TestBoard, credits = 5): Promise<void> {
@@ -66,7 +87,7 @@ async function openPlus(page: Page, width: number): Promise<void> {
 async function toAi(page: Page, note = NOTE): Promise<void> {
   await writeForm(page).getByRole("button", { name: "AI draft", exact: true }).click();
   await expect(aiForm(page)).toBeVisible();
-  if (note) await aiForm(page).getByRole("textbox", { name: "What AI should improve (optional)" }).fill(note);
+  if (note) await aiForm(page).getByRole("textbox", { name: "What to improve (optional)" }).fill(note);
 }
 
 async function tick(page: Page): Promise<void> {
@@ -100,12 +121,14 @@ test.describe("with the fake model's answer held", () => {
       await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI draft: AI reads the wordings in this row and writes a clearer one of the same idea. It costs 3 credits.");
       await toAi(page);
       await expect(aiForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("aria-pressed", "true");
-      await expect(aiForm(page).getByRole("textbox", { name: "What AI should improve (optional)" })).toHaveAttribute("placeholder", "What should it improve? (optional)");
-      await expect(aiForm(page).getByRole("textbox", { name: "What AI should improve (optional)" })).toHaveAttribute("maxlength", "200");
+      await expect(note(page)).toHaveAttribute("placeholder", "What should it improve? (optional)");
+      await expect(note(page)).toHaveAttribute("maxlength", "200");
       await expect(start(page)).toHaveText("Start · 3 credits");
-      await expect(start(page)).toHaveAccessibleDescription("Start the AI draft. It costs 3 credits.");
+      await expect(start(page)).toHaveAccessibleDescription("AI writes a clearer wording of this row.");
+      // The scan's label-in-name rule, which isn't on by default, still passes with the face's dot hidden.
+      expect((await new AxeBuilder({ page }).withRules(["label-content-name-mismatch"]).analyze()).violations).toEqual([]);
       await cleanScan(page);
-      await shot(page, "ai-form", width);
+      await shot(page, "ai-form", width, true);
 
       await start(page).click();
       // The runner reads the row, then the fake model holds its answer at the write.
@@ -115,7 +138,11 @@ test.describe("with the fake model's answer held", () => {
       await expect(running(page).locator('[data-state="done"]')).toHaveText(["Reading the wordings in this row", "Reading the sources the first wording cites"]);
       await expect(running(page)).toContainText(`You asked it to improve “${NOTE}”.`);
       await expect(running(page).getByRole("button", { name: "Stop the AI draft" })).toBeFocused();
-      await expect(progress(page).locator('[data-state="now"]')).toHaveText("Writing a clearer wording");
+      // The row's card shows the steps, so the progress card shows the job short, with its own Stop (M4f-4, K-03: the
+      // second reader's fix).
+      await expect(progress(page).locator(".sm-research-steps")).toHaveCount(0);
+      await expect(progress(page)).toContainText("The AI wording is writing a clearer wording.");
+      await expect(progress(page).getByRole("button", { name: "Stop the AI wording" })).toBeVisible();
       expect(await balanceOf(board)).toBe(2);
       // Other readers see the plus as before.
       if (width === 375) await other.getByRole("tab", { name: /^Yes/ }).click();
@@ -141,7 +168,11 @@ test.describe("with the fake model's answer held", () => {
       await expect(track(page).locator(".sm-card").last()).toContainText(FAKE_DRAFT_OPENING);
       await expect(drafted(page)).toHaveClass(/\bsm-ai\b/);
       await expect(drafted(page).locator(".sm-ai-byline")).toHaveText("jordan_w’s AI");
-      await expect(status(page)).toHaveText("jordan_w’s AI added a wording at the end of the row. It starts with no articulation votes.");
+      // One event, one announcement: the progress card says the wording was added, and the board adds only what's new.
+      await expect(status(page)).toHaveText("The new wording starts with no articulation votes.");
+      const said = await liveText(page);
+      expect(times(said, "AI added a wording at the end of the row.")).toBe(1);
+      expect(times(said, "The new wording starts with no articulation votes.")).toBe(1);
       await expect(running(page)).toHaveCount(0);
       await expect(plus(page)).toBeVisible();
       expect(await balanceOf(board)).toBe(2);
@@ -171,6 +202,148 @@ test.describe("with the fake model's answer held", () => {
     await expect(running(page)).toHaveCount(0);
     await expect(plus(page)).toBeFocused();
     expect(await balanceOf(board)).toBe(5);
+    board.releaseStep();
+  });
+
+  test("M4f-4, K-03: a draft that lands while the reader has another row unfolded with its form open leaves that row, its form, the focus, and the page where they were", async ({ board }) => {
+    await ready(board);
+    const page = await board.open("jordan_w");
+    await openPlus(page, 1280);
+    await toAi(page, "");
+    await start(page).click();
+    await expect.poll(async () => (await tick(page), await running(page).locator('[data-state="now"]').textContent())).toBe("Writing a clearer wording");
+    // The reader opens another row's form and starts writing there.
+    await studentsRow(page).getByRole("button", { name: "Write another wording of this argument" }).click();
+    await studentsRow(page).getByRole("button", { name: "Suggest a better version" }).click();
+    const other = studentsRow(page).getByRole("textbox", { name: "Your version", exact: true });
+    await other.fill("A quieter place helps.");
+    await expect(other).toBeFocused();
+    const top = await page.evaluate(() => window.scrollY);
+    expect(board.releaseStep()).toBe(0);
+    await expect.poll(async () => (await tick(page), await progress(page).textContent()), { timeout: 15_000 }).toContain("AI added a wording at the end of the row.");
+    await expect.poll(async () => (await tick(page), await status(page).textContent())).toBe("The new wording starts with no articulation votes.");
+    await page.clock.runFor(1_000);
+    await expect(other).toBeFocused();
+    await expect(other).toHaveValue("A quieter place helps.");
+    await expect(track(page)).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(top);
+  });
+
+  test("M4f-4, K-03: at 375 px, a draft that ends while the focus is on the page moves neither the focus nor the page", async ({ board }) => {
+    await ready(board);
+    const page = await board.open("jordan_w", { width: 375 });
+    await openPlus(page, 375);
+    await toAi(page, "");
+    await start(page).click();
+    await expect.poll(async () => (await tick(page), await running(page).locator('[data-state="now"]').textContent())).toBe("Writing a clearer wording");
+    // The reader leaves the card and reads further down the page, in a short window, so the row is out of sight.
+    await page.setViewportSize({ width: 375, height: 420 });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(track(page)).not.toBeInViewport();
+    // Every way a script moves the page or the focus is counted from here on.
+    await page.evaluate(() => {
+      const moves: string[] = [];
+      (window as unknown as { moves: string[] }).moves = moves;
+      const scrollIntoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (...args: Parameters<Element["scrollIntoView"]>) {
+        moves.push("scrollIntoView");
+        return scrollIntoView.apply(this, args);
+      };
+      const focus = HTMLElement.prototype.focus;
+      HTMLElement.prototype.focus = function (options?: FocusOptions) {
+        moves.push(options?.preventScroll ? "focus without scrolling" : "focus");
+        return focus.call(this, options);
+      };
+      for (const name of ["scrollTo", "scrollBy", "scroll"] as const) {
+        const original = window[name];
+        window[name] = ((...args: unknown[]) => (moves.push(`window.${name}`), (original as (...a: unknown[]) => void).apply(window, args))) as never;
+      }
+    });
+    expect(board.releaseStep()).toBe(0);
+    await expect.poll(async () => (await tick(page), await progress(page).textContent()), { timeout: 15_000 }).toContain("AI added a wording at the end of the row.");
+    await expect.poll(async () => (await tick(page), await drafted(page).count())).toBe(1);
+    await page.clock.runFor(1_000);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    // Nothing moved the page or took the focus. (The browser's own scroll anchoring may still shift the page as the row
+    // above changes height, as it does for any new wording.)
+    expect(await page.evaluate(() => (window as unknown as { moves: string[] }).moves)).toEqual([]);
+  });
+
+  test("M4f-4, K-03: a Stop the service didn't take is said only on that draft's card, not on the next draft in the row", async ({ board }) => {
+    await ready(board, 10);
+    const page = await board.open("jordan_w");
+    await openPlus(page, 1280);
+    await toAi(page, "");
+    await start(page).click();
+    await expect.poll(async () => (await tick(page), await running(page).locator('[data-state="now"]').textContent())).toBe("Writing a clearer wording");
+    await page.route("**/api/account/jobs/*/stop", (route) => route.fulfill({ status: 500, body: "" }));
+    await running(page).getByRole("button", { name: "Stop the AI draft" }).click();
+    await expect(running(page)).toContainText("Steelman couldn’t stop the AI wording. Try again.");
+    await page.unroute("**/api/account/jobs/*/stop");
+    expect(board.releaseStep()).toBe(0);
+    await expect.poll(async () => (await tick(page), await drafted(page).count()), { timeout: 15_000 }).toBe(1);
+    await plus(page).click();
+    await toAi(page, "");
+    await start(page).click();
+    await expect.poll(async () => (await tick(page), await running(page).locator('[data-state="now"]').textContent())).toBe("Writing a clearer wording");
+    await expect(running(page)).not.toContainText("couldn’t stop");
+    board.releaseStep();
+    // The browser logs the 500 itself; this test expects it.
+    board.errors.length = 0;
+  });
+
+  test("M4f-4, K-03: a draft of a row that was combined into another shows its running card on the row it went into", async ({ board }) => {
+    await ready(board);
+    const page = await board.open("jordan_w");
+    await studentsRow(page).getByRole("button", { name: "Write another wording of this argument" }).click();
+    await studentsRow(page).getByRole("button", { name: "Suggest a better version" }).click();
+    await page.getByRole("form", { name: "Suggest a version" }).getByRole("button", { name: "AI draft", exact: true }).click();
+    await start(page).click();
+    await expect.poll(async () => (await tick(page), await studentsRow(page).locator(".sm-research [data-state='now']").textContent())).toBe("Writing a clearer wording");
+    // The Owner combines the row's only wording into the lead's row.
+    const students = await find(board, STUDENTS);
+    const lead = await find(board, LEAD);
+    expect(await board.api("maya.chen").post(`versions/${students.version}/combine`, { into: lead.argument })).toMatchObject({ status: "done" });
+    await expect.poll(async () => (await tick(page), await studentsRow(page).count())).toBe(0);
+    // The moved wording waits for the reader's Update, so the row may still count two.
+    await leadRow(page).getByRole("button", { name: /^Compare \d wordings of this argument$/ }).click();
+    await expect(running(page).locator('[data-state="now"]')).toHaveText("Writing a clearer wording");
+    await expect(plus(page)).toHaveCount(0);
+    board.releaseStep();
+  });
+
+  test("M4f-4, K-03: on a touch screen the toggle, Start, the note, and Stop are a fingertip tall and wide, and a mouse keeps the prototype's sizes", async ({ board }) => {
+    await ready(board);
+    const size = async (target: Locator) => (await target.boundingBox()) ?? { width: 0, height: 0 };
+    // A mouse keeps the prototype's sizes.
+    const desk = await board.open("jordan_w", { width: 1280 });
+    await unfold(desk);
+    await plus(desk).click();
+    expect((await size(writeForm(desk).getByRole("button", { name: "AI draft", exact: true }))).height).toBeLessThan(44);
+    await desk.close();
+    const phone = await board.open("jordan_w", { width: 375, touch: true });
+    await phone.getByRole("tab", { name: /^Yes/ }).tap();
+    await leadRow(phone).getByRole("button", { name: "Compare 2 wordings of this argument" }).tap();
+    await plus(phone).tap();
+    const pen = writeForm(phone).getByRole("button", { name: "Write it yourself" });
+    const robot = writeForm(phone).getByRole("button", { name: "AI draft", exact: true });
+    for (const target of [pen, robot]) {
+      const box = await size(target);
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+    await robot.tap();
+    await expect(aiForm(phone)).toBeVisible();
+    for (const [name, target] of Object.entries({ pen: aiForm(phone).getByRole("button", { name: "Write it yourself" }), robot: aiForm(phone).getByRole("button", { name: "AI draft", exact: true }), start: start(phone), note: note(phone), close: aiForm(phone).getByRole("button", { name: "Close" }) })) {
+      const box = await size(target);
+      expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(44);
+    }
+    await start(phone).tap();
+    await expect.poll(async () => (await tick(phone), await running(phone).locator('[data-state="now"]').textContent())).toBe("Writing a clearer wording");
+    for (const [name, target] of Object.entries({ row: running(phone).getByRole("button", { name: "Stop the AI draft" }), progress: progress(phone).getByRole("button", { name: "Stop the AI wording" }) })) {
+      const box = await size(target);
+      expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(44);
+    }
     board.releaseStep();
   });
 });
@@ -215,7 +388,23 @@ test.describe("with the fake model", () => {
       await expect(start(page)).toHaveAttribute("data-locked", "");
       await expect(start(page)).toHaveAttribute("aria-disabled", "true");
       await expect(start(page)).toHaveAttribute("data-tooltip", "This costs 3 credits, and you have 1.");
-      await expect(start(page)).toHaveAccessibleDescription("Start the AI draft. It costs 3 credits. This costs 3 credits, and you have 1.");
+      await expect(start(page)).toHaveAccessibleDescription("AI writes a clearer wording of this row. This costs 3 credits, and you have 1.");
+      // Hovered or focused, the lock takes the robot's place and the price stays readable (M4f-4, K-03: the second
+      // reader's fix).
+      if (width === 1280) {
+        await start(page).hover();
+        await expect(start(page).locator(":scope > span")).toHaveCSS("opacity", "0.5");
+        await expect(start(page).locator("svg")).toHaveCSS("visibility", "hidden");
+        await expect.poll(() => start(page).evaluate((button) => getComputedStyle(button, "::after").opacity)).toBe("1");
+        const lock = await start(page).evaluate((button) => {
+          const after = getComputedStyle(button, "::after");
+          const text = [...button.querySelector(":scope > span")!.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes("Start"))!;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          return { lockRight: button.getBoundingClientRect().left + parseFloat(after.left) + parseFloat(after.width), textLeft: range.getBoundingClientRect().left };
+        });
+        expect(lock.lockRight).toBeLessThanOrEqual(lock.textLeft);
+      }
       // The lock makes it aria-disabled, which Playwright won't press unless told to.
       await start(page).click({ force: true });
       await tick(page);
@@ -223,9 +412,39 @@ test.describe("with the fake model", () => {
       await expect(progress(page)).toHaveCount(0);
       expect(((await board.api("jordan_w").get("../../account/jobs")) as { running: unknown[]; balance: number })).toMatchObject({ running: [], balance: 1 });
       await cleanScan(page);
-      await shot(page, "locked", width);
+      await shot(page, "locked", width, true);
     });
   }
+
+  test("M4f-4, K-03: the note is kept while the row's form is open, when the reader switches to the pen and back, and starts empty after Close", async ({ board }) => {
+    await ready(board);
+    const page = await board.open("jordan_w");
+    await openPlus(page, 1280);
+    await toAi(page);
+    await aiForm(page).getByRole("button", { name: "Write it yourself" }).click();
+    await expect(writeForm(page)).toBeVisible();
+    await writeForm(page).getByRole("button", { name: "AI draft", exact: true }).click();
+    await expect(note(page)).toHaveValue(NOTE);
+    // The label stays above the field once the note is written.
+    await expect(aiForm(page).locator("label.sm-draft-label")).toBeVisible();
+    await aiForm(page).getByRole("button", { name: "Close" }).click();
+    await plus(page).click();
+    await writeForm(page).getByRole("button", { name: "AI draft", exact: true }).click();
+    await expect(note(page)).toHaveValue("");
+  });
+
+  test("M4f-4, K-03: the form's status line is in the page while empty, so a refused start is announced", async ({ board }) => {
+    await ready(board);
+    const page = await board.open("jordan_w");
+    await openPlus(page, 1280);
+    await toAi(page);
+    await expect(aiForm(page).getByRole("status")).toHaveCount(1);
+    await expect(aiForm(page).getByRole("status")).toHaveText("");
+    // The service refuses the start for the hourly limit on drafts.
+    await page.route("**/arguments/*/drafts", (route) => route.fulfill({ status: 200, json: { status: "refused", reason: "draft_hourly_limit", limit: 5 } }));
+    await start(page).click();
+    await expect(aiForm(page).getByRole("status")).toHaveText("You’ve started 5 AI drafts in the last hour. Try again later.");
+  });
 
   test("M4f-4, K-03: a Voter sees no plus after a row's wordings, as today", async ({ board }) => {
     await ready(board);

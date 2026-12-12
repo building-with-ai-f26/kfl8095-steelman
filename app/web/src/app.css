@@ -816,11 +816,25 @@ body { margin:0; }
 #steelman-study .sm-ai-start > span { display:inline-flex; align-items:center; gap:5px; }
 #steelman-study .sm-ai-start svg { width:13px; height:13px; color:var(--sm-ai); }
 #steelman-study .sm-ai-start:not([aria-disabled]):hover { background:var(--sm-ai-hover); }
+/* The refused start's line stays in the page while empty, with no height, so a screen reader announces what's written
+   into it; display:none would take the live region away. */
 #steelman-study .sm-compose-card .sm-draft-said { margin:0; padding:0 18px; font-size:12px; line-height:1.45; color:var(--sm-ink); }
-#steelman-study .sm-compose-card .sm-draft-said:empty { display:none; }
-/* On a touch screen the toggle's two icons, Start, and Stop are a fingertip tall and wide (44 px). */
+/* The note's label sits above it, in the weight and size of the app's other field labels (.sm-field > label), so it
+   stays once the note is typed. */
+#steelman-study .sm-compose-card .sm-draft-label { display:block; margin:0; padding:12px 18px 0; font:600 12px/1.4 var(--sm-sans); color:var(--sm-ink); }
+#steelman-study .sm-compose-card .sm-draft-label + .sm-draft-solo { padding-top:6px; min-height:120px; }
+/* The row's Stop looks like the progress card's (.sm-job .sm-link-button). */
+#steelman-study .sm-research .sm-link-button { font-size:12px; font-weight:600; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
+/* Short credits: the lock takes the robot's place on Start's face, and the price stays readable at half strength,
+   where the prototype's lock ([data-locked]) would sit over the middle of the words. */
+#steelman-study .sm-ai-start[data-locked] > span, #steelman-study .sm-ai-start[data-locked]:is(:hover,:focus-visible) > span { opacity:.5; }
+#steelman-study .sm-ai-start[data-locked]::after { inset:0 auto 0 11px; width:13px; height:13px; margin:auto 0; }
+#steelman-study .sm-ai-start[data-locked]:is(:hover,:focus-visible) svg { visibility:hidden; }
+@media (hover:none) { #steelman-study .sm-ai-start[data-locked] svg { visibility:hidden; } }
+/* On a touch screen the toggle's two icons, Start, Close, and Stop are a fingertip tall and wide (44 px). */
 @media(pointer:coarse) {
   #steelman-study .sm-sort.sm-mode-toggle button { width:44px; height:44px; }
   #steelman-study .sm-ai-start { min-height:44px; }
+  #steelman-study .sm-compose-card.sm-ai .sm-icon-button { min-width:44px; min-height:44px; }
   #steelman-study .sm-research .sm-link-button { min-width:44px; min-height:44px; }
 }

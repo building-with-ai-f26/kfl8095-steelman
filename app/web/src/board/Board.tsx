@@ -675,27 +675,33 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
       keep(`a:${optionId}`, EMPTY_DRAFT);
       setWriting(null);
     },
-    drafts: state.ai?.drafts === true ? { board: boardId, start: (argumentId, focus) => startWordingDraft(boardId, argumentId, focus) } : null,
+    drafts: state.ai?.drafts === true ? { board: boardId, start: (argumentId, focus) => startWordingDraft(boardId, argumentId, focus), rowOf: (argumentId) => finalArgument(view, argumentId) } : null,
   };
   // The reader's own AI draft lands (M4f-4): the board is read at once, the wording rises in at the end of its row as
-  // the reader's own new wording does (M3d-4), the row unfolds if it was folded, and it is said once.
+  // the reader's own new wording does (M3d-4), and the board adds what the progress card doesn't say. The row unfolds
+  // only when no row is unfolded and no form is open, so the reader never loses the row or the form they're in.
   useDraftLanding({
     board: boardId,
-    on: state.ai?.drafts === true,
     argumentOf: (versionId) => view?.rows.versions[versionId]?.argumentId ?? null,
     onLanding(versionId, argumentId) {
       if (argumentId) arriving.current.set(versionId, { versionId, scope: `[data-node="${CSS.escape(argumentId)}"] .sm-track`, movers: ".sm-add-card", queued: false, before: null });
       session.draftEnded();
     },
     onLanded(versionId, argumentId, said) {
-      if (open !== argumentId) setOpen(argumentId);
       session.announce(said);
-      // The row scrolls sideways to the new card once it's drawn, a few frames at most after the row unfolds.
+      if (writing !== null || (open !== null && open !== argumentId)) return;
+      if (open !== argumentId) setOpen(argumentId);
+      // Once the card is drawn, a few frames at most after the row unfolds, the row's own track scrolls sideways to it.
+      // The page itself never moves.
       const reveal = (tries: number) =>
         requestAnimationFrame(() => {
-          const card = document.querySelector(`.sm-card[data-card="${CSS.escape(versionId)}"]`);
-          if (card) card.scrollIntoView({ block: "nearest", inline: "nearest" });
-          else if (tries > 0) reveal(tries - 1);
+          const card = document.querySelector(`[data-node="${CSS.escape(argumentId)}"] .sm-track .sm-card[data-card="${CSS.escape(versionId)}"]`);
+          const track = card?.closest<HTMLElement>(".sm-track");
+          if (!card || !track) return void (tries > 0 && reveal(tries - 1));
+          const box = card.getBoundingClientRect();
+          const frame = track.getBoundingClientRect();
+          if (box.right > frame.right) track.scrollLeft += box.right - frame.right;
+          else if (box.left < frame.left) track.scrollLeft -= frame.left - box.left;
         });
       reveal(5);
     },
