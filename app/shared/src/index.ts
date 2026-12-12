@@ -65,6 +65,7 @@ export type {
   StopJobAnswer,
   CheckStartAnswer,
   DraftStartAnswer,
+  SideDraftStartAnswer,
   TestJobAnswer,
   CreditRow,
   Profile,

@@ -73,3 +73,33 @@ describe("starting a wording draft under races", () => {
     expect((await db.client.query("select balance from credit_account where account_id = $1", [b.ben])).rows[0].balance).toBe(7);
   });
 });
+
+// The side's draft (M4g-1) takes the same turns: the second start finds the
+// first one's job for the same side while it holds the credit account.
+const startSide = (b: SeededBoard): Promise<StartResult> => startJob(services, { kind: "argument_draft", board: b.board, person: b.ben, option: b.yes, focus: "" }, () => {});
+const sideDraftsOf = async (b: SeededBoard) => (await db.client.query("select id from ai_job where asked_by = $1 and kind = 'argument_draft'", [b.ben])).rows;
+
+describe("starting a side's argument draft under races", () => {
+  test("M4g-1, K-03, K-04: two starts by one person for one side at once end with one job and one spend, and the other is refused", async () => {
+    const b = await seedBoard(db.client, ids);
+    await db.client.query("update board set ai_on = true where id = $1", [b.board]);
+    await appDb.transaction().execute((trx) => grantCredits(trx, { account: b.ben, amount: 25, causedBy: null, at: clock.now() }));
+
+    await db.client.query("begin");
+    let answers: Promise<StartResult>[];
+    try {
+      await db.client.query("select 1 from credit_account where account_id = $1 for update", [b.ben]);
+      answers = [startSide(b), startSide(b)];
+      await untilWaiting(2);
+    } finally {
+      await db.client.query("rollback");
+    }
+    const ended = await Promise.all(answers);
+
+    expect(ended.map((answer) => answer.status).sort()).toEqual(["refused", "started"]);
+    expect(ended.find((answer) => answer.status === "refused")).toEqual({ status: "refused", reason: "already_drafting" });
+    expect(await sideDraftsOf(b)).toHaveLength(1);
+    expect(await spendsOf(b)).toBe(1);
+    expect((await db.client.query("select balance from credit_account where account_id = $1", [b.ben])).rows[0].balance).toBe(15);
+  });
+});

@@ -42,7 +42,7 @@ import {
   purchaseInput,
   spaceAiInput,
 } from "@steelman/shared";
-import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer, DraftStartAnswer } from "@steelman/shared";
+import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
@@ -487,6 +487,19 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const body = draftInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     return jobStartReply(reply, await jobs.startAndQueue({ kind: "wording_draft", board, person: request.person, argument, focus: body.data.focus }));
+  });
+
+  // Asking AI for a new argument at the bottom of a side (K-03, K-04, M4g-1): as a row's draft, by whoever may add, with
+  // an optional note that steers AI's search. The same 404s as a row's draft: no queue, or production before a draft's
+  // model is named.
+  app.post<{ Params: { board: string; option: string } }>("/api/boards/:board/options/:option/drafts", async (request, reply) => {
+    if (!jobs || jobs.environment === "production") return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const { board, option } = request.params;
+    if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(option).success) return reply.code(404).send({ reason: "not_found" });
+    const body = draftInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "argument_draft", board, person: request.person, option, focus: body.data.focus }));
   });
 
   // Your purchases of credits (K-04, M4d-3): whether buying is on here, the packs, and your own purchases, newest first.
@@ -1174,7 +1187,7 @@ function answer(reply: FastifyReply, result: WriteResult | SpaceWriteResult, onS
 }
 
 /**
- * A job's start as the service answers it, for the test job (M4c-5), a check (M4e-6), and a draft (M4f-1). The statuses
+ * A job's start as the service answers it, for the test job (M4c-5), a check (M4e-6), and a draft (M4f-1, M4g-1). The statuses
  * follow the app's: a role that may not is 403 and a closed board 409 (STATUS_FOR); AI off, too few credits, a check's
  * refusals for the wording's state, and a draft's for the row's and for a draft of it already running are conflicts
  * with how things stand, 409; the hourly limit, the drafts' hourly limit, the daily ceiling, and the new buyer's limit
@@ -1215,5 +1228,7 @@ function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): Fastif
       return reply.code(409).send({ status: "refused", reason: result.reason } satisfies DraftStartAnswer);
     case "draft_hourly_limit":
       return reply.code(429).send({ status: "refused", reason: "draft_hourly_limit", limit: result.limit } satisfies DraftStartAnswer);
+    case "option_deleted":
+      return reply.code(409).send({ status: "refused", reason: result.reason } satisfies SideDraftStartAnswer);
   }
 }

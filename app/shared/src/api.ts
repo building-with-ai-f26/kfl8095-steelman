@@ -679,6 +679,16 @@ export type DraftStartAnswer =
   | { status: "refused"; reason: "argument_deleted" | "no_wording" | "already_drafting" }
   | { status: "refused"; reason: "draft_hourly_limit"; limit: number };
 
+/**
+ * The answer to asking for a side's argument draft (POST /api/boards/:board/options/:option/drafts, M4g-1): the job, or
+ * a refusal. Besides every refusal a test job can get, it is refused when the option was deleted, when the asker's draft
+ * of the same side is already queued or running, and when the asker has started 5 drafts of either kind in the last hour.
+ */
+export type SideDraftStartAnswer =
+  | TestJobAnswer
+  | { status: "refused"; reason: "option_deleted" | "already_drafting" }
+  | { status: "refused"; reason: "draft_hourly_limit"; limit: number };
+
 /** The answer to Stop (POST /api/account/jobs/:job/stop) for one of your own jobs. */
 export type StopJobAnswer = { status: "stopped" } | { status: "already_ended" };
 

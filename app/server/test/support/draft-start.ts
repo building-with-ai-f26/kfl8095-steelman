@@ -33,6 +33,8 @@ export interface DraftApi {
   readonly queued: string[];
   /** Asks for a draft of the argument's wording with this body, as `as` or signed out. */
   draft(board: string, argument: string, body: unknown, as?: string): Promise<{ status: number; body: Body }>;
+  /** Asks for an argument draft at the bottom of the option's side with this body, as `as` or signed out (M4g-1). */
+  sideDraft(board: string, option: string, body: unknown, as?: string): Promise<{ status: number; body: Body }>;
   call(method: "GET" | "POST", url: string, as?: string): Promise<{ status: number; body: Body }>;
   /** Gives the person credits, as an operator's grant does. */
   grant(account: string, amount: number): Promise<void>;
@@ -86,6 +88,7 @@ export function useDraftApi(database: TestDatabase, seed: number, environment: E
       return services;
     },
     draft: (board, argument, body, as) => call("POST", `/api/boards/${board}/arguments/${argument}/drafts`, as, body),
+    sideDraft: (board, option, body, as) => call("POST", `/api/boards/${board}/options/${option}/drafts`, as, body),
     call: (method, url, as) => call(method, url, as),
     grant: async (account, amount) => {
       await appDb()

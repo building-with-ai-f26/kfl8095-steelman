@@ -7,7 +7,8 @@
 //           for a check that the wording may be checked (M4e-6), for a
 //           wording draft that the row may be drafted and that the person
 //           has no draft of it running and has started fewer than 5 drafts
-//           in the last hour (M4f-1), that their credits cover the price, that a new buyer stays under the first
+//           in the last hour (M4f-1), for an argument draft the same for
+//           its side (M4g-1), that their credits cover the price, that a new buyer stays under the first
 //           week's limit, that they have started fewer than 20 jobs in the
 //           last hour, and that today's dollars stay under the daily
 //           ceiling; then writes the spend and the queued job.
@@ -61,8 +62,8 @@
 //      save (check.ts) takes the board's change number first, which locks the
 //      board row, and then its job row, so it keeps this order too.
 //   5. the person's credit account row (credits.ts). A draft's start counts
-//      its own refusals (a draft of the same row running, and the drafts'
-//      hourly limit) while it holds this row, so two starts by one person
+//      its own refusals (a draft of the same row, or side, running, and the
+//      drafts' hourly limit) while it holds this row, so two starts by one person
 //      take turns and the second finds the first one's job (M4f-1). A
 //      transaction that may
 //      refund several people's jobs (a steelman's or a space's AI switch)
@@ -111,9 +112,9 @@ export const NEW_BUYER_DAILY_CREDITS = 30;
 export const DRAFTS_PER_HOUR = 5;
 
 /** The rule book's action each kind asks for: whoever may vote may start the test job, whoever may check a check, and whoever may add a wording a draft. */
-export const ACTION_OF: Record<JobKind, Action> = { test: "vote", check: "check", wording_draft: "add" };
+export const ACTION_OF: Record<JobKind, Action> = { test: "vote", check: "check", wording_draft: "add", argument_draft: "add" };
 /** The space's AI feature each kind needs on, besides AI itself. The test job needs none. */
-export const FEATURE_OF: Record<JobKind, AiFeature | undefined> = { test: undefined, check: "checks", wording_draft: "drafts" };
+export const FEATURE_OF: Record<JobKind, AiFeature | undefined> = { test: undefined, check: "checks", wording_draft: "drafts", argument_draft: "drafts" };
 /** The kinds that are drafts, which the drafts' hourly limit counts. */
 export const DRAFT_KINDS = (Object.keys(FEATURE_OF) as JobKind[]).filter((kind) => FEATURE_OF[kind] === "drafts");
 
@@ -176,7 +177,7 @@ export type StartRefusal =
 export type CheckRefusal = "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked";
 
 /** Why a draft of a row can't start, besides what any job is refused for. */
-export type DraftRefusal = "argument_deleted" | "no_wording" | "already_drafting";
+export type DraftRefusal = "argument_deleted" | "no_wording" | "already_drafting" | "option_deleted";
 
 export type StartResult = { status: "started"; job: JobView; balance: number } | ({ status: "refused" } & StartRefusal);
 export type ClaimResult = "claimed" | "not_queued";
@@ -279,12 +280,24 @@ async function rowForDraft(trx: Trx, board: string, argument: string): Promise<{
 }
 
 /**
- * A draft's refusals that count the person's own jobs (M4f-1), while the start holds their credit account (step 5): a
- * draft of the same row queued or running, and the drafts' hourly limit, which a stopped or failed draft still counts
- * toward. Answers null when the draft may start.
+ * Whether a draft at the bottom of this side may start (M4g-1), inside the start's transaction, before the credits are
+ * held: the option must be on the board and not deleted. Answers the option, or the refusal. Takes no locks.
  */
-async function draftLimits(trx: Trx, person: string, argument: string, now: Date): Promise<StartRefusal | null> {
-  const running = await trx.selectFrom("ai_job").select("id").where("asked_by", "=", person).where("argument_id", "=", argument).where("kind", "in", DRAFT_KINDS).where("state", "in", ACTIVE).executeTakeFirst();
+async function sideForDraft(trx: Trx, board: string, option: string): Promise<{ option: string } | StartRefusal> {
+  const found = await trx.selectFrom("option").select(["id", "deleted_at"]).where("board_id", "=", board).where("id", "=", option).executeTakeFirst();
+  if (!found) return { reason: "not_found" };
+  if (found.deleted_at) return { reason: "option_deleted" };
+  return { option: found.id };
+}
+
+/**
+ * A draft's refusals that count the person's own jobs (M4f-1), while the start holds their credit account (step 5): a
+ * draft of the same row (or, for an argument draft, the same side, M4g-1) queued or running, and the drafts' hourly
+ * limit, which a stopped or failed draft of either kind still counts toward. Answers null when the draft may start.
+ */
+async function draftLimits(trx: Trx, person: string, target: { argument: string } | { option: string }, now: Date): Promise<StartRefusal | null> {
+  const [column, id] = "argument" in target ? (["argument_id", target.argument] as const) : (["option_id", target.option] as const);
+  const running = await trx.selectFrom("ai_job").select("id").where("asked_by", "=", person).where(column, "=", id).where("kind", "in", DRAFT_KINDS).where("state", "in", ACTIVE).executeTakeFirst();
   if (running) return { reason: "already_drafting" };
   const lastHour = await trx
     .selectFrom("ai_job")
@@ -321,21 +334,22 @@ async function pastNewBuyerLimit(trx: Trx, person: string, price: number, now: D
  * above). The checks come in this order: the board is there, the person is there, the person may take the kind's
  * action on the steelman (ACTION_OF: `vote` for the test job, `check` for a check, `add` for a draft) and it isn't
  * closed, AI is on (with the kind's feature, FEATURE_OF), the revision is on the board (for a check, checkRefusal's
- * checks), for a wording draft the row (rowForDraft), the credits are held, for a draft its running draft and the
+ * checks), for a wording draft the row (rowForDraft), for an argument draft the side (sideForDraft), the credits are held, for a draft its running draft and the
  * drafts' hourly limit (draftLimits), then the credits cover the price, the new buyer's limit, the hourly limit, and the
  * daily ceiling. `promptVersion` is recorded on the job, for a check the version of the check's prompt and model it was
- * started for (runner/check-model.ts). A wording draft takes its argument and the asker's note, `focus`, which is kept
- * only when it isn't empty.
+ * started for (runner/check-model.ts). A wording draft takes its argument, and an argument draft its option, with the
+ * asker's note, `focus`, which is kept only when it isn't empty.
  */
 export async function startJob(
   services: JobServices,
-  request: { kind: JobKind; board: string; person: string; revision?: Revision; argument?: string; focus?: string; promptVersion?: string },
+  request: { kind: JobKind; board: string; person: string; revision?: Revision; argument?: string; option?: string; focus?: string; promptVersion?: string },
   log: AlertLog = printAlert,
 ): Promise<StartResult> {
   const { db, clock, ids } = services;
   const { kind, board, person, revision } = request;
   if (kind === "check" && !revision) throw new Error("A check is always of one revision of a wording");
   if (kind === "wording_draft" && !request.argument) throw new Error("A wording draft is always of one argument's row");
+  if (kind === "argument_draft" && !request.option) throw new Error("An argument draft is always for one option's side");
   const price = priceOf(kind);
   await sweepJobs(services, { person }, log);
 
@@ -381,12 +395,22 @@ export async function startJob(
       if (!("argument" in row)) return { status: "refused", ...row };
       argument = row.argument;
     }
+    let option: string | null = null;
+    if (kind === "argument_draft") {
+      const side = await sideForDraft(trx, board, request.option!);
+      if (!("option" in side)) return { status: "refused", ...side };
+      option = side.option;
+    }
 
     // 5. The credits, then the hourly limit, counted while the person's credit account is held. A draft's own limits
     // come first, so a person who couldn't start one hears why before they hear about credits.
     const balance = await lockCredits(trx, person, now);
     if (argument !== null) {
-      const limited = await draftLimits(trx, person, argument, now);
+      const limited = await draftLimits(trx, person, { argument }, now);
+      if (limited) return { status: "refused", ...limited };
+    }
+    if (option !== null) {
+      const limited = await draftLimits(trx, person, { option }, now);
       if (limited) return { status: "refused", ...limited };
     }
     if (balance < price.credits) return { status: "refused", reason: "short", price: price.credits, balance };
@@ -422,6 +446,7 @@ export async function startJob(
         version_id: revision?.version ?? null,
         rev: revision?.rev ?? null,
         argument_id: argument,
+        option_id: option,
         focus: request.focus?.trim() || null,
         asked_by: person,
         price: price.credits,

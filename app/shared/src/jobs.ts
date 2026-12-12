@@ -8,6 +8,8 @@ export const JOB_STEPS = {
   check: ["read", "judge", "save"],
   // A row's wording draft (M4f-1): read the row's wordings, read the sources the first one cites, write a clearer one.
   wording_draft: ["read", "sources", "write"],
+  // A side's argument draft (M4g-1): search the web, open what it found, write the argument, check each citation.
+  argument_draft: ["search", "open", "write", "check"],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The key of one step of one kind of job. */
