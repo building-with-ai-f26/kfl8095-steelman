@@ -220,8 +220,17 @@ export async function readOwnCredits(db: Kysely<Database>, account: string, befo
   return { balance: await balanceOf(db, account), rows: rows.slice(0, CREDIT_PAGE).map(asCreditRow), more: rows.length > CREDIT_PAGE };
 }
 
-/** Every one of a person's ledger rows, newest first, and their balance, for Download your data (M4b-4). */
+/**
+ * Every one of a person's ledger rows, newest first, and their balance, for Download your data (M4b-4). Each row names
+ * its AI job's kind as the usage list's does (readOwnCredits; the builder's decision of Dec 12), from the same left join.
+ */
 export async function exportCredits(db: Kysely<Database>, account: string): Promise<{ balance: number; rows: CreditRow[] }> {
-  const rows = await db.selectFrom("credit_ledger").select(["id", "reason", "amount", "at", "note"]).where("account_id", "=", account).orderBy("id", "desc").execute();
+  const rows = await db
+    .selectFrom("credit_ledger")
+    .leftJoin("ai_job", "ai_job.id", "credit_ledger.job_id")
+    .select(["credit_ledger.id", "credit_ledger.reason", "credit_ledger.amount", "credit_ledger.at", "credit_ledger.note", "ai_job.kind"])
+    .where("credit_ledger.account_id", "=", account)
+    .orderBy("credit_ledger.id", "desc")
+    .execute();
   return { balance: await balanceOf(db, account), rows: rows.map(asCreditRow) };
 }
