@@ -7,38 +7,45 @@
 <title>Votes on a side's case</title>
 <!--
   A mock-up for review only (Dec 12, 2026), for M5-1 (B-10, B-08): two votes on each side's whole case.
-  A reader says "I agree with this case", and then, only on a side they agree with, confirms that the
-  arguments now on that side are the strongest case for it. Variant A puts two icon buttons in each
-  option's header; variant B is one button that grows from agree to confirm. The review bar above the
-  frame switches the variant, whether a reader may agree with one side or with any, and whether totals
-  show before the reader votes; "The case changes" adds an argument and makes confirmations stale.
+  A reader says "I agree with this case" with a thumbs-up in the option's header. Beside it a hexagon asks
+  "Is this the strongest case for …?", and only a reader who agrees with that side answers it, Yes or No.
+  The hexagon shows the ratio of Yes to No in the colours of the app's credibility meter, drawn one of three
+  ways (Fill, Edges, or Meter), and the review bar switches between them.
   It reads the real tokens from ../tokens.css; the board is a simplified copy of the app, not the app.
   Serve docs/ over HTTP and open /design/explorations/case-votes.html, or open the file directly.
 
+  What changed after the builder's first look (Dec 12):
+  - Agree is a thumbs-up instead of a raised hand, and it fills when pressed.
+  - The second vote is a hexagon instead of a seal, drawn point-up like the logo and the vote texture
+    (docs/design/logo.svg, app/web/src/board/texture.ts hexagon()).
+  - It is a Yes or No question instead of a one-way confirmation, so readers can say that the case is not
+    yet the strongest. Its ratio shows by colour or scale. Variant B, the one button that grew, is gone.
+  - A Sample control sets the first side's answers, so each colour state can be seen without voting.
+
   Products compared first (AGENTS.md rule 12), read live on Dec 12 unless marked:
   - Pol.is: no totals before a person votes, and its docs suggest turning the visualization off so that
-    results don't sway votes. Taken: totals stay hidden until the reader has voted ("After you vote").
-  - Kialo: a turnout gauge that fills at 10 voters. Taken: a total is a number only once enough people
-    voted; under 5 it shows as "–", as the app's credibility meter is dashed under 5 assessments.
+    results don't sway votes. Taken: totals and the ratio stay hidden until the reader votes.
+  - Kialo: a turnout gauge that fills at 10 voters. Taken: a small turnout is drawn as small, dashed under 5.
   - X's Community Notes: a note waits for 5 ratings, and ratings are independent. Taken: the threshold
     of 5, and nobody sees who voted, only totals.
-  - GitHub pull-request review: Approve is shown greyed with a one-line reason to someone who may not
-    approve, and a stale approval is dismissed when the diff changes, with the reviewer still listed and
-    asked again. Taken: the strongest-case vote is visible but locked with the reason "Agree with this
-    case first.", and a confirmation goes stale (dotted, with a dot) instead of vanishing when the case changes.
+  - GitHub pull-request review: Approve shows greyed with a reason to someone who may not approve, and a
+    stale approval is dismissed when the diff changes and the reviewer is asked again. Taken: the hexagon is
+    visible to everyone and locked with "Agree with this case first." for a reader who doesn't agree, and
+    an answer goes stale (dotted, with a dot) instead of vanishing when the case changes.
   - Discourse polls: results "Only after voting". Taken: the default of the Totals switch.
-  - Stack Overflow's help on accepted answers: an endorsement only one kind of person (the asker) may
-    give. Taken: only a reader who agrees with a side may confirm its case.
-  - From memory, not read live: Stack Overflow's arrow-and-number vote, with its meaning in a tooltip
-    and a filled pressed state. Taken: an icon and its count, a tooltip for the meaning, a filled chip
-    when pressed.
+  - Stack Overflow's help on accepted answers: an endorsement that only one kind of person may give.
+    Taken: only a reader who agrees with a side answers whether it is the strongest case.
+  - The app's own evidence assessment (app/web/src/board/Evidence.tsx): a one-sentence Yes or No question
+    with check and cross icons, pressed buttons filled dark, and the reader's answer pressed again to take
+    it back. Taken: the panel's question, its two buttons, their icons, and their pressed state.
+  - The app's own credibility meter (Meter in app/web/src/board/Card.tsx): red through gray to green,
+    dashed under 5 assessments, empty gray when unreviewed. Taken: every colour and both rules, for all
+    three ratio drawings. Each meter colour holds at least 4.4:1 against the dark column head.
+  - From memory, not read live: Stack Overflow's arrow-and-number vote, with its meaning in a tooltip and
+    a filled pressed state. Taken: an icon and its count, a tooltip for the meaning, a filled pressed state.
 
-  Icons, in the app's stroke style on a 24 px grid (Lucide shapes, drawn from memory):
-  - Agree: a raised hand, as in a show of hands. It says "count me as holding this view". A thumbs-up
-    was set aside because it reads as "I like this" or "well done", which is closer to an importance
-    upvote or to the second vote than to holding a view.
-  - Strongest case: a seal with a check (badge-check). It is a seal of approval, and it sits close to
-    the award icon of the app's Strongest case view.
+  Icons, in the app's stroke style on a 24 px grid: Lucide's thumbs-up (from memory), and a regular
+  hexagon with a point at the top and the bottom, as the logo and texture draw it.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -65,7 +72,7 @@
   .ctl { display: inline-flex; align-items: center; gap: 6px; }
   .ctl > span { font: 500 11px/1 var(--sm-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--sm-muted); }
   .seg { display: inline-flex; padding: 2px; border: 1px solid var(--sm-line); border-radius: 8px; background: var(--sm-card); }
-  .seg button { border: 0; background: transparent; padding: 0 10px; height: 28px; border-radius: 6px; font-size: 13px; white-space: nowrap; transition: background var(--sm-fast) var(--sm-ease), color var(--sm-fast) var(--sm-ease); }
+  .seg button { border: 0; background: transparent; padding: 0 9px; height: 28px; border-radius: 6px; font-size: 13px; white-space: nowrap; transition: background var(--sm-fast) var(--sm-ease), color var(--sm-fast) var(--sm-ease); }
   .seg button:hover { background: var(--sm-soft); }
   .seg button[aria-pressed="true"] { background: var(--sm-selected); color: var(--sm-on-selected); }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--sm-line); background: var(--sm-card); font-size: 13px; white-space: nowrap; transition: background var(--sm-fast) var(--sm-ease); }
@@ -91,37 +98,42 @@
   .sm-sides { display: none; }
   .sm-column { position: relative; min-width: 0; padding: 0 12px 16px; }
   .sm-column::before { content: ""; position: absolute; inset: 17px 0 0; border: 1px solid var(--sm-line); border-radius: 10px; background: var(--sm-grain) var(--sm-panel); box-shadow: var(--sm-shadow-panel); z-index: -1; }
-  .sm-column-head { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 15px 18px; background: var(--sm-ink); color: #fff; border: 1px solid var(--sm-ink); border-top: 2px solid var(--sm-ink); border-radius: 6px; box-shadow: var(--sm-shadow-sm); margin-bottom: 28px; }
+  .sm-column-head { position: relative; z-index: 3; display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 15px 18px; background: var(--sm-ink); color: #fff; border: 1px solid var(--sm-ink); border-top: 2px solid var(--sm-ink); border-radius: 6px; box-shadow: var(--sm-shadow-sm); margin-bottom: 28px; }
   .sm-column-head h2 { flex: 1; min-width: 0; font: 600 20px/1.3 var(--sm-serif); letter-spacing: -.3px; overflow-wrap: anywhere; }
   .sm-column-head :focus-visible { outline-color: #fff; }
   .sm-column-tools { display: flex; align-items: center; gap: 2px; margin: -6px -8px -6px auto; flex: none; }
   .sm-head-button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 32px; height: 32px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: #ffffff8c; transition: background var(--sm-fast) var(--sm-ease), color var(--sm-fast) var(--sm-ease); }
-  .sm-head-button:hover { background: #ffffff1f; color: #fff; }
+  .sm-head-button:hover, .sm-head-button[aria-expanded="true"] { background: #ffffff1f; color: #fff; }
   .sm-head-button svg.i { width: 17px; height: 17px; stroke-width: 1.75; }
   .sm-count { font: 500 12px/1 var(--sm-sans); font-variant-numeric: tabular-nums; }
-  .sm-count.few { opacity: .8; }
 
-  /* The two votes on a side's case */
+  /* Vote 1: agree, a thumbs-up that fills when pressed */
   .cv { color: #ffffffc7; }
-  .cv[aria-pressed="true"] { background: #fff; color: var(--sm-ink); }
-  .cv[aria-pressed="true"]:hover { background: #fff; color: var(--sm-ink); }
-  .cv .seal-fill { fill: transparent; stroke: none; }
-  .cv .tick { fill: none; }
-  .cv[aria-pressed="true"] .seal-fill { fill: currentColor; }
-  .cv[aria-pressed="true"] .tick { stroke: #fff; }
-  .cv[aria-disabled="true"] { cursor: not-allowed; }
-  .cv[aria-disabled="true"] > * { opacity: .38; }
-  .cv[aria-disabled="true"]:hover { background: transparent; }
-  .cv.stale, .cvb.stale { box-shadow: inset 0 0 0 1px #ffffff73; }
-  .cv.stale .seal { stroke-dasharray: 2 2.4; }
+  .cv[aria-pressed="true"], .cv[aria-pressed="true"]:hover { background: #fff; color: var(--sm-ink); }
+  .cv[aria-pressed="true"] .thumb { fill: currentColor; }
+  .cv[aria-pressed="true"] .cuff { stroke: #fff; }
+
+  /* Vote 2: the hexagon. Its ratio is drawn in the meter's colours, so the button itself stays plain. */
+  .hx { color: #ffffffc7; }
+  .hx[aria-disabled="true"] { cursor: not-allowed; }
+  .hx[aria-disabled="true"]:hover { background: transparent; }
+  .hx .icon { position: relative; display: grid; place-items: center; margin-right: 5px; }
+  .hx svg.hex { width: 19px; height: 19px; overflow: visible; }
+  .hx svg.meter { margin-left: 3px; }
+  .hx .mark { position: absolute; right: -5px; bottom: -4px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; background: #fff; color: var(--sm-ink); box-shadow: 0 0 0 1.5px var(--sm-ink); }
+  .hx .mark svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+  .hx.stale { box-shadow: inset 0 0 0 1px #ffffff73; }
+  .hx.stale .mark { background: transparent; color: #fff; box-shadow: 0 0 0 1px #ffffffa6; border: 1px dashed #ffffffa6; }
   .sm-head-button .dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px var(--sm-ink); }
-  /* Variant B: one seal that fills in steps, carried by the icon rather than a chip */
-  .cvb[data-step="1"] .seal-fill, .cvb[data-step="stale"] .seal-fill { fill: currentColor; }
-  .cvb[data-step="2"] .seal-fill { fill: currentColor; }
-  .cvb .tick { stroke: none; }
-  .cvb[data-step="2"] .tick { stroke: var(--sm-ink); }
-  .cvb:not([data-step="0"]) { color: #fff; }
-  .cvb.stale .seal { stroke-dasharray: 2 2.4; }
+
+  /* The answer panel: the app's small menu, holding the evidence assessment's question and buttons */
+  .sm-menu { position: absolute; z-index: 40; width: 244px; max-width: calc(100% - 16px); padding: 12px; background: var(--sm-card); border: 1px solid var(--sm-line); border-radius: 10px; box-shadow: var(--sm-shadow-lg), 0 10px 28px #00000024; color: var(--sm-ink); }
+  .sm-menu p { margin: 0 0 10px; font-size: 13px; line-height: 1.45; }
+  .sm-assess-actions { display: flex; gap: 6px; }
+  .sm-button { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 34px; padding: 6px 10px; border: 1px solid var(--sm-line); border-radius: 6px; background: var(--sm-card); font-size: 13px; font-weight: 500; line-height: 1.4; transition: background var(--sm-fast) var(--sm-ease), color var(--sm-fast) var(--sm-ease), border-color var(--sm-fast) var(--sm-ease); }
+  .sm-button svg.i { width: 14px; height: 14px; }
+  .sm-button:hover { background: var(--sm-soft); }
+  .sm-button[aria-pressed="true"] { background: var(--sm-selected); color: var(--sm-on-selected); border-color: var(--sm-selected); }
 
   .sm-idea { position: relative; z-index: 1; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 8px; align-items: start; margin-bottom: 24px; }
   .sm-vote { display: inline-flex; flex-direction: column; align-items: center; justify-self: center; margin-top: 12px; padding: 2px; border: 1px solid #c8c8c8; border-radius: 6px; background: var(--sm-card); color: var(--sm-muted); box-shadow: var(--sm-shadow-sm); }
@@ -141,7 +153,7 @@
   /* The hint box, as the app's Hints.tsx draws data-tooltip */
   .sm-hint { position: fixed; z-index: 1000; top: 0; left: 0; width: max-content; max-width: min(20rem, calc(100vw - 10px)); padding: 5px 10px; border-radius: 8px; background: var(--sm-ink); color: #fff; box-shadow: 0 8px 18px rgb(15 23 42 / 20%); font: 600 13px/18px var(--sm-sans); text-align: center; overflow-wrap: break-word; pointer-events: none; user-select: none; }
   /* The status line: the app announces it politely; here it shows as well, so a phone reader sees what a press did */
-  .status { position: fixed; left: 50%; bottom: 20px; z-index: 900; max-width: min(34rem, calc(100vw - 24px)); translate: -50% 0; padding: 8px 14px; border-radius: 16px; background: var(--sm-ink); color: #fff; font: 500 13px/1.4 var(--sm-sans); text-align: center; box-shadow: var(--sm-shadow); transition: opacity var(--sm-medium) var(--sm-ease); }
+  .status { position: fixed; left: 50%; bottom: 20px; z-index: 900; max-width: min(34rem, calc(100vw - 24px)); translate: -50% 0; padding: 8px 14px; border-radius: 16px; background: var(--sm-ink); color: #fff; font: 500 13px/1.4 var(--sm-sans); text-align: center; box-shadow: var(--sm-shadow); pointer-events: none; transition: opacity var(--sm-medium) var(--sm-ease); }
   .status:empty { display: none; }
   .status.fade { opacity: 0; }
 
@@ -174,8 +186,9 @@
     .sm-column-tools { margin-right: -6px; gap: 0; }
     .sm-head-button { padding: 0 5px; }
   }
+  @media (pointer: coarse) { .sm-button { min-height: 44px; } }
   @media (prefers-reduced-motion: reduce) {
-    .seg button, .btn, .sm-head-button, .status { transition: none; }
+    .seg button, .btn, .sm-head-button, .sm-button, .status { transition: none; }
   }
 </style>
 </head>
@@ -184,9 +197,16 @@
   <div class="brand"><img src="../logo.svg" alt="">steelman.</div>
   <span class="crumb">Case votes</span>
   <span class="grow"></span>
-  <div class="ctl"><span id="l-variant">Variant</span><div class="seg" role="group" aria-labelledby="l-variant">
-    <button type="button" data-set="variant" data-val="A" aria-pressed="true">A</button>
-    <button type="button" data-set="variant" data-val="B" aria-pressed="false">B</button>
+  <div class="ctl"><span id="l-ratio">Ratio</span><div class="seg" role="group" aria-labelledby="l-ratio">
+    <button type="button" data-set="ratio" data-val="fill" aria-pressed="true">Fill</button>
+    <button type="button" data-set="ratio" data-val="edges" aria-pressed="false">Edges</button>
+    <button type="button" data-set="ratio" data-val="meter" aria-pressed="false">Meter</button>
+  </div></div>
+  <div class="ctl"><span id="l-sample">Sample</span><div class="seg" role="group" aria-labelledby="l-sample">
+    <button type="button" data-set="sample" data-val="yes" aria-pressed="true">Mostly yes</button>
+    <button type="button" data-set="sample" data-val="split" aria-pressed="false">Split</button>
+    <button type="button" data-set="sample" data-val="no" aria-pressed="false">Mostly no</button>
+    <button type="button" data-set="sample" data-val="few" aria-pressed="false">Few</button>
   </div></div>
   <div class="ctl"><span id="l-sides">Sides</span><div class="seg" role="group" aria-labelledby="l-sides">
     <button type="button" data-set="sides" data-val="one" aria-pressed="true">One side only</button>
@@ -199,7 +219,7 @@
   <button type="button" class="btn" id="change">The case changes</button>
   <button type="button" class="btn" id="reset">Start over</button>
 </header>
-<p class="intro">This mock-up adds two votes to each side’s header. A reader says that they agree with a side’s case, and then confirms that its arguments are the strongest case for it.</p>
+<p class="intro">This mock-up adds two votes to each side’s header. A reader gives a thumbs-up to the side they agree with, and then answers Yes or No on its hexagon to say whether its arguments are the strongest case for it.</p>
 <main class="frame" id="frame" data-zoom="read"></main>
 <div class="status" id="status" role="status" aria-live="polite"></div>
 <div class="sm-hint" id="hint" aria-hidden="true" hidden></div>
@@ -217,22 +237,67 @@
 
   // Icons: 24-unit boxes with round strokes, as app/web/src/icons.tsx draws them.
   const P = {
-    hand: ['M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2', 'M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2', 'M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8', 'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'],
     'message-square': ['M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z'],
     'layout-grid': ['M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z', 'M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z'],
     award: ['m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526', 'M6 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0'],
     'chevron-up': ['m18 15-6-6-6 6'],
     'chevron-down': ['m6 9 6 6 6-6'],
     'arrow-up-narrow-wide': ['m3 8 4-4 4 4', 'M7 4v16', 'M11 12h4', 'M11 16h7', 'M11 20h10'],
+    check: ['M20 6 9 17l-5-5'],
+    x: ['M18 6 6 18', 'm6 6 12 12'],
   };
   const icon = name => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[name].map(d => `<path d="${d}"/>`).join('')}</svg>`;
-  const SEAL = 'M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z';
-  // A seal with a check (badge-check). Variant B's "half" fills only its lower half.
-  const seal = (id, half = false) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${half ? `<clipPath id="h-${id}"><rect x="0" y="12" width="24" height="12"/></clipPath>` : ''}<path class="seal-fill" d="${SEAL}" ${half ? `clip-path="url(#h-${id})"` : ''}/><path class="seal" d="${SEAL}"/><path class="tick" d="m9 12 2 2 4-4"/></svg>`;
+  // Lucide's thumbs-up: the hand fills when pressed, and its cuff line stays drawn.
+  const thumb = () => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="thumb" d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/><path class="cuff" d="M7 10v12"/></svg>`;
+
+  // The hexagon, point-up, as texture.ts's hexagon() and the logo draw it: corners at 30° + k·60°.
+  const R = 10, C = 12;
+  const HEX = Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 6 + k * Math.PI / 3; return [C + R * Math.cos(a), C + R * Math.sin(a)]; });
+  const hexPoints = HEX.map(p => p.map(n => n.toFixed(2)).join(',')).join(' ');
+  // The six edges, clockwise from the top corner (corner 4 is at 270°).
+  const EDGES = [4, 5, 0, 1, 2, 3].map(k => [HEX[k], HEX[(k + 1) % 6]]);
+
+  // ---------- The meter's colour language (Meter in app/web/src/board/Card.tsx) ----------
+  const GRAY = '#9a9a9a';
+  const meterColor = pct => pct === null ? GRAY : pct <= 50 ? `color-mix(in srgb, var(--sm-cred-weak), var(--sm-cred-mid) ${Math.round(pct * 2)}%)` : `color-mix(in srgb, var(--sm-cred-mid), var(--sm-cred-strong) ${Math.round((pct - 50) * 2)}%)`;
+  const ratioOf = (yes, n) => n ? Math.round(yes / n * 100) : null;
+  function meterSvg(yes, no, cls = '') {
+    const n = yes + no, pct = ratioOf(yes, n), seg = pct === null ? 0 : Math.round(pct / 25), color = meterColor(pct);
+    const w = 22, gap = 1.5, cell = (w - gap * 3) / 4;
+    return `<svg class="${cls}" width="${w}" height="8" viewBox="0 0 ${w} 8" aria-hidden="true">${[0, 1, 2, 3].map(i => {
+      const lit = i < seg;
+      return `<rect x="${(i * (cell + gap)).toFixed(2)}" y="0" width="${cell.toFixed(2)}" height="8" rx="1.5" style="${lit ? `fill:${color}` : `fill:none;stroke:${color}`}" ${!lit && n < 5 ? 'stroke-dasharray="1.6 1.4"' : ''}/>`;
+    }).join('')}</svg>`;
+  }
+  function cardMeter(yes, no) {
+    const n = yes + no, pct = ratioOf(yes, n);
+    const label = pct === null ? 'Nobody has assessed this wording yet.' : `${yes} of ${n} assessments say that the sources support this wording.`;
+    return `<span class="sm-cred" role="img" aria-label="${label}" title="${label}">${meterSvg(yes, no)}`
+      + (pct === null ? '<span>Unreviewed</span>' : `<span class="sm-percentage">${pct}%</span><span class="${n < 5 ? 'sm-few' : ''}">· ${n}${n < 5 ? ' · few' : ''}</span>`) + '</span>';
+  }
+
+  // The hexagon in one of three drawings. `show` is false until the reader may see totals.
+  function hexSvg(id, yes, no, show) {
+    const n = yes + no, pct = ratioOf(yes, n), color = meterColor(pct), dash = n < 5 ? 'stroke-dasharray="2 1.7"' : '';
+    const plain = `<polygon points="${hexPoints}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>`;
+    if (!show || S.ratio === 'meter') return `<svg class="hex" viewBox="0 0 24 24" aria-hidden="true">${plain}</svg>`;
+    if (S.ratio === 'fill') {
+      const top = (C + R) - 2 * R * (pct ?? 0) / 100;
+      return `<svg class="hex" viewBox="0 0 24 24" aria-hidden="true"><clipPath id="f-${id}"><rect x="0" y="${top.toFixed(2)}" width="24" height="24"/></clipPath>`
+        + (pct ? `<polygon points="${hexPoints}" clip-path="url(#f-${id})" style="fill:${color}"/>` : '')
+        + `<polygon points="${hexPoints}" fill="none" style="stroke:${color}" stroke-width="1.75" stroke-linejoin="round" ${dash}/></svg>`;
+    }
+    const lit = pct === null ? 0 : Math.round(pct / 100 * 6);
+    return `<svg class="hex" viewBox="0 0 24 24" aria-hidden="true">${EDGES.map(([a, b], i) => {
+      const on = i < lit;
+      return `<line x1="${a[0].toFixed(2)}" y1="${a[1].toFixed(2)}" x2="${b[0].toFixed(2)}" y2="${b[1].toFixed(2)}" style="stroke:${on ? color : pct === null ? GRAY : '#ffffff40'}" stroke-width="${on ? 2.4 : 1.5}" stroke-linecap="round" ${dash}/>`;
+    }).join('')}</svg>`;
+  }
 
   // ---------- Content ----------
+  const SAMPLES = { yes: [9, 3], split: [6, 6], no: [2, 9], few: [2, 1] };
   const OPTIONS = [
-    { id: 'four', name: 'Four-day week', comments: 2, agree: 11, conf: 8,
+    { id: 'four', name: 'Four-day week', comments: 2, agree: 14,
       cards: [
         { t: 'Teams that trialled a four-day week kept their output steady while sick days fell.', imp: 14, yes: 8, no: 2 },
         { t: 'A longer weekend gives people time for care, errands, and rest, so fewer of them burn out.', imp: 9, yes: 4, no: 2 },
@@ -242,7 +307,7 @@
         { t: 'Fewer commuting days cut each person’s travel costs and the office’s energy bill.', imp: 7, yes: 0, no: 0 },
         { t: 'A regular free weekday lets people book medical visits without taking sick leave.', imp: 3, yes: 0, no: 0 },
       ] },
-    { id: 'five', name: 'Five-day week', comments: 1, agree: 4, conf: 2,
+    { id: 'five', name: 'Five-day week', comments: 1, agree: 8, yes: 2, no: 5,
       cards: [
         { t: 'Clients expect replies on Fridays, and a team that is away on Fridays loses their trust.', imp: 11, yes: 6, no: 2 },
         { t: 'Fitting five days of work into four makes each day longer and more tiring.', imp: 8, yes: 5, no: 4 },
@@ -255,109 +320,95 @@
   // ---------- State ----------
   let S;
   function fresh() {
+    const keep = S || { ratio: 'fill', sides: 'one', totals: 'after', zoom: 'read', sample: 'yes' };
     S = {
-      variant: S ? S.variant : 'A', sides: S ? S.sides : 'one', totals: S ? S.totals : 'after',
-      zoom: S ? S.zoom : 'read', side: 0, voted: false, unlocked: null, stepped: null,
-      opts: OPTIONS.map(o => ({ ...o, cards: o.cards.map(c => ({ ...c })), extra: o.extra.map(c => ({ ...c })), staleOthers: 0 })),
-      me: { agree: {}, conf: {} }, // conf: null | 'fresh' | 'stale'
+      ratio: keep.ratio, sides: keep.sides, totals: keep.totals, zoom: keep.zoom, sample: 'yes',
+      side: 0, voted: false, panel: null, settle: null, added: null,
+      opts: OPTIONS.map(o => ({ ...o, yes: o.yes ?? SAMPLES.yes[0], no: o.no ?? SAMPLES.yes[1], stale: 0, cards: o.cards.map(c => ({ ...c })), extra: o.extra.map(c => ({ ...c })) })),
+      me: { agree: {}, ans: {}, stale: {} }, // ans: null | 'yes' | 'no'; stale: the case changed after the answer
       lastAgreed: null,
     };
   }
   fresh();
   const opt = id => S.opts.find(o => o.id === id);
-  const count = o => {
-    const a = o.agree + (S.me.agree[o.id] ? 1 : 0);
-    const c = o.conf + (S.me.conf[o.id] === 'fresh' ? 1 : 0);
-    return { a, c };
+  // Totals count the reader's own votes; an answer that went stale leaves the ratio until it is given again.
+  const totals = o => {
+    const mine = S.me.stale[o.id] ? null : S.me.ans[o.id];
+    return { agree: o.agree + (S.me.agree[o.id] ? 1 : 0), yes: o.yes + (mine === 'yes' ? 1 : 0), no: o.no + (mine === 'no' ? 1 : 0) };
   };
   const shown = () => S.totals === 'always' || S.voted;
   const num = n => n < 5 ? '–' : String(n);
 
   // ---------- Sentences ----------
-  const agreeTotal = o => { const { a } = count(o); return a < 5 ? 'Fewer than 5 people agree with this case so far.' : `${a} people agree with this case.`; };
-  function confirmTotal(o) {
-    const { a, c } = count(o);
-    let s = a < 5 ? 'Fewer than 5 people confirmed it so far.' : c < 5 ? `Fewer than 5 of the ${a} people who agree confirmed it so far.` : `${c} of the ${a} people who agree confirmed it.`;
-    if (o.staleOthers) s += o.staleOthers < 5 ? ' A few people confirmed it before it changed.' : ` ${o.staleOthers} people confirmed it before it changed.`;
+  const agreeTotal = o => { const { agree } = totals(o); return agree < 5 ? 'Fewer than 5 people agree with this case so far.' : `${agree} people agree with this case.`; };
+  function ratioSentence(o) {
+    const { yes, no } = totals(o), n = yes + no;
+    let s = n === 0 ? 'Nobody has answered yet.'
+      : n === 1 ? (yes ? 'The one person who answered says that this is the strongest case.' : 'The one person who answered says that this is not yet the strongest case.')
+      : `${yes} of the ${n} people who answered say that this is the strongest case.`;
+    if (o.stale) s += o.stale === 1 ? ' One person answered before the case changed.' : ` ${o.stale} people answered before the case changed.`;
     return s;
   }
   const HIDDEN = 'The totals show after you vote.';
+  const answerSentence = id => {
+    if (!S.me.agree[id]) return 'Agree with this case first.';
+    if (S.me.stale[id]) return 'The case changed after you answered. Answer again.';
+    if (S.me.ans[id] === 'yes') return 'You said that this is the strongest case.';
+    if (S.me.ans[id] === 'no') return 'You said that this is not yet the strongest case.';
+    return null;
+  };
 
   // ---------- Rendering ----------
-  function meter(yes, no) {
-    const n = yes + no, pct = n ? Math.round(yes / n * 100) : null, seg = pct === null ? 0 : Math.round(pct / 25);
-    const color = pct === null ? '#9a9a9a' : pct <= 50 ? `color-mix(in srgb, var(--sm-cred-weak), var(--sm-cred-mid) ${pct * 2}%)` : `color-mix(in srgb, var(--sm-cred-mid), var(--sm-cred-strong) ${(pct - 50) * 2}%)`;
-    const w = 22, gap = 1.5, cell = (w - gap * 3) / 4;
-    const rects = [0, 1, 2, 3].map(i => {
-      const lit = i < seg;
-      return `<rect x="${(i * (cell + gap)).toFixed(2)}" y="0" width="${cell.toFixed(2)}" height="8" rx="1.5" style="${lit ? `fill:${color}` : `fill:none;stroke:${color}`}" ${!lit && n < 5 ? 'stroke-dasharray="1.6 1.4"' : ''}/>`;
-    }).join('');
-    const label = pct === null ? 'Nobody has assessed this wording yet.' : `${yes} of ${n} assessments say that the sources support this wording.`;
-    return `<span class="sm-cred" role="img" aria-label="${label}" title="${label}"><svg width="${w}" height="8" viewBox="0 0 ${w} 8" aria-hidden="true">${rects}</svg>`
-      + (pct === null ? '<span>Unreviewed</span>' : `<span class="sm-percentage">${pct}%</span><span class="${n < 5 ? 'sm-few' : ''}">· ${n}${n < 5 ? ' · few' : ''}</span>`) + '</span>';
-  }
-
-  function voteButtonsA(o) {
-    const id = o.id, agreed = !!S.me.agree[id], conf = S.me.conf[id] || null, show = shown();
-    const { a, c } = count(o);
-    const agreeTip = agreed ? 'You agree with this case.' : 'I agree with this case.';
-    let confTip;
-    if (!agreed) confTip = 'Agree with this case first.';
-    else if (conf === 'stale') confTip = 'The case changed after you confirmed it. Confirm it again if it is still the strongest case.';
-    else if (conf === 'fresh') confTip = 'You confirmed that these arguments are the strongest case.';
-    else confTip = 'These arguments are the strongest case for it.';
-    const confTipFull = agreed && show ? `${confTip} ${confirmTotal(o)}` : confTip;
-    const agreeTipFull = show && a < 5 ? `${agreeTip} ${agreeTotal(o)}` : agreeTip;
+  function votes(o) {
+    const id = o.id, agreed = !!S.me.agree[id], show = shown(), t = totals(o), n = t.yes + t.no;
+    const agreeTip = (agreed ? 'You agree with this case.' : 'I agree with this case.') + (show && t.agree < 5 ? ' ' + agreeTotal(o) : '');
+    const mine = answerSentence(id);
+    const question = `Is this the strongest case for ${o.name}?`;
+    const hexTip = [mine || question, show ? ratioSentence(o) : ''].filter(Boolean).join(' ');
+    const ans = S.me.ans[id], stale = !!S.me.stale[id];
+    const mark = agreed && ans ? `<span class="mark" aria-hidden="true">${icon(ans === 'yes' ? 'check' : 'x').replace('class="i"', '')}</span>` : '';
     return `
       <button type="button" class="sm-head-button cv" data-key="agree-${id}" data-act="agree" data-id="${id}" aria-pressed="${agreed}"
-        aria-label="I agree with the case for ${o.name}." aria-describedby="d-agree-${id}" data-tooltip="${agreeTipFull}">${icon('hand')}${show ? `<span class="sm-count ${a < 5 ? 'few' : ''}">${num(a)}</span>` : ''}</button>
+        aria-label="I agree with the case for ${o.name}." aria-describedby="d-agree-${id}" data-tooltip="${agreeTip}">${thumb()}${show ? `<span class="sm-count">${num(t.agree)}</span>` : ''}</button>
       <span class="sr" id="d-agree-${id}">${show ? agreeTotal(o) : HIDDEN}</span>
-      <button type="button" class="sm-head-button cv ${conf === 'stale' ? 'stale' : ''}" data-key="confirm-${id}" data-act="confirm" data-id="${id}" aria-pressed="${conf === 'fresh'}"
-        ${agreed ? '' : 'aria-disabled="true"'} aria-label="These arguments are the strongest case for ${o.name}." aria-describedby="d-conf-${id}" data-tooltip="${confTipFull}">${seal(id)}${show ? `<span class="sm-count ${a < 5 || c < 5 ? 'few' : ''}">${a < 5 ? '–' : num(c)}</span>` : ''}${conf === 'stale' ? '<i class="dot" aria-hidden="true"></i>' : ''}</button>
-      <span class="sr" id="d-conf-${id}">${!agreed ? 'Agree with this case first. ' : conf === 'stale' ? 'The case changed after you confirmed it. Confirm it again if it is still the strongest case. ' : ''}${show ? confirmTotal(o) : HIDDEN}</span>`;
-  }
-
-  // Variant B: one button that steps from nothing, to agree, to confirm, and back to nothing.
-  const stepOf = id => !S.me.agree[id] ? '0' : S.me.conf[id] === 'fresh' ? '2' : S.me.conf[id] === 'stale' ? 'stale' : '1';
-  function voteButtonB(o) {
-    const id = o.id, step = stepOf(id), show = shown();
-    const { a, c } = count(o);
-    const tips = {
-      0: 'I agree with this case.',
-      1: 'You agree with this case. Press again to confirm that these arguments are the strongest case.',
-      2: 'You confirmed that these arguments are the strongest case. Press again to take back both votes.',
-      stale: 'The case changed after you confirmed it. Press again if it is still the strongest case.',
-    };
-    const where = { 0: 'You have not voted on this case.', 1: 'You agree with this case, and you have not confirmed it.', 2: 'You agree with this case, and you confirmed that its arguments are the strongest case.', stale: 'The case changed after you confirmed it. Press again if it is still the strongest case.' };
-    const totals = a < 5 ? 'Fewer than 5 people agree with this case so far.' : c < 5 ? `${a} people agree with this case, and fewer than 5 of them confirmed it.` : `${a} people agree with this case, and ${c} of them confirmed it.`;
-    return `
-      <button type="button" class="sm-head-button cvb ${step === 'stale' ? 'stale' : ''}" data-step="${step}" data-key="step-${id}" data-act="step" data-id="${id}" aria-pressed="${step !== '0'}"
-        aria-label="Vote on the case for ${o.name}." aria-describedby="d-step-${id}" data-tooltip="${tips[step]}${show ? ' ' + totals : ''}">${seal(id, step === '1' || step === 'stale')}${show ? `<span class="sm-count ${a < 5 ? 'few' : ''}">${num(a)}</span>` : ''}${step === 'stale' ? '<i class="dot" aria-hidden="true"></i>' : ''}</button>
-      <span class="sr" id="d-step-${id}">${where[step]} ${show ? totals : HIDDEN}</span>`;
+      <button type="button" class="sm-head-button hx ${stale ? 'stale' : ''}" data-key="hex-${id}" data-act="hex" data-id="${id}" aria-haspopup="dialog" aria-expanded="${S.panel === id}"
+        ${agreed ? '' : 'aria-disabled="true"'} aria-label="${question}" aria-describedby="d-hex-${id}" data-tooltip="${hexTip}"><span class="icon">${hexSvg(id, t.yes, t.no, show)}${mark}</span>${show && S.ratio === 'meter' ? meterSvg(t.yes, t.no, 'meter') : ''}${show ? `<span class="sm-count">${n}</span>` : ''}${stale ? '<i class="dot" aria-hidden="true"></i>' : ''}</button>
+      <span class="sr" id="d-hex-${id}">${[mine || 'You have not answered.', show ? ratioSentence(o) : HIDDEN].join(' ')}</span>`;
   }
 
   function head(o) {
     const bubble = `<button type="button" class="sm-head-button" data-key="comments-${o.id}" data-act="comments" data-id="${o.id}" aria-label="Open the ${o.comments} ${o.comments === 1 ? 'comment' : 'comments'} on ${o.name}." data-tooltip="Comments">${icon('message-square')}<span class="sm-count">${o.comments}</span></button>`;
-    return `<div class="sm-column-head"><h2>${o.name}</h2><div class="sm-column-tools">${S.variant === 'A' ? voteButtonsA(o) : voteButtonB(o)}${bubble}</div></div>`;
+    return `<div class="sm-column-head"><h2>${o.name}</h2><div class="sm-column-tools">${votes(o)}${bubble}</div></div>`;
+  }
+
+  function panel(o) {
+    const ans = S.me.stale[o.id] ? null : S.me.ans[o.id];
+    return `<div class="sm-menu" id="panel" role="dialog" aria-labelledby="panel-q">
+      <p id="panel-q">Is this the strongest case for ${o.name}?</p>
+      <div class="sm-assess-actions" role="group" aria-labelledby="panel-q">
+        <button type="button" class="sm-button" data-key="ans-yes" data-act="answer" data-id="yes" aria-pressed="${ans === 'yes'}">${icon('check')}Yes</button>
+        <button type="button" class="sm-button" data-key="ans-no" data-act="answer" data-id="no" aria-pressed="${ans === 'no'}">${icon('x')}No</button>
+      </div></div>`;
   }
 
   function card(c, i) {
     return `<section class="sm-idea" data-card="${c.t.length}-${i}">
       <div class="sm-vote" aria-hidden="true"><span>${icon('chevron-up')}</span><span class="sm-vote-score">${c.imp}</span><span>${icon('chevron-down')}</span></div>
-      <article class="sm-card"><p class="sm-claim">${c.t}</p><div class="sm-card-meta">${meter(c.yes, c.no)}<span class="sr">This argument has ${c.imp} net importance votes.</span></div></article>
+      <article class="sm-card"><p class="sm-claim">${c.t}</p><div class="sm-card-meta">${cardMeter(c.yes, c.no)}<span class="sr">This argument has ${c.imp} net importance votes.</span></div></article>
     </section>`;
   }
   function caseCard(c, rank) {
     return `<section class="sm-idea"><span class="sm-case-rank" aria-hidden="true">${rank}</span>
-      <article class="sm-card sm-case-card"><p class="sm-claim"><span class="sr">Argument ${rank}: </span>${c.t}</p><div class="sm-card-meta">${meter(c.yes, c.no)}<span class="sm-facts" title="This argument has ${c.imp} net importance votes.">${icon('arrow-up-narrow-wide')}<span class="sr">This argument has </span>${c.imp}<span class="sr"> net importance votes.</span></span></div></article>
+      <article class="sm-card sm-case-card"><p class="sm-claim"><span class="sr">Argument ${rank}: </span>${c.t}</p><div class="sm-card-meta">${cardMeter(c.yes, c.no)}<span class="sm-facts" title="This argument has ${c.imp} net importance votes.">${icon('arrow-up-narrow-wide')}<span class="sr">This argument has </span>${c.imp}<span class="sr"> net importance votes.</span></span></div></article>
     </section>`;
   }
   const byImportance = cards => [...cards].sort((x, y) => y.imp - x.imp);
 
-  function render() {
-    const keep = document.activeElement?.dataset?.key;
+  function render(focusKey) {
+    const keep = focusKey || document.activeElement?.dataset?.key;
     frame.dataset.zoom = S.zoom;
     const board = S.zoom === 'read';
+    if (S.panel && !S.me.agree[S.panel]) S.panel = null;
     const cols = S.opts.map((o, i) => `<section class="sm-column ${i === S.side ? 'sm-side-on' : ''}" aria-label="${board ? o.name : `The case for ${o.name}`}">${head(o)}${board ? byImportance(o.cards).map(card).join('') : byImportance(o.cards).slice(0, 3).map((c, k) => caseCard(c, k + 1)).join('')}</section>`);
     frame.innerHTML = `
       <div class="appbar"><div class="brand"><img src="../logo.svg" alt="">steelman.</div><span class="grow"></span>
@@ -371,17 +422,27 @@
           <div class="sm-sides" role="tablist" aria-label="Sides">${S.opts.map((o, i) => `<button type="button" role="tab" data-key="side-${i}" data-act="side" data-id="${i}" aria-selected="${i === S.side}">${o.name}</button>`).join('')}</div>
           ${cols.join('<div class="sm-col-gap" aria-hidden="true"></div>')}
         </div>
-      </div>`;
+      </div>
+      ${S.panel ? panel(opt(S.panel)) : ''}`;
+    placePanel();
     if (keep) { const el = frame.querySelector(`[data-key="${keep}"]`); if (el) el.focus({ preventScroll: true }); }
-    // The strongest-case vote settles in when it unlocks; variant B's seal settles when it steps.
-    const moved = S.unlocked ? frame.querySelector(`[data-key="confirm-${S.unlocked}"]`) : S.stepped ? frame.querySelector(`[data-key="step-${S.stepped}"] svg`) : null;
-    if (moved && !reduce) moved.animate([{ transform: 'scale(.82)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: SLOW, easing: SETTLE });
-    S.unlocked = S.stepped = null;
+    const moved = S.settle ? frame.querySelector(`[data-key="${S.settle}"] .icon`) : null;
+    if (moved && !reduce) moved.animate([{ transform: 'scale(.8)' }, { transform: 'none' }], { duration: SLOW, easing: SETTLE });
+    S.settle = null;
     if (S.added && !reduce) { const el = $$('.sm-column')[0]?.querySelector(`[data-card="${S.added}"]`); el?.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: SLOW, easing: EASE }); }
     S.added = null;
     $('#change').disabled = !S.opts[0].extra.length;
     $$('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(S[b.dataset.set] === b.dataset.val)));
     refreshHint();
+  }
+  // The panel hangs under its hexagon, inside the frame, as the app's menus hang under their button.
+  function placePanel() {
+    const p = $('#panel'), b = S.panel && frame.querySelector(`[data-key="hex-${S.panel}"]`);
+    if (!p || !b) return;
+    const f = frame.getBoundingClientRect(), r = b.getBoundingClientRect();
+    const w = p.offsetWidth;
+    let x = r.left + r.width / 2 - w / 2 - f.left; x = Math.max(8, Math.min(x, f.width - w - 8));
+    p.style.left = x + 'px'; p.style.top = (r.bottom - f.top + 6) + 'px';
   }
 
   // ---------- Status line ----------
@@ -390,7 +451,6 @@
     clearTimeout(statusTimer);
     statusEl.classList.remove('fade');
     statusEl.textContent = '';
-    // A fresh node each time, so that the same sentence twice is announced twice.
     requestAnimationFrame(() => {
       statusEl.textContent = text;
       statusTimer = setTimeout(() => { statusEl.classList.add('fade'); statusTimer = setTimeout(() => { statusEl.textContent = ''; statusEl.classList.remove('fade'); }, 300); }, 5000);
@@ -398,45 +458,41 @@
   }
 
   // ---------- Votes ----------
+  const clearAnswer = id => { S.me.ans[id] = null; S.me.stale[id] = false; };
   function agree(id) {
     const o = opt(id);
     S.voted = true;
     if (S.me.agree[id]) {
-      const had = S.me.conf[id];
-      S.me.agree[id] = false; S.me.conf[id] = null;
-      if (S.lastAgreed === id) S.lastAgreed = null;
-      return had ? `You took back your agreement and your confirmation for ${o.name}.` : `You took back your agreement with the case for ${o.name}.`;
+      const had = S.me.ans[id];
+      S.me.agree[id] = false; clearAnswer(id);
+      if (S.panel === id) S.panel = null;
+      return had ? `You took back your agreement and your answer for ${o.name}.` : `You took back your agreement with the case for ${o.name}.`;
     }
     let said = `You agree with the case for ${o.name}.`;
     if (S.sides === 'one') {
       const other = S.opts.find(x => x.id !== id && S.me.agree[x.id]);
       if (other) {
-        const had = S.me.conf[other.id];
-        S.me.agree[other.id] = false; S.me.conf[other.id] = null;
-        said = `You now agree with the case for ${o.name} instead of ${other.name}.${had ? ` Your confirmation for ${other.name} was taken back too.` : ''}`;
+        const had = S.me.ans[other.id];
+        S.me.agree[other.id] = false; clearAnswer(other.id);
+        said = `You now agree with the case for ${o.name} instead of ${other.name}.${had ? ` Your answer for ${other.name} was taken back too.` : ''}`;
       }
     }
-    S.me.agree[id] = true; S.lastAgreed = id;
-    if (S.variant === 'A') S.unlocked = id;
+    S.me.agree[id] = true; S.lastAgreed = id; S.settle = `hex-${id}`;
     return said;
   }
-  function confirm(id) {
+  function answer(id, value) {
     const o = opt(id);
-    if (!S.me.agree[id]) return `You can confirm the case for ${o.name} after you agree with it.`;
     S.voted = true;
-    const was = S.me.conf[id];
-    if (was === 'fresh') { S.me.conf[id] = null; return `You took back your confirmation for ${o.name}.`; }
-    S.me.conf[id] = 'fresh';
-    return was === 'stale' ? `You confirmed the changed case for ${o.name}.` : `You confirmed that these arguments are the strongest case for ${o.name}.`;
+    const current = S.me.stale[id] ? null : S.me.ans[id];
+    S.settle = `hex-${id}`;
+    if (current === value) { clearAnswer(id); return 'You took back your answer.'; }
+    S.me.ans[id] = value; S.me.stale[id] = false;
+    return value === 'yes' ? `You said that this is the strongest case for ${o.name}.` : `You said that this is not yet the strongest case for ${o.name}.`;
   }
-  function step(id) {
-    const s = stepOf(id), o = opt(id);
-    S.stepped = id;
-    if (s === '0') return agree(id);
-    if (s === '1' || s === 'stale') return confirm(id);
-    S.voted = true;
-    S.me.agree[id] = false; S.me.conf[id] = null;
-    return `You took back your agreement and your confirmation for ${o.name}.`;
+  function closePanel(focusHex) {
+    if (!S.panel) return;
+    const id = S.panel; S.panel = null;
+    render(focusHex ? `hex-${id}` : undefined);
   }
 
   frame.addEventListener('click', e => {
@@ -444,20 +500,38 @@
     const { act, id } = b.dataset;
     let said = null;
     if (act === 'agree') said = agree(id);
-    else if (act === 'confirm') said = confirm(id);
-    else if (act === 'step') said = step(id);
+    else if (act === 'hex') {
+      if (!S.me.agree[id]) said = `You can answer after you agree with the case for ${opt(id).name}.`;
+      else if (S.panel === id) return closePanel(true);
+      else { S.panel = id; const a = S.me.stale[id] ? null : S.me.ans[id]; hide(); render(a === 'no' ? 'ans-no' : 'ans-yes'); return; }
+    }
+    else if (act === 'answer') said = answer(S.panel, id);
     else if (act === 'comments') said = 'This mock-up does not open comments.';
-    else if (act === 'zoom') { if (S.zoom === id) return; S.zoom = id; said = id === 'case' ? 'You are on Strongest case. Each side shows its three most important arguments.' : 'You are on the board.'; }
-    else if (act === 'side') { S.side = +id; render(); return; }
+    else if (act === 'zoom') { if (S.zoom === id) return; S.zoom = id; S.panel = null; said = id === 'case' ? 'You are on Strongest case. Each side shows its three most important arguments.' : 'You are on the board.'; }
+    else if (act === 'side') { S.side = +id; S.panel = null; render(); return; }
     render();
     if (said) say(said);
   });
-  // Arrow keys move between the side tabs, as the app's tablist does.
   frame.addEventListener('keydown', e => {
+    // Escape closes the panel and puts the cursor back on its hexagon, as the app's menus do.
+    if (e.key === 'Escape' && S.panel) { e.stopPropagation(); hide(); closePanel(true); return; }
+    // Tab from the panel's last button, or Shift+Tab from its first, closes it.
+    if (e.key === 'Tab' && S.panel && e.target.closest('#panel')) {
+      const btns = $$('#panel button'), i = btns.indexOf(e.target);
+      if ((e.shiftKey && i === 0) || (!e.shiftKey && i === btns.length - 1)) { e.preventDefault(); closePanel(true); }
+      return;
+    }
     const t = e.target.closest('[role="tab"]'); if (!t || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     S.side = (S.side + (e.key === 'ArrowRight' ? 1 : S.opts.length - 1)) % S.opts.length;
     render(); frame.querySelector(`[data-key="side-${S.side}"]`)?.focus();
   });
+  // A press outside the panel and its hexagon closes it, and the cursor goes where the press went.
+  document.addEventListener('pointerdown', e => {
+    if (!S.panel) return;
+    if (e.target.closest('#panel') || e.target.closest(`[data-key="hex-${S.panel}"]`)) return;
+    S.panel = null; render(null);
+  }, true);
+  addEventListener('resize', placePanel);
 
   // ---------- Review bar ----------
   document.querySelector('.topbar').addEventListener('click', e => {
@@ -466,11 +540,12 @@
     if (S[k] === v) return;
     S[k] = v;
     let said = null;
+    if (k === 'sample') { const o = S.opts[0]; [o.yes, o.no] = SAMPLES[v]; }
     if (k === 'sides' && v === 'one') {
       const both = S.opts.filter(o => S.me.agree[o.id]);
       if (both.length > 1) {
         const keep = S.lastAgreed || both[both.length - 1].id;
-        both.filter(o => o.id !== keep).forEach(o => { S.me.agree[o.id] = false; S.me.conf[o.id] = null; });
+        both.filter(o => o.id !== keep).forEach(o => { S.me.agree[o.id] = false; clearAnswer(o.id); });
         said = `You agree with the case for ${opt(keep).name} only.`;
       }
     }
@@ -481,18 +556,18 @@
     const o = S.opts[0], c = o.extra.shift(); if (!c) return;
     o.cards.push(c);
     S.added = `${c.t.length}-${byImportance(o.cards).indexOf(c)}`;
-    o.staleOthers += o.conf; o.conf = 0;
-    const mine = S.me.conf[o.id] === 'fresh';
-    if (mine) S.me.conf[o.id] = 'stale';
+    o.stale += o.yes + o.no; o.yes = 0; o.no = 0;
+    const mine = S.me.agree[o.id] && S.me.ans[o.id] && !S.me.stale[o.id];
+    if (mine) S.me.stale[o.id] = true;
     render();
-    say(mine ? `Someone added an argument to ${o.name}, so your confirmation of its case is out of date.` : `Someone added an argument to ${o.name}, so the confirmations of its case are out of date.`);
+    say(mine ? `Someone added an argument to ${o.name}, so your answer is out of date.` : `Someone added an argument to ${o.name}, so the answers about its case are out of date.`);
   });
   $('#reset').addEventListener('click', () => { fresh(); render(); say('The mock-up started over.'); });
 
   // ---------- Hints (data-tooltip), as the app's Hints.tsx behaves ----------
   let hintFor = null, hoverTimer = 0;
   function place(el) {
-    const text = el.getAttribute('data-tooltip'); if (!text) return hide();
+    const text = el.getAttribute('data-tooltip'); if (!text || el.getAttribute('aria-expanded') === 'true') return hide();
     hint.textContent = text; hint.hidden = false;
     const r = el.getBoundingClientRect(), h = hint.getBoundingClientRect(), gap = 5;
     let x = r.left + r.width / 2 - h.width / 2; x = Math.max(gap, Math.min(x, innerWidth - h.width - gap));
