@@ -7,7 +7,7 @@
 <title>Votes on a side's case</title>
 <!--
   A mock-up for review only (Dec 12, 2026), for M5-1 (B-10, B-08): two votes on each side's whole case.
-  A reader says "I agree with this case" with a thumbs-up in the option's header. Beside it a hexagon asks
+  A reader says "I agree with this case" with an icon button in the option's header. Beside it a hexagon asks
   "Is this the strongest case for …?", and only a reader who agrees with that side answers it, Yes or No.
   The hexagon's six edges are the scale: the share of Yes, rounded to sixths, lights that many edges in the
   colours of the app's credibility meter.
@@ -54,8 +54,21 @@
   - From memory, not read live: Stack Overflow's arrow-and-number vote, with its meaning in a tooltip and
     a filled pressed state. Taken: an icon and its count, a tooltip for the meaning, a filled pressed state.
 
-  Icons, in the app's stroke style on a 24 px grid: Lucide's thumbs-up (from memory), and a regular
-  hexagon with a point at the top and the bottom, as the logo and texture draw it.
+  Icons, in the app's stroke style on a 24 px grid: a regular hexagon with a point at the top and the
+  bottom, as the logo and texture draw it, and the agree icon below.
+
+  The agree icon is undecided (the builder, Dec 12). The review bar's Agree control switches between nine
+  candidates, numbered as the builder refers to them. All nine are Lucide shapes (from memory, starting from
+  the coordinator's sketch), drawn at the head buttons' 1.75 stroke with round caps and joins. Pressed, each
+  sits on the white pressed button; the parts that are shapes fill, and the parts that are lines draw heavier.
+    1. Thumbs-up (the hand fills)            6. Check (heavier)
+    2. Person with a check (the person fills) 7. Person with a plus (the person fills)
+    3. Flag (the cloth fills)                8. Equals (heavier)
+    4. Pin (fills, with its hole kept open)  9. Heart (fills)
+    5. Ballot, a box with a check on a line (heavier)
+  The coordinator's own pick is 2, the person with a check. It says something about the reader ("this is my
+  view") rather than about the content. A thumbs-up or a heart reads as a rating of the case, which is what
+  the hexagon's Yes or No is for, and a plain check collides with the hexagon's own Yes.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -117,11 +130,18 @@
   .sm-head-button svg.i { width: 17px; height: 17px; stroke-width: 1.75; }
   .sm-count { font: 500 12px/1 var(--sm-sans); font-variant-numeric: tabular-nums; }
 
-  /* Vote 1: agree, a thumbs-up that fills when pressed */
+  /* Vote 1: agree. Pressed, its shapes (.f) fill, its holes (.hole) stay open, and its lines (.k) draw heavier. */
   .cv { color: #ffffffc7; }
   .cv[aria-pressed="true"], .cv[aria-pressed="true"]:hover { background: #fff; color: var(--sm-ink); }
-  .cv[aria-pressed="true"] .thumb { fill: currentColor; }
-  .cv[aria-pressed="true"] .cuff { stroke: #fff; }
+  .cv[aria-pressed="true"] .f { fill: currentColor; }
+  .cv[aria-pressed="true"] .hole { fill: #fff; stroke: #fff; }
+  .cv[aria-pressed="true"] .cut { stroke: #fff; }
+  .cv[aria-pressed="true"] .k { stroke-width: 2.6; }
+  /* The review bar's Agree control: nine icons, each with its number */
+  .break { flex-basis: 100%; height: 0; }
+  .iconset button { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; }
+  .iconset svg.i { width: 16px; height: 16px; stroke-width: 1.75; }
+  .iconset b { font: 600 12px/1 var(--sm-sans); font-variant-numeric: tabular-nums; }
 
   /* Vote 2: the hexagon. Its edges carry the ratio; the reader's own answer is a small glyph inside, on a pressed fill. */
   .hx { color: #ffffffc7; }
@@ -168,6 +188,10 @@
 
   @media (max-width: 860px) {
     .topbar { position: static; padding: 10px 12px; }
+    .ctl.agree { flex-basis: 100%; flex-wrap: wrap; }
+    .ctl.agree > span { flex-basis: 100%; }
+    .ctl.agree .seg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; width: 100%; }
+    .iconset button { justify-content: center; height: 40px; }
     .intro { padding: 0 12px; }
     .frame { margin: 0 8px 72px; }
     .sm-scene { padding: 20px 10px; }
@@ -220,10 +244,13 @@
     <button type="button" data-set="totals" data-val="after" aria-pressed="true">After you vote</button>
     <button type="button" data-set="totals" data-val="always" aria-pressed="false">Always</button>
   </div></div>
+  <span class="break"></span>
+  <div class="ctl agree"><span id="l-agree">Agree</span><div class="seg iconset" id="iconset" role="group" aria-labelledby="l-agree"></div></div>
+  <span class="grow"></span>
   <button type="button" class="btn" id="change">The case changes</button>
   <button type="button" class="btn" id="reset">Start over</button>
 </header>
-<p class="intro">This mock-up adds two votes to each side’s header. A reader gives a thumbs-up to the side they agree with, and then answers Yes or No on its hexagon to say whether its arguments are the strongest case for it.</p>
+<p class="intro">This mock-up adds two votes to each side’s header. A reader marks the side they agree with, and then answers Yes or No on its hexagon to say whether its arguments are the strongest case for it.</p>
 <main class="frame" id="frame" data-zoom="read"></main>
 <div class="status" id="status" role="status" aria-live="polite"></div>
 <div class="sm-hint" id="hint" aria-hidden="true" hidden></div>
@@ -251,8 +278,21 @@
     x: ['M18 6 6 18', 'm6 6 12 12'],
   };
   const icon = name => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[name].map(d => `<path d="${d}"/>`).join('')}</svg>`;
-  // Lucide's thumbs-up: the hand fills when pressed, and its cuff line stays drawn.
-  const thumb = () => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="thumb" d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/><path class="cuff" d="M7 10v12"/></svg>`;
+  // The nine agree icons (Lucide shapes). Classes say what pressing does to each part: .f fills, .hole stays
+  // open, .cut is drawn white across a fill, and .k is a line that draws heavier.
+  const PERSON = '<path class="f" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle class="f" cx="9" cy="7" r="4"/>';
+  const AGREE = [
+    ['Thumbs-up', '<path class="f" d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/><path class="cut" d="M7 10v12"/>'],
+    ['Person with a check', PERSON + '<path class="k" d="m16 11 2 2 4-4"/>'],
+    ['Flag', '<path class="f" d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path class="k" d="M4 22v-7"/>'],
+    ['Pin', '<path class="f" d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle class="hole" cx="12" cy="10" r="3"/>'],
+    ['Ballot', '<path class="k" d="m9 12 2 2 4-4"/><path class="k" d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z"/><path class="k" d="M22 19H2"/>'],
+    ['Check', '<path class="k" d="M20 6 9 17l-5-5"/>'],
+    ['Person with a plus', PERSON + '<path class="k" d="M19 8v6"/><path class="k" d="M22 11h-6"/>'],
+    ['Equals', '<path class="k" d="M5 9h14"/><path class="k" d="M5 15h14"/>'],
+    ['Heart', '<path class="f" d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>'],
+  ];
+  const agreeIcon = (n = +S.icon) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${AGREE[n - 1][1]}</svg>`;
 
   // The hexagon, point-up, as texture.ts's hexagon() and the logo draw it: corners at 30° + k·60°.
   const R = 10, C = 12;
@@ -323,9 +363,9 @@
   // ---------- State ----------
   let S;
   function fresh() {
-    const keep = S || { sides: 'one', totals: 'after', zoom: 'read' };
+    const keep = S || { sides: 'one', totals: 'after', zoom: 'read', icon: '1' };
     S = {
-      sides: keep.sides, totals: keep.totals, zoom: keep.zoom, sample: 'yes',
+      sides: keep.sides, totals: keep.totals, zoom: keep.zoom, icon: keep.icon, sample: 'yes',
       side: 0, voted: false, panel: null, settle: null, added: null,
       opts: OPTIONS.map(o => ({ ...o, yes: o.yes ?? SAMPLES.yes[0], no: o.no ?? SAMPLES.yes[1], stale: 0, cards: o.cards.map(c => ({ ...c })), extra: o.extra.map(c => ({ ...c })) })),
       me: { agree: {}, ans: {}, stale: {} }, // ans: null | 'yes' | 'no'; stale: the case changed after the answer
@@ -372,7 +412,7 @@
     const stale = !!S.me.stale[id], mine = agreed && !stale ? S.me.ans[id] : null;
     return `
       <button type="button" class="sm-head-button cv" data-key="agree-${id}" data-act="agree" data-id="${id}" aria-pressed="${agreed}"
-        aria-label="I agree with the case for ${o.name}." aria-describedby="d-agree-${id}" data-tooltip="${agreeTip}">${thumb()}${show ? `<span class="sm-count">${num(t.agree)}</span>` : ''}</button>
+        aria-label="I agree with the case for ${o.name}." aria-describedby="d-agree-${id}" data-tooltip="${agreeTip}">${agreeIcon()}${show ? `<span class="sm-count">${num(t.agree)}</span>` : ''}</button>
       <span class="sr" id="d-agree-${id}">${show ? agreeTotal(o) : HIDDEN}</span>
       <button type="button" class="sm-head-button hx ${stale ? 'stale' : ''}" ${mine ? `data-answered="${mine}"` : ''} data-key="hex-${id}" data-act="hex" data-id="${id}" aria-haspopup="dialog" aria-expanded="${S.panel === id}"
         ${agreed ? '' : 'aria-disabled="true"'} aria-label="${question}" aria-describedby="d-hex-${id}" data-tooltip="${hexTip}"><span class="icon">${hexSvg(t.yes, t.no, show, mine)}</span>${show ? `<span class="sm-count">${n}</span>` : ''}${stale ? '<i class="dot" aria-hidden="true"></i>' : ''}</button>
@@ -613,6 +653,9 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
   addEventListener('scroll', refreshHint, { passive: true });
   addEventListener('resize', refreshHint);
+
+  // The Agree control's nine buttons, each with its icon and its number.
+  $('#iconset').innerHTML = AGREE.map(([name], k) => `<button type="button" data-set="icon" data-val="${k + 1}" aria-pressed="${k === 0}" aria-label="${k + 1}: ${name}" data-tooltip="${name}">${agreeIcon(k + 1)}<b aria-hidden="true">${k + 1}</b></button>`).join('');
 
   render();
 })();
