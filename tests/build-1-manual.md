@@ -4363,6 +4363,22 @@ The builder answered the last three questions on the two votes and asked for the
 | Mock-up after the builder's answers | The coordinator loaded the one-file copy in headless Chromium at 1280×800 and 375×812 with the network off. Before any press Four-day week showed 14 and 12; the locked hexagon said "You can answer after you agree with the case for Four-day week."; after a thumbs-up and a Yes it showed 15 and 13. The Totals switch is gone, there were no page errors, no dashed hexagon, and no sideways scroll. |
 | Not checked | A second reader checks the three items against the code before the merge. No person has tried the mock-up, and nothing is built, so this entry makes no claim about what readers understand or about the app. |
 
+## December 12 — The second reader's fixes to the backlog for the two votes (M5-2 to M5-4; B-10, B-08)
+
+A second reader (Opus) checked the three items against the code before the merge and found seven things; the coordinator confirmed each in the code and changed the plan's text. Nothing in `app/` changes.
+
+| Finding | What the plan says now |
+|---|---|
+| The build can't merge itself: it must add `case_vote` to the table list in `app/server/test/database/schema-shape.test.ts`, replace the saved screenshots that show a side's header, and edit `plans/architecture.md` §2. | A paragraph before the items names the three as held edits that wait for the builder's label (rules 9 and 10). |
+| Totals had nowhere to travel. Open boards learn only of stamped rows, and importance works through counts kept on the argument (migration 0003). | M5-2: `option` gains three counts kept with each vote, and each write stamps the option row, both options on a move. |
+| Account deletion would fail: `steelman_account_deletion` has no grant on the new table or the option's counts (migration 0009), and the list of steelmen a person touched has no line for it. | M5-2's migration grants both roles what they need. M5-4 names `withdrawJudgments`, the union near `account.ts` line 402, and `deleteBoard`. |
+| An option can't be hidden; it has only `deleted_at`. | M5-2 refuses votes on a deleted option only, and says a restore brings a side's votes back. |
+| The offline queue's key was unspecified, and a key per option replays "agree A, agree B, take B back" as agreeing with A. | M5-2: the thumbs-up is keyed by the steelman and the answer by the option, and an answer refused for lack of agreement is dropped. |
+| No test would ever name B-08, so M5-1 could never get its done mark. | The thumbs-up's tests name B-10 and B-08, and M5-1 gets the mark with M5-4. |
+| Collapsed columns and the list's last-activity time weren't covered. | A collapsed column doesn't show the votes. The votes don't count as activity in the list, because the builder said they do nothing other than display. Both are the coordinator's choices. |
+
+The reader found nothing that contradicts the builder's decisions, and confirmed the `voting` limit, the policy table's `vote` row, the change-number trigger, invariants 1, 7, and 10, the analytics names, and that migration number 0028 is unused. `git diff --check` passes.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
