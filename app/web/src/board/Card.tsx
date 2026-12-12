@@ -7,13 +7,20 @@
 // version; everyone copies the link. An open card shows its context, its
 // evidence, and the assessment (Evidence.tsx). The card shows the reader's
 // own edit and assessment as soon as they're made.
+//
+// A wording AI wrote (K-01, M4f-5) has the prototype's warm-gray card
+// (.sm-card.sm-ai) and its byline, "lin.zhao’s AI" beside the robot, whose
+// hint code writes from the job (ai-words.ts). As GitHub names the person a
+// bot acted for, the byline names the person who asked, and as Gmail's "Help
+// me write" warns that AI can be wrong, the hint ends with a caution. Its Hide
+// menu adds "AI draft" with the robot.
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { useExit } from "./drawer.ts";
 import { createPortal } from "react-dom";
-import { credibility, credibilityLabel } from "@steelman/shared";
-import type { ReportReason, VersionRow } from "@steelman/shared";
+import { REPORT_REASONS, credibility, credibilityLabel } from "@steelman/shared";
+import type { HideReason, ReportReason, VersionRow } from "@steelman/shared";
 import { Icon } from "../icons.tsx";
 import type { IconName } from "../icons.tsx";
 import { assessmentShown, editShown, isLiveVersion } from "./display.ts";
@@ -26,6 +33,7 @@ import { FaceCheck } from "./Check.tsx";
 import type { CommentBubbles } from "./Comments.tsx";
 import type { EvidenceBoard } from "./Evidence.tsx";
 import { UserLink } from "../UserLink.tsx";
+import { AI_DRAFT_REASON, aiByline, aiHint, hideReasonsFor } from "./ai-words.ts";
 
 /** Which version is open, which one a link just brought into view, what its evidence needs, and what a card can ask of the board. */
 export interface Opening {
@@ -55,7 +63,7 @@ export interface CardMenu {
   report(version: VersionRow, reason: ReportReason, note: string): void;
   withdrawReport(version: VersionRow): void;
   /** An Editor's or the Owner's (M2-4): hide a wording with a reason, or restore it. */
-  hide(version: VersionRow, reason: ReportReason): void;
+  hide(version: VersionRow, reason: HideReason): void;
   restore(version: VersionRow): void;
   /** An Editor's or the Owner's (M3a-7): pick the argument to combine it with, or drag it there; or separate it. */
   combine(version: VersionRow, via: "menu" | "handle"): void;
@@ -113,7 +121,7 @@ export function Card({ version, opening, inTrack = false, row }: { version: Vers
         ) : null}
         <p className="sm-removed-note">
           <Icon name="eye-off" />
-          {`Removed by a moderator · ${version.hiddenReason ? REASONS[version.hiddenReason].label : "Removed"}`}
+          {`Removed by a moderator · ${version.hiddenReason ? HIDE_REASON_SHOWN[version.hiddenReason].label : "Removed"}`}
         </p>
         {/* ph-no-capture: PostHog's autocapture would send this text, which someone wrote. */}
         {version.wording !== null ? <p className="sm-removed-claim ph-no-capture">{version.wording}</p> : null}
@@ -169,14 +177,14 @@ export function Card({ version, opening, inTrack = false, row }: { version: Vers
     menuButton.current?.focus();
     opening.menu.report(shown, reason, note);
   };
-  const hide = (reason: ReportReason) => {
+  const hide = (reason: HideReason) => {
     setMenu(false);
     menuButton.current?.focus();
     opening.menu.hide(shown, reason);
   };
 
   return (
-    <article className={`sm-card${face}${open ? " sm-expanded" : ""}${opening.arrived === version.id ? " sm-arrived" : ""}${opening.comments.on === `v:${version.id}` ? " sm-commenting" : ""}`} data-card={version.id}>
+    <article className={`sm-card${shown.ai ? " sm-ai" : ""}${face}${open ? " sm-expanded" : ""}${opening.arrived === version.id ? " sm-arrived" : ""}${opening.comments.on === `v:${version.id}` ? " sm-commenting" : ""}`} data-card={version.id}>
       {shown.reports ? (
         <ReportFlag
           reports={shown.reports}
@@ -219,6 +227,7 @@ export function Card({ version, opening, inTrack = false, row }: { version: Vers
           onChoose={choose}
           onReport={report}
           onHide={hide}
+          hideReasons={hideReasonsFor(shown)}
           startAt={startAt}
         />
       ) : null}
@@ -349,6 +358,9 @@ export const REASONS: Record<ReportReason, { icon: IconName; label: string }> = 
   other: { icon: "circle-help", label: "Something else" },
 };
 
+/** Each hide reason's words and icon: the report reasons, and "AI draft" (M4f-5). */
+const HIDE_REASON_SHOWN: Record<HideReason, { icon: IconName; label: string }> = { ...REASONS, ai_draft: AI_DRAFT_REASON };
+
 /** "Spam ×2, Something else: “It names a student.”", as the prototype's reasonsOf says them, with what was written for Something else. */
 export function reasonsSaid(reasons: Partial<Record<ReportReason, number>>, notes: string[] = []): string {
   return (Object.keys(REASONS) as ReportReason[])
@@ -398,12 +410,14 @@ interface VersionMenuProps {
   onClose(): void;
   onChoose(item: MenuItem): void;
   onReport(reason: ReportReason, note: string): void;
-  onHide(reason: ReportReason): void;
+  onHide(reason: HideReason): void;
+  /** The reasons Hide lists: the report reasons, and "AI draft" on a wording with the AI mark (M4f-5). */
+  hideReasons?: HideReason[];
   /** Where it opens: its items, or Hide's reasons (from the flag). */
   startAt?: "items" | "hideReasons";
 }
 
-function VersionMenu({ trigger, items, onClose, onChoose, onReport, onHide, startAt = "items" }: VersionMenuProps) {
+function VersionMenu({ trigger, items, onClose, onChoose, onReport, onHide, hideReasons = [...REPORT_REASONS], startAt = "items" }: VersionMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   /** Where ⋯ was when the menu was placed under it. */
   const placed = useRef<DOMRect | null>(null);
@@ -516,18 +530,25 @@ function VersionMenu({ trigger, items, onClose, onChoose, onReport, onHide, star
           <p className="sm-menu-note" aria-hidden="true">
             {view === "reasons" ? "Report it as" : "Hide it as"}
           </p>
-          {(Object.keys(REASONS) as ReportReason[]).map((reason) => (
-            <button
-              key={reason}
-              type="button"
-              role="menuitem"
-              className="sm-menu-item cursor-interaction"
-              onClick={() => (view === "hideReasons" ? onHide(reason) : reason === "other" ? setView("note") : onReport(reason, ""))}
-            >
-              <Icon name={REASONS[reason].icon} />
-              <span>{REASONS[reason].label}</span>
-            </button>
-          ))}
+          {view === "hideReasons"
+            ? hideReasons.map((reason) => (
+                <button key={reason} type="button" role="menuitem" className="sm-menu-item cursor-interaction" onClick={() => onHide(reason)}>
+                  <Icon name={HIDE_REASON_SHOWN[reason].icon} />
+                  <span>{HIDE_REASON_SHOWN[reason].label}</span>
+                </button>
+              ))
+            : (Object.keys(REASONS) as ReportReason[]).map((reason) => (
+                <button
+                  key={reason}
+                  type="button"
+                  role="menuitem"
+                  className="sm-menu-item cursor-interaction"
+                  onClick={() => (reason === "other" ? setView("note") : onReport(reason, ""))}
+                >
+                  <Icon name={REASONS[reason].icon} />
+                  <span>{REASONS[reason].label}</span>
+                </button>
+              ))}
         </>
       ) : (
         items.map((item) => (
@@ -562,6 +583,25 @@ function VersionMenu({ trigger, items, onClose, onChoose, onReport, onHide, star
  * keeps it open until pressed again.
  */
 function Byline({ version }: { version: VersionRow }) {
+  if (version.ai) {
+    // The prototype's aiByline: the robot, whose hint says who asked, what the model read, and to read the sources, then
+    // the person's name with "’s AI", which links to their profile as every byline does.
+    const hint = aiHint(version.authorName, version.ai);
+    return (
+      <div className="sm-byline-wrap">
+        <p className="sm-byline sm-ai-byline">
+          <span className="sm-ai-glyph" role="img" tabIndex={0} aria-label={hint} data-tooltip={hint}>
+            <Icon name="bot" />
+          </span>
+          <UserLink name={version.authorName}>{aiByline(version.authorName)}</UserLink>
+        </p>
+      </div>
+    );
+  }
+  return <PersonByline version={version} />;
+}
+
+function PersonByline({ version }: { version: VersionRow }) {
   const [pinned, setPinned] = useState(false);
   const [hovered, setHovered] = useState(false);
   const shown = pinned || hovered;

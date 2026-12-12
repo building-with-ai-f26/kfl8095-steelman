@@ -5,6 +5,7 @@ import {
   boardSpaceInput,
   reportInput,
   hideInput,
+  hideWordingInput,
   memberRoleInput,
   assessmentInput,
   boardIdInput,
@@ -196,6 +197,7 @@ const STATUS_FOR: Record<RefusalReason, number> = {
   version_deleted: 409,
   revision_changed: 409,
   needs_evidence: 409,
+  not_ai_draft: 409,
   id_taken: 409,
   needs_username: 403,
   wrong_origin: 403,
@@ -913,9 +915,9 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     answer(reply, await withdrawReport(services, request.params.board, request.person, request.params.id)),
   );
 
-  // Hide and restore (M2-4): an Editor or the Owner.
+  // Hide and restore (M2-4): an Editor or the Owner. "AI draft" only on a wording with the AI mark (M4f-5).
   app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/versions/:id/hidden", async (request, reply) => {
-    const body = hideInput.safeParse(request.body);
+    const body = hideWordingInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     return answer(reply, await hideWording(services, request.params.board, request.person, request.params.id, body.data.reason));
   });

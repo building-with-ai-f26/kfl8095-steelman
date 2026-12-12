@@ -239,13 +239,32 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     : [];
   // The AI jobs they asked for (K-02, K-04, M-07, M4e-7), oldest first: each one's kind, steelman, wording and revision,
   // state, price, times, and why it ended, and for a check that saved a result, its verdict and each source's outcome.
-  // A job outlives its wording, and a deleted wording's check goes with it.
+  // A job outlives its wording, and a deleted wording's check goes with it. A draft (M4f-5) also says the argument or
+  // option it was for and the wording it posted, whose text is gone once the wording is deleted.
   const jobs = await db
     .selectFrom("ai_job")
-    .select(["id", "kind", "board_id", "version_id", "rev", "state", "price", "created_at", "claimed_at", "ended_at", "ended_reason"])
-    .where("asked_by", "=", person)
-    .orderBy("created_at")
-    .orderBy("id")
+    .leftJoin("version_revision as posted", (join) =>
+      join.onRef("posted.board_id", "=", "ai_job.board_id").onRef("posted.version_id", "=", "ai_job.version_id").onRef("posted.rev", "=", "ai_job.rev").onRef("posted.origin_job", "=", "ai_job.id"),
+    )
+    .select([
+      "ai_job.id",
+      "ai_job.kind",
+      "ai_job.board_id",
+      "ai_job.version_id",
+      "ai_job.rev",
+      "ai_job.state",
+      "ai_job.price",
+      "ai_job.created_at",
+      "ai_job.claimed_at",
+      "ai_job.ended_at",
+      "ai_job.ended_reason",
+      "ai_job.argument_id",
+      "ai_job.option_id",
+      "posted.wording as posted_wording",
+    ])
+    .where("ai_job.asked_by", "=", person)
+    .orderBy("ai_job.created_at")
+    .orderBy("ai_job.id")
     .execute();
   const results = jobs.length
     ? await db.selectFrom("ai_result").select(["job_id", "verdict"]).where("job_id", "in", jobs.map((job) => job.id)).execute()
@@ -297,6 +316,9 @@ export async function exportData(db: Db, clock: Clock, person: string) {
         claimed: job.claimed_at?.toISOString() ?? null,
         ended: job.ended_at?.toISOString() ?? null,
         endedReason: job.ended_reason,
+        ...(job.argument_id !== null || job.option_id !== null
+          ? { draft: { ...(job.argument_id !== null ? { argument: job.argument_id } : {}), ...(job.option_id !== null ? { option: job.option_id } : {}), wording: job.posted_wording ?? null } }
+          : {}),
         ...(result
           ? {
               check: {

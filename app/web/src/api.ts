@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -118,8 +118,8 @@ export async function setReport(board: string, version: string, report: { reason
   return (await response.json()) as Answer;
 }
 
-/** An Editor or the Owner hides a wording with a reason (M2-4), or with `null` restores it. Not queued. */
-export async function setHidden(board: string, version: string, reason: ReportReason | null): Promise<Answer> {
+/** An Editor or the Owner hides a wording with a reason (M2-4; "AI draft" on a marked wording, M4f-5), or with `null` restores it. Not queued. */
+export async function setHidden(board: string, version: string, reason: HideReason | null): Promise<Answer> {
   const path = `boards/${board}/versions/${encodeURIComponent(version)}/hidden`;
   const response = reason ? await call("PUT", path, { reason }) : await call("DELETE", path);
   if (response.status === 404) return { status: "not_found" };

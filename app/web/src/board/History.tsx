@@ -35,6 +35,7 @@ import type { BoardSession } from "./session.ts";
 import { useDrawerExit } from "./drawer.ts";
 import { commentLanding } from "./comment-link.ts";
 import { UserLink } from "../UserLink.tsx";
+import { STARTED_FROM_AI, aiByline } from "./ai-words.ts";
 
 interface HistoryProps {
   boardId: string;
@@ -59,7 +60,7 @@ function spaceCalled(name: string | undefined, otherwise: string): ReactNode {
 }
 
 /** A moderator's reason, as the end of the sentence that says they hid something. */
-const AS_REASON: Record<string, string> = { spam: "as spam", abuse: "as abusive", offtopic: "as off-topic", other: "for another reason" };
+const AS_REASON: Record<string, string> = { spam: "as spam", abuse: "as abusive", offtopic: "as off-topic", other: "for another reason", ai_draft: "as an AI draft" };
 const A_ROLE: Record<Role, string> = { viewer: "a viewer", voter: "a voter", contributor: "a contributor", editor: "an editor", owner: "the owner" };
 const LINK_CAN: Partial<Record<Role, string>> = { viewer: "view", voter: "vote", contributor: "contribute" };
 
@@ -129,8 +130,11 @@ export function History({ boardId, view, reader, role, closed, session, logSeq, 
                     <div className="sm-history-entry">
                       <p>
                         <strong>
-                          <UserLink name={entry.actorName} />
+                          {/* A wording an AI draft added is the asker's AI's (M4f-5), as its card's byline says. */}
+                          {entry.detail.aiDraft && isAddition(entry) ? <UserLink name={entry.actorName}>{aiByline(entry.actorName)}</UserLink> : <UserLink name={entry.actorName} />}
                         </strong> {said(entry, view, boardId, onOpen, onOpenComment)}
+                        {/* The first edit of a wording AI wrote, which made it the person's own (M4f-5). */}
+                        {entry.detail.aiDraft && entry.kind === "version_edited" ? ` ${STARTED_FROM_AI}` : null}
                       </p>
                       {/* Its time, and beside it what can still be done about it, as GitHub puts Revert on a merge's own line. */}
                       <div className="sm-history-meta">
@@ -441,6 +445,11 @@ function newestOfEach(entries: HistoryEntry[]): Set<string> {
     newest.add(keyOf(entry));
   }
   return newest;
+}
+
+/** A wording's addition, which History builds from the wording's own row. */
+function isAddition(entry: HistoryEntry): boolean {
+  return entry.kind === "argument_added" || entry.kind === "wording_added";
 }
 
 /** Two letters for the avatar, as the prototype's: "maya.chen" is MC. */

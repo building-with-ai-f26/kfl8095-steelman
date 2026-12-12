@@ -110,6 +110,8 @@ export function Privacy() {
         <li>When you report that a source can’t be opened, everyone who can open that steelman sees that you reported it. The steelman’s history keeps a record of your report even after the report is cleared.</li>
         {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
         <li>Everyone who can see a wording sees its AI check, including who asked for it.</li>
+        {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
+        <li>A wording AI wrote shows who asked for it, and Steelman keeps which AI job wrote it for as long as the wording exists.</li>
         <li>No one but you sees your email.</li>
         <li>Steelman shows you counts of what you wrote, worked out from what it already keeps, and no one else sees them.</li>
       </ul>
@@ -134,6 +136,10 @@ export function Privacy() {
         {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
         <li>
           When you ask for an AI evidence check, Steelman sends the wording and the text of its sources to OpenRouter, which passes them to the company that makes the AI model. Neither receives your email or your account details.
+        </li>
+        {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
+        <li>
+          When you ask AI for a clearer wording, Steelman sends the steelman’s question, the option’s name, the row’s wordings, and the text of the sources the first wording cites to OpenRouter, which passes them to the company that makes the AI model.
         </li>
         <li>
           <b>Cloudflare</b> manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.

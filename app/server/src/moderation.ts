@@ -13,19 +13,29 @@
 // deleted is refused too: its text is erased, so there is nothing to review.
 // Unlike the rest of what comments do (comments.ts), each is a change row,
 // `comment_hidden` with its reason and `comment_restored`, holding no text.
+//
+// M4f-5 (J-02) adds the reason "ai_draft", which a wording takes only while it
+// carries the AI mark (ai-mark.ts); any other wording is refused with
+// `not_ai_draft`. A comment is never hidden as one.
 
-import type { ReportReason } from "@steelman/shared";
+import type { HideReason, ReportReason } from "@steelman/shared";
+import { isMarked } from "./ai-mark.ts";
 import { writeToBoard } from "./write-path.ts";
 import type { Services, Trx, WriteResult } from "./write-path.ts";
 
 const loadVersion = (boardId: string, versionId: string) => async (trx: Trx) =>
   (await trx.selectFrom("version").select(["deleted_at", "hidden_at"]).where("id", "=", versionId).where("board_id", "=", boardId).executeTakeFirst()) ?? null;
 
-export function hideWording({ db, clock }: Services, boardId: string, person: string | null, versionId: string, reason: ReportReason): Promise<WriteResult> {
+export function hideWording({ db, clock }: Services, boardId: string, person: string | null, versionId: string, reason: HideReason): Promise<WriteResult> {
   return writeToBoard(db, clock, boardId, person, {
     action: "hide",
     load: loadVersion(boardId, versionId),
-    stale: async (_trx, version) => (version.deleted_at ? { refused: "version_deleted" } : null),
+    stale: async (trx, version) => {
+      if (version.deleted_at) return { refused: "version_deleted" };
+      // Asked even of a wording already hidden, so the answer never depends on whether someone hid it first.
+      if (reason === "ai_draft" && !(await isMarked(trx, boardId, versionId))) return { refused: "not_ai_draft" };
+      return null;
+    },
     async change(trx, version, seq) {
       // A flag: setting it again, for whatever reason, is the same as once.
       if (version.hidden_at) return "already_done";

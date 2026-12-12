@@ -89,6 +89,38 @@ export const reportInput = z
 /** A moderator hides a wording (J-02, M2-4), giving one of the report reasons. */
 export const hideInput = z.strictObject({ reason: z.enum(REPORT_REASONS) });
 
+// --- The AI mark (K-01, K-03, J-02, M4f-5) ---
+
+/** Why a moderator hid a wording: a report reason, or "ai_draft" (J-02, M4f-5), which only a wording with the AI mark takes. */
+export const HIDE_REASONS = [...REPORT_REASONS, "ai_draft"] as const;
+export type HideReason = (typeof HIDE_REASONS)[number];
+
+/** A moderator hides a wording (J-02, M2-4, M4f-5) with a hide reason. A comment is hidden with hideInput, which has no "ai_draft". */
+export const hideWordingInput = z.strictObject({ reason: z.enum(HIDE_REASONS) });
+
+/**
+ * What an AI draft read (K-03, M4f-2, M4f-5), as `ai_job.draft_counts` holds it: how many of the row's wordings, how
+ * many sources the row's first wording cites, and how many of those it could read.
+ */
+export interface DraftCounts {
+  wordings: number;
+  sources: number;
+  sourcesRead: number;
+}
+
+/**
+ * The AI mark on a wording whose first revision an AI job wrote (K-01, M4f-5), from that job: its kind, the model's
+ * display name, when it was asked for, and what it read. Code writes the hint from these; the model writes none of it.
+ */
+export interface VersionAi {
+  kind: string;
+  model: string;
+  at: string;
+  counts: DraftCounts;
+}
+
+// --- End of the AI mark ---
+
 /** The roles the owner may give someone on Share's people list (M2-2b, Q27): any but Owner. */
 export const MEMBER_ROLES = ["viewer", "voter", "contributor", "editor"] as const satisfies readonly Role[];
 
@@ -327,8 +359,8 @@ export interface VersionRow {
   deleted: boolean;
   /** Hidden by a moderator (M2-4): its text then reaches only Editors and the Owner. */
   hidden: boolean;
-  /** Why, for everyone: "Removed by a moderator · Spam". Null unless hidden. */
-  hiddenReason: ReportReason | null;
+  /** Why, for everyone: "Removed by a moderator · Spam", or "· AI draft" (M4f-5). Null unless hidden. */
+  hiddenReason: HideReason | null;
   changedSeq: number;
   myVote: 1 | -1 | null;
   /** The reader's assessment of the current revision. */
@@ -342,6 +374,11 @@ export interface VersionRow {
    * reader, and when its text is hidden from them, so an ordinary answer keeps its shape.
    */
   check?: CheckSummary;
+  /**
+   * The AI mark (K-01, M4f-5): present when its first revision came from an AI job and its author hasn't edited it, for
+   * every reader whatever their own AI switch. Left out otherwise, and with the text when it is hidden from the reader.
+   */
+  ai?: VersionAi;
 }
 
 /** A wording's newest check, as its row carries it (K-02, M4e-7). */
@@ -469,6 +506,11 @@ export interface HistoryEntry {
     closesAt?: string;
     /** A steelman's AI switch (K-04, M4b-2): whether the Owner turned it on or off. */
     on?: boolean;
+    /**
+     * The AI mark (M4f-5): on a wording's addition, that an AI job wrote its first revision; on an edit, that this is the
+     * first edit of such a wording, so it started from an AI draft.
+     */
+    aiDraft?: true;
   };
 }
 
@@ -887,6 +929,8 @@ export type RefusalReason =
   | "version_deleted"
   | "revision_changed"
   | "needs_evidence"
+  /** "AI draft" is a hide reason only for a wording with the AI mark (M4f-5). */
+  | "not_ai_draft"
   /** A new item's ID is already used by something else. */
   | "id_taken"
   /** Signed in, but hasn't picked a username yet, so there is nothing to credit a write to. */

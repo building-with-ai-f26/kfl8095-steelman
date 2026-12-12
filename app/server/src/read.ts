@@ -19,12 +19,18 @@
 // wording, so the changes answer also sends each wording whose check names a
 // source changed after S, because marking it unavailable can make the check
 // out of date.
+//
+// A wording whose first revision an AI job wrote carries the AI mark (K-01,
+// M4f-5) as `ai`, for every reader whatever their AI switch, until its author
+// edits it (ai-mark.ts). Like `check`, it is left out with the text when the
+// wording is hidden from the reader.
 
 import { sql } from "kysely";
 import type { Kysely } from "kysely";
-import { REPORT_REASONS, checkOutOfDate, closedSince, webLink } from "@steelman/shared";
-import type { CheckVerdict, ReportReason, ArgumentRow, BoardChanges, BoardOrder, BoardSnapshot, CommentRow, LogRow, OptionRow, SourceRow, VersionRow } from "@steelman/shared";
+import { HIDE_REASONS, REPORT_REASONS, checkOutOfDate, closedSince, webLink } from "@steelman/shared";
+import type { CheckVerdict, HideReason, ReportReason, ArgumentRow, BoardChanges, BoardOrder, BoardSnapshot, CommentRow, LogRow, OptionRow, SourceRow, VersionRow } from "@steelman/shared";
 import type { Database, Db } from "./db/database.ts";
+import { aiMarkOf } from "./ai-mark.ts";
 
 type Reader = Kysely<Database>;
 
@@ -182,6 +188,10 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
     check_given: number | null;
     check_unread: number | null;
     check_sources: { outcome: string; unavailable: boolean }[] | null;
+    ai_kind: string | null;
+    ai_model: string | null;
+    ai_at: Date | null;
+    ai_counts: Record<string, unknown> | null;
   }>`
     select v.id, v.argument_id, v.author_id, author.username as author_name, v.created_seq,
            v.current_rev as rev, now_rev.wording, now_rev.context, before_rev.wording as previous_wording,
@@ -201,7 +211,8 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
              where r.version_id = v.id and r.withdrawn_at is null and r.resolved_at is null and r.reason = 'other' and r.note <> '')
            end as report_notes,
            chk.rev as check_rev, chk.verdict as check_verdict, chk.created_at as check_at, chk.sources_given as check_given,
-           chk.sources_unread as check_unread, chk.sources as check_sources
+           chk.sources_unread as check_unread, chk.sources as check_sources,
+           ai.kind as ai_kind, ai.model as ai_model, ai.created_at as ai_at, ai.draft_counts as ai_counts
     from version v
     join account author on author.id = v.author_id
     join version_revision now_rev on now_rev.version_id = v.id and now_rev.rev = v.current_rev
@@ -226,6 +237,13 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
       where r.board_id = v.board_id and r.version_id = v.id
       order by r.changed_seq desc limit 1
     ) chk on ${checks}
+    -- The AI job its first revision came from, while none of its revisions is an edit (M4f-5).
+    left join lateral (
+      select j.kind, j.model, j.created_at, j.draft_counts from version_revision first
+      join ai_job j on j.board_id = first.board_id and j.id = first.origin_job
+      where first.version_id = v.id and first.rev = 1
+        and not exists (select 1 from version_revision e where e.version_id = v.id and e.why = 'edited')
+    ) ai on true
     where v.board_id = ${boardId} and ${filter}
     order by v.created_seq, v.id`.execute(db);
 
@@ -253,7 +271,7 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
     no: row.no,
     deleted: row.deleted,
     hidden: row.hidden,
-    hiddenReason: row.hidden && (REPORT_REASONS as readonly string[]).includes(row.hidden_reason ?? "") ? (row.hidden_reason as ReportReason) : null,
+    hiddenReason: row.hidden && (HIDE_REASONS as readonly string[]).includes(row.hidden_reason ?? "") ? (row.hidden_reason as HideReason) : null,
     changedSeq: Number(row.changed_seq),
     myVote: vote(row.my_vote),
     myAssessment: row.my_assessment,
@@ -271,6 +289,8 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
           },
         }
       : {}),
+    // Left out with no origin, once edited, and with the text when hidden from the reader, so an ordinary row keeps its shape.
+    ...(row.ai_kind !== null && !(row.hidden && !moderator) ? { ai: aiMarkOf({ kind: row.ai_kind, model: row.ai_model, createdAt: row.ai_at!, counts: row.ai_counts }) } : {}),
   }));
 }
 
