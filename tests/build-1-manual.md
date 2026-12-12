@@ -4329,6 +4329,16 @@ The builder answered the four open questions. Asked whether only people who gave
 | Checks | Playwright in headless Chromium loaded the file at 1280×800 and 375×812. Agree, Yes, take back, No, the move to the other side, and un-agree each gave the right status sentence and state. The move said "You now agree with the case for Five-day week instead of Four-day week, so your answer for Four-day week was taken back." The locked hexagon refused a press and said why. Every Sample and both Totals settings behaved as before. No hexagon showed a dot, and the page has no "out of date" or stale text. Its only uses of "changed" are in the top comment's history. The status line stayed clear of the panel at 375 px. The console showed no errors, and the page body did not scroll sideways at either width. `git diff --check` on the file passed. |
 | Not checked | Nobody has tested the mock-up with a screen reader or on a real phone. No person has tried it, so this entry makes no claim about what readers understand. |
 
+## December 12 — The builder agreed that moving the thumbs-up takes back the answer (M5-1; B-10)
+
+The mock-up takes back a reader's Yes or No on a side when they move their thumbs-up to another side. That followed from the builder's answer that only people who agree with a side may answer, but the builder had not said it. Told so, the builder answered: "Agreed on the implication of what I said."
+
+| Check | Observed result |
+|---|---|
+| What changed | Build plan M5's "Decided so far" table has a row for it with the builder's words, and the point is no longer listed as open. B-10's row says it under what was decided. The mock-up is unchanged, because it already behaved this way. |
+| Checks | The coordinator's earlier run in headless Chromium at 1280×800 and 375×812, with the network off, covers it: after a Yes on Four-day week, a thumbs-up on Five-day week gave "You now agree with the case for Five-day week instead of Four-day week, so your answer for Four-day week was taken back.", and Five-day week's hexagon asked its question. `git diff --check` passes. |
+| Not checked | No person has tried the mock-up, so this entry makes no claim about what readers understand. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

@@ -896,9 +896,9 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 | Answers when a case changes | "Don't change votes when cases change" | A Yes or No stays as it is when arguments are added, reworded, or reordered. Nothing goes out of date, and the totals don't reset. |
 | One side or any side | "One side" | A reader agrees with one side at a time. A thumbs-up on another side moves it. |
 | What counts as a case changing | "Not relevant? I don't think." | It no longer matters, because answers stay when a case changes. |
+| Moving the thumbs-up to another side | "Agreed on the implication of what I said." | The reader's Yes or No on the side they left is taken back, because they no longer agree with that side. |
 
 **Still open.**
-- A reader who moves their thumbs-up to another side: the mock-up takes back their Yes or No on the side they left, because they no longer agree with it. This follows from the builder's first answer but the builder hasn't said it.
 - Who sees what. Every vote today shows only totals. Agreeing with a side says more about a person than an importance vote does, so the answer changes the privacy page and Download your data.
 - Whether the votes change anything else, such as the order of arguments or whose votes count, or are only shown.
 - Whether totals show before a person votes (the mock-up shows them after), and the least number of answers before the edges take a colour (the mock-up uses 5, as the credibility meter does).
