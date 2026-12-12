@@ -223,7 +223,7 @@ export function withKeyHidden(send: Send, key: string): Send {
 export type Price = { input: number; output: number; tiers: { minPromptTokens: number; input: number; output: number }[] };
 export type ModelPrice = { id: string; name: string; price: Price; priceFrom: string };
 
-/** The models and their prices as OpenRouter listed them on December 10, 2026. The script checks them again on the day it runs. */
+/** The models and their prices as OpenRouter listed them on December 10, 2026 (Gemini 4 Hydrogen on December 11). The script checks them again on the day it runs. */
 export const MODELS: readonly ModelPrice[] = [
   { id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5", price: { input: 4, output: 20, tiers: [] }, priceFrom: "the table of Dec 10, 2026" },
   { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5", price: { input: 2, output: 10, tiers: [] }, priceFrom: "the table of Dec 10, 2026" },
@@ -245,6 +245,7 @@ export const MODELS: readonly ModelPrice[] = [
     price: { input: 0.1, output: 0.5, tiers: [{ minPromptTokens: 272_000, input: 0.2, output: 0.75 }] },
     priceFrom: "the table of Dec 10, 2026",
   },
+  { id: "google/gemini-4-hydrogen", name: "Gemini 4 Hydrogen", price: { input: 1.5, output: 7.5, tiers: [] }, priceFrom: "OpenRouter's list of Dec 11, 2026" },
 ];
 
 function perMillion(value: unknown): number | null {
