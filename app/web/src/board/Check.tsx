@@ -114,7 +114,11 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   const check = board.checks ? version.check : undefined;
   const open = (pinned || hovered) && check !== undefined;
   const wasRunning = useRef(running);
-  /** The check the wording had when the reader's own check ended, while its result is awaited, so the new verdict is said once. */
+  /**
+   * The check the wording had when the reader's own check started, while its result is awaited, so the new verdict is
+   * said once. It is taken at the start, not the end: the runner saves the result before it marks the job done, so a
+   * poll of the board can bring the result before the job list says the check ended.
+   */
   const awaited = useRef<{ at: string | undefined } | null>(null);
   /** Whether the keyboard focus follows the check's controls: from a press of Check until the run ends. */
   const following = useRef(false);
@@ -123,23 +127,24 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   latest.current = board;
 
   /** The reader's own check ended: the board is asked at once, so its result shows without waiting for the next poll. */
-  const ended = () => {
-    awaited.current = { at: version.check?.at };
-    latest.current.checkEnded();
-  };
+  const ended = () => latest.current.checkEnded();
   useEffect(() => {
+    // A check already running when the page loads is awaited from the check the wording has now.
+    if (!wasRunning.current && running && awaited.current === null) awaited.current = { at: version.check?.at };
     if (wasRunning.current && !running) ended();
     wasRunning.current = running;
   }, [running]);
 
-  // When the result of the reader's own check arrives with a verdict, it is said once, after the progress card's "The
-  // evidence check finished." A check with no verdict isn't said again: the progress card already said why.
+  // When the result of the reader's own check has arrived with a verdict and the check has ended, in either order, it is
+  // said once, after the progress card's "The evidence check finished." A check with no verdict isn't said again: the
+  // progress card already said why.
+  const busy = running || sending;
   const checkAt = version.check?.at;
   useEffect(() => {
-    if (awaited.current === null || checkAt === awaited.current.at || !version.check) return;
+    if (awaited.current === null || busy || checkAt === awaited.current.at || !version.check) return;
     awaited.current = null;
     if (board.checks && version.check.verdict !== "unread") latest.current.announce(verdictSentence(version.check));
-  }, [checkAt, version.check, board.checks]);
+  }, [checkAt, version.check, board.checks, busy]);
 
   // A sentence such as "Someone is already checking this wording." clears when the wording's check changes.
   useEffect(() => setSaid(null), [checkAt]);
@@ -154,7 +159,6 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   // Pressing Check swaps it for the busy robot, so the focus moves with it, and to the robot or Check when the run
   // ends, rather than falling to the page. If what it moved to goes too (Check, once a verdict arrives), the robot
   // takes it. It moves only focus that was lost, so it never takes the focus from where the reader put it.
-  const busy = running || sending;
   const handoff = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const within = head.current;
@@ -202,6 +206,7 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   const start = async () => {
     if (blocked || short || sending) return;
     following.current = head.current?.contains(document.activeElement) ?? false;
+    awaited.current = { at: version.check?.at };
     setSending(true);
     setSaid(null);
     const answer = await board.startCheck(version);
@@ -214,6 +219,7 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
       if (!stillGoing) ended();
       return;
     }
+    awaited.current = null;
     setSaid(checkRefusal(answer, jobStore.get()?.canBuy ?? false));
   };
 
