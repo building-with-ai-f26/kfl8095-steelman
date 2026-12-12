@@ -42,7 +42,10 @@ export type { SpaceAction, SpaceRole } from "./policy.ts";
 export { GRADIENT_CANVASES, NEW_SPACE_VISIBILITIES, PALE_CANVASES, PUBLIC_SPACES, SPACE_CANVASES, SPACE_MEMBER_ROLES, SPACE_VISIBILITIES, newSpaceInput, spaceInviteInput, spaceRoleInput, spaceSettingsInput, spaceVisibilityInput } from "./api.ts";
 export type { BoardSpace, FoundSpace, FoundSpaces, MakePublicCounts, PaleCanvas, SpaceCanvas, SpaceList, SpaceMember, SpaceSummary, SpaceVisibility, SpaceWriteAnswer } from "./api.ts";
 export { PUBLIC_SPACES_MOST, SPACE_ADMINS_POST, peopleIn, postingIn, posthogAssetsHost, tooManyMessage } from "./api.ts";
-export { MEMBER_ROLES, REPORT_REASONS, accessInput, assessmentInput, boardSpaceInput, changesQuery, deleteAccountInput, usernameChangeInput, editInput, hideInput, memberRoleInput, newArgumentInput, newBoardInput, newCommentInput, newOptionInput, newSourceInput, newWordingInput, renameOptionInput, renameQuestionInput, closingInput, inviteInput, reportInput, voteInput, combineInput, separateInput, checkInput } from "./api.ts";
+export { MEMBER_ROLES, REPORT_REASONS, accessInput, assessmentInput, boardSpaceInput, changesQuery, deleteAccountInput, usernameChangeInput, editInput, hideInput, memberRoleInput, newArgumentInput, newBoardInput, newCommentInput, newOptionInput, newSourceInput, newWordingInput, renameOptionInput, renameQuestionInput, closingInput, inviteInput, reportInput, voteInput, combineInput, separateInput, checkInput, draftInput, DRAFT_FOCUS_MAX } from "./api.ts";
+// The AI mark (M4f-5).
+export { HIDE_REASONS, hideWordingInput } from "./api.ts";
+export type { DraftCounts, HideReason, VersionAi } from "./api.ts";
 export type {
   Access,
   ArgumentRow,
@@ -64,6 +67,8 @@ export type {
   JobView,
   StopJobAnswer,
   CheckStartAnswer,
+  DraftStartAnswer,
+  SideDraftStartAnswer,
   TestJobAnswer,
   CreditRow,
   Profile,

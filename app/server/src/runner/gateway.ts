@@ -7,7 +7,7 @@
 // runner can fail the job and refund it in one place. It doesn't check the
 // job's cap either: the runner compares the cost it reports with the cap.
 
-import { FAKE_ANSWERS, fakeCheckAnswer, type RecordedAnswer } from "./fake-answers.ts";
+import { FAKE_ANSWERS, fakeCheckAnswer, fakeWordingDraftAnswer, type RecordedAnswer } from "./fake-answers.ts";
 
 /** One call for one step of one job. */
 export interface GatewayRequest {
@@ -46,7 +46,8 @@ const timerWait = (ms: number) => new Promise<void>((resolve) => setTimeout(reso
  * call gets its kind's first answer, its second call the second, and so on.
  * A job that asks for more answers than were recorded gets a failed answer
  * that cost nothing. A check with no recorded answers gets the fake model's
- * own answer for each source (fakeCheckAnswer). It never reads the network.
+ * own answer for each source (fakeCheckAnswer), and a wording draft its own
+ * draft (fakeWordingDraftAnswer). It never reads the network.
  */
 export function fakeGateway({
   answers = FAKE_ANSWERS,
@@ -59,7 +60,8 @@ export function fakeGateway({
     async call(request) {
       const call = (callsByJob.get(request.job) ?? 0) + 1;
       callsByJob.set(request.job, call);
-      const recorded = answers[request.kind] === undefined && request.kind === "check" ? fakeCheckAnswer(request.input) : answers[request.kind]?.[call - 1];
+      const own = request.kind === "check" ? fakeCheckAnswer : request.kind === "wording_draft" ? fakeWordingDraftAnswer : undefined;
+      const recorded = answers[request.kind] === undefined && own ? own(request.input) : answers[request.kind]?.[call - 1];
       if (!recorded) return { status: "failed", reason: `The fake model has no recorded answer for call ${call} of this job.`, costUsd: 0 };
       await wait(recorded.delayMs);
       const { outcome, costUsd } = recorded;

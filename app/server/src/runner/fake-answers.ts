@@ -47,7 +47,27 @@ export function fakeCheckAnswer(input: unknown): RecordedAnswer {
   };
 }
 
-/** The recorded answers for each job kind. A kind that isn't here gets a failed answer, except the check, which gets fakeCheckAnswer's. */
+/** The fake model's wording draft opens with this sentence, so staging's fake drafts are clearly fake and never repeat a wording. */
+export const FAKE_DRAFT_OPENING = "A clearer wording that the fake model wrote without reading the row: ";
+
+/** How many characters of the row's first wording the fake model's draft repeats. */
+const FAKE_DRAFT_CHARS = 300;
+
+/**
+ * The fake model's answer for a wording draft (M4f-2), when no answers were recorded for the kind: FAKE_DRAFT_OPENING
+ * and the first 300 characters of the first wording it was given. It takes about 3 seconds and costs $0.002.
+ */
+export function fakeWordingDraftAnswer(input: unknown): RecordedAnswer {
+  const wordings = typeof input === "object" && input !== null ? (input as { wordings?: unknown }).wordings : undefined;
+  const first = Array.isArray(wordings) ? (wordings[0] as { wording?: unknown } | undefined)?.wording : undefined;
+  const text = typeof first === "string" ? first : "";
+  return { delayMs: 3000, costUsd: 0.002, outcome: { kind: "answer", output: { wording: FAKE_DRAFT_OPENING + text.slice(0, FAKE_DRAFT_CHARS) } } };
+}
+
+/**
+ * The recorded answers for each job kind. A kind that isn't here gets a failed answer, except the check, which gets
+ * fakeCheckAnswer's, and the wording draft, which gets fakeWordingDraftAnswer's.
+ */
 export const FAKE_ANSWERS: Readonly<Record<string, readonly RecordedAnswer[]>> = {
   test: TEST_JOB_ANSWERS,
 };

@@ -1,0 +1,83 @@
+// What a person reads about a row's AI draft on the board (K-03, K-04, M4f-4;
+// plans/ai-buildout.md §2 and §5): the robot's hint on the form's toggle, the
+// AI form's field, Start's description, the running card, the landing's
+// announcement, and a refused start. The service sends words such as
+// "already_drafting"; each becomes one whole plain sentence here (AGENTS.md
+// rule 13). By the builder's decision of Dec 12, a line the controls already
+// make clear is cut, or moved to a hover title and an accessible name: the
+// field has a label and no placeholder, Start has no sentence of its own (its
+// form's name says what it does), the running card's title is the byline, and
+// the note shows in quotes after an icon named "Your note". How a draft ends is
+// said by the progress card (jobs/words.ts).
+
+import type { DraftStartAnswer } from "@steelman/shared";
+import { refusalSentence, shortSentence } from "../jobs/words.ts";
+import { aiByline } from "./ai-words.ts";
+import { WHY } from "./display.ts";
+
+const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
+
+/** What an AI draft does and costs: the robot's hover, and its description for a screen reader. Its name says "AI draft". */
+export function draftAbout(price: number): string {
+  return `AI reads the wordings in this row and writes a clearer one of the same idea. It costs ${credits(price)}.`;
+}
+
+/** The note's visible label above the field, which is also its name. */
+export const DRAFT_FOCUS_LABEL = "What to improve (optional)";
+
+/** Whose AI: "lin_zhao’s AI", or "Your AI" before the reader's username is known. */
+const whose = (name: string | null) => (name === null ? "Your AI" : aiByline(name));
+
+/** The running card's title, the byline alone: "lin_zhao’s AI". Its steps and the card's name say what it does. */
+export function draftRunningTitle(name: string | null): string {
+  return whose(name);
+}
+
+/** The running card's name for a screen reader, which says what it drafts. */
+export function draftRunningLabel(name: string | null): string {
+  return `${whose(name)} is drafting a clearer wording.`;
+}
+
+/** The name and hover of the icon before the person's note on the running card, which shows in quotes. */
+export const YOUR_NOTE = "Your note";
+
+/**
+ * Said by the board when the asker's draft shows in the row. The progress card already says "AI added a wording at the
+ * end of the row." (jobs/words.ts), so the board adds only what that doesn't say, and each is heard once.
+ */
+export const DRAFT_LANDED = "The new wording starts with no articulation votes.";
+
+/** Why Start was refused, where the person pressed, with the price the draft would have cost. */
+export function draftRefusal(answer: Exclude<DraftStartAnswer, { status: "started" }> | "not_found" | "invalid" | "unreachable", price: number, canBuy = false): string {
+  if (answer === "not_found") return "Steelman can’t draft a wording for this row.";
+  if (answer === "invalid") return "Steelman couldn’t start the AI draft. Try again.";
+  if (answer === "unreachable") return refusalSentence("unreachable");
+  if (answer.status === "queue_refused") return `Steelman couldn’t start the AI draft, and your ${credits(price)} came back.`;
+  switch (answer.reason) {
+    case "already_drafting":
+      return "Your AI is already drafting a wording for this row.";
+    case "draft_hourly_limit":
+      return `You’ve started ${answer.limit} AI drafts in the last hour. Try again later.`;
+    case "argument_deleted":
+      return "This argument was deleted, so AI can’t draft a wording for it.";
+    case "no_wording":
+      return "This row has no wording AI can read, so AI can’t draft one.";
+    case "not_allowed":
+      return "Only people who can add wordings can ask for an AI draft.";
+    case "board_closed":
+      return WHY.closed.why;
+    case "no_access":
+      return "You no longer have access to this steelman.";
+    case "short":
+      return shortSentence(answer.price, answer.balance, canBuy);
+    case "new_buyer_limit":
+      return `In the week after your first purchase, you can spend up to ${answer.limit} bought credits a day. Try again tomorrow.`;
+    case "signed_out":
+    case "ai_off":
+    case "hourly_limit":
+    case "daily_ceiling":
+      return refusalSentence(answer, canBuy);
+    default:
+      return "Steelman couldn’t start the AI draft. Try again.";
+  }
+}

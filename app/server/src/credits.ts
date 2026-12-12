@@ -188,7 +188,7 @@ export async function writeOffCredits(trx: Trx, account: string, at: Date): Prom
 export const CREDIT_PAGE = 50;
 
 /** A ledger row as its person reads it: what happened, by how much, and when, naming no one. */
-function asCreditRow(row: { id: string; reason: string; amount: number; at: Date; note: string | null }): CreditRow {
+function asCreditRow(row: { id: string; reason: string; amount: number; at: Date; note: string | null; kind?: string | null }): CreditRow {
   return {
     id: String(row.id),
     reason: row.reason as CreditRow["reason"],
@@ -196,6 +196,8 @@ function asCreditRow(row: { id: string; reason: string; amount: number; at: Date
     at: row.at.toISOString(),
     // Only a refund's note is sent, since it says why the credits came back. A grant's is the builder's own.
     ...(row.reason === "refund" && row.note !== null ? { note: row.note } : {}),
+    // The kind of the person's own AI job a spend or its refund was for (M4f-4), only when the row names a job.
+    ...(row.kind ? { kind: row.kind } : {}),
   };
 }
 
@@ -207,14 +209,28 @@ function asCreditRow(row: { id: string; reason: string; amount: number; at: Date
 export async function readOwnCredits(db: Kysely<Database>, account: string, before: string | null): Promise<AccountCredits | null> {
   const person = await db.selectFrom("account").select("id").where("id", "=", account).where("deleted_at", "is", null).executeTakeFirst();
   if (!person) return null;
-  let query = db.selectFrom("credit_ledger").select(["id", "reason", "amount", "at", "note"]).where("account_id", "=", account);
-  if (before !== null) query = query.where("id", "<", before);
-  const rows = await query.orderBy("id", "desc").limit(CREDIT_PAGE + 1).execute();
+  // The job's kind comes from a left join on the job's primary key, so each ledger row stays one row (M4f-4).
+  let query = db
+    .selectFrom("credit_ledger")
+    .leftJoin("ai_job", "ai_job.id", "credit_ledger.job_id")
+    .select(["credit_ledger.id", "credit_ledger.reason", "credit_ledger.amount", "credit_ledger.at", "credit_ledger.note", "ai_job.kind"])
+    .where("credit_ledger.account_id", "=", account);
+  if (before !== null) query = query.where("credit_ledger.id", "<", before);
+  const rows = await query.orderBy("credit_ledger.id", "desc").limit(CREDIT_PAGE + 1).execute();
   return { balance: await balanceOf(db, account), rows: rows.slice(0, CREDIT_PAGE).map(asCreditRow), more: rows.length > CREDIT_PAGE };
 }
 
-/** Every one of a person's ledger rows, newest first, and their balance, for Download your data (M4b-4). */
+/**
+ * Every one of a person's ledger rows, newest first, and their balance, for Download your data (M4b-4). Each row names
+ * its AI job's kind as the usage list's does (readOwnCredits; the builder's decision of Dec 12), from the same left join.
+ */
 export async function exportCredits(db: Kysely<Database>, account: string): Promise<{ balance: number; rows: CreditRow[] }> {
-  const rows = await db.selectFrom("credit_ledger").select(["id", "reason", "amount", "at", "note"]).where("account_id", "=", account).orderBy("id", "desc").execute();
+  const rows = await db
+    .selectFrom("credit_ledger")
+    .leftJoin("ai_job", "ai_job.id", "credit_ledger.job_id")
+    .select(["credit_ledger.id", "credit_ledger.reason", "credit_ledger.amount", "credit_ledger.at", "credit_ledger.note", "ai_job.kind"])
+    .where("credit_ledger.account_id", "=", account)
+    .orderBy("credit_ledger.id", "desc")
+    .execute();
   return { balance: await balanceOf(db, account), rows: rows.map(asCreditRow) };
 }
