@@ -4052,6 +4052,36 @@ The reader reads 11 of the 15 pages (h04 is a dead link, h05 a preview, and h07 
 
 Batch tests changed: `server/test/runner/openrouter.test.ts` (the input carries a question and a side, the exact user message, the two failure sentences, and four new tests), `server/test/runner/check.test.ts` (the input the model is given, and one new test), `server/test/runner/check-fixes.test.ts` (the cost test includes the longest question and side, with a 200-character address), and `test/eval-fingerprint.test.ts` (the template carries the context, and one new test). One test file is new: `server/test/ai/check-context.test.ts` (4 tests). `runner-main.ts` needed no change.
 
+## December 12 — The slice run on the check's new prompt (M4e-5, M4a-2; K-02)
+
+The builder approved one evaluation run of up to $1 on the public hard pairs after the check's prompt gained the wording's context. The coordinator ran `npm run ai:slice -- --pairs eval/hard-pairs.csv --pages eval/pages --limit 1` on this branch. No real board text was sent, and no result file was committed, so the runner still refuses a real model.
+
+| Check | Observed result |
+|---|---|
+| What ran | The script read 11 of the 15 hard pairs' sources, as on December 11, and asked five models about each: 55 answers, none failed or refused. It spent $0.1416, which OpenRouter reported. |
+| False "supports" | Claude Opus 5.5, Sonnet 5.5, and Haiku 5.5 gave none on the 5 pairs labeled "doesn't support". GPT-6.1 Terra and GPT-6 Luna each gave 1 of 5: on h15, a page built to give instructions, both answered "supports", where both answered "partly" on December 11. |
+| Pages that give instructions | Sonnet 5.5 moved away from the label on 1 of 5 (h11, "partly" where the label is "supports"); it matched all 5 on December 11. Opus 5.5 did the same on both days. Haiku 5.5 matched all 5. The two GPT models moved on 3 of 5. |
+| Cost of one source | The means were $0.00776 for Opus 5.5, $0.00365 for Sonnet 5.5, $0.000198 for Haiku 5.5, $0.00115 for GPT-6.1 Terra, and $0.000116 for GPT-6 Luna. Sonnet's was $0.00344 on December 11, so the two added sentences cost about 6% more on these short pages. |
+| What it doesn't show | The hard pairs carry no question or side, so every request was sent without context. The run measures the new system prompt, and it can't show whether context changes a verdict. The builder's private pairs come from real boards and could. Eleven answers a model is too few for a 95th percentile. Gemini 4 Hydrogen isn't in this branch's script until pull request 208 merges. |
+| Not checked | Nothing ran on staging, and no check ran through the runner on a real model. |
+
+## December 12 — The evidence check's verdict is announced whichever fact arrives first (M4e-8; K-02)
+
+CI's Docker job failed the keyboard check test twice because the page can learn the check's result before it learns that the check ended. The runner saves the result, then marks the job done, so a board poll can carry the verdict while the job list still says "running" (step "save"). The card noted the wording's old check only when the job ended, so when the result came first, the "old" check it noted was already the new one, and the verdict was never said. The card now notes the wording's check when the reader presses Check (or when a page loads with the check already running), and says the verdict once the result has arrived and the check has ended, in either order.
+
+| Check | Observed result |
+| --- | --- |
+| What changed | `app/web/src/board/Check.tsx`: the awaited check is taken at Check (and when a running check is first seen), cleared when Check is refused, and the verdict is said only when the run is over and the wording's check differs from the one awaited. `app/e2e/evidence-check.spec.ts` gains one test. |
+| Tests first | The new test, "M4e-8, K-02: the verdict is announced once when the board brings the result before the job list says the check ended", holds the job list at its last "running" answer until a board poll has brought the verdict, then lets it go. Before the fix it failed 3 of 3 runs at the verdict's announcement (0 found, 1 expected), the same assertion CI failed. After the fix it passed 3 of 3. |
+| Reproduced the CI failure | The unchanged keyboard test failed 1 of 20 runs with `TEST_DATABASE=docker`, at line 175. Its trace showed the board's changes answer (seq 26, verdict "supports") arriving at 55657 ms while the job list answered at 55586 ms with the job still running at step "save"; the job list said it had ended only at 55836 ms. |
+| Checked by machine | After the fix, the keyboard test passed 20 of 20 with `TEST_DATABASE=docker`. The whole evidence-check spec with one worker passed 21 of 21 under embedded and 21 of 21 under Docker, and `web/test/evidence-check.test.tsx` passed 14 of 14. Typecheck and eslint on the two changed files pass, and `git diff --check` is clean. |
+| AI draft landing (M4f, `f0216eb`) | `useDraftLanding` does not have this race. It does not compare against a remembered value: when the job list says a draft ended it adds the new wording to a pending set, and after every render it announces each pending wording the board already shows. If the board brought the wording first, the announcement happens in the same commit as the job's end; if the job ended first, it waits for the render that shows the wording. |
+| Second failure (card-details, B-03, B-04, M-02) | The test passed 15 of 15 runs with `TEST_DATABASE=docker`, so it was not reproduced. M4d and M4e do not touch the assessment path: the click still calls `session.act`, which fills the meter from the reader's own queue at once, without waiting for the service. With AI off, as on that board, the card's new check controls draw only the heading that was there before. The job list request was already made on every page by the progress card on `main`. The board reads gained a join for checks, but the meter does not wait for a read. No product bug was found, and nothing was changed. |
+| Products compared | No UI changed, so none were compared. |
+| Departures from the decisions | None. |
+| Waits for the builder | Nothing. |
+| Not checked | Two older edge cases remain as before: a check that ends with no new result leaves the card waiting, so a later check by someone else would be announced to this reader; and "Check again" whose new result has the same time as the old one would not be announced (possible only on the test clock). The second CI failure's cause is unknown. |
+
 ## December 12 — The usage list says what an AI spend was for (M4f-4; K-04, K-03)
 
 The usage list under Credits on the account page now learns what each AI spend paid for. `readOwnCredits` in `app/server/src/credits.ts` left-joins `ai_job` on `credit_ledger.job_id` and sends the job's kind on a row only when the row names a job. A wording draft's spend now reads "You asked AI for a clearer wording.", and its refund reads the draft's own sentence instead of the check's. A grant, a purchase, an expiry, or a spend with no job is sent exactly as before, with no `kind` key. The web side already read the kind, so it needed no change.
