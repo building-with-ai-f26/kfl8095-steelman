@@ -57,6 +57,9 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      # Three unit test files drive a real browser (the motion tests and the
+      # app icon's), so this job needs Chromium as the browser jobs do.
+      - run: npx playwright install --with-deps chromium
       - run: npm run typecheck
       - run: npm run lint
       - name: Unit tests (test database in Docker)
@@ -147,6 +150,9 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      # Chromium for the unit tests that drive a browser, as in docker-unit
+      # above; it comes before the network is cut.
+      - run: npx playwright install --with-deps chromium
 
       - name: Types, lint, and unit tests (Docker stopped, no network)
         run: |
