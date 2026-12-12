@@ -118,13 +118,13 @@ test.describe("with the fake model's answer held", () => {
       // The toggle, with writing pressed.
       await expect(writeForm(page).getByRole("group", { name: "How to add the wording" })).toBeVisible();
       await expect(writeForm(page).getByRole("button", { name: "Write it yourself" })).toHaveAttribute("aria-pressed", "true");
-      await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI draft: AI reads the wordings in this row and writes a clearer one of the same idea. It costs 3 credits.");
+      await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI reads the wordings in this row and writes a clearer one of the same idea. It costs 3 credits.");
       await toAi(page);
       await expect(aiForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("aria-pressed", "true");
-      await expect(note(page)).toHaveAttribute("placeholder", "What should it improve? (optional)");
+      await expect(note(page)).not.toHaveAttribute("placeholder");
       await expect(note(page)).toHaveAttribute("maxlength", "200");
       await expect(start(page)).toHaveText("Start · 3 credits");
-      await expect(start(page)).toHaveAccessibleDescription("AI writes a clearer wording of this row.");
+      await expect(start(page)).toHaveAccessibleDescription("");
       // The scan's label-in-name rule, which isn't on by default, still passes with the face's dot hidden.
       expect((await new AxeBuilder({ page }).withRules(["label-content-name-mismatch"]).analyze()).violations).toEqual([]);
       await cleanScan(page);
@@ -134,9 +134,11 @@ test.describe("with the fake model's answer held", () => {
       // The runner reads the row, then the fake model holds its answer at the write.
       await expect.poll(async () => (await tick(page), await running(page).locator('[data-state="now"]').textContent())).toBe("Writing a clearer wording");
       await expect(aiForm(page)).toHaveCount(0);
-      await expect(running(page)).toContainText("jordan_w’s AI is drafting.");
-      await expect(running(page).locator('[data-state="done"]')).toHaveText(["Reading the wordings in this row", "Reading the sources the top three wordings cite"]);
-      await expect(running(page)).toContainText(`You asked it to improve “${NOTE}”.`);
+      await expect(running(page).locator(".sm-research-title")).toHaveText("jordan_w’s AI");
+      await expect(running(page)).toHaveAccessibleName("jordan_w’s AI is drafting a clearer wording.");
+      await expect(running(page).locator('[data-state="done"]')).toHaveText(["Reading the row", "Reading the sources"]);
+      await expect(running(page).locator(".sm-research-focus")).toHaveText(`“${NOTE}”`);
+      await expect(running(page).getByRole("img", { name: "Your note" })).toHaveAttribute("data-tooltip", "Your note");
       await expect(running(page).getByRole("button", { name: "Stop the AI draft" })).toBeFocused();
       // The row's card shows the steps, so the progress card shows the job short, with its own Stop (M4f-4, K-03: the
       // second reader's fix).
@@ -195,10 +197,10 @@ test.describe("with the fake model's answer held", () => {
     await toAi(page, "");
     await start(page).click();
     await expect.poll(async () => (await tick(page), await running(page).locator('[data-state="now"]').textContent())).toBe("Writing a clearer wording");
-    // No note, no sentence about one.
-    await expect(running(page)).not.toContainText("You asked it");
+    // No note, no line for one.
+    await expect(running(page).getByRole("img", { name: "Your note" })).toHaveCount(0);
     await running(page).getByRole("button", { name: "Stop the AI draft" }).click();
-    await expect(progress(page)).toContainText("Your AI stopped, and your 3 credits came back.");
+    await expect(progress(page)).toContainText("You stopped the AI draft, and your 3 credits came back.");
     await expect(running(page)).toHaveCount(0);
     await expect(plus(page)).toBeFocused();
     expect(await balanceOf(board)).toBe(5);
@@ -388,7 +390,7 @@ test.describe("with the fake model", () => {
       await expect(start(page)).toHaveAttribute("data-locked", "");
       await expect(start(page)).toHaveAttribute("aria-disabled", "true");
       await expect(start(page)).toHaveAttribute("data-tooltip", "This costs 3 credits, and you have 1.");
-      await expect(start(page)).toHaveAccessibleDescription("AI writes a clearer wording of this row. This costs 3 credits, and you have 1.");
+      await expect(start(page)).toHaveAccessibleDescription("This costs 3 credits, and you have 1.");
       // Hovered or focused, the lock takes the robot's place and the price stays readable (M4f-4, K-03: the second
       // reader's fix).
       if (width === 1280) {

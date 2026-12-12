@@ -791,6 +791,12 @@ body { margin:0; }
    --sm-ai-ink (7:1), the AI's own text colour. What it says opens under the byline, as "edited" opens .sm-prev, in
    regular weight and to the left, so on a phone it never covers the wording it asks the reader to read. */
 #steelman-study .sm-ai-byline .sm-ai-glyph { color:var(--sm-ai-ink); }
+/* Icons in place of sentences (the builder's decision of Dec 12): History's robot after the first edit of an AI draft,
+   and the icon before the note on the running card. Each is named and has a hover (Check.tsx's busy robot does the
+   same). The robot uses --sm-ai-ink, as the byline's robot does, so it passes 3:1. */
+#steelman-study .sm-history-ai { display:inline-flex; vertical-align:-3px; color:var(--sm-ai-ink); }
+#steelman-study .sm-history-ai svg, #steelman-study .sm-research-note svg { width:14px; height:14px; }
+#steelman-study .sm-research-note { display:inline-flex; vertical-align:-2px; margin-right:5px; }
 #steelman-study .sm-ai-about { margin:2px 18px 12px; padding:9px 12px 10px; border:1px dotted var(--sm-ai); border-radius:6px; background:var(--sm-card); font:400 12px/1.45 var(--sm-sans); color:var(--sm-ink); text-align:left; overflow-wrap:anywhere; }
 #steelman-study .sm-evcheck-said { margin:0; font-size:12px; line-height:1.45; color:var(--sm-ink); }
 #steelman-study .sm-evcheck-said:not(:empty) { margin-top:6px; }

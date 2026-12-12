@@ -32,7 +32,7 @@ import { jobStore, runningJobs, showStepsInRow, useJobs } from "../jobs/store.ts
 import { shortSentence, stopFailedSentence } from "../jobs/words.ts";
 import { DraftCard, WORDING_CARD } from "./Forms.tsx";
 import type { DraftText } from "./Forms.tsx";
-import { DRAFT_FOCUS_LABEL, DRAFT_FOCUS_PLACEHOLDER, DRAFT_LANDED, DRAFT_START_WHAT, draftAbout, draftFocusSentence, draftHint, draftRefusal, draftRunningLabel, draftRunningTitle } from "./draft-words.ts";
+import { DRAFT_FOCUS_LABEL, DRAFT_LANDED, YOUR_NOTE, draftAbout, draftRefusal, draftRunningLabel, draftRunningTitle } from "./draft-words.ts";
 
 type Refused = Exclude<DraftStartAnswer, { status: "started" }> | "not_found" | "invalid" | "unreachable";
 
@@ -85,7 +85,7 @@ export function DraftToggle({ mode, price, onMode }: { mode: "write" | "ai"; pri
         <button type="button" className="cursor-interaction" data-action="compose" aria-pressed={mode === "write"} aria-label="Write it yourself" data-tooltip="Write" onClick={() => onMode("write")}>
           <Icon name="pen-line" />
         </button>
-        <button type="button" className="cursor-interaction" data-action="wording-open" aria-pressed={mode === "ai"} aria-label="AI draft" aria-describedby={aboutId} data-tooltip={draftHint(price)} onClick={() => onMode("ai")}>
+        <button type="button" className="cursor-interaction" data-action="wording-open" aria-pressed={mode === "ai"} aria-label="AI draft" aria-describedby={aboutId} data-tooltip={draftAbout(price)} onClick={() => onMode("ai")}>
           <Icon name="bot" />
         </button>
       </div>
@@ -99,15 +99,16 @@ export function DraftToggle({ mode, price, onMode }: { mode: "write" | "ai"; pri
 /** Start, with the price on its face; faded with the lock when the credits can't cover it. */
 export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }: { price: number; balance: number; canBuy: boolean; sending: boolean; noteId: string; onStart(): void }) {
   const short = balance < price ? shortSentence(price, balance, canBuy) : null;
-  // Its name is its face, as Check's is, so a person who says what they see can press it (WCAG 2.5.3), and a screen
-  // reader then hears what it does and, when the credits are short, why it's faded. The face's middle dot is only for
-  // the eye, so the name is "Start 3 credits".
+  // Its name is its face, as Check's is, so a person who says what they see can press it (WCAG 2.5.3). Its form is named
+  // "AI draft of a clearer wording", so it needs no sentence of its own (the builder's decision of Dec 12); a screen
+  // reader hears why it's faded when the credits are short. The face's middle dot is only for the eye, so the name is
+  // "Start 3 credits".
   return (
     <>
       <button
         type="button"
         className="sm-ai-start cursor-interaction"
-        aria-describedby={short ? `${noteId}-what ${noteId}` : `${noteId}-what`}
+        aria-describedby={short ? noteId : undefined}
         {...(short ? { "aria-disabled": true, "data-locked": "", "data-tooltip": short } : sending ? { "aria-disabled": true } : {})}
         onClick={() => short || sending || onStart()}
       >
@@ -116,9 +117,6 @@ export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }:
           Start <span aria-hidden="true">·</span> {credits(price)}
         </span>
       </button>
-      <span id={`${noteId}-what`} className="sm-sr">
-        {DRAFT_START_WHAT}
-      </span>
       {short ? (
         <span id={noteId} className="sm-sr">
           {short}
@@ -164,8 +162,16 @@ export function DraftRunningCard({ job, name, focus, stopping, onStop, stopFaile
         {draftRunningTitle(name)}
       </p>
       <JobSteps job={job} />
-      {/* ph-no-capture: the note is the person's own words. */}
-      {focus ? <p className="sm-research-focus ph-no-capture">{draftFocusSentence(focus)}</p> : null}
+      {/* ph-no-capture: the note is the person's own words, in quotes after an icon that says what they are, as Check's
+          busy robot says its state (Check.tsx). */}
+      {focus ? (
+        <p className="sm-research-focus ph-no-capture">
+          <span className="sm-research-note" role="img" tabIndex={0} aria-label={YOUR_NOTE} data-tooltip={YOUR_NOTE}>
+            <Icon name="message-square" />
+          </span>
+          {`“${focus}”`}
+        </p>
+      ) : null}
       {stopFailed ? <p className="sm-research-focus">{stopFailedSentence(job.kind)}</p> : null}
       <div className="sm-card-meta">
         <span />
@@ -218,14 +224,14 @@ export function DraftAiForm({ price, note, onNote, onMode, onClose, onStart }: A
       }}
     >
       <DraftToggle mode="ai" price={price} onMode={onMode} />
-      {/* Labelled above the field, as GOV.UK's text inputs are, so the label stays once the note is typed. */}
+      {/* Labelled above the field, as GOV.UK's text inputs are, so the label stays once the note is typed. GOV.UK's guidance
+          is to use no placeholder, so the label isn't said twice. */}
       <label htmlFor={fieldId} className="sm-draft-label">{DRAFT_FOCUS_LABEL}</label>
       <textarea
         ref={field}
         id={fieldId}
         className="sm-draft-claim sm-draft-solo ph-no-capture"
         maxLength={DRAFT_FOCUS_MAX}
-        placeholder={DRAFT_FOCUS_PLACEHOLDER}
         value={note}
         onChange={(event) => onNote(event.target.value)}
       />

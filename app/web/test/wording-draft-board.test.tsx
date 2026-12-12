@@ -12,12 +12,9 @@ import { ReaderContext } from "../src/reader.ts";
 import { jobStore, runningJobs } from "../src/jobs/store.ts";
 import {
   DRAFT_FOCUS_LABEL,
-  DRAFT_FOCUS_PLACEHOLDER,
   DRAFT_LANDED,
-  DRAFT_START_WHAT,
+  YOUR_NOTE,
   draftAbout,
-  draftFocusSentence,
-  draftHint,
   draftRefusal,
   draftRunningTitle,
 } from "../src/board/draft-words.ts";
@@ -28,7 +25,9 @@ import { outcomeSentence, refundNote, shortSentence, startFace } from "../src/jo
 // Start, whose face carries the price, the running card, the landing's
 // announcement, and how the progress card and the usage list say each way a
 // draft ends. Every line a person reads or a screen reader hears is one whole
-// plain sentence (AGENTS.md rule 13).
+// plain sentence (AGENTS.md rule 13), and, by the builder's decision of Dec 12,
+// a line the controls already make clear is cut or moved to a hover title and
+// an accessible name.
 
 const sentence = /^[A-Z“][^]*[.]$/;
 const job = (state: JobView["state"], endedReason: string | null = null, price = 3): JobView => ({
@@ -47,7 +46,7 @@ const job = (state: JobView["state"], endedReason: string | null = null, price =
 
 test("M4f-4, K-03, K-04: each way a row's draft ends is said in one sentence that says the credits came back once", () => {
   expect(outcomeSentence(job("done"))).toBe("AI added a wording at the end of the row.");
-  expect(outcomeSentence(job("stopped", "stopped_by_person"))).toBe("Your AI stopped, and your 3 credits came back.");
+  expect(outcomeSentence(job("stopped", "stopped_by_person"))).toBe("You stopped the AI draft, and your 3 credits came back.");
   for (const reason of ["draft_unusable", "refused", "failed", "over_cap", "error"]) expect(outcomeSentence(job("failed", reason))).toBe("AI couldn’t write a wording, and your 3 credits came back.");
   expect(outcomeSentence(job("failed", "draft_same"))).toBe("AI’s wording matched one already in the row, so it wasn’t posted, and your 3 credits came back.");
   expect(outcomeSentence(job("failed", "argument_gone"))).toBe("The argument was deleted, so AI’s wording wasn’t posted, and your 3 credits came back.");
@@ -61,9 +60,9 @@ test("M4f-4, K-03, K-04: each way a row's draft ends is said in one sentence tha
   expect(outcomeSentence(job("failed", "queued_too_long"))).toBe("The AI draft waited too long to start, and your 3 credits came back.");
   expect(outcomeSentence(job("failed", "queue"))).toBe("Steelman couldn’t start the AI draft, and your 3 credits came back.");
   // Only a person's Stop stops a draft the card shows (runner/jobs.ts stopJob; Delete account's stop never shows).
-  expect(outcomeSentence(job("stopped", "account_deleted"))).toBe("Your AI stopped, and your 3 credits came back.");
+  expect(outcomeSentence(job("stopped", "account_deleted"))).toBe("You stopped the AI draft, and your 3 credits came back.");
   // The price the job was started with, whatever it is.
-  expect(outcomeSentence(job("stopped", "stopped_by_person", 1))).toBe("Your AI stopped, and your 1 credit came back.");
+  expect(outcomeSentence(job("stopped", "stopped_by_person", 1))).toBe("You stopped the AI draft, and your 1 credit came back.");
   const endings = [job("done"), ...["draft_unusable", "draft_same", "argument_gone", "no_longer_allowed", "ai_turned_off", "ran_too_long", "queued_too_long", "queue"].map((reason) => job("failed", reason)), job("stopped", "stopped_by_person"), job("cancelled", "ai_off_space"), job("cancelled", "ai_off_reader")];
   for (const ended of endings) {
     const said = outcomeSentence(ended);
@@ -72,22 +71,22 @@ test("M4f-4, K-03, K-04: each way a row's draft ends is said in one sentence tha
   }
 });
 
-test("M4f-4, K-04: Start's face carries the price and is its name, its description says it in a sentence, and short credits say why", () => {
+test("M4f-4, K-04: Start's face carries the price and is its name, the form's name says what it does, and short credits say why", () => {
   expect(startFace(3)).toBe("Start · 3 credits");
   expect(shortSentence(3, 1, true)).toBe("This costs 3 credits, and you have 1. You can buy more in your account.");
   const start = renderToString(<DraftStart price={3} balance={5} canBuy={false} sending={false} noteId="n1" onStart={() => {}} />);
   // The middle dot is hidden from a screen reader, so its name is "Start 3 credits" (M4f-4, K-03: the second reader's fix).
   expect(start.replaceAll("<!-- -->", "")).toContain('Start <span aria-hidden="true">·</span> 3 credits');
-  // Its name is its face (WCAG 2.5.3), and the sentence describes what it does without saying the price again.
+  // Its name is its face (WCAG 2.5.3). The form it is in is named "AI draft of a clearer wording", so Start needs no
+  // sentence of its own (the builder's decision of Dec 12).
   expect(start).not.toContain("aria-label");
-  expect(start).toContain('aria-describedby="n1-what"');
-  expect(start).toContain('<span id="n1-what" class="sm-sr">AI writes a clearer wording of this row.</span>');
-  expect(DRAFT_START_WHAT).toBe("AI writes a clearer wording of this row.");
+  expect(start).not.toContain("aria-describedby");
+  expect(start).not.toContain("sm-sr");
   expect(start).not.toContain("data-locked");
   const locked = renderToString(<DraftStart price={3} balance={1} canBuy={true} sending={false} noteId="n1" onStart={() => {}} />);
   expect(locked).toContain("data-locked");
   expect(locked).toContain('aria-disabled="true"');
-  expect(locked).toContain('aria-describedby="n1-what n1"');
+  expect(locked).toContain('aria-describedby="n1"');
   expect(locked).toContain("This costs 3 credits, and you have 1. You can buy more in your account.");
 });
 
@@ -97,9 +96,10 @@ test("M4f-4, K-03: the toggle's buttons have their names and hints, and the pres
   expect(toggle).toContain('aria-label="How to add the wording"');
   expect(toggle).toMatch(/aria-pressed="false"[^>]*aria-label="Write it yourself"[^>]*data-tooltip="Write"/);
   expect(toggle).toMatch(/aria-pressed="true"[^>]*aria-label="AI draft"/);
-  expect(toggle).toContain(`data-tooltip="${draftHint(3)}"`);
-  expect(draftHint(3)).toBe("AI draft: AI reads the wordings in this row and writes a clearer one of the same idea. It costs 3 credits.");
-  expect(DRAFT_FOCUS_PLACEHOLDER).toBe("What should it improve? (optional)");
+  // The robot's name already says "AI draft", so its hover doesn't start with it again (the builder's decision of Dec 12).
+  expect(toggle).toContain(`data-tooltip="${draftAbout(3)}"`);
+  expect(draftAbout(3)).toBe("AI reads the wordings in this row and writes a clearer one of the same idea. It costs 3 credits.");
+  expect(toggle).not.toContain("AI draft:");
 });
 
 test("M4f-4, K-03: a screen reader hears what an AI draft does and costs from the robot's description, not only from its hint", () => {
@@ -118,6 +118,8 @@ test("M4f-4, K-03: the note has a short visible label above it, which is its nam
   expect(labelled).not.toBeNull();
   expect(labelled![1]).toBe(labelled![2]);
   expect(form).not.toContain('aria-label="What');
+  // The label says it, so the field has no placeholder to repeat it (the builder's decision of Dec 12).
+  expect(form).not.toContain("placeholder");
   expect(form).toContain('<p class="sm-draft-said" role="status"></p>');
   // The note it's given is the one the row keeps, so switching to the pen and back keeps it.
   expect(renderToString(<DraftAiForm price={3} note="the second clause" onNote={() => {}} onMode={() => {}} onClose={() => {}} onStart={async () => null} />)).toContain(">the second clause</textarea>");
@@ -162,24 +164,28 @@ test("M4f-4, K-03: the row chooses the form by whether AI drafts are on for the 
   expect(on).toContain("sm-mode-toggle");
 });
 
-test("M4f-4, K-03: the running card names who asked, marks the current step, says the note as text, and offers Stop", () => {
+test("M4f-4, K-03: the running card names whose AI it is, marks the current step, shows the note in quotes under a named icon, and offers Stop", () => {
   const card = renderToString(<DraftRunningCard job={job("running")} name="lin_zhao" focus={"<b>shorter</b>"} stopping={false} onStop={() => {}} />);
-  expect(card).toContain("lin_zhao’s AI is drafting.");
+  // The title is the byline alone; the card's name says what it does (the builder's decision of Dec 12).
+  expect(card).toMatch(/<p class="sm-research-title"><svg[^]*?<\/svg>lin_zhao’s AI<\/p>/);
+  expect(card).not.toContain("is drafting.<");
   expect(card).toContain('aria-label="lin_zhao’s AI is drafting a clearer wording."');
-  expect(card).toMatch(/data-state="done"[^>]*>.*Reading the wordings in this row/);
+  expect(card).toMatch(/data-state="done"[^>]*>.*Reading the row/);
   expect(card).toMatch(/data-state="now"[^>]*aria-current="step"[^>]*>.*Writing a clearer wording/);
-  // The note is the person's own text, shown as text.
-  expect(card).toContain("You asked it to improve “&lt;b&gt;shorter&lt;/b&gt;”.");
+  // The note is the person's own text, shown as text in quotes, after an icon whose name and hover say what it is.
+  expect(card).toContain(`role="img" tabindex="0" aria-label="${YOUR_NOTE}" data-tooltip="${YOUR_NOTE}"`);
+  expect(card).toContain("“&lt;b&gt;shorter&lt;/b&gt;”");
+  expect(card).not.toContain("You asked it");
   expect(card).toContain('aria-label="Stop the AI draft"');
   const plain = renderToString(<DraftRunningCard job={job("queued")} name={null} focus={null} stopping={false} onStop={() => {}} />);
-  expect(plain).toContain("Your AI is drafting.");
-  expect(plain).not.toContain("You asked it");
+  expect(plain).toContain("Your AI</p>");
+  expect(plain).not.toContain(YOUR_NOTE);
 });
 
 test("M4f-4, K-03: the running card's lines, the landing, and each refused start are whole sentences", () => {
-  expect(draftRunningTitle("lin_zhao")).toBe("lin_zhao’s AI is drafting.");
-  expect(draftRunningTitle(null)).toBe("Your AI is drafting.");
-  expect(draftFocusSentence("the second clause")).toBe("You asked it to improve “the second clause”.");
+  expect(draftRunningTitle("lin_zhao")).toBe("lin_zhao’s AI");
+  expect(draftRunningTitle(null)).toBe("Your AI");
+  expect(YOUR_NOTE).toBe("Your note");
   // The progress card says the wording was added, so the board adds only what's new (M4f-4, K-03: the second reader's fix).
   expect(DRAFT_LANDED).toBe("The new wording starts with no articulation votes.");
   expect(draftRefusal({ status: "refused", reason: "already_drafting" }, 3)).toBe("Your AI is already drafting a wording for this row.");

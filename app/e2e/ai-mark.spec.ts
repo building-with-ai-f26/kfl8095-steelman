@@ -78,7 +78,7 @@ for (const width of [1280, 375]) {
     await shot(page, "card-face", width);
 
     const said =
-      "On Nov 16, 2026, lin.zhao asked AI for a clearer wording of this argument. Claude Haiku 5.5 read the 2 wordings in this row and the source they cite. AI can be wrong, so read the sources before you vote.";
+      "On Nov 16, 2026, lin.zhao asked AI to write this. Claude Haiku 5.5 read the 2 wordings in this row and the source they cite. AI can be wrong, so read the sources before you vote.";
     await expect(robot(page, version)).toHaveAccessibleName("How AI wrote this");
     await expect(robot(page, version)).toHaveAttribute("aria-expanded", "false");
     await robot(page, version).hover();
@@ -141,7 +141,7 @@ for (const width of [1280, 375]) {
     await expect(historyPanel(page).getByRole("listitem").filter({ hasText: "as an AI draft" }).first()).toContainText(`omar_h hid “${DRAFTED}” as an AI draft.`);
   });
 
-  test(`M4f-5, K-01, K-03: after lin.zhao edits the draft its mark goes, and History says it started from an AI draft (${width} px)`, async ({ board }) => {
+  test(`M4f-5, K-01, K-03: after lin.zhao edits the draft its mark goes, and History marks the edit with the robot that says it started as an AI draft (${width} px)`, async ({ board }) => {
     const { version } = await seed(board);
     const page = await board.open("tess.b", { width });
     await showYes(page, width);
@@ -154,7 +154,12 @@ for (const width of [1280, 375]) {
 
     await page.getByRole("button", { name: "History" }).click();
     const entries = historyPanel(page).getByRole("listitem");
-    await expect(entries.filter({ hasText: "edited" }).first()).toContainText("lin.zhao edited “Sunday is the one free day for many weekday workers.” Started from an AI draft.");
+    const edited = entries.filter({ hasText: "edited" }).first();
+    await expect(edited).toContainText("lin.zhao edited “Sunday is the one free day for many weekday workers.”");
+    // The robot says it started as an AI draft, by its name and its hover, in place of a sentence (the builder's
+    // decision of Dec 12).
+    await expect(edited).not.toContainText("Started from");
+    await expect(edited.getByRole("img", { name: "This wording started as an AI draft." })).toHaveAttribute("data-tooltip", "This wording started as an AI draft.");
     // The words are lin.zhao's own now, so the AI's addition doesn't quote them.
     await expect(entries.filter({ hasText: "’s AI added" }).first()).toContainText("lin.zhao’s AI added a wording.");
     await expect(entries.filter({ hasText: "’s AI added" }).first()).not.toContainText("Sunday is the one free day");

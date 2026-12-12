@@ -25,7 +25,7 @@ test("M4f-5, K-01: the byline names the person who asked, as the prototype's doe
 
 test("M4f-5, K-01, K-03: the hint says who asked and when, what the model read, and to read the sources", () => {
   expect(aiHint("lin.zhao", mark({ wordings: 3, sources: 3, sourcesRead: 2 }))).toBe(
-    "On Dec 12, 2026, lin.zhao asked AI for a clearer wording of this argument. Claude Haiku 5.5 read the 3 wordings in this row and 2 of the 3 sources they cite. AI can be wrong, so read the sources before you vote.",
+    "On Dec 12, 2026, lin.zhao asked AI to write this. Claude Haiku 5.5 read the 3 wordings in this row and 2 of the 3 sources they cite. AI can be wrong, so read the sources before you vote.",
   );
 });
 
@@ -44,7 +44,7 @@ test("M4f-5, K-01: the hint's counts read right for one and many wordings and so
 
 test("M4f-5, K-01, M-07: a deleted asker is a deleted account, and the fake model names itself", () => {
   const hint = aiHint("deleted_account", mark({ wordings: 2, sources: 1, sourcesRead: 1 }, "Steelman’s test model"));
-  expect(sentences(hint)[0]).toBe("On Dec 12, 2026, a deleted account asked AI for a clearer wording of this argument.");
+  expect(sentences(hint)[0]).toBe("On Dec 12, 2026, a deleted account asked AI to write this.");
   expect(sentences(hint)[1]).toBe("Steelman’s test model read the 2 wordings in this row and the source they cite.");
 });
 
@@ -69,8 +69,8 @@ test("M4f-5, J-02: the hide reason AI draft has its label and the robot, and is 
   expect(hideReasonsFor({ ai: mark({ wordings: 1, sources: 0, sourcesRead: 0 }) } as VersionRow)).toEqual([...REPORT_REASONS, "ai_draft"]);
 });
 
-test("M4f-5, K-01: History's note is a whole sentence", () => {
-  expect(STARTED_FROM_AI).toBe("Started from an AI draft.");
+test("M4f-5, K-01: History marks an edit of an AI draft with the robot, whose name and hover say it in one sentence (the builder's decision of Dec 12)", () => {
+  expect(STARTED_FROM_AI).toBe("This wording started as an AI draft.");
 });
 
 // The second reader's fixes (M4f-5; K-01, K-03, J-02).
@@ -105,7 +105,7 @@ const row = (extra: Partial<VersionRow> = {}): VersionRow => ({
 
 test("M4f-5, K-01: the hint starts with the date, so its first sentence starts with a capital", () => {
   const hint = aiHint("lin.zhao", mark({ wordings: 2, sources: 0, sourcesRead: 0 }));
-  expect(sentences(hint)[0]).toBe("On Dec 12, 2026, lin.zhao asked AI for a clearer wording of this argument.");
+  expect(sentences(hint)[0]).toBe("On Dec 12, 2026, lin.zhao asked AI to write this.");
 });
 
 test("M4f-5, K-01: a row with only one wording says the only wording", () => {

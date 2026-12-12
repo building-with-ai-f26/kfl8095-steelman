@@ -24,7 +24,8 @@ export const aiByline = (name: string): string => `${name}’s AI`;
 export function aiHint(asker: string, ai: VersionAi): string {
   const who = asker === DELETED_ACCOUNT ? "a deleted account" : asker;
   const when = shortDate(ai.at);
-  const asked = ai.kind === "wording_draft" ? `On ${when}, ${who} asked AI for a clearer wording of this argument.` : `On ${when}, ${who} asked AI to write this.`;
+  // One sentence for every kind: the byline and the robot already say it is AI's (the builder's decision of Dec 12).
+  const asked = `On ${when}, ${who} asked AI to write this.`;
   const { wordings, sources, sourcesRead } = ai.counts;
   // A draft reads the sources of the row's top three wordings (the builder's decision of Dec 12).
   const cites = wordings === 1 ? "it cites" : wordings > 3 ? "the top three cite" : "they cite";
@@ -51,5 +52,5 @@ export function hideReasonsFor(version: Pick<VersionRow, "ai">): HideReason[] {
   return version.ai ? [...REPORT_REASONS, "ai_draft"] : [...REPORT_REASONS];
 }
 
-/** What History says under the first edit of a wording AI wrote. */
-export const STARTED_FROM_AI = "Started from an AI draft.";
+/** The name and hover of the robot History shows after the first edit of a wording AI wrote, in place of a sentence. */
+export const STARTED_FROM_AI = "This wording started as an AI draft.";

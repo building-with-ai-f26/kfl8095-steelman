@@ -133,8 +133,17 @@ export function History({ boardId, view, reader, role, closed, session, logSeq, 
                           {/* A wording an AI draft added is the asker's AI's (M4f-5), as its card's byline says. */}
                           {entry.detail.aiDraft && isAddition(entry) ? <UserLink name={entry.actorName}>{aiByline(entry.actorName)}</UserLink> : <UserLink name={entry.actorName} />}
                         </strong> {said(entry, view, boardId, onOpen, onOpenComment)}
-                        {/* The first edit of a wording AI wrote, which made it the person's own (M4f-5). */}
-                        {entry.detail.aiDraft && entry.kind === "version_edited" ? ` ${STARTED_FROM_AI}` : null}
+                        {/* The first edit of a wording AI wrote, which made it the person's own (M4f-5): the robot, whose name
+                            and hover say so, in place of a sentence (the builder's decision of Dec 12), as GitHub marks
+                            Copilot's work with its icon. */}
+                        {entry.detail.aiDraft && entry.kind === "version_edited" ? (
+                          <>
+                            {" "}
+                            <span className="sm-history-ai" role="img" tabIndex={0} aria-label={STARTED_FROM_AI} data-tooltip={STARTED_FROM_AI}>
+                              <Icon name="bot" />
+                            </span>
+                          </>
+                        ) : null}
                       </p>
                       {/* Its time, and beside it what can still be done about it, as GitHub puts Revert on a merge's own line. */}
                       <div className="sm-history-meta">

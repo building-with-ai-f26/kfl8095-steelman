@@ -13,8 +13,8 @@ const STEPS: Record<string, Record<string, string>> = {
   test: { first: "First step", second: "Second step", third: "Third step" },
   // The evidence check (M4e-8): its steps are things it does, so the card says "is reading the sources".
   check: { read: "Reading the sources", judge: "Checking each source", save: "Saving the result" },
-  // A row's wording draft (M4f-1), with the prototype's steps.
-  wording_draft: { read: "Reading the wordings in this row", sources: "Reading the sources the top three wordings cite", write: "Writing a clearer wording" },
+  // A row's wording draft (M4f-1), in short labels (the builder's decision of Dec 12); the AI mark's hover says what it read.
+  wording_draft: { read: "Reading the row", sources: "Reading the sources", write: "Writing a clearer wording" },
   // A side's argument draft (M4g-1), with the M4g backlog's steps.
   argument_draft: {
     search: "Searching the web for a reason none of these arguments makes",
@@ -90,7 +90,7 @@ function draftOutcome(job: JobView): string {
   // A switch cancels only a queued draft (runner/jobs.ts cancelQueuedJobs): ai_off_reader is the asker's own switch.
   if (job.state === "cancelled") return job.endedReason === "ai_off_reader" ? `You turned your AI off before the draft started, and ${back}.` : `AI was turned off before the draft started, and ${back}.`;
   // Only a person's Stop stops a job the card shows: Delete account's stop (account_deleted) never shows.
-  if (job.state === "stopped") return `Your AI stopped, and ${back}.`;
+  if (job.state === "stopped") return `You stopped the AI draft, and ${back}.`;
   switch (job.endedReason) {
     case "draft_same":
       return `AI’s wording matched one already in the row, so it wasn’t posted, and ${back}.`;

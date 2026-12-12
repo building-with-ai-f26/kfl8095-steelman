@@ -3,7 +3,12 @@
 // AI form's field, Start's description, the running card, the landing's
 // announcement, and a refused start. The service sends words such as
 // "already_drafting"; each becomes one whole plain sentence here (AGENTS.md
-// rule 13). How a draft ends is said by the progress card (jobs/words.ts).
+// rule 13). By the builder's decision of Dec 12, a line the controls already
+// make clear is cut, or moved to a hover title and an accessible name: the
+// field has a label and no placeholder, Start has no sentence of its own (its
+// form's name says what it does), the running card's title is the byline, and
+// the note shows in quotes after an icon named "Your note". How a draft ends is
+// said by the progress card (jobs/words.ts).
 
 import type { DraftStartAnswer } from "@steelman/shared";
 import { refusalSentence, shortSentence } from "../jobs/words.ts";
@@ -12,29 +17,20 @@ import { WHY } from "./display.ts";
 
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 
-/** What an AI draft does and costs: the robot's description for a screen reader, and its hint after "AI draft:". */
+/** What an AI draft does and costs: the robot's hover, and its description for a screen reader. Its name says "AI draft". */
 export function draftAbout(price: number): string {
   return `AI reads the wordings in this row and writes a clearer one of the same idea. It costs ${credits(price)}.`;
 }
 
-/** The robot's hint on the form's toggle: what an AI draft does, and its price. */
-export function draftHint(price: number): string {
-  return `AI draft: ${draftAbout(price)}`;
-}
-
-export const DRAFT_FOCUS_PLACEHOLDER = "What should it improve? (optional)";
 /** The note's visible label above the field, which is also its name. */
 export const DRAFT_FOCUS_LABEL = "What to improve (optional)";
-
-/** Start's description for a screen reader: what it does. Its name is its face, which already says the price. */
-export const DRAFT_START_WHAT = "AI writes a clearer wording of this row.";
 
 /** Whose AI: "lin_zhao’s AI", or "Your AI" before the reader's username is known. */
 const whose = (name: string | null) => (name === null ? "Your AI" : aiByline(name));
 
-/** The running card's title: "lin_zhao’s AI is drafting." */
+/** The running card's title, the byline alone: "lin_zhao’s AI". Its steps and the card's name say what it does. */
 export function draftRunningTitle(name: string | null): string {
-  return `${whose(name)} is drafting.`;
+  return whose(name);
 }
 
 /** The running card's name for a screen reader, which says what it drafts. */
@@ -42,10 +38,8 @@ export function draftRunningLabel(name: string | null): string {
   return `${whose(name)} is drafting a clearer wording.`;
 }
 
-/** The person's note on the running card, as text. */
-export function draftFocusSentence(focus: string): string {
-  return `You asked it to improve “${focus}”.`;
-}
+/** The name and hover of the icon before the person's note on the running card, which shows in quotes. */
+export const YOUR_NOTE = "Your note";
 
 /**
  * Said by the board when the asker's draft shows in the row. The progress card already says "AI added a wording at the
