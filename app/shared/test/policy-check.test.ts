@@ -21,15 +21,15 @@ test("M4e-6, K-02: nobody may ask for a check on a closed steelman", () => {
   expect(can(null, null, "check", CLOSED)).toBe("signed_out");
 });
 
-test("M4e-6, K-02: a wording has a source AI can read when one of its first 5 sources, by ID, has a web link and isn't marked unavailable", () => {
+test("M4e-6, K-02: a wording has a source AI can read when one of its first 10 sources, by ID, has a web link and isn't marked unavailable", () => {
   const source = (id: string, locator: string, unavailable = false) => ({ id, locator, unavailable });
   expect(hasReadableSource([])).toBe(false);
   expect(hasReadableSource([source("a", "Chapter 3, page 41"), source("b", "https://news.example/1", true)])).toBe(false);
   expect(hasReadableSource([source("a", "Chapter 3, page 41"), source("b", "  https://news.example/1 ")])).toBe(true);
-  // A sixth source is never read, whatever order the wording lists them in.
-  const five = ["e", "d", "c", "b", "a"].map((id) => source(id, "A printed report"));
-  expect(hasReadableSource([source("f", "https://news.example/6"), ...five])).toBe(false);
-  expect(hasReadableSource([source("0", "https://news.example/0"), ...five])).toBe(true);
+  // An eleventh source is never read, whatever order the wording lists them in.
+  const ten = ["j", "i", "h", "g", "f", "e", "d", "c", "b", "a"].map((id) => source(id, "A printed report"));
+  expect(hasReadableSource([source("k", "https://news.example/11"), ...ten])).toBe(false);
+  expect(hasReadableSource([source("0", "https://news.example/0"), ...ten])).toBe(true);
 });
 
 test("M4e-6, K-02: a check may be asked for again when there is none, or it read nothing, or it is out of date, and not while it is current with a verdict", () => {

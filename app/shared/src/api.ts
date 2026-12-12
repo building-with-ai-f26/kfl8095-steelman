@@ -644,7 +644,7 @@ export const checkInput = z.strictObject({ rev: z.number().int().min(1) });
 /**
  * The answer to asking for a check (POST /api/boards/:board/versions/:version/checks): the job, or a refusal with its
  * reason and numbers. Besides every refusal a test job can get, a check is refused when the reader saw an old revision
- * (revision_changed, so the browser refreshes), when the wording is deleted or hidden, when none of its first 5 sources
+ * (revision_changed, so the browser refreshes), when the wording is deleted or hidden, when none of its first 10 sources
  * has a web link that isn't marked unavailable, when a check of it is already queued or running, and when its newest
  * check is current and has a verdict.
  */

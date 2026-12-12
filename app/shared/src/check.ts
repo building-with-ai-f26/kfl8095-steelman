@@ -42,13 +42,13 @@ export function checkOutOfDate({ checkedRev, currentRev, sources }: CheckFreshne
 }
 
 /** The most sources one check reads, for its 1 credit whatever the number: the first ones in the order the board lists them, by the source's ID. */
-export const MAX_CHECK_SOURCES = 5;
+export const MAX_CHECK_SOURCES = 10;
 
 /**
- * Whether a check of a wording would have a source to read: one of the first 5 sources its revision cites, by ID, has
+ * Whether a check of a wording would have a source to read: one of the first 10 sources its revision cites, by ID, has
  * a web link and isn't marked unavailable. A check reads no other source, so Check isn't offered without one.
  *
- * "By ID" is JavaScript's comparison of the IDs' characters. The runner (server/src/runner/check.ts) takes its first 5
+ * "By ID" is JavaScript's comparison of the IDs' characters. The runner (server/src/runner/check.ts) takes its first 10
  * in SQL with `collate "C"`, which compares bytes: for IDs, which are written in base64url's ASCII letters, digits,
  * `-`, and `_`, the two orders are the same. A language collation would sort mixed case and `-` and `_` another way.
  */

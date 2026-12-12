@@ -53,7 +53,7 @@ export interface CheckOutput {
   answerCut: boolean;
 }
 
-/** How long one request may take. Five sources at this limit fit inside the check's time cap of 10 minutes. */
+/** How long one request may take. The check starts a call only when this limit still ends before its own deadline (check.ts). */
 export const MODEL_TIME_LIMIT_MS = 90_000;
 
 /** A tag is drawn again this many times at most when the text holds it. */

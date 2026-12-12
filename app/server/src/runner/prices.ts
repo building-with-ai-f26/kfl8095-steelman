@@ -6,7 +6,10 @@
 //
 // `test` is a job with a fake model that exists outside production only (M4c).
 // Its numbers are placeholders. `check` is the evidence check (M4e-5): 1
-// credit, a cost cap of 5¢, and a time cap of 10 minutes. Until record 007's
+// credit for up to 10 sources, a cost cap of 9.5¢, and a time cap of 10
+// minutes. The builder chose 10¢ on Dec 12; 9.5¢ is the most the price guard
+// allows while the cheapest credit sold brings in 9.55¢, and it still holds 10
+// worst-case model calls on the cheapest model. Until record 007's
 // evaluation run, its measured cost is §7's estimate for the cheapest model,
 // marked as an estimate: the price guard accepts it, and the OpenRouter
 // gateway doesn't start on it, so no real check runs on a guessed price.
@@ -50,14 +53,14 @@ const KINDS = {
   // charged for. The 95th percentile is taken as twice the mean until the evaluation measures it.
   check: {
     credits: 1,
-    costCapUsd: 0.05,
+    costCapUsd: 0.095,
     timeCapMinutes: 10,
     measured: { meanUsd: 0.0025, p95Usd: 0.005, notChargedShare: 0.15, source: "plans/ai-buildout.md §7", estimate: true },
   },
 } as const;
 
 export const PRICE_LIST = {
-  version: "2026-12-11-check-estimate",
+  version: "2026-12-12-check-ten-sources-estimate",
   kinds: KINDS satisfies PriceKinds<typeof KINDS>,
 } as const satisfies { version: string; kinds: Record<string, Price> };
 

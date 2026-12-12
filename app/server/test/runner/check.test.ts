@@ -23,7 +23,7 @@ import type { CheckBoard, Cited } from "./check-world.ts";
 
 // The evidence check's job in the runner (M4e-5, K-02, K-04; plans/
 // ai-buildout.md §4, and the M4e backlog's choices). A check reads each cited
-// source through the reader (at most 5, skipping one marked unavailable or with
+// source through the reader (at most 10, skipping one marked unavailable or with
 // no web link, and reusing a page read in the last 30 days), asks the model
 // about each source it read, and saves one result under the board's change
 // number. The wording's verdict comes from the sources' verdicts by rule. A
@@ -86,10 +86,11 @@ async function run(job: string, reader: Reader, answers?: RecordedAnswer[]) {
 }
 
 describe("the parts of a check", () => {
-  test("M4e-5, K-02, K-04: a check costs 1 credit, may cost 5¢ and run 10 minutes, and its measured cost is marked as an estimate", () => {
+  test("M4e-5, K-02, K-04: a check reads up to 10 sources for 1 credit, may cost 9.5¢ and run 10 minutes, and its measured cost is marked as an estimate", () => {
     expect(JOB_STEPS.check).toEqual(["read", "judge", "save"]);
-    expect(PRICE_LIST.kinds.check).toMatchObject({ credits: 1, costCapUsd: 0.05, timeCapMinutes: 10, measured: { estimate: true } });
-    expect(MAX_CHECK_SOURCES).toBe(5);
+    expect(PRICE_LIST.kinds.check).toMatchObject({ credits: 1, costCapUsd: 0.095, timeCapMinutes: 10, measured: { estimate: true } });
+    expect(PRICE_LIST.version).toBe("2026-12-12-check-ten-sources-estimate");
+    expect(MAX_CHECK_SOURCES).toBe(10);
   });
 
   test("M4e-5, K-02: without the check's runner, a check job fails with the reason error and gives the credit back", async () => {
@@ -155,7 +156,7 @@ describe("a check with a verdict", () => {
       expect(calls).toEqual([
         expect.objectContaining({ job, kind: "check", step: "judge", promptVersion: CHECK.promptVersion, input: { wording: "Sunday is the only free day for many people.", sourceText: TEXT, address: link(1) } }),
       ]);
-      expect(calls[0]!.maxCostUsd).toBe(0.05);
+      expect(calls[0]!.maxCostUsd).toBe(0.095);
     });
   }
 
@@ -213,15 +214,16 @@ describe("a check with a verdict", () => {
     ]);
   });
 
-  test("M4e-5, K-02: a sixth source isn't read, and the result counts the 5 it was given", async () => {
-    const { b, job } = await queued([1, 2, 3, 4, 5, 6].map(link));
+  test("M4e-5, K-02: an eleventh source isn't read, and the result counts the 10 it was given", async () => {
+    const { b, job } = await queued([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(link));
     const reader = savedPages(Object.fromEntries(b.links.map((page) => [page, readPage(page)])));
 
-    await run(job, reader, Array.from({ length: 5 }, () => said("supports")));
+    const { calls } = await run(job, reader, Array.from({ length: 10 }, () => said("supports")));
 
-    expect(reader.calls).toEqual(b.links.slice(0, 5));
-    expect(await read.result(job)).toMatchObject({ verdict: "supports", sources_given: 5 });
-    expect((await read.resultSources(job)).map((row) => row.source_id)).toEqual(b.sources.slice(0, 5));
+    expect(reader.calls).toEqual(b.links.slice(0, 10));
+    expect(calls).toHaveLength(10);
+    expect(await read.result(job)).toMatchObject({ verdict: "supports", sources_given: 10 });
+    expect((await read.resultSources(job)).map((row) => row.source_id)).toEqual(b.sources.slice(0, 10));
   });
 });
 
@@ -370,7 +372,7 @@ describe("a check that fails", () => {
   const failures: { name: string; answers: RecordedAnswer[]; reason: string; costUsd: number; calls: number }[] = [
     { name: "a failure", answers: [said("supports"), { delayMs: 0, costUsd: 0.002, outcome: { kind: "failure", reason: "The model timed out." } }], reason: "failed", costUsd: 0.003, calls: 2 },
     { name: "a refusal", answers: [{ delayMs: 0, costUsd: 0.0005, outcome: { kind: "refusal" } }], reason: "refused", costUsd: 0.0005, calls: 1 },
-    { name: "a cost over the cap", answers: [said("supports", { costUsd: 0.03 }), said("supports", { costUsd: 0.03 })], reason: "over_cap", costUsd: 0.06, calls: 2 },
+    { name: "a cost over the cap", answers: [said("supports", { costUsd: 0.05 }), said("supports", { costUsd: 0.05 })], reason: "over_cap", costUsd: 0.1, calls: 2 },
   ];
   for (const failure of failures) {
     test(`M4e-5, K-02, K-04: ${failure.name} on any source fails the job with ${failure.reason}, refunds it, and saves no result`, async () => {

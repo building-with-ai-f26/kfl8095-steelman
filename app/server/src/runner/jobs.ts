@@ -208,7 +208,7 @@ function startOfDay(now: Date): Date {
 /**
  * Whether a check of this revision may start (M4e-6), inside the start's transaction, which holds the board: first the
  * wording's row is held (step 3a of the lock order), then it must be there, not deleted, not hidden, and at this
- * revision; one of the first 5 sources it cites must be one AI can read (hasReadableSource); no check of it may be
+ * revision; one of the first 10 sources it cites must be one AI can read (hasReadableSource); no check of it may be
  * queued or running, whoever asked; and its newest check may be asked for again (checkMayBeAsked). Answers null when
  * it may.
  */
