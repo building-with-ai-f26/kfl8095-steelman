@@ -16,7 +16,7 @@ import type { FastifyRequest } from "fastify";
 import type { PublicConfig } from "@steelman/shared";
 
 /** The saved writes that send an event, by name. */
-export type Action = "vote_importance" | "vote_articulation" | "assess" | "write_argument" | "write_wording" | "edit_wording" | "add_source";
+export type Action = "vote_importance" | "vote_articulation" | "assess" | "vote_agree" | "vote_strongest" | "write_argument" | "write_wording" | "edit_wording" | "add_source";
 
 /** What PostHog's capture address is sent: its own fields, and these properties only. */
 export interface ServerEvent {

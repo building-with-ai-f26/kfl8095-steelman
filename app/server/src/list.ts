@@ -16,6 +16,8 @@
 // the change log. A vote that was withdrawn leaves no time behind, so it
 // doesn't count, and nor does reopening a thread, which clears its resolved
 // time. A comment counts even when its wording or option has gone since.
+// The two votes on a side's case (B-10, M5-4) don't count: they do nothing
+// other than display, and the stamp they leave on the option isn't a time.
 //
 // Each board also lists its open comment count and when it was made (M3d-13,
 // E-03 to E-05). The count is the board's speech-bubble rule (openCount in
