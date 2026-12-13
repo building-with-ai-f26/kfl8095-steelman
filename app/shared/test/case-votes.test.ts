@@ -83,7 +83,7 @@ describe("the two votes in the offline queue", () => {
   test("M5-2, M-02, B-10, B-08: from nothing, agree with A, agree with B, take B back leaves both sides taken back", () => {
     const queue = pressed(two(), agree("a"), agree("b"), agree("b", false));
 
-    expect(queue).toEqual([answer("a", null), agree("a", false), agree("b", false)]);
+    expect(queue).toEqual([answer("a", null), agree("a", false), answer("b", null), agree("b", false)]);
     expect(caseVotesShown(two(), queue)).toEqual({ a: NONE, b: NONE });
   });
 
@@ -106,8 +106,17 @@ describe("the two votes in the offline queue", () => {
     expect(pressed(two(), agree("a"), answer("a", true))).toEqual([agree("a"), answer("a", true)]);
   });
 
-  test("M5-2, M-02, B-10: taking the thumbs-up back drops the answer queued on that side", () => {
-    expect(pressed(two(), agree("a"), answer("a", true), agree("a", false))).toEqual([agree("a", false)]);
+  test("M5-2, M-02, B-10: taking the thumbs-up back states the answer on that side taken back, before the agreement", () => {
+    expect(pressed(two(), agree("a"), answer("a", true), agree("a", false))).toEqual([answer("a", null), agree("a", false)]);
+  });
+
+  test("M5-2, M-02, B-10, B-08: on A with a Yes, taking A back and agreeing again leaves A with no answer, as it does online", () => {
+    const start = [option("a", { agree: 1, yes: 1, myAgree: true, myStrongest: true }), option("b")];
+
+    const queue = pressed(start, agree("a", false), agree("a"));
+
+    expect(queue).toEqual([answer("a", null), agree("a")]);
+    expect(caseVotesShown(start, queue).a).toEqual({ agree: 1, yes: 0, no: 0, myAgree: true, myStrongest: null });
   });
 
   test("M5-2, M-02, B-10: the latest answer on a side replaces the earlier one", () => {

@@ -215,9 +215,10 @@ export function setAssessment(
 
 /**
  * Recounts a side's three totals from case_vote and stamps it with the write's change number, so open boards learn of
- * the change (read.ts sends only stamped rows).
+ * the change (read.ts sends only stamped rows). Deleting an account uses it too (account.ts), under a role that may
+ * read case_vote and option and write these four columns.
  */
-async function recountCase(trx: Trx, boardId: string, optionId: string, seq: number): Promise<void> {
+export async function recountCase(trx: Trx, boardId: string, optionId: string, seq: number): Promise<void> {
   const mine = sql`board_id = ${boardId} and option_id = ${optionId}`;
   await trx
     .updateTable("option")
@@ -272,7 +273,8 @@ export function setAgreement({ db, clock }: Services, boardId: string, person: s
 
 /**
  * "Is this the strongest case for it?" (B-10, M5-2): Yes (true), No (false), or none (null), only on the side the
- * reader agrees with. The answer stays when the side's arguments change.
+ * reader agrees with. Taking an answer back on a side the reader doesn't agree with is already done, since no answer is
+ * there (invariant 10). The answer stays when the side's arguments change.
  */
 export function setStrongest({ db, clock }: Services, boardId: string, person: string | null, optionId: string, strongest: boolean | null): Promise<WriteResult> {
   return writeToBoard(db, clock, boardId, person, {
@@ -280,7 +282,8 @@ export function setStrongest({ db, clock }: Services, boardId: string, person: s
     load: (trx) => loadCase(trx, boardId, person, optionId),
     stale: async (_trx, side) => {
       if (side.deleted) return { refused: "option_deleted" };
-      return side.mine?.option_id === optionId ? null : { refused: "not_agreed" };
+      if (side.mine?.option_id === optionId) return null;
+      return strongest === null ? "already_done" : { refused: "not_agreed" };
     },
     change: async (trx, side, seq) => {
       if (side.mine!.strongest === strongest) return "already_done";

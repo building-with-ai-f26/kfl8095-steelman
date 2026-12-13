@@ -41,10 +41,11 @@ function choiceKey(action: QueuedAction): string | null {
 }
 
 /**
- * Whether a queued action the service refused is dropped without telling the reader (B-10, M5-2): an answer to "Is this
- * the strongest case for it?" refused because the reader doesn't agree with that side, as when a later thumbs-up moved
- * to another side and took the answer back; and a take-back of either vote refused because the side was deleted, which
- * a move to another side replaces anyway.
+ * Whether a queued action the service refused is dropped without telling the reader (B-10, M5-2): a Yes or a No to "Is
+ * this the strongest case for it?" refused because the reader no longer agrees with that side, as when they moved their
+ * thumbs-up in another window before this one was sent; and a take-back of either vote refused because the side was
+ * deleted, which a move to another side replaces anyway. (Taking an answer back where the reader doesn't agree is
+ * already done, not refused.)
  */
 export function droppedQuietly(action: QueuedAction, answer: WriteAnswer | { status: "not_found" | "invalid" }): boolean {
   if (answer.status !== "refused") return false;

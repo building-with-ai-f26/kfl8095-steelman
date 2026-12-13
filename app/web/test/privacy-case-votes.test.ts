@@ -11,7 +11,9 @@ import { renderToString } from "react-dom/server";
 import { expect, test } from "vitest";
 import { Privacy } from "../src/Privacy.tsx";
 
-const KEPT = "We keep the side you agree with on each steelman and your answer to whether its case is the strongest one.";
+// The app's page lists it as "We keep …" and the Product Page's paragraph, which speaks of Steelman as "It", as "It also
+// keeps …": both say the rest in the same words.
+const KEPT = "the side you agree with on each steelman and your answer to whether its case is the strongest one.";
 const NOT_SHOWN = "Your votes and assessments count toward the totals everyone sees, but no one is shown which ones are yours.";
 
 /** The page's text, as a reader sees it, with curly apostrophes made straight. */
@@ -29,12 +31,12 @@ const productPage = async () => plain(await readFile(join(import.meta.dirname, "
 
 test("M5-4, B-10, M-07: the app's privacy page says it keeps the side you agree with and your answer, and still says no one sees which votes are yours", () => {
   const text = app();
-  expect(text).toContain(KEPT);
+  expect(text).toContain(`We keep ${KEPT}`);
   expect(text).toContain(NOT_SHOWN);
 });
 
 test("M5-4, B-10, M-07: the Product Page's privacy page says the same", async () => {
-  expect(await productPage()).toContain(KEPT);
+  expect(await productPage()).toContain(`It also keeps ${KEPT}`);
 });
 
 test("M5-4, B-10, M-07: both copies carry the same date", async () => {

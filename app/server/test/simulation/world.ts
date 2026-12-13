@@ -882,11 +882,12 @@ async function expectedRefusal(client: pg.Client, person: string, action: Queued
       );
       return evidence.n === 0 ? "needs_evidence" : null;
     }
-    // The votes on a side's case (B-10, M5-2): a deleted side takes neither, and an answer needs the reader's agreement.
+    // The votes on a side's case (B-10, M5-2): a deleted side takes neither, and a Yes or a No needs the reader's
+    // agreement. Taking an answer back where the reader doesn't agree is already done, since no answer is there.
     case "agreement":
     case "strongest": {
       if ((await one("select deleted_at from option where id = $1", [action.optionId])).deleted_at) return "option_deleted";
-      if (action.kind === "agreement") return null;
+      if (action.kind === "agreement" || action.strongest === null) return null;
       const mine = await one("select option_id from case_vote where option_id = $1 and account_id = $2", [action.optionId, person]);
       return mine ? null : "not_agreed";
     }

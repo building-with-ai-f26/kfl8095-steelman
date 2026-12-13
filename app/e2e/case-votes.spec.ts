@@ -85,10 +85,11 @@ for (const size of SIZES) {
     const hex = hexagon(page, board, "yes");
 
     await expect(agree).toHaveAttribute("aria-pressed", "false");
-    await expect(count(agree)).toHaveText("–");
-    await expect(agree).toHaveAttribute("data-tooltip", "I agree with this case. Fewer than 5 people agree with this case so far.");
-    await expect(agree).toHaveAccessibleDescription("Fewer than 5 people agree with this case so far.");
-    await expect(agree).toHaveAccessibleName("I agree with the case for Yes.");
+    // The count shows from the first vote (the builder: "Show immediately.").
+    await expect(count(agree)).toHaveText("2");
+    await expect(agree).toHaveAttribute("data-tooltip", "I agree with this case.");
+    await expect(agree).toHaveAccessibleDescription("");
+    await expect(agree).toHaveAccessibleName("I agree with the case for Yes. 2 people agree with this case.");
     await expect(hex).toHaveAttribute("aria-disabled", "true");
     await expect(hex).not.toHaveAttribute("data-blocked");
     await expect(count(hex)).toHaveText("1");
@@ -96,7 +97,7 @@ for (const size of SIZES) {
     await expect(hex).toHaveAttribute("data-tooltip", "Agree with this case first. The one person who answered says that this is the strongest case. The colour shows after 5 answers.");
     await expect(hex).toHaveAccessibleDescription("Agree with this case first. The one person who answered says that this is the strongest case. The colour shows after 5 answers.");
     // No words are drawn in the header beyond the side's name and the counts.
-    await expect(head(page, board, "yes")).toHaveText(/^Yes\s*–\s*1\s*$/, { useInnerText: true });
+    await expect(head(page, board, "yes")).toHaveText(/^Yes\s*2\s*1\s*$/, { useInnerText: true });
     await expect(head(page, board, "yes")).toHaveScreenshot(`case-votes-head-start-${size.name}.png`);
 
     // Playwright won't press what's marked unavailable unless forced; a reader's click still lands on it.
@@ -109,11 +110,15 @@ for (const size of SIZES) {
     const page = await board.open("jordan_w", { width: size.width });
     const agree = thumb(page, board, "yes");
     const hex = hexagon(page, board, "yes");
+    await expect(count(agree)).toHaveText("0");
+    await expect(agree).toHaveAccessibleName("I agree with the case for Yes. 0 people agree with this case.");
 
     await agree.click();
     await expect(status(page)).toHaveText("You agree with the case for Yes.");
     await expect(agree).toHaveAttribute("aria-pressed", "true");
-    await expect(agree).toHaveAttribute("data-tooltip", "You agree with this case. Fewer than 5 people agree with this case so far.");
+    await expect(agree).toHaveAttribute("data-tooltip", "You agree with this case.");
+    await expect(count(agree)).toHaveText("1");
+    await expect(agree).toHaveAccessibleName("I agree with the case for Yes. 1 person agrees with this case.");
     await expect(hex).not.toHaveAttribute("aria-disabled", "true");
     await expect(hex).toHaveAccessibleDescription("You have not answered. Nobody has answered yet.");
 
@@ -230,8 +235,9 @@ for (const size of SIZES) {
 
     await expect(agree).toHaveAttribute("aria-disabled", "true");
     await expect(agree).toHaveAttribute("data-blocked", "");
-    await expect(agree).toHaveAttribute("data-tooltip", `${VOTE_WHY} Fewer than 5 people agree with this case so far.`);
-    await expect(agree).toHaveAccessibleDescription(`${VOTE_WHY} Fewer than 5 people agree with this case so far.`);
+    await expect(agree).toHaveAttribute("data-tooltip", VOTE_WHY);
+    await expect(agree).toHaveAccessibleDescription(VOTE_WHY);
+    await expect(count(agree)).toHaveText("1");
     await expect(hex).toHaveAttribute("data-blocked", "");
     await expect(hex).toHaveAttribute("data-tooltip", `${VOTE_WHY} The one person who answered says that this is the strongest case. The colour shows after 5 answers.`);
     await expect(count(hex)).toHaveText("1");
@@ -251,7 +257,8 @@ test("M5-3, B-10, B-08: on a closed steelman both controls are faded with the cl
   const sent = writesSent(page);
 
   await expect(thumb(page, board, "no")).toHaveAttribute("aria-disabled", "true");
-  await expect(thumb(page, board, "no")).toHaveAttribute("data-tooltip", `${CLOSED_WHY} Fewer than 5 people agree with this case so far.`);
+  await expect(thumb(page, board, "no")).toHaveAttribute("data-tooltip", CLOSED_WHY);
+  await expect(count(thumb(page, board, "no"))).toHaveText("0");
   await expect(hexagon(page, board, "no")).toHaveAttribute("data-tooltip", `${CLOSED_WHY} Nobody has answered yet.`);
   await thumb(page, board, "no").click({ force: true });
   await expect(thumb(page, board, "no")).toHaveAttribute("aria-pressed", "false");
@@ -262,7 +269,7 @@ test("M5-3, B-10: a second browser sees the totals change after its next poll", 
   await othersVote(board, "yes", { "maya.chen": null, "lin.zhao": null, "omar_h": null, "tess.b": true });
   const page = await board.open("jordan_w");
   const other = await board.open("lin.zhao");
-  await expect(count(thumb(other, board, "yes"))).toHaveText("–");
+  await expect(count(thumb(other, board, "yes"))).toHaveText("4");
   await expect(count(hexagon(other, board, "yes"))).toHaveText("1");
 
   await thumb(page, board, "yes").click();
@@ -273,7 +280,7 @@ test("M5-3, B-10: a second browser sees the totals change after its next poll", 
   await other.clock.runFor(POLL_MS + 500);
   await expect(count(thumb(other, board, "yes"))).toHaveText("5");
   await expect(count(hexagon(other, board, "yes"))).toHaveText("2");
-  await expect(hexagon(other, board, "yes")).toHaveAccessibleDescription("You have not answered. 1 of the 2 people who answered say that this is the strongest case. The colour shows after 5 answers.");
+  await expect(hexagon(other, board, "yes")).toHaveAccessibleDescription("You have not answered. 1 of the 2 people who answered says that this is the strongest case. The colour shows after 5 answers.");
 });
 
 test("M5-3, B-10, B-08: presses made offline show at once and are sent on reconnecting", async ({ board }) => {
@@ -298,9 +305,17 @@ test("M5-3, B-10, B-08: presses made offline show at once and are sent on reconn
   await expect.poll(() => serviceRow(board, "yes")).toEqual({ agree: 1, yes: 0, no: 0, myAgree: true, myStrongest: null });
   expect(await serviceRow(board, "no")).toEqual({ agree: 0, yes: 0, no: 0, myAgree: false, myStrongest: null });
   await expect(page.locator(".sm-problem")).toHaveCount(0);
-  // The queue states the side left as taken back, and the service, which never had it, refuses that with a 409 that is
-  // dropped without a word (droppedQuietly); the browser itself logs the refused request.
-  expect(board.errors.splice(0).every((error) => error.includes("409 (Conflict)"))).toBe(true);
+  // The queue states the side left as taken back, which the service, which never had it, answers as already done.
+  expect(board.errors).toEqual([]);
+});
+
+test("M5-3, B-10: when nobody who answered says Yes, the hexagon's sentence starts with None", async ({ board }) => {
+  await othersVote(board, "yes", { "maya.chen": false, "lin.zhao": false, "omar_h": false });
+  const page = await board.open("jordan_w");
+
+  await expect(hexagon(page, board, "yes")).toHaveAccessibleDescription(
+    "Agree with this case first. None of the 3 people who answered say that this is the strongest case. The colour shows after 5 answers.",
+  );
 });
 
 test("M5-3, B-10: the keyboard reaches the thumbs-up, the hexagon, then comments; the panel's Tab, Shift+Tab, and Escape put the cursor back on the hexagon", async ({ board }) => {

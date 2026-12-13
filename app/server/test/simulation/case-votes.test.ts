@@ -54,6 +54,12 @@ test("M5-2, M-02, B-10, B-08: on A, offline a Yes on A, then B, then A again lea
   expect(tally.caseVoteReplaysCompared).toBe(1);
 });
 
+test("M5-2, M-02, B-10, B-08: on A with a Yes, offline taking A back and agreeing with A again leave Ben on A with no answer", async () => {
+  const tally = await play([agree(0), answer(0, true), offline, agree(0, false), agree(0), online]);
+
+  expect(tally.caseVoteReplaysCompared).toBe(1);
+});
+
 test("M5-2, M-02, B-10: from nothing, offline agreeing with A and a Yes on A leave Ben on A with a Yes", async () => {
   const tally = await play([offline, agree(0), answer(0, true), online]);
 

@@ -30,6 +30,7 @@ import type { Db } from "./db/database.ts";
 import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
 import type { Trx } from "./write-path.ts";
 import { heldUsername } from "./username.ts";
+import { recountCase } from "./votes.ts";
 
 /** The stand-in that everything a deleted person wrote is credited to (migration 0009). */
 export const DELETED_ACCOUNT = "deleted_account";
@@ -601,20 +602,8 @@ async function withdrawJudgments(trx: Trx, boardId: string, person: string, seq:
       .execute();
   }
   // Their vote on a side's case (B-10, M5-4): the side it was on loses them from its three totals.
-  const sides = (await trx.deleteFrom("case_vote").where("board_id", "=", boardId).where("account_id", "=", person).returning("option_id").execute()).map((row) => row.option_id);
-  if (sides.length > 0) {
-    await trx
-      .updateTable("option")
-      .set({
-        agree_voters: sql<number>`(select count(*) from case_vote where board_id = option.board_id and option_id = option.id)`,
-        strongest_yes: sql<number>`(select count(*) from case_vote where board_id = option.board_id and option_id = option.id and strongest)`,
-        strongest_no: sql<number>`(select count(*) from case_vote where board_id = option.board_id and option_id = option.id and not strongest)`,
-        changed_seq: seq,
-      })
-      .where("board_id", "=", boardId)
-      .where("id", "in", sides)
-      .execute();
-  }
+  const sides = await trx.deleteFrom("case_vote").where("board_id", "=", boardId).where("account_id", "=", person).returning("option_id").execute();
+  for (const { option_id } of sides) await recountCase(trx, boardId, option_id, seq);
 }
 
 /** What they wrote stays, credited to the stand-in. */

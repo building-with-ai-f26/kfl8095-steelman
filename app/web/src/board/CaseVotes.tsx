@@ -29,8 +29,10 @@ interface CaseVoteProps {
 }
 
 // ── The sentences, word for word from the mock-up ──
-const NUMBER_FROM = 5;
-const agreeTotal = (agree: number) => (agree < NUMBER_FROM ? "Fewer than 5 people agree with this case so far." : `${agree} people agree with this case.`);
+// The counts show from the first vote (the builder: "Show immediately."); only the hexagon's colour waits for 5 answers.
+const COLOUR_FROM = 5;
+// The number is said even when it is 0, because the name must hold the count drawn on the button (label in name).
+const agreeTotal = (agree: number) => (agree === 1 ? "1 person agrees with this case." : `${agree} people agree with this case.`);
 function ratioSentence({ yes, no }: CaseVotes): string {
   const n = yes + no;
   let said =
@@ -40,8 +42,10 @@ function ratioSentence({ yes, no }: CaseVotes): string {
         ? yes
           ? "The one person who answered says that this is the strongest case."
           : "The one person who answered says that this is not yet the strongest case."
-        : `${yes} of the ${n} people who answered say that this is the strongest case.`;
-  if (n > 0 && n < NUMBER_FROM) said += " The colour shows after 5 answers.";
+        : yes === 0
+          ? `None of the ${n} people who answered say that this is the strongest case.`
+          : `${yes} of the ${n} people who answered ${yes === 1 ? "says" : "say"} that this is the strongest case.`;
+  if (n > 0 && n < COLOUR_FROM) said += " The colour shows after 5 answers.";
   return said;
 }
 function answerSentence(votes: CaseVotes): string | null {
@@ -106,9 +110,8 @@ export function CaseVoteControls({ option, view, mine, blocked, onPress, announc
     if (focusHex) hexButton.current?.focus();
   };
 
-  const agreeTip = blocked ? `${blocked.why}${votes.agree < NUMBER_FROM ? ` ${agreeTotal(votes.agree)}` : ""}` : `${votes.myAgree ? "You agree with this case." : "I agree with this case."}${votes.agree < NUMBER_FROM ? ` ${agreeTotal(votes.agree)}` : ""}`;
+  const agreeTip = blocked ? blocked.why : votes.myAgree ? "You agree with this case." : "I agree with this case.";
   const hexTip = blocked ? `${blocked.why} ${ratio}` : `${said ?? question} ${ratio}`;
-  const agreeNote = `${ids}-agree`;
   const hexNote = `${ids}-hex`;
   return (
     <>
@@ -116,8 +119,8 @@ export function CaseVoteControls({ option, view, mine, blocked, onPress, announc
         type="button"
         className="sm-head-button cv cursor-interaction"
         aria-pressed={votes.myAgree}
-        aria-label={`I agree with the case for ${name}.${votes.agree < NUMBER_FROM ? "" : ` ${agreeTotal(votes.agree)}`}`}
-        aria-describedby={[blocked?.noteId, votes.agree < NUMBER_FROM ? agreeNote : null].filter(Boolean).join(" ") || undefined}
+        aria-label={`I agree with the case for ${name}. ${agreeTotal(votes.agree)}`}
+        aria-describedby={blocked?.noteId}
         data-tooltip={agreeTip}
         {...(blocked ? { "aria-disabled": true, "data-blocked": "" } : {})}
         onClick={agree}
@@ -127,12 +130,9 @@ export function CaseVoteControls({ option, view, mine, blocked, onPress, announc
           <path className="cuff" d="M7 10v12" />
         </svg>
         <span className="sm-count" aria-hidden="true">
-          {votes.agree < NUMBER_FROM ? "–" : votes.agree}
+          {votes.agree}
         </span>
       </button>
-      <span id={agreeNote} hidden>
-        {agreeTotal(votes.agree)}
-      </span>
       <button
         ref={hexButton}
         type="button"
@@ -186,7 +186,7 @@ function meterColor(percent: number): string {
 function Hexagon({ yes, no, mine }: { yes: number; no: number; mine: boolean | null }) {
   const n = yes + no;
   const percent = n ? Math.round((yes / n) * 100) : 0;
-  const color = n < NUMBER_FROM ? "var(--sm-cred-mid)" : meterColor(percent);
+  const color = n < COLOUR_FROM ? "var(--sm-cred-mid)" : meterColor(percent);
   const lit = Math.round((percent / 100) * 6);
   return (
     <svg className="hex" viewBox="0 0 24 24" aria-hidden="true">

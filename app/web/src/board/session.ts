@@ -1031,7 +1031,8 @@ export class BoardSession {
         this.queue = this.queue.filter((queued) => queued !== action);
         if (answer.status === "done" || answer.status === "already_done") this.sent.push(action);
         else if (droppedQuietly(action, answer)) {
-          // An answer on a side the reader no longer agrees with: a later thumbs-up took it back, so nothing is said (M5-2).
+          // A Yes or a No on a side the reader no longer agrees with, as when they moved their thumbs-up in another window,
+          // or a take-back on a side deleted since: out of the queue, the screen shows what the service holds, so nothing is said (M5-2).
         } else if (action.kind === "assess" && answer.status === "refused" && answer.reason === "revision_changed") {
           // The card itself says this, beside the answer it couldn't take, so it isn't said again at the foot of the window.
           this.announce(refusalNote(answer));

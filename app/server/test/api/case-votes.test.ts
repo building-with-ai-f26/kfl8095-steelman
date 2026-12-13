@@ -93,15 +93,30 @@ describe("the totals after each press", () => {
     expect(await row(b.ben)).toEqual({ option_id: b.yes, strongest: null });
   });
 
-  test("M5-2, B-10: an answer from someone who doesn't agree with that side is refused", async () => {
+  test("M5-2, B-10: a Yes or a No from someone who doesn't agree with that side is refused", async () => {
     await agree(b.ben, b.no);
 
-    for (const strongest of [true, false, null]) {
+    for (const strongest of [true, false]) {
       const { status, body } = await answer(b.ben, b.yes, strongest);
       expect(status).toBe(409);
       expect(body).toEqual({ status: "refused", reason: "not_agreed" });
     }
     expect(await counts(b.yes)).toMatchObject({ agree: 0, yes: 0, no: 0 });
+  });
+
+  test("M5-2, B-10: taking back an answer on a side the reader doesn't agree with is already done, because no answer is there", async () => {
+    await agree(b.ben, b.no);
+    await answer(b.ben, b.no, true);
+    const seq = await boardSeq();
+
+    const { status, body } = await answer(b.ben, b.yes, null);
+
+    expect(status).toBe(200);
+    expect(body).toEqual({ status: "already_done" });
+    expect(await boardSeq()).toBe(seq);
+    expect(await row(b.ben)).toEqual({ option_id: b.no, strongest: true });
+    // Someone with no row at all gets the same answer.
+    expect((await answer(b.ana, b.yes, null)).body).toEqual({ status: "already_done" });
   });
 
   test("M5-2, B-10: each write sent twice is the same as once, and takes no second change number", async () => {

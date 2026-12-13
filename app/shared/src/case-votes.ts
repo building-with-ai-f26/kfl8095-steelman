@@ -55,11 +55,12 @@ export function caseVotesShown(options: readonly OptionRow[], mine: readonly Que
  * shows the reader, whatever the service held before and in whatever order the queue is sent:
  *
  *   * moving the thumbs-up from Y to X queues Y's answer taken back, Y's agreement taken back, and X's agreement;
- *   * taking the thumbs-up back from X queues X's agreement taken back and drops any answer queued on X;
+ *   * taking the thumbs-up back from X queues X's answer taken back and X's agreement taken back, so that agreeing with X
+ *     again, which replaces the take-back in the queue, still leaves no answer, as it does online;
  *   * an answer counts only on the side the reader agrees with on the screen;
  *   * a press that changes nothing on the screen queues nothing.
  *
- * An answer the service then refuses because the reader doesn't agree is dropped without an error (droppedQuietly).
+ * A Yes or a No the service then refuses because the reader no longer agrees is dropped without an error (droppedQuietly).
  */
 export function pressCaseVote(queue: readonly QueuedAction[], options: readonly OptionRow[], press: CaseVotePress): QueuedAction[] {
   const shown = caseVotesShown(options, queue);
@@ -67,7 +68,7 @@ export function pressCaseVote(queue: readonly QueuedAction[], options: readonly 
   if (!side) return [...queue];
   if (press.kind === "strongest") return side.myAgree && side.myStrongest !== press.strongest ? enqueue(queue, press) : [...queue];
   if (press.agree === side.myAgree) return [...queue];
-  if (!press.agree) return enqueue(queue.filter((queued) => !(queued.kind === "strongest" && queued.optionId === press.optionId)), press);
+  if (!press.agree) return enqueue(enqueue(queue, { kind: "strongest", optionId: press.optionId, strongest: null }), press);
   let next = [...queue];
   for (const [id, votes] of Object.entries(shown)) {
     if (id === press.optionId || !votes.myAgree) continue;
