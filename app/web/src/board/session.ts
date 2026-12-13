@@ -4,8 +4,8 @@
 // (`openView`, `receive`, `pressUpdate`, `pillCount`, `enqueue`); this only
 // runs them at the right moments and tells React when something changed.
 
-import { droppedQuietly, enqueue, leaveOut, openView, pillCount, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
-import type { Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
+import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
+import type { CaseVotePress, Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
 import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
 import { browserIds } from "../system.ts";
@@ -288,6 +288,21 @@ export class BoardSession {
     const said = voteNote(action);
     // While the service asks to wait, the wait is what's said: the vote is only queued.
     if (said && !this.state.tooMany) this.announce(said);
+    void this.flush();
+  }
+
+  /**
+   * A press of the thumbs-up, or of Yes or No, on a side's header (M5-3, B-10, B-08). It goes through pressCaseVote, so
+   * that a move between sides queues the side left as taken back too, and says what it did in the sentence given. What
+   * was sent but isn't in the rows yet counts as the service's, as the screen shows it.
+   */
+  pressCase(press: CaseVotePress, said: string): void {
+    const options = Object.values(this.state.view?.rows.options ?? {});
+    const sentShown = caseVotesShown(options, this.sent);
+    const held = options.map((option) => ({ ...option, caseVotes: sentShown[option.id]! }));
+    this.queue = pressCaseVote(this.queue, held, press);
+    this.mineChanged();
+    if (!this.state.tooMany) this.announce(said);
     void this.flush();
   }
 

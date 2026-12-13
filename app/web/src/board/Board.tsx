@@ -47,6 +47,7 @@ import type { CardMenu, Opening } from "./Card.tsx";
 import { ArgumentSlot, EMPTY_DRAFT, cleanDraft } from "./Forms.tsx";
 import { Sharing } from "./Sharing.tsx";
 import { StrongestCase } from "./StrongestCase.tsx";
+import { CaseVoteControls } from "./CaseVotes.tsx";
 import { Tour } from "./Tour.tsx";
 import { tourSteps } from "./tour-steps.ts";
 import type { TourStep } from "./tour-steps.ts";
@@ -1288,7 +1289,13 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
                 </div>
               )}
               {state.optionGone && <UndoBar label={OPTION_DELETED} onUndo={undoOptionDelete} above />}
-              <StrongestCase view={view} leftOut={state.leftOut} mine={state.mine} onOpen={openFromCase} />
+              <StrongestCase
+                view={view}
+                leftOut={state.leftOut}
+                mine={state.mine}
+                onOpen={openFromCase}
+                votes={(option) => <CaseVoteControls option={option} view={view} mine={state.mine} blocked={whyNot(reader, state.role, "vote", closed)} onPress={(press, said) => session.pressCase(press, said)} announce={(text) => session.announce(text)} />}
+              />
             </div>
           ) : (
             <div className="sm-board" style={{ "--sm-cols": boardColumns(options, openOption && !hidden.has(openOption) ? openOption : undefined, addColumn ? (naming ? "naming" : "add") : null, hidden) } as React.CSSProperties}>
@@ -1657,7 +1664,15 @@ function Column({ option, first, on, gap, open, onToggle, writer, opening, view,
         <Texture />
         {/* The importance key (M3d-27), down the first column's gutter once it has an argument. */}
         {first && argumentIds.length > 0 && <ImportanceKey />}
-        <OptionHead option={option} mayStructure={mayStructure} deleteBlocked={deleteBlocked} columnView={columnView} session={session} bubbles={opening.comments} />
+        <OptionHead
+          option={option}
+          mayStructure={mayStructure}
+          deleteBlocked={deleteBlocked}
+          columnView={columnView}
+          session={session}
+          bubbles={opening.comments}
+          votes={<CaseVoteControls option={option} view={view} mine={state.mine} blocked={whyNot(reader, state.role, "vote", state.closing?.closed)} onPress={(press, said) => session.pressCase(press, said)} announce={(text) => session.announce(text)} />}
+        />
         {structure.picking?.optionId === option.id ? (
           // Not a live region: the cursor is already on the first Combine here, and the status line has said this.
           <div className="sm-move-banner">
@@ -1849,7 +1864,7 @@ function HiddenColumn({ option, count, gap, onShow }: { option: OptionRow; count
  * or a closed board), they have a button of their own, "Column view for …",
  * with the eye-off icon.
  */
-function OptionHead({ option, mayStructure, deleteBlocked, columnView, session, bubbles }: { option: OptionRow; mayStructure: boolean; deleteBlocked: string | null; columnView: ColumnViewItems | null; session: BoardSession; bubbles: CommentBubbles }) {
+function OptionHead({ option, mayStructure, deleteBlocked, columnView, session, bubbles, votes }: { option: OptionRow; mayStructure: boolean; deleteBlocked: string | null; columnView: ColumnViewItems | null; session: BoardSession; bubbles: CommentBubbles; votes: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -1891,6 +1906,8 @@ function OptionHead({ option, mayStructure, deleteBlocked, columnView, session, 
       )}
       {!renaming && (
         <div className="sm-column-tools">
+          {/* The two votes on the side's case (M5-3, B-10, B-08), before its comments. */}
+          {votes}
           <CommentBubble target={{ optionId: option.id }} noun="option" className="sm-head-button" bubbles={bubbles} />
           {mayStructure && (
           <button
