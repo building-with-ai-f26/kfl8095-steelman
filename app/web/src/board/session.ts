@@ -4,7 +4,7 @@
 // (`openView`, `receive`, `pressUpdate`, `pillCount`, `enqueue`); this only
 // runs them at the right moments and tells React when something changed.
 
-import { enqueue, leaveOut, openView, pillCount, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
+import { droppedQuietly, enqueue, leaveOut, openView, pillCount, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
 import type { Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
 import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
@@ -1015,7 +1015,9 @@ export class BoardSession {
         // By this action, not by place: a newer choice made while it was on its way may have replaced it in the queue.
         this.queue = this.queue.filter((queued) => queued !== action);
         if (answer.status === "done" || answer.status === "already_done") this.sent.push(action);
-        else if (action.kind === "assess" && answer.status === "refused" && answer.reason === "revision_changed") {
+        else if (droppedQuietly(action, answer)) {
+          // An answer on a side the reader no longer agrees with: a later thumbs-up took it back, so nothing is said (M5-2).
+        } else if (action.kind === "assess" && answer.status === "refused" && answer.reason === "revision_changed") {
           // The card itself says this, beside the answer it couldn't take, so it isn't said again at the foot of the window.
           this.announce(refusalNote(answer));
           this.set({ stale: [...this.state.stale, action.versionId] });

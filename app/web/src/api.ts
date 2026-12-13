@@ -303,6 +303,10 @@ export async function send(board: string, action: QueuedAction, keepalive = fals
         return call("PUT", `${at}/versions/${action.versionId}/articulation`, { value: action.value });
       case "assess":
         return call("PUT", `${at}/versions/${action.versionId}/assessment`, { rev: action.rev, supported: action.supported });
+      case "agreement":
+        return call("PUT", `${at}/options/${action.optionId}/agreement`, { agree: action.agree });
+      case "strongest":
+        return call("PUT", `${at}/options/${action.optionId}/strongest`, { strongest: action.strongest });
       case "addArgument":
         return call("POST", `${at}/arguments`, { id: action.id, optionId: action.optionId, versionId: action.versionId, wording: action.wording, context: action.context });
       case "addWording":

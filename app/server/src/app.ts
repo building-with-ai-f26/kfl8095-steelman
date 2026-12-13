@@ -30,6 +30,8 @@ import {
   newWordingInput,
   sourceInput,
   voteInput,
+  agreementInput,
+  strongestInput,
   tooManyMessage,
   combineInput,
   itemIdInput,
@@ -76,7 +78,7 @@ import { balanceOf, readOwnCredits } from "./credits.ts";
 import { readHistory } from "./history.ts";
 import { combinePreview, combineWording, separateWording, undoStructure } from "./structure.ts";
 import { addSource, citeSource, clearUnavailable, editSource, reportUnavailable, unciteSource } from "./sources.ts";
-import { setArticulation, setAssessment, setImportance } from "./votes.ts";
+import { setAgreement, setArticulation, setAssessment, setImportance, setStrongest } from "./votes.ts";
 import { addArgument, addWording, deleteWording, editWording } from "./writing.ts";
 import type { WriteResult } from "./write-path.ts";
 import { CHECK } from "./runner/check-model.ts";
@@ -191,6 +193,7 @@ const STATUS_FOR: Record<RefusalReason, number> = {
   combined_since: 409,
   cant_undo: 409,
   option_deleted: 409,
+  not_agreed: 409,
   option_not_empty: 409,
   too_few_options: 409,
   too_many_options: 409,
@@ -961,6 +964,20 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const body = assessmentInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     return answer(reply, await setAssessment(services, request.params.board, request.person, request.params.id, body.data), () => saved(request, "assess"));
+  });
+
+  // The two votes on a side's whole case (B-10, B-08, M5-2): agreeing with it, and, on the side the reader agrees with,
+  // whether it is the strongest case for it. Analytics for them come with M5-4.
+  app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/options/:id/agreement", { config: { limit: "voting" } }, async (request, reply) => {
+    const body = agreementInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setAgreement(services, request.params.board, request.person, request.params.id, body.data.agree));
+  });
+
+  app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/options/:id/strongest", { config: { limit: "voting" } }, async (request, reply) => {
+    const body = strongestInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setStrongest(services, request.params.board, request.person, request.params.id, body.data.strongest));
   });
 
   // "Can't open it?" (M3a-3, C-02): anyone who can read reports a source; the reporter, an Editor, or the Owner clears it.

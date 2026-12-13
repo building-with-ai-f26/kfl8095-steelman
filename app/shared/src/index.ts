@@ -42,7 +42,7 @@ export type { SpaceAction, SpaceRole } from "./policy.ts";
 export { GRADIENT_CANVASES, NEW_SPACE_VISIBILITIES, PALE_CANVASES, PUBLIC_SPACES, SPACE_CANVASES, SPACE_MEMBER_ROLES, SPACE_VISIBILITIES, newSpaceInput, spaceInviteInput, spaceRoleInput, spaceSettingsInput, spaceVisibilityInput } from "./api.ts";
 export type { BoardSpace, FoundSpace, FoundSpaces, MakePublicCounts, PaleCanvas, SpaceCanvas, SpaceList, SpaceMember, SpaceSummary, SpaceVisibility, SpaceWriteAnswer } from "./api.ts";
 export { PUBLIC_SPACES_MOST, SPACE_ADMINS_POST, peopleIn, postingIn, posthogAssetsHost, tooManyMessage } from "./api.ts";
-export { MEMBER_ROLES, REPORT_REASONS, accessInput, assessmentInput, boardSpaceInput, changesQuery, deleteAccountInput, usernameChangeInput, editInput, hideInput, memberRoleInput, newArgumentInput, newBoardInput, newCommentInput, newOptionInput, newSourceInput, newWordingInput, renameOptionInput, renameQuestionInput, closingInput, inviteInput, reportInput, voteInput, combineInput, separateInput, checkInput, draftInput, DRAFT_FOCUS_MAX } from "./api.ts";
+export { MEMBER_ROLES, REPORT_REASONS, accessInput, agreementInput, assessmentInput, strongestInput, boardSpaceInput, changesQuery, deleteAccountInput, usernameChangeInput, editInput, hideInput, memberRoleInput, newArgumentInput, newBoardInput, newCommentInput, newOptionInput, newSourceInput, newWordingInput, renameOptionInput, renameQuestionInput, closingInput, inviteInput, reportInput, voteInput, combineInput, separateInput, checkInput, draftInput, DRAFT_FOCUS_MAX } from "./api.ts";
 // The AI mark (M4f-5).
 export { HIDE_REASONS, hideWordingInput } from "./api.ts";
 export type { DraftCounts, HideReason, VersionAi } from "./api.ts";
@@ -75,6 +75,7 @@ export type {
   ProfileItem,
   BoardListing,
   BoardSnapshot,
+  CaseVotes,
   HistoryEntry, LogRow,
   NewBoard,
   OptionRow,
@@ -103,7 +104,9 @@ export type { AiAnswer, AiFeature, AiOffBy, AiSwitches, BoardAi, SpaceAi } from 
 export { aiSwitchInput, purchaseInput, spaceAiInput } from "./api.ts";
 export { CHECK_READ_OUTCOMES, MAX_CHECK_SOURCES, checkMayBeAsked, checkOutOfDate, checkRead, hasReadableSource } from "./check.ts";
 export type { CheckFreshness, CheckOutcome, CheckVerdict } from "./check.ts";
-export { enqueue } from "./queue.ts";
+export { droppedQuietly, enqueue } from "./queue.ts";
+export { caseVotesShown, pressCaseVote } from "./case-votes.ts";
+export type { CaseVotePress } from "./case-votes.ts";
 export type { QueuedAction } from "./queue.ts";
 export { JOB_STEPS } from "./jobs.ts";
 export type { JobStep } from "./jobs.ts";
