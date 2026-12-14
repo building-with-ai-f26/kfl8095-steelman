@@ -98,7 +98,7 @@ variable "payments_on" {
 }
 
 variable "ai_model_on" {
-  description = "Give the runner OpenRouter's key as OPENROUTER_API_KEY, for the real model (M4e-9). Turn it on only after the builder has put a real key in openrouter-api-key: the runner refuses to start on Terraform's placeholder."
+  description = "Give the runner OpenRouter's key as OPENROUTER_API_KEY and set its AI_GATEWAY to openrouter (M4e-9). Turn it on only after the builder has put a real key in openrouter-api-key: the runner refuses to start on Terraform's placeholder."
   type        = bool
   default     = false
 }

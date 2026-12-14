@@ -102,6 +102,14 @@ jobs:
       - name: Deploy the AI job runner from the same image, before anyone is sent to the new version
         run: gcloud run deploy steelman-runner --project "$PROJECT" --region "$REGION" --image "$DIGEST" --command=node --args=server/dist/runner.mjs --quiet
 
+      # The fetcher (M4e-9, K-02; plans/decisions/010-runner-and-fetcher.md) runs the same image with its own start
+      # command. It goes here for the same reasons as the runner: after the new version passed its smoke test and
+      # before anyone is sent to it. The fetcher is private, and no invoker grant in the Terraform names the deploy
+      # account, so this step doesn't call it. Its smoke test is that `gcloud run deploy` fails when the new version
+      # doesn't become ready.
+      - name: Deploy the fetcher from the same image, before anyone is sent to the new version
+        run: gcloud run deploy steelman-fetcher --project "$PROJECT" --region "$REGION" --image "$DIGEST" --command=node --args=server/dist/fetcher.mjs --quiet
+
       - name: Send everyone to the new version, and give the daily and operator jobs their image
         run: |
           gcloud run services update-traffic steelman --project "$PROJECT" --region "$REGION" --to-latest --quiet

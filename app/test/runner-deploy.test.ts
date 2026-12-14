@@ -76,7 +76,7 @@ describe("the staging deploy deploys the runner", () => {
 });
 
 describe("the deploy account's right to deploy the runner", () => {
-  test("M4c-6, K-02: the deploy account's new right is to act as the runner account, and it names no other new account", () => {
+  test("M4c-6, M4e-9, K-02: the deploy account's new rights are to act as the runner account and the fetcher account, and it names no other new account", () => {
     const actsAs = block(MODULE, 'resource "google_service_account_iam_member" "deploy_acts_as"');
     const entries = /for_each\s*=\s*\{([^}]*)\}/.exec(actsAs)?.[1] ?? expect.fail("deploy_acts_as has no for_each map");
 
@@ -86,6 +86,7 @@ describe("the deploy account's right to deploy the runner", () => {
       "service = google_service_account.service.name",
       "migrate = google_service_account.migrate.name",
       "runner = google_service_account.runner.name",
+      "fetcher = google_service_account.fetcher.name",
     ]);
     // The deploy account's Cloud Run role is on the project, so it needs none on the runner service itself.
     expect(MODULE).not.toMatch(/resource "google_cloud_run_v2_service_iam_member" "deploy\w*"/);
