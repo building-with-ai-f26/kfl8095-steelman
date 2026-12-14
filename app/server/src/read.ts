@@ -11,12 +11,31 @@
 // History's Restore brings a wording or an option back after S, the answer
 // sends its comments again, however old, since a reader who arrived while it
 // was gone never had them.
+//
+// A wording's newest AI evidence check (K-02, M4e-7) rides on its row as
+// `check`, only when the caller says checks are on for the reader (AI and the
+// space's checks, app.ts), and never on a wording whose text is hidden from
+// them. A change to a source the check was given stamps the source, not the
+// wording, so the changes answer also sends each wording whose check names a
+// source changed after S, because marking it unavailable can make the check
+// out of date.
+//
+// A wording whose first revision an AI job wrote carries the AI mark (K-01,
+// M4f-5) as `ai`, for every reader whatever their AI switch, until its author
+// edits it (ai-mark.ts). Like `check`, it is left out with the text when the
+// wording is hidden from the reader, and once the wording is deleted.
+//
+// Each side carries the two votes on its whole case (B-10, M5-2) as
+// `caseVotes`: its three totals, for everyone who can open the board, and the
+// reader's own row. A vote stamps the side (both sides when the thumbs-up
+// moves), so the changes answer sends them.
 
 import { sql } from "kysely";
 import type { Kysely } from "kysely";
-import { REPORT_REASONS, closedSince, webLink } from "@steelman/shared";
-import type { ReportReason, ArgumentRow, BoardChanges, BoardOrder, BoardSnapshot, CommentRow, LogRow, OptionRow, SourceRow, VersionRow } from "@steelman/shared";
+import { HIDE_REASONS, REPORT_REASONS, checkOutOfDate, closedSince, webLink } from "@steelman/shared";
+import type { CheckVerdict, HideReason, ReportReason, ArgumentRow, BoardChanges, BoardOrder, BoardSnapshot, CommentRow, LogRow, OptionRow, SourceRow, VersionRow } from "@steelman/shared";
 import type { Database, Db } from "./db/database.ts";
+import { aiMarkOf } from "./ai-mark.ts";
 
 type Reader = Kysely<Database>;
 
@@ -26,8 +45,9 @@ const vote = (value: number | null): 1 | -1 | null => (value === 1 ? 1 : value =
  * @param moderator Whether the reader is an Editor or the Owner, who see a wording's open reports (M2-3).
  * @param now The service's time, which says whether a closing time has passed (M3b-3). Without it, as in the older
  *   callers, only a board closed by hand reads as closed.
+ * @param checks Whether AI evidence checks are on for this reader (K-02, M4e-7), so each wording carries its newest check.
  */
-export async function readSnapshot(db: Db, boardId: string, person: string | null, moderator = false, now?: Date): Promise<BoardSnapshot | null> {
+export async function readSnapshot(db: Db, boardId: string, person: string | null, moderator = false, now?: Date, checks = false): Promise<BoardSnapshot | null> {
   return db
     .transaction()
     .setIsolationLevel("repeatable read")
@@ -38,9 +58,9 @@ export async function readSnapshot(db: Db, boardId: string, person: string | nul
       const comments = await commentRows(trx, boardId, 0, [], moderator);
       return {
         board: { id: board.id, question: board.question, closed: now ? closedSince({ closedAt: board.closed_at, closesAt: board.closes_at }, now) !== null : board.closed_at !== null, seq: Number(board.last_seq) },
-        options: await optionRows(trx, boardId, 0),
+        options: await optionRows(trx, boardId, person, 0),
         arguments: await argumentRows(trx, boardId, person, 0),
-        versions: await versionRows(trx, boardId, person, { after: 0 }, moderator),
+        versions: await versionRows(trx, boardId, person, { after: 0 }, moderator, checks),
         sources: await sourceRows(trx, boardId, 0),
         order: order ? { arguments: order.arguments, versions: order.versions } as BoardOrder : { arguments: {}, versions: {} },
         ...(comments.length > 0 ? { comments } : {}),
@@ -48,7 +68,8 @@ export async function readSnapshot(db: Db, boardId: string, person: string | nul
     });
 }
 
-export async function readChanges(db: Db, boardId: string, person: string | null, after: number, moderator = false): Promise<BoardChanges | null> {
+/** @param checks Whether AI evidence checks are on for this reader (K-02, M4e-7), as readSnapshot takes it. */
+export async function readChanges(db: Db, boardId: string, person: string | null, after: number, moderator = false, checks = false): Promise<BoardChanges | null> {
   return db
     .transaction()
     .setIsolationLevel("repeatable read")
@@ -70,9 +91,9 @@ export async function readChanges(db: Db, boardId: string, person: string | null
       const comments = await commentRows(trx, boardId, after, restored, moderator);
       return {
         seq,
-        options: await optionRows(trx, boardId, after),
+        options: await optionRows(trx, boardId, person, after),
         arguments: await argumentRows(trx, boardId, person, after),
-        versions: await versionRows(trx, boardId, person, { after }, moderator),
+        versions: await versionRows(trx, boardId, person, { after }, moderator, checks),
         sources: await sourceRows(trx, boardId, after),
         order: order ? ({ arguments: order.arguments, versions: order.versions } as BoardOrder) : null,
         log,
@@ -83,15 +104,24 @@ export async function readChanges(db: Db, boardId: string, person: string | null
     });
 }
 
-async function optionRows(db: Reader, boardId: string, after: number): Promise<OptionRow[]> {
+/** Each side, with its case-vote totals and the reader's own row (B-10, M5-2): `myAgree` is true on the side they agree with. */
+async function optionRows(db: Reader, boardId: string, person: string | null, after: number): Promise<OptionRow[]> {
   const rows = await db
-    .selectFrom("option")
-    .select(["id", "name", "position", "deleted_at", "changed_seq"])
-    .where("board_id", "=", boardId)
-    .where("changed_seq", ">", String(after))
-    .orderBy("position")
+    .selectFrom("option as o")
+    .leftJoin("case_vote as mine", (join) => join.onRef("mine.board_id", "=", "o.board_id").onRef("mine.option_id", "=", "o.id").on("mine.account_id", "=", person ?? ""))
+    .select(["o.id", "o.name", "o.position", "o.deleted_at", "o.changed_seq", "o.agree_voters", "o.strongest_yes", "o.strongest_no", "mine.account_id as my_row", "mine.strongest as my_strongest"])
+    .where("o.board_id", "=", boardId)
+    .where("o.changed_seq", ">", String(after))
+    .orderBy("o.position")
     .execute();
-  return rows.map((row) => ({ id: row.id, name: row.name, position: row.position, deleted: row.deleted_at !== null, changedSeq: Number(row.changed_seq) }));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    position: row.position,
+    deleted: row.deleted_at !== null,
+    changedSeq: Number(row.changed_seq),
+    caseVotes: { agree: row.agree_voters, yes: row.strongest_yes, no: row.strongest_no, myAgree: row.my_row !== null, myStrongest: row.my_strongest ?? null },
+  }));
 }
 
 async function argumentRows(db: Reader, boardId: string, person: string | null, after: number): Promise<ArgumentRow[]> {
@@ -124,8 +154,11 @@ async function argumentRows(db: Reader, boardId: string, person: string | null, 
   }));
 }
 
-/** Wordings as the reader sees them: rows stamped after `after`, or just the ones named in `ids`. */
-export async function versionRows(db: Reader, boardId: string, person: string | null, which: { after: number } | { ids: string[] }, moderator = false): Promise<VersionRow[]> {
+/**
+ * Wordings as the reader sees them: rows stamped after `after`, or just the ones named in `ids`.
+ * @param checks Whether AI evidence checks are on for this reader, so each wording carries its newest check (M4e-7).
+ */
+export async function versionRows(db: Reader, boardId: string, person: string | null, which: { after: number } | { ids: string[] }, moderator = false, checks = false): Promise<VersionRow[]> {
   const me = person ?? "";
   // Reports stamp themselves, not the wording (reports.ts): a moderator also gets each wording whose reports changed,
   // and anyone else each wording their own report on changed, so their menu offers Withdraw.
@@ -133,7 +166,10 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
   const filter =
     "ids" in which
       ? sql`v.id = any(${which.ids})`
-      : sql`(v.changed_seq > ${which.after} or exists (select 1 from report r where r.board_id = v.board_id and r.version_id = v.id and r.changed_seq > ${which.after} and ${reported}))`;
+      : sql`(v.changed_seq > ${which.after} or exists (select 1 from report r where r.board_id = v.board_id and r.version_id = v.id and r.changed_seq > ${which.after} and ${reported})
+             or (${checks} and exists (select 1 from ai_result r join ai_result_source rs on rs.job_id = r.job_id
+                                       join source s on s.board_id = rs.board_id and s.id = rs.source_id
+                                       where r.board_id = v.board_id and r.version_id = v.id and s.changed_seq > ${which.after})))`;
   const result = await sql<{
     id: string;
     argument_id: string;
@@ -160,6 +196,16 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
     my_report: string | null;
     report_reasons: Record<string, number> | null;
     report_notes: string[] | null;
+    check_rev: number | null;
+    check_verdict: string | null;
+    check_at: Date | null;
+    check_given: number | null;
+    check_unread: number | null;
+    check_sources: { outcome: string; unavailable: boolean }[] | null;
+    ai_kind: string | null;
+    ai_model: string | null;
+    ai_at: Date | null;
+    ai_counts: Record<string, unknown> | null;
   }>`
     select v.id, v.argument_id, v.author_id, author.username as author_name, v.created_seq,
            v.current_rev as rev, now_rev.wording, now_rev.context, before_rev.wording as previous_wording,
@@ -177,7 +223,10 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
            -- And what was written for Something else, oldest first: all of a report but who (the builder, Nov 20).
            case when ${moderator} then (select array_agg(r.note order by r.reported_at) from report r
              where r.version_id = v.id and r.withdrawn_at is null and r.resolved_at is null and r.reason = 'other' and r.note <> '')
-           end as report_notes
+           end as report_notes,
+           chk.rev as check_rev, chk.verdict as check_verdict, chk.created_at as check_at, chk.sources_given as check_given,
+           chk.sources_unread as check_unread, chk.sources as check_sources,
+           ai.kind as ai_kind, ai.model as ai_model, ai.created_at as ai_at, ai.draft_counts as ai_counts
     from version v
     join account author on author.id = v.author_id
     join version_revision now_rev on now_rev.version_id = v.id and now_rev.rev = v.current_rev
@@ -192,6 +241,23 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
     left join articulation_vote my_vote on my_vote.version_id = v.id and my_vote.account_id = ${me}
     left join report my_report on my_report.version_id = v.id and my_report.reporter_id = ${me} and my_report.withdrawn_at is null and my_report.resolved_at is null
     left join assessment my_assessment on my_assessment.version_id = v.id and my_assessment.rev = v.current_rev and my_assessment.account_id = ${me}
+    -- Its newest check, with each source it was given as that source stands now, only while checks are on (M4e-7).
+    left join lateral (
+      select r.rev, r.verdict, r.created_at, r.sources_given, r.sources_unread,
+             coalesce((select jsonb_agg(jsonb_build_object('outcome', rs.outcome, 'unavailable', s.unavailable_at is not null) order by rs.position)
+                       from ai_result_source rs join source s on s.board_id = rs.board_id and s.id = rs.source_id
+                       where rs.job_id = r.job_id), '[]'::jsonb) as sources
+      from ai_result r
+      where r.board_id = v.board_id and r.version_id = v.id
+      order by r.changed_seq desc limit 1
+    ) chk on ${checks}
+    -- The AI job its first revision came from, while none of its revisions is an edit (M4f-5).
+    left join lateral (
+      select j.kind, j.model, j.created_at, j.draft_counts from version_revision first
+      join ai_job j on j.board_id = first.board_id and j.id = first.origin_job
+      where first.version_id = v.id and first.rev = 1
+        and not exists (select 1 from version_revision e where e.version_id = v.id and e.why = 'edited')
+    ) ai on true
     where v.board_id = ${boardId} and ${filter}
     order by v.created_seq, v.id`.execute(db);
 
@@ -219,12 +285,27 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
     no: row.no,
     deleted: row.deleted,
     hidden: row.hidden,
-    hiddenReason: row.hidden && (REPORT_REASONS as readonly string[]).includes(row.hidden_reason ?? "") ? (row.hidden_reason as ReportReason) : null,
+    hiddenReason: row.hidden && (HIDE_REASONS as readonly string[]).includes(row.hidden_reason ?? "") ? (row.hidden_reason as HideReason) : null,
     changedSeq: Number(row.changed_seq),
     myVote: vote(row.my_vote),
     myAssessment: row.my_assessment,
     myReport: (REPORT_REASONS as readonly string[]).includes(row.my_report ?? "") ? (row.my_report as ReportReason) : null,
     reports: row.report_reasons ? reportTally(row.report_reasons, row.report_notes ?? []) : null,
+    // Left out with no check, and with the text when hidden from the reader, so an ordinary row keeps its shape.
+    ...(row.check_rev !== null && !(row.hidden && !moderator)
+      ? {
+          check: {
+            verdict: row.check_verdict as CheckVerdict,
+            at: row.check_at!.toISOString(),
+            sourcesGiven: row.check_given!,
+            sourcesUnread: row.check_unread!,
+            outOfDate: checkOutOfDate({ checkedRev: row.check_rev, currentRev: row.rev, sources: row.check_sources ?? [] }),
+          },
+        }
+      : {}),
+    // Left out with no origin, once edited, once deleted, and with the text when hidden from the reader, so an ordinary
+    // row keeps its shape.
+    ...(row.ai_kind !== null && !row.deleted && !(row.hidden && !moderator) ? { ai: aiMarkOf({ kind: row.ai_kind, model: row.ai_model, createdAt: row.ai_at!, counts: row.ai_counts }) } : {}),
   }));
 }
 

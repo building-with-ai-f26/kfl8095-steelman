@@ -14,3 +14,4 @@ app/.stryker-tmp
 app/server/test/simulation/.planted
 **/.env
 **/.env.*
+app/eval/private

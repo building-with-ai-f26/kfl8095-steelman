@@ -5,10 +5,13 @@ import {
   boardSpaceInput,
   reportInput,
   hideInput,
+  hideWordingInput,
   memberRoleInput,
   assessmentInput,
   boardIdInput,
   can,
+  checkInput,
+  draftInput,
   deleteAccountInput,
   usernameChangeInput,
   posthogAssetsHost,
@@ -27,6 +30,8 @@ import {
   newWordingInput,
   sourceInput,
   voteInput,
+  agreementInput,
+  strongestInput,
   tooManyMessage,
   combineInput,
   itemIdInput,
@@ -36,8 +41,11 @@ import {
   spaceRoleInput,
   spaceSettingsInput,
   spaceVisibilityInput,
+  aiSwitchInput,
+  purchaseInput,
+  spaceAiInput,
 } from "@steelman/shared";
-import type { Clock, IdSource, PublicConfig, RefusalReason, Role } from "@steelman/shared";
+import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
@@ -55,8 +63,9 @@ import { listBoards } from "./list.ts";
 import { accountStatistics } from "./statistics.ts";
 import { PROFILE_NAME, readProfile } from "./profiles.ts";
 import { readChanges, readSnapshot } from "./read.ts";
+import { readCheckDetails } from "./check-results.ts";
 import { inviteByUsername, listPeople, removeMember, setAccess, setBoardSpace, setRole } from "./sharing.ts";
-import { createSpace, findSpaces, inviteToSpace, joinSpace, listSpacePeople, listSpaces, readMakePublicCounts, readSpace, removeFromSpace, setSpaceRole, setSpaceVisibility, updateSpaceSettings } from "./spaces.ts";
+import { createSpace, findSpaces, inviteToSpace, joinSpace, listSpacePeople, listSpaces, readMakePublicCounts, readSpace, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpaceSettings } from "./spaces.ts";
 import type { SpaceWriteResult } from "./spaces.ts";
 import { setReport, withdrawReport } from "./reports.ts";
 import { addComment, commentLink, deleteComment, reopenThread, resolveThread } from "./comments.ts";
@@ -64,12 +73,22 @@ import { hideComment, hideWording, restoreComment, restoreWording } from "./mode
 import { addOption, deleteOption, renameOption, restoreOption } from "./options.ts";
 import { renameQuestion } from "./settings.ts";
 import { closeBoard, closingFor, reopenBoard, setClosingTime } from "./closing.ts";
+import { boardAiFor, readOwnAi, readSpaceAi, setBoardAi, setOwnAi } from "./ai-switches.ts";
+import { balanceOf, readOwnCredits } from "./credits.ts";
 import { readHistory } from "./history.ts";
 import { combinePreview, combineWording, separateWording, undoStructure } from "./structure.ts";
 import { addSource, citeSource, clearUnavailable, editSource, reportUnavailable, unciteSource } from "./sources.ts";
-import { setArticulation, setAssessment, setImportance } from "./votes.ts";
+import { setAgreement, setArticulation, setAssessment, setImportance, setStrongest } from "./votes.ts";
 import { addArgument, addWording, deleteWording, editWording } from "./writing.ts";
 import type { WriteResult } from "./write-path.ts";
+import { CHECK } from "./runner/check-model.ts";
+import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
+import { jobsOf, stopJob } from "./runner/jobs.ts";
+import { priceOf } from "./runner/prices.ts";
+import { packsOnSale, purchasesOf, startPurchase } from "./payments/purchases.ts";
+import { finishUnansweredRefunds, refundPurchase } from "./payments/refunds.ts";
+import type { PaymentsDependencies } from "./payments/purchases.ts";
+import { STRIPE_WEBHOOK_PATH, WEBHOOK_BODY_MOST, printWebhookAlert, receiveStripeEvent } from "./payments/webhook.ts";
 
 /**
  * - production: what a deployed service runs as. The test-user switch is off.
@@ -106,6 +125,16 @@ export interface AppDependencies {
   limits?: Limits;
   /** Where server events go (M2-12). Only the tests change it; otherwise they're posted to PostHog when there's a key. */
   sendEvent?: (event: ServerEvent) => Promise<void>;
+  /**
+   * AI's jobs (M4c-4): the queue, the environment's name, and a way to start a job and queue it. Without it, AI's
+   * queue isn't set up. M4c-5's routes use it.
+   */
+  jobs?: JobsDependencies;
+  /**
+   * Buying credits (K-04, M4d-3): Stripe and the site's own address. Without it, buying is off: starting a purchase
+   * isn't there, and the purchase list says so.
+   */
+  payments?: PaymentsDependencies;
 }
 
 /**
@@ -164,6 +193,7 @@ const STATUS_FOR: Record<RefusalReason, number> = {
   combined_since: 409,
   cant_undo: 409,
   option_deleted: 409,
+  not_agreed: 409,
   option_not_empty: 409,
   too_few_options: 409,
   too_many_options: 409,
@@ -171,6 +201,7 @@ const STATUS_FOR: Record<RefusalReason, number> = {
   version_deleted: 409,
   revision_changed: 409,
   needs_evidence: 409,
+  not_ai_draft: 409,
   id_taken: 409,
   needs_username: 403,
   wrong_origin: 403,
@@ -211,7 +242,7 @@ declare module "fastify" {
  * Builds the Steelman service without starting it, so tests can call its
  * routes directly and main.ts can listen on a port.
  */
-export function buildApp({ clock, ids, database, mode = "production", signIn: signInDependencies, analytics, webDirectory, logs, behindProxy = false, limits = LIMITS, sendEvent }: AppDependencies): FastifyInstance {
+export function buildApp({ clock, ids, database, mode = "production", signIn: signInDependencies, analytics, webDirectory, logs, behindProxy = false, limits = LIMITS, sendEvent, jobs, payments }: AppDependencies): FastifyInstance {
   // Fastify's own per-request lines are off (they hold the address and the IP); ours are below.
   const app = Fastify({ logger: logs ? cloudLogging(logs, clock) : false, logController: new LogController({ disableRequestLogging: true }) });
   if (logs) {
@@ -270,6 +301,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   app.decorateRequest("person", null);
   app.addHook("preHandler", async (request, reply) => {
     if (request.url.startsWith("/api/auth/")) return;
+    // Stripe's webhook names no person: it carries no session, and its signature, not its origin, says who sent it.
+    if (request.routeOptions.url === STRIPE_WEBHOOK_PATH) return;
     const named = request.headers[TEST_USER_HEADER];
     if (named !== undefined) {
       if (!testUsersOn) return reply.code(403).send({ status: "refused", reason: "test_users_off" });
@@ -393,6 +426,204 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     return { status: "done" };
   });
 
+  // Your own AI switch, read for the account page (K-04, M4b-2). The request names no account: it is always the asker's.
+  app.get("/api/account/ai", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    return (await readOwnAi(db, request.person)) ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
+  });
+
+  // Your credits (K-04, M4b-4): the balance and your ledger rows, newest first, 50 at a time; `before` names the last
+  // row read, and the next page starts below it. The request names no account: it is always the asker's.
+  app.get<{ Querystring: { before?: string } }>("/api/account/credits", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const before = request.query.before ?? null;
+    if (before !== null && !/^[1-9][0-9]{0,17}$/.test(before)) return reply.code(400).send({ reason: "invalid" });
+    return (await readOwnCredits(db, request.person, before)) ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
+  });
+
+  // Your AI jobs (K-02, K-04, M4c-5; plans/ai-buildout.md §4, "Progress has its own endpoint"): those queued or
+  // running and your last 10 that ended, after the sweep, with whether the test job can be started here, its price,
+  // your balance, and the service's time. The request names no account: it is always the asker's.
+  const canTest = jobs !== undefined && jobs.environment !== "production";
+  app.get("/api/account/jobs", async (request, reply) => {
+    const person = request.person;
+    if (person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const list = jobs ? await jobsOf(services, person) : { running: [], ended: [] };
+    // Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more.
+    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString(), canBuy: payments !== undefined, checkPrice: priceOf("check").credits, ...(jobs && jobs.environment !== "production" ? { draftPrices: { wording_draft: priceOf("wording_draft").credits, argument_draft: priceOf("argument_draft").credits } } : {}) } satisfies AccountJobs;
+  });
+
+  // Stop (K-02, M4c-5): one of your own jobs. Another person's job, or one that doesn't exist, isn't there.
+  app.post<{ Params: { job: string } }>("/api/account/jobs/:job/stop", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const stopped = await stopJob(services, request.params.job, request.person);
+    if (stopped.status === "not_found") return reply.code(404).send({ reason: "not_found" });
+    return stopped satisfies StopJobAnswer;
+  });
+
+  // The test job (K-02, K-04, M4c-5): a job with the fake model's steps, outside production only, whoever may vote.
+  // In production, and without a queue, the route isn't there. Each refusal carries its reason and its numbers.
+  app.post<{ Params: { board: string } }>("/api/boards/:board/test-jobs", async (request, reply) => {
+    if (!jobs || !canTest) return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "test", board: request.params.board, person: request.person }));
+  });
+
+  // Asking AI to check a wording (K-02, K-04, M4e-6): of the revision the reader saw, by whoever may check, for its
+  // price. Without a queue there is nothing to run it, so the route isn't there. Each refusal carries its reason and
+  // its numbers (jobStartReply); an old revision answers revision_changed, so the browser refreshes.
+  app.post<{ Params: { board: string; version: string } }>("/api/boards/:board/versions/:version/checks", async (request, reply) => {
+    if (!jobs) return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const { board, version } = request.params;
+    if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(version).success) return reply.code(404).send({ reason: "not_found" });
+    const body = checkInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    // The job records the version of the check's prompt and model it was started for, which the gateway checks (M4e-4).
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "check", board, person: request.person, revision: { version, rev: body.data.rev }, promptVersion: CHECK.promptVersion }));
+  });
+
+  // Asking AI for a clearer wording of a row (K-03, K-04, M4f-1): by whoever may add a wording, with an optional note
+  // for AI. Without a queue there is nothing to run it, and in production no draft's model is named yet (record 007),
+  // so the route isn't there. Each refusal carries its reason and its numbers (jobStartReply).
+  app.post<{ Params: { board: string; argument: string } }>("/api/boards/:board/arguments/:argument/drafts", async (request, reply) => {
+    if (!jobs || jobs.environment === "production") return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const { board, argument } = request.params;
+    if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(argument).success) return reply.code(404).send({ reason: "not_found" });
+    const body = draftInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "wording_draft", board, person: request.person, argument, focus: body.data.focus }));
+  });
+
+  // Asking AI for a new argument at the bottom of a side (K-03, K-04, M4g-1): as a row's draft, by whoever may add, with
+  // an optional note that steers AI's search. The same 404s as a row's draft: no queue, or production before a draft's
+  // model is named.
+  app.post<{ Params: { board: string; option: string } }>("/api/boards/:board/options/:option/drafts", async (request, reply) => {
+    if (!jobs || jobs.environment === "production") return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const { board, option } = request.params;
+    if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(option).success) return reply.code(404).send({ reason: "not_found" });
+    const body = draftInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "argument_draft", board, person: request.person, option, focus: body.data.focus }));
+  });
+
+  // Your purchases of credits (K-04, M4d-3): whether buying is on here, the packs, and your own purchases, newest first.
+  // The request names no account: it is always the asker's.
+  app.get("/api/account/purchases", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    // The person's own refunds left unanswered are finished first (M4d-6), so the list shows where they stand. A
+    // failure here is logged and the list is still answered.
+    if (payments) {
+      try {
+        await finishUnansweredRefunds(services, payments, { person: request.person });
+      } catch (error) {
+        request.log.warn(
+          { event: "credit_refund_finish_failed", route: request.routeOptions.url, error: error instanceof Error ? error.message : String(error) },
+          "Steelman couldn't finish this person's refunds left unanswered, and tries again when they next open their purchases.",
+        );
+      }
+    }
+    return { canBuy: payments !== undefined, packs: payments ? packsOnSale() : [], purchases: await purchasesOf(services, request.person) } satisfies AccountPurchases;
+  });
+
+  // Buying a pack (K-04, M4d-3): the purchase is written as started, and the answer is the address of Stripe's page.
+  // Without Stripe's settings the route isn't there. Stripe failing is 502, as a gateway that failed is; the purchase
+  // stays started, with no credits. The hourly limit is counted in Postgres (payments/purchases.ts) and answered as
+  // the AI job's is.
+  app.post("/api/account/purchases", async (request, reply) => {
+    if (!payments) return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const body = purchaseInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    const result = await startPurchase({ db, clock, ids }, payments, { person: request.person, pack: body.data.pack });
+    switch (result.status) {
+      case "started":
+        return { status: "started", purchase: result.purchase, url: result.url } satisfies StartPurchaseAnswer;
+      case "failed":
+        // Stripe's reason goes to the log, which names only the route, and not to the browser.
+        request.log.warn({ event: "stripe_checkout_failed", route: request.routeOptions.url, stripe: result.reason }, "Stripe didn't make a Checkout page, so the purchase stays started with no credits.");
+        return reply.code(502).send({ status: "failed", reason: "stripe_failed", purchase: result.purchase } satisfies StartPurchaseAnswer);
+      case "refused":
+        if (result.reason === "signed_out") return reply.code(401).send({ status: "refused", reason: "signed_out" });
+        if (result.reason === "unknown_pack") return reply.code(400).send({ status: "refused", reason: "unknown_pack" } satisfies StartPurchaseAnswer);
+        return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies StartPurchaseAnswer);
+    }
+  });
+
+  // Refunding what is unused of one of your own purchases (K-04, M4d-6; payments/refunds.ts), within 14 days of its
+  // payment. Without Stripe's settings the route isn't there. Another person's purchase answers as one that doesn't
+  // exist. A refusal that follows from how the purchase stands is 409, as AI off and too few credits are (M4c-5); the
+  // hourly limit is 429, as the purchases' is. Stripe failing is 502, as starting a purchase is: Stripe's refusal with
+  // the credits already back, or no answer, with the refund finished later.
+  app.post<{ Params: { purchase: string } }>("/api/account/purchases/:purchase/refund", async (request, reply) => {
+    if (!payments) return reply.code(404).send({ reason: "not_found" });
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const result = await refundPurchase({ db, clock, ids }, payments, { person: request.person, purchase: request.params.purchase });
+    switch (result.status) {
+      case "refunded":
+        return { status: "refunded", credits: result.credits, cents: result.cents } satisfies RefundPurchaseAnswer;
+      case "failed":
+        // Which refund it was goes to the log, which names only the route, and not to the browser.
+        request.log.warn(
+          { event: "credit_refund_not_sent", route: request.routeOptions.url, refund: result.refund, reason: result.reason },
+          "Stripe refused or didn't answer a refund that a person asked for, and the reason says which.",
+        );
+        return reply.code(502).send({ status: "failed", reason: result.reason, credits: result.credits } satisfies RefundPurchaseAnswer);
+      case "refused":
+        switch (result.reason) {
+          case "signed_out":
+            return reply.code(401).send({ status: "refused", reason: "signed_out" });
+          case "not_found":
+            return reply.code(404).send({ reason: "not_found" });
+          case "hourly_limit":
+            return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies RefundPurchaseAnswer);
+          default:
+            return reply.code(409).send({ status: "refused", reason: result.reason } satisfies RefundPurchaseAnswer);
+        }
+    }
+  });
+
+  // Stripe's webhook (K-04, M4d-4; payments/webhook.ts): only when buying is on. It reads the body's exact bytes,
+  // which the signature covers, so it has its own body reader inside its own plugin, and every other route still
+  // parses JSON as before. It reads no session and no cookie, the origin check never reaches it (above), and it
+  // counts against no person's rate limit. A database that fails answers 503, so Stripe sends the event again.
+  if (payments) {
+    const webhook = { db, clock, ids, stripe: payments.stripe, alert: payments.alerts ?? printWebhookAlert, ...(payments.refundAlerts ? { refundAlert: payments.refundAlerts } : {}) };
+    app.register(async (scope) => {
+      scope.removeAllContentTypeParsers();
+      scope.addContentTypeParser("*", { parseAs: "buffer", bodyLimit: WEBHOOK_BODY_MOST }, (_request, body, done) => done(null, body));
+      scope.post(STRIPE_WEBHOOK_PATH, { bodyLimit: WEBHOOK_BODY_MOST }, async (request, reply) => {
+        const signature = request.headers["stripe-signature"];
+        const body = request.body instanceof Uint8Array ? request.body : new Uint8Array();
+        try {
+          const answer = await receiveStripeEvent(webhook, { body, signature: typeof signature === "string" ? signature : undefined });
+          if (answer.status === 400) return reply.code(400).send({ reason: "bad_signature" });
+          if (answer.status === 503) {
+            request.log.warn({ event: "stripe_webhook_later", route: STRIPE_WEBHOOK_PATH, reason: answer.reason }, "Steelman asked Stripe to send a webhook event again later.");
+            return reply.code(503).send({ reason: "try_again" });
+          }
+          return { received: true };
+        } catch (error) {
+          // Logged as the error handler logs a failure: its stack, and nothing else of it.
+          if (logs) request.log.error({ method: request.method, route: STRIPE_WEBHOOK_PATH }, error instanceof Error ? (error.stack ?? String(error)) : String(error));
+          return reply.code(503).send({ reason: "try_again" });
+        }
+      });
+    });
+  }
+
+  // Your own AI switch (K-04, M4b-1). The request names no account: it is always the asker's.
+  app.put("/api/account/ai", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const body = aiSwitchInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    const outcome = await setOwnAi(services, request.person, body.data.on);
+    if (outcome === "signed_out") return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    return { status: outcome };
+  });
+
   // Changing your username (L-04, M3d-15): the old one is held for 30 days, and a name changes once in 30 days
   // (username.ts). A cookie write from another site, or an account with no name yet, is refused before this.
   app.put("/api/account/username", async (request, reply) => {
@@ -483,6 +714,23 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     return answer(reply, await setSpaceVisibility(services, request.params.space, request.person, body.data.visibility));
   });
 
+  // The space's AI switches, read for its settings page (K-04, M4b-2): by its Owner and Admins, who may change them.
+  // A Member refused it already knows the space is there, so they're told not allowed, not 404.
+  app.get<{ Params: { space: string } }>("/api/spaces/:space/ai", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const switches = await readSpaceAi(db, request.person, request.params.space);
+    if (switches === "not_allowed") return reply.code(STATUS_FOR.not_allowed).send({ status: "refused", reason: "not_allowed" });
+    return switches ?? reply.code(404).send({ reason: "not_found" });
+  });
+
+  // The space's AI switch and the features it allows (K-04, M4b-1): an Admin's or the Owner's, as its settings are.
+  app.put<{ Params: { space: string } }>("/api/spaces/:space/ai", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const body = spaceAiInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setSpaceAi(services, request.params.space, request.person, body.data));
+  });
+
   // What Make public's question counts (M3d-20): the Owner's alone. An Admin or a Member is refused; anyone else isn't told the space is there.
   app.get<{ Params: { space: string } }>("/api/spaces/:space/visibility", async (request, reply) => {
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
@@ -557,15 +805,18 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     await publishOrderIfDue(db, clock, request.params.board);
     // One moment for the whole answer, so its board.closed and its closing can't disagree.
     const now = clock.now();
-    const snapshot = await readSnapshot(db, request.params.board, request.person, moderates(role), now);
-    const access = await accessOf(db, request.params.board);
-    const closing = await closingFor(db, now, request.params.board);
     // The board's space, named only to its members (M3d-18).
     const space = await spaceShownTo(db, request.params.board, request.person);
+    // Whether AI is on here for this reader (K-04, M4b-1), worked out afresh, as on every poll. A space they aren't shown isn't named.
+    // Its wordings carry their checks only while the checks are on for them (K-02, M4e-7).
+    const ai = await boardAiFor(db, request.params.board, request.person, space !== null);
+    const snapshot = await readSnapshot(db, request.params.board, request.person, moderates(role), now, ai?.checks ?? false);
+    const access = await accessOf(db, request.params.board);
+    const closing = await closingFor(db, now, request.params.board);
     // Told to the Owner alone, while no one can open the board through its space (M3d-40).
     const spaceClosed = await spaceClosedFor(db, request.params.board, role);
     return snapshot && access
-      ? { ...snapshot, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}) }
+      ? { ...snapshot, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}), ...(ai ? { ai } : {}) }
       : reply.code(404).send({ reason: "not_found" });
   });
 
@@ -575,16 +826,36 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const role = await letIn(request.params.board, request.person, reply);
     if (!role) return reply;
     await publishOrderIfDue(db, clock, request.params.board);
-    const changes = await readChanges(db, request.params.board, request.person, query.data.after, moderates(role));
+    const space = await spaceShownTo(db, request.params.board, request.person);
+    // On every answer, so a switch turned anywhere reaches an open browser on its next poll (K-04, M4b-1).
+    const ai = await boardAiFor(db, request.params.board, request.person, space !== null);
+    const changes = await readChanges(db, request.params.board, request.person, query.data.after, moderates(role), ai?.checks ?? false);
     const access = await accessOf(db, request.params.board);
     // On every answer while the board is closed or has a closing time, so a reader learns the time has passed
     // although nothing was written when it did (M3b-3).
     const closing = await closingFor(db, clock.now(), request.params.board);
-    const space = await spaceShownTo(db, request.params.board, request.person);
     const spaceClosed = await spaceClosedFor(db, request.params.board, role);
     return changes && access
-      ? { ...changes, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}) }
+      ? { ...changes, access, role, ...(closing ? { closing } : {}), ...(space ? { space } : {}), ...(spaceClosed ? { spaceClosed: true as const } : {}), ...(ai ? { ai } : {}) }
       : reply.code(404).send({ reason: "not_found" });
+  });
+
+  // A wording's newest AI evidence check in full, for its panel (K-02, M4e-7): to anyone who may read the wording's
+  // text, while AI and the space's checks are on for them. Not found otherwise, as for a wording with no check, and
+  // to someone who may not read the board, so the route says nothing about it. Reading it records no one as a member:
+  // the board's own route does that.
+  app.get<{ Params: { board: string; version: string } }>("/api/boards/:board/versions/:version/check", async (request, reply) => {
+    const { board: boardId, version } = request.params;
+    const board =
+      boardIdInput.safeParse(boardId).success && itemIdInput.safeParse(version).success
+        ? await db.selectFrom("board").select(["closed_at", "closes_at"]).where("id", "=", boardId).where("deleted_at", "is", null).executeTakeFirst()
+        : undefined;
+    const { role } = board ? await entryTo(db, boardId, request.person) : { role: null };
+    const readable = board && can(request.person, role, "read", { closed: closedSince({ closedAt: board.closed_at, closesAt: board.closes_at }, clock.now()) !== null }) === null;
+    const space = readable ? await spaceShownTo(db, boardId, request.person) : null;
+    const ai = readable ? await boardAiFor(db, boardId, request.person, space !== null) : undefined;
+    const details = ai?.checks && role !== null ? await readCheckDetails(db, boardId, version, moderates(role)) : null;
+    return details ?? reply.code(404).send({ reason: "not_found" });
   });
 
   app.put<{ Params: { board: string } }>("/api/boards/:board/access", async (request, reply) => {
@@ -619,6 +890,13 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     return answer(reply, await setClosingTime(services, request.params.board, request.person, at));
   });
 
+  // The steelman's AI switch (K-04, M4b-1): a board setting, so the Owner's, and not once the board is closed.
+  app.put<{ Params: { board: string } }>("/api/boards/:board/ai", async (request, reply) => {
+    const body = aiSwitchInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setBoardAi(services, request.params.board, request.person, body.data.on));
+  });
+
   // Report (M2-3): anyone who can read reports a wording, or withdraws their report.
   app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/versions/:id/report", { config: { limit: "report" } }, async (request, reply) => {
     const body = reportInput.safeParse(request.body);
@@ -630,9 +908,9 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     answer(reply, await withdrawReport(services, request.params.board, request.person, request.params.id)),
   );
 
-  // Hide and restore (M2-4): an Editor or the Owner.
+  // Hide and restore (M2-4): an Editor or the Owner. "AI draft" only on a wording with the AI mark (M4f-5).
   app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/versions/:id/hidden", async (request, reply) => {
-    const body = hideInput.safeParse(request.body);
+    const body = hideWordingInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     return answer(reply, await hideWording(services, request.params.board, request.person, request.params.id, body.data.reason));
   });
@@ -686,6 +964,20 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const body = assessmentInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     return answer(reply, await setAssessment(services, request.params.board, request.person, request.params.id, body.data), () => saved(request, "assess"));
+  });
+
+  // The two votes on a side's whole case (B-10, B-08, M5-2): agreeing with it, and, on the side the reader agrees with,
+  // whether the strongest arguments for it are represented. Their events carry only the action's name (M5-4).
+  app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/options/:id/agreement", { config: { limit: "voting" } }, async (request, reply) => {
+    const body = agreementInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setAgreement(services, request.params.board, request.person, request.params.id, body.data.agree), () => saved(request, "vote_agree"));
+  });
+
+  app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/options/:id/strongest", { config: { limit: "voting" } }, async (request, reply) => {
+    const body = strongestInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setStrongest(services, request.params.board, request.person, request.params.id, body.data.strongest), () => saved(request, "vote_strongest"));
   });
 
   // "Can't open it?" (M3a-3, C-02): anyone who can read reports a source; the reporter, an Editor, or the Owner clears it.
@@ -875,6 +1167,8 @@ export function callerNetwork(request: FastifyRequest, behindProxy: boolean): st
 /** Whether any text in a request's body, at any depth, holds a zero byte. */
 function holdsZeroByte(value: unknown): boolean {
   if (typeof value === "string") return value.includes("\u0000");
+  // Stripe's webhook body, kept as bytes: nothing stores it, and it is read only as JSON after its signature checks out.
+  if (value instanceof Uint8Array) return false;
   if (value === null || typeof value !== "object") return false;
   return Object.entries(value).some(([key, inner]) => key.includes("\u0000") || holdsZeroByte(inner));
 }
@@ -899,4 +1193,51 @@ function answer(reply: FastifyReply, result: WriteResult | SpaceWriteResult, onS
   if (result.status === "refused") return reply.code(STATUS_FOR[result.reason]).send(result);
   if (result.status === "done") onSaved?.();
   return reply.code(200).send(result);
+}
+
+/**
+ * A job's start as the service answers it, for the test job (M4c-5), a check (M4e-6), and a draft (M4f-1, M4g-1). The statuses
+ * follow the app's: a role that may not is 403 and a closed board 409 (STATUS_FOR); AI off, too few credits, a check's
+ * refusals for the wording's state, and a draft's for the row's and for a draft of it already running are conflicts
+ * with how things stand, 409; the hourly limit, the drafts' hourly limit, the daily ceiling, and the new buyer's limit
+ * are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
+ * credit came back.
+ */
+function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): FastifyReply {
+  if (result.status === "started") return reply.code(200).send({ status: "started", job: result.job, balance: result.balance } satisfies CheckStartAnswer);
+  if (result.status === "queue_refused") return reply.code(503).send({ status: "queue_refused", job: result.job } satisfies CheckStartAnswer);
+  switch (result.reason) {
+    case "not_found":
+      return reply.code(404).send({ reason: "not_found" });
+    case "not_allowed": {
+      // A deleted or suspended account is no longer signed in.
+      const reason = result.because === "account" ? "signed_out" : result.because;
+      return reply.code(STATUS_FOR[reason]).send({ status: "refused", reason } satisfies TestJobAnswer);
+    }
+    case "ai_off":
+      return reply.code(409).send({ status: "refused", reason: "ai_off", offBy: result.offBy } satisfies TestJobAnswer);
+    case "short":
+      return reply.code(409).send({ status: "refused", reason: "short", price: result.price, balance: result.balance } satisfies TestJobAnswer);
+    case "hourly_limit":
+      return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies TestJobAnswer);
+    case "daily_ceiling":
+      return reply.code(429).send({ status: "refused", reason: "daily_ceiling" } satisfies TestJobAnswer);
+    case "new_buyer_limit":
+      return reply.code(429).send({ status: "refused", reason: "new_buyer_limit", limit: result.limit } satisfies TestJobAnswer);
+    case "version_deleted":
+    case "version_hidden":
+    case "revision_changed":
+    case "no_readable_source":
+    case "already_checking":
+    case "already_checked":
+      return reply.code(409).send({ status: "refused", reason: result.reason } satisfies CheckStartAnswer);
+    case "argument_deleted":
+    case "no_wording":
+    case "already_drafting":
+      return reply.code(409).send({ status: "refused", reason: result.reason } satisfies DraftStartAnswer);
+    case "draft_hourly_limit":
+      return reply.code(429).send({ status: "refused", reason: "draft_hourly_limit", limit: result.limit } satisfies DraftStartAnswer);
+    case "option_deleted":
+      return reply.code(409).send({ status: "refused", reason: result.reason } satisfies SideDraftStartAnswer);
+  }
 }

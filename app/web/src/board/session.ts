@@ -4,9 +4,9 @@
 // (`openView`, `receive`, `pressUpdate`, `pillCount`, `enqueue`); this only
 // runs them at the right moments and tells React when something changed.
 
-import { enqueue, leaveOut, openView, pillCount, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
-import type { Access, BoardChanges, BoardOrder, BoardSpace, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
-import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable } from "../api.ts";
+import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
+import type { CaseVotePress, Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
+import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
 import { browserIds } from "../system.ts";
 import { accessAnnouncement } from "./spaceAccess.ts";
@@ -77,6 +77,11 @@ export interface SessionState {
    */
   spaceClosed: boolean;
   /**
+   * Whether AI is on here for this reader, and the steelman's own switch (K-04, M4b-2), as the service last said; null
+   * while the steelman's own switch is what keeps AI off, its default.
+   */
+  ai: BoardAi | null;
+  /**
    * What the service said of the comment the board's link points to (M3b-13), asked once, as the board opens, and only
    * when the board didn't send that comment; null otherwise.
    */
@@ -124,6 +129,7 @@ export class BoardSession {
     space: null,
     closing: null,
     spaceClosed: false,
+    ai: null,
     commentLink: null,
     stale: [],
     leftOut: [],
@@ -252,7 +258,7 @@ export class BoardSession {
       this.set({ phase: snapshot, view: null });
       return false;
     }
-    this.set({ phase: "ready", view: openView(snapshot), question: snapshot.board.question, access: snapshot.access, role: snapshot.role, space: snapshot.space ?? null, closing: snapshot.closing ?? null, spaceClosed: snapshot.spaceClosed === true });
+    this.set({ phase: "ready", view: openView(snapshot), question: snapshot.board.question, access: snapshot.access, role: snapshot.role, space: snapshot.space ?? null, closing: snapshot.closing ?? null, spaceClosed: snapshot.spaceClosed === true, ai: snapshot.ai ?? null });
     return true;
   }
 
@@ -282,6 +288,21 @@ export class BoardSession {
     const said = voteNote(action);
     // While the service asks to wait, the wait is what's said: the vote is only queued.
     if (said && !this.state.tooMany) this.announce(said);
+    void this.flush();
+  }
+
+  /**
+   * A press of the thumbs-up, or of Yes or No, on a side's header (M5-3, B-10, B-08). It goes through pressCaseVote, so
+   * that a move between sides queues the side left as taken back too, and says what it did in the sentence given. What
+   * was sent but isn't in the rows yet counts as the service's, as the screen shows it.
+   */
+  pressCase(press: CaseVotePress, said: string): void {
+    const options = Object.values(this.state.view?.rows.options ?? {});
+    const sentShown = caseVotesShown(options, this.sent);
+    const held = options.map((option) => ({ ...option, caseVotes: sentShown[option.id]! }));
+    this.queue = pressCaseVote(this.queue, held, press);
+    this.mineChanged();
+    if (!this.state.tooMany) this.announce(said);
     void this.flush();
   }
 
@@ -419,7 +440,7 @@ export class BoardSession {
   }
 
   /** An Editor or the Owner hides a wording (M2-4), in the prototype's words. Not queued, like a report. */
-  hide(versionId: string, reason: ReportReason): Promise<boolean> {
+  hide(versionId: string, reason: HideReason): Promise<boolean> {
     return this.moderate(() => setHidden(this.board, versionId, reason), "Hidden.");
   }
 
@@ -434,6 +455,32 @@ export class BoardSession {
       "You reported that this source can’t be opened. It shows as unavailable on every wording that cites it.",
       "Someone already reported that this source can’t be opened.",
     );
+  }
+
+  /**
+   * Asks AI to check a wording's revision as the reader sees it (K-02, M4e-8). Not queued: a check costs a credit, so it
+   * is sent now or not at all. A start the service took, or one refused because the wording changed first, reads the
+   * board again, so the card shows the wording as it stands.
+   */
+  async startCheck(versionId: string, rev: number): Promise<CheckStartAnswer | "not_found" | "invalid" | "unreachable"> {
+    const answer = await startCheck(this.board, versionId, rev);
+    if (typeof answer === "object" && (answer.status === "started" || ("reason" in answer && answer.reason === "revision_changed"))) await this.refresh();
+    return answer;
+  }
+
+  /** A wording's newest check in full, for its panel (M4e-8). */
+  readCheck(versionId: string): Promise<CheckDetails | null> {
+    return readCheck(this.board, versionId);
+  }
+
+  /** The reader's own check ended (M4e-8): the board is read now, so its result shows without waiting for the next poll. */
+  checkEnded(): void {
+    void this.refresh();
+  }
+
+  /** The reader's own AI draft posted a wording (M4f-4): the board is read now, so it shows without waiting for the next poll. */
+  draftEnded(): void {
+    void this.refresh();
   }
 
   /** Takes back the reader's own report, or, for an Editor or the Owner, clears someone else's. */
@@ -485,6 +532,18 @@ export class BoardSession {
       this.closingOwn = false;
     }
     this.announce(closed ? "The board is closed." : "The board is open again.");
+    return true;
+  }
+
+  /**
+   * Turns the steelman's AI on or off (K-04, M4b-2): the Owner's, sent at once and not queued, as closing is. Once the
+   * service has it, the board is read again, so the row shows what the service says, and the status line says it.
+   */
+  async setAi(on: boolean): Promise<boolean> {
+    const answer = await this.ask(() => setBoardAi(this.board, on));
+    if (!answer) return false;
+    await this.refresh();
+    this.announce(on ? "AI is on for this steelman." : "AI is off for this steelman.");
     return true;
   }
 
@@ -971,7 +1030,10 @@ export class BoardSession {
         // By this action, not by place: a newer choice made while it was on its way may have replaced it in the queue.
         this.queue = this.queue.filter((queued) => queued !== action);
         if (answer.status === "done" || answer.status === "already_done") this.sent.push(action);
-        else if (action.kind === "assess" && answer.status === "refused" && answer.reason === "revision_changed") {
+        else if (droppedQuietly(action, answer)) {
+          // A Yes or a No on a side the reader no longer agrees with, as when they moved their thumbs-up in another window,
+          // or a take-back on a side deleted since: out of the queue, the screen shows what the service holds, so nothing is said (M5-2).
+        } else if (action.kind === "assess" && answer.status === "refused" && answer.reason === "revision_changed") {
           // The card itself says this, beside the answer it couldn't take, so it isn't said again at the foot of the window.
           this.announce(refusalNote(answer));
           this.set({ stale: [...this.state.stale, action.versionId] });
@@ -1037,7 +1099,7 @@ export class BoardSession {
         }
         const wasClosed = this.state.closing?.closed ?? false;
         const closing = changes.closing ?? null;
-        this.set({ view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ...(accessSettled ? { access: changes.access, spaceClosed: changes.spaceClosed === true } : {}), ...(changes.question === undefined ? {} : { question: changes.question }) });
+        this.set({ view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ai: changes.ai ?? null, ...(accessSettled ? { access: changes.access, spaceClosed: changes.spaceClosed === true } : {}), ...(changes.question === undefined ? {} : { question: changes.question }) });
         // Said once, when it changes: the board closed, by hand or by its time, or opened again (M3b-5).
         if ((closing?.closed ?? false) !== wasClosed && !this.closingOwn) this.announce(closing?.closed ? "This board is closed." : "This board is open again.");
         // Reports are sent only to an Editor or the owner (M2-3): becoming one, or no longer being one, needs every wording again.
@@ -1204,6 +1266,9 @@ function refusalNote(answer: Answer): string {
         return "Something was combined or separated since, so this can’t be undone yet.";
       case "cant_undo":
         return "That change can’t be undone this way.";
+      case "not_ai_draft":
+        // Its author edited it since, so it no longer carries the AI mark (M4f-5).
+        return "This wording was edited, so it can no longer be hidden as an AI draft.";
       default:
         return "1 action couldn't be sent.";
     }

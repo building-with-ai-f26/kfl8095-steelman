@@ -16,13 +16,12 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../icons.tsx";
+import { isNarrow } from "./narrow.ts";
 import { TOUR_INTRO, tourNote } from "./tour-steps.ts";
 import type { TourStep } from "./tour-steps.ts";
 
 /** How long an unfolding row takes to settle (the tokens' --sm-slow, 420 ms), and a little more: then the spotlight is measured again. */
 const SETTLE_MS = 500;
-/** Below this width a board shows one column, and an unfolded row one wording at a time (the prototype's 640 px). */
-const NARROW = 640;
 /** Room around the spotlit cards, and between them and the note. */
 const PAD = 8;
 const GAP = 12;
@@ -53,7 +52,7 @@ export function Tour({ steps, at, onNext, onBack, onSkip }: TourProps) {
   const place = useCallback(
     (fresh: boolean) => {
       if (!root || !hole.current || !tip.current) return;
-      const elements = targets(step, root.offsetWidth < NARROW);
+      const elements = targets(step, isNarrow());
       if (elements.length === 0) return on.current.onSkip();
       if (fresh) (document.querySelector(`.sm-card[data-card="${CSS.escape(step.versionId)}"]`) ?? elements[0])!.scrollIntoView({ block: "center", inline: "nearest" });
       const outer = root.getBoundingClientRect();

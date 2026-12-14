@@ -4,13 +4,21 @@
 
 import { z } from "zod";
 import { OPTIONS_PER_BOARD, commentBodyInput, contextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
+import type { AiOffBy, BoardAi } from "./ai.ts";
+import type { CheckOutcome, CheckVerdict } from "./check.ts";
 import type { Closing } from "./closing.ts";
 import type { BoardOrder } from "./order.ts";
 import { LINK_ROLES } from "./policy.ts";
-import type { Role, SpaceAction, SpaceRole } from "./policy.ts";
+import type { Refusal, Role, SpaceAction, SpaceRole } from "./policy.ts";
 
 /** A vote: +1, -1, or null to withdraw it. */
 export const voteInput = z.strictObject({ value: z.union([z.literal(1), z.literal(-1), z.null()]) });
+
+/** Agreeing with a side's whole case (B-10, B-08, M5-2): true agrees, moving it from any other side; false takes it back. */
+export const agreementInput = z.strictObject({ agree: z.boolean() });
+
+/** The answer to "Are the strongest arguments for the case represented here?" on the side the reader agrees with (B-10, M5-2): Yes, No, or null to take it back. */
+export const strongestInput = z.strictObject({ strongest: z.boolean().nullable() });
 
 /** An assessment names the revision the person read; null withdraws it. */
 export const assessmentInput = z.strictObject({ rev: z.number().int().min(1), supported: z.boolean().nullable() });
@@ -87,6 +95,38 @@ export const reportInput = z
 /** A moderator hides a wording (J-02, M2-4), giving one of the report reasons. */
 export const hideInput = z.strictObject({ reason: z.enum(REPORT_REASONS) });
 
+// --- The AI mark (K-01, K-03, J-02, M4f-5) ---
+
+/** Why a moderator hid a wording: a report reason, or "ai_draft" (J-02, M4f-5), which only a wording with the AI mark takes. */
+export const HIDE_REASONS = [...REPORT_REASONS, "ai_draft"] as const;
+export type HideReason = (typeof HIDE_REASONS)[number];
+
+/** A moderator hides a wording (J-02, M2-4, M4f-5) with a hide reason. A comment is hidden with hideInput, which has no "ai_draft". */
+export const hideWordingInput = z.strictObject({ reason: z.enum(HIDE_REASONS) });
+
+/**
+ * What an AI draft read (K-03, M4f-2, M4f-5), as `ai_job.draft_counts` holds it: how many of the row's wordings, how
+ * many sources the row's top three wordings cite, and how many of those it could read (and so cites).
+ */
+export interface DraftCounts {
+  wordings: number;
+  sources: number;
+  sourcesRead: number;
+}
+
+/**
+ * The AI mark on a wording whose first revision an AI job wrote (K-01, M4f-5), from that job: its kind, the model's
+ * display name, when it was asked for, and what it read. Code writes the hint from these; the model writes none of it.
+ */
+export interface VersionAi {
+  kind: string;
+  model: string;
+  at: string;
+  counts: DraftCounts;
+}
+
+// --- End of the AI mark ---
+
 /** The roles the owner may give someone on Share's people list (M2-2b, Q27): any but Owner. */
 export const MEMBER_ROLES = ["viewer", "voter", "contributor", "editor"] as const satisfies readonly Role[];
 
@@ -157,6 +197,14 @@ export const newSpaceInput = z.strictObject({
 
 /** A space's settings (G-03): all three are always sent, as Share sends both its settings. */
 export const spaceSettingsInput = z.strictObject({ name: spaceNameInput, about: spaceAboutInput, canvas: z.enum(SPACE_CANVASES) });
+
+/** A steelman's AI switch, or a person's own (K-04, M4b-1): on or off. */
+export const aiSwitchInput = z.strictObject({ on: z.boolean() });
+
+/** A space's AI switch and the two features it allows (K-04, M4b-1): any of the three, and at least one. */
+export const spaceAiInput = z
+  .strictObject({ on: z.boolean().optional(), checks: z.boolean().optional(), drafts: z.boolean().optional() })
+  .refine((body) => body.on !== undefined || body.checks !== undefined || body.drafts !== undefined, { message: "Name at least one switch." });
 
 /** A space's visibility, which only its Owner sets (G-03, G-07). */
 export const spaceVisibilityInput = z.strictObject({ visibility: z.enum(SPACE_VISIBILITIES) });
@@ -276,6 +324,25 @@ export interface OptionRow {
   position: number;
   deleted: boolean;
   changedSeq: number;
+  /**
+   * The two votes on this side's whole case (B-10, M5-2). The service always sends them; a row made without them, as
+   * older tests make, counts as none.
+   */
+  caseVotes?: CaseVotes;
+}
+
+/**
+ * A side's totals, for everyone who can open the steelman, and the reader's own row (B-10, B-08, M5-2): how many
+ * people agree with the side and how many of them answered Yes and No to "Are the strongest arguments for the case represented here?";
+ * whether the reader agrees with this side, and their answer on it (true Yes, false No, null none). A reader agrees with one
+ * side at a time, so `myAgree` is true on one side at most.
+ */
+export interface CaseVotes {
+  agree: number;
+  yes: number;
+  no: number;
+  myAgree: boolean;
+  myStrongest: boolean | null;
 }
 
 export interface ArgumentRow {
@@ -317,8 +384,8 @@ export interface VersionRow {
   deleted: boolean;
   /** Hidden by a moderator (M2-4): its text then reaches only Editors and the Owner. */
   hidden: boolean;
-  /** Why, for everyone: "Removed by a moderator · Spam". Null unless hidden. */
-  hiddenReason: ReportReason | null;
+  /** Why, for everyone: "Removed by a moderator · Spam", or "· AI draft" (M4f-5). Null unless hidden. */
+  hiddenReason: HideReason | null;
   changedSeq: number;
   myVote: 1 | -1 | null;
   /** The reader's assessment of the current revision. */
@@ -327,6 +394,44 @@ export interface VersionRow {
   myReport: ReportReason | null;
   /** Its open reports, by reason: only for an Editor or the Owner, and null when there are none. Never who made them. */
   reports: { count: number; reasons: Partial<Record<ReportReason, number>>; notes: string[] } | null;
+  /**
+   * Its newest AI evidence check (K-02, M4e-7). Left out when it has none, when AI or the space's checks are off for the
+   * reader, and when its text is hidden from them, so an ordinary answer keeps its shape.
+   */
+  check?: CheckSummary;
+  /**
+   * The AI mark (K-01, M4f-5): present when its first revision came from an AI job and its author hasn't edited it, for
+   * every reader whatever their own AI switch. Left out otherwise, once it is deleted, and with the text when it is hidden
+   * from the reader.
+   */
+  ai?: VersionAi;
+}
+
+/** A wording's newest check, as its row carries it (K-02, M4e-7). */
+export interface CheckSummary {
+  verdict: CheckVerdict;
+  /** When the check was saved. */
+  at: string;
+  /** How many sources it was given, and how many of those it couldn't read. */
+  sourcesGiven: number;
+  sourcesUnread: number;
+  /** Whether the wording or a source it read has changed since (checkOutOfDate). */
+  outOfDate: boolean;
+}
+
+/**
+ * A wording's newest check in full, as GET /api/boards/:board/versions/:version/check answers it (K-02, M4e-7): to
+ * anyone who may read the wording's text, while AI and the space's checks are on for them. Every field is plain text.
+ */
+export interface CheckDetails extends CheckSummary {
+  version: string;
+  /** The revision it read. */
+  rev: number;
+  /** Who asked for it: "deleted_account" once they have deleted their account. */
+  askedByName: string;
+  model: string;
+  /** Each source it was given, in order: what it found, the reason word for one it didn't read, and the quote, basis, and limits. */
+  sources: { source: string; name: string; outcome: CheckOutcome; reason: string | null; quote: string | null; basis: string | null; limits: string | null }[];
 }
 
 export interface SourceRow {
@@ -425,6 +530,13 @@ export interface HistoryEntry {
     cleared?: true;
     /** A closing time that was set (M3b-3): the moment, as an ISO date and time. */
     closesAt?: string;
+    /** A steelman's AI switch (K-04, M4b-2): whether the Owner turned it on or off. */
+    on?: boolean;
+    /**
+     * The AI mark (M4f-5): on a wording's addition, that an AI job wrote its first revision; on an edit, that this is the
+     * first edit of such a wording, so it started from an AI draft.
+     */
+    aiDraft?: true;
   };
 }
 
@@ -521,6 +633,210 @@ export interface AccountStatistics {
 }
 
 /**
+ * One movement of your own credits (K-04, M4b-4), for the usage list on the account page and the export. It names no
+ * one: not who gave the credits, and no note but a refund's, which says why the credits came back.
+ */
+export interface CreditRow {
+  /** The ledger row's number, which the next page starts before. */
+  id: string;
+  /** A purchase, a reversal (credits taken back for money returned at Stripe), an expiry, and an adjustment (credits given back) came with M4d. */
+  reason: "grant" | "spend" | "refund" | "write_off" | "purchase" | "reversal" | "expiry" | "adjustment";
+  /** Signed: above zero when credits came in, below zero when they went out. */
+  amount: number;
+  at: string;
+  /** Why a refund came back, when it says. */
+  note?: string;
+  /** The kind of AI job a spend or its refund was for, such as "wording_draft" (M4f-4), when it was for one. */
+  kind?: string;
+}
+
+/** Your credits (K-04, M4b-4): the balance, and your ledger rows newest first, 50 at a time, with whether there are more. */
+export interface AccountCredits {
+  balance: number;
+  rows: CreditRow[];
+  more: boolean;
+}
+
+/** An AI job's state (K-02, M4c-2). Queued and running are a job still going; the rest have ended. */
+export type JobState = "queued" | "running" | "done" | "failed" | "stopped" | "cancelled";
+
+/** One of your AI jobs, as your job list sends it (K-02, M4c-5), with times as ISO strings. */
+export interface JobView {
+  job: string;
+  /** The job's kind, such as "test". */
+  kind: string;
+  board: string;
+  revision: { version: string; rev: number } | null;
+  /** The argument a row's wording draft is for (M4f-1). Left out for a job that isn't for one. */
+  argument?: string;
+  /** The option a side's argument draft is for (M4g). Left out for a job that isn't for one. */
+  option?: string;
+  state: JobState;
+  /** The step a running job is on, a key of JOB_STEPS, or null before its first. */
+  step: string | null;
+  /** Why it ended, as a word such as "stopped_by_person", or null. */
+  endedReason: string | null;
+  price: number;
+  createdAt: string;
+  endedAt: string | null;
+}
+
+/**
+ * Your AI jobs (K-02, K-04, M4c-5; GET /api/account/jobs): those queued or running and your last 10 that ended,
+ * newest first; whether the test job can be started here (never in production); its price; your balance; and the
+ * service's time, which says how long ago a job ended whatever the browser's clock says.
+ */
+export interface AccountJobs {
+  running: JobView[];
+  ended: JobView[];
+  canTest: boolean;
+  testPrice: number;
+  balance: number;
+  now: string;
+  /** Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more. The service always sends it; a list without it says buying is off. */
+  canBuy?: boolean;
+  /** What an evidence check costs (M4e-8), for the Check button's face. The service always sends it. */
+  checkPrice?: number;
+  /**
+   * What each AI draft costs (M4f-4), by kind, only where drafts are offered: outside production, until record 007 names
+   * a draft's model. The form's toggle is drawn only for a kind listed here, and Start's face carries its price.
+   */
+  draftPrices?: { wording_draft: number; argument_draft: number };
+}
+
+/** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */
+export type TestJobAnswer =
+  | { status: "started"; job: JobView; balance: number }
+  | { status: "refused"; reason: "ai_off"; offBy: AiOffBy }
+  | { status: "refused"; reason: "short"; price: number; balance: number }
+  | { status: "refused"; reason: "hourly_limit"; limit: number }
+  | { status: "refused"; reason: "daily_ceiling" }
+  /** A new buyer has spent the most bought credits a day allows in their first week (M4e-6). */
+  | { status: "refused"; reason: "new_buyer_limit"; limit: number }
+  | { status: "refused"; reason: Refusal }
+  /** The job started and the queue refused it, so it failed and its credit came back. */
+  | { status: "queue_refused"; job: string };
+
+/** Asking AI to check a wording (K-02, M4e-6): the revision the reader saw. */
+export const checkInput = z.strictObject({ rev: z.number().int().min(1) });
+
+/**
+ * The answer to asking for a check (POST /api/boards/:board/versions/:version/checks): the job, or a refusal with its
+ * reason and numbers. Besides every refusal a test job can get, a check is refused when the reader saw an old revision
+ * (revision_changed, so the browser refreshes), when the wording is deleted or hidden, when none of its first 10 sources
+ * has a web link that isn't marked unavailable, when a check of it is already queued or running, and when its newest
+ * check is current and has a verdict.
+ */
+export type CheckStartAnswer =
+  | TestJobAnswer
+  | { status: "refused"; reason: "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" };
+
+/** The most characters in the note a person gives AI with a draft (M4f-1). */
+export const DRAFT_FOCUS_MAX = 200;
+
+/** Asking AI for a draft (K-03, M4f-1): the asker's note, its ends trimmed, at most 200 characters, possibly empty or left out. */
+export const draftInput = z.strictObject({
+  focus: z
+    .string()
+    .transform((text) => text.trim())
+    .pipe(z.string().max(DRAFT_FOCUS_MAX))
+    .default(""),
+});
+
+/**
+ * The answer to asking for a row's wording draft (POST /api/boards/:board/arguments/:argument/drafts): the job, or a
+ * refusal with its reason and numbers. Besides every refusal a test job can get, a draft is refused when the argument
+ * was deleted, when the row has no wording that isn't hidden or deleted, when the asker's draft of the same row is
+ * already queued or running, and when the asker has started 5 drafts in the last hour.
+ */
+export type DraftStartAnswer =
+  | TestJobAnswer
+  | { status: "refused"; reason: "argument_deleted" | "no_wording" | "already_drafting" }
+  | { status: "refused"; reason: "draft_hourly_limit"; limit: number };
+
+/**
+ * The answer to asking for a side's argument draft (POST /api/boards/:board/options/:option/drafts, M4g-1): the job, or
+ * a refusal. Besides every refusal a test job can get, it is refused when the option was deleted, when the asker's draft
+ * of the same side is already queued or running, and when the asker has started 5 drafts of either kind in the last hour.
+ */
+export type SideDraftStartAnswer =
+  | TestJobAnswer
+  | { status: "refused"; reason: "option_deleted" | "already_drafting" }
+  | { status: "refused"; reason: "draft_hourly_limit"; limit: number };
+
+/** The answer to Stop (POST /api/account/jobs/:job/stop) for one of your own jobs. */
+export type StopJobAnswer = { status: "stopped" } | { status: "already_ended" };
+
+/** Buying a pack (K-04, M4d-3): its ID, and nothing else. What a pack costs and holds is the service's to say. */
+export const purchaseInput = z.strictObject({ pack: z.string() });
+
+/** A pack of credits on sale (K-04, M4d-3): its ID, its price in cents, and how many credits it holds. */
+export interface PackView {
+  id: string;
+  cents: number;
+  credits: number;
+}
+
+/** A purchase's state: started when the person left for Stripe's page, paid when Stripe said so, expired when the page lapsed unpaid. */
+export type PurchaseState = "started" | "paid" | "expired";
+
+/** One of your purchases (K-04, M4d-3), with times as ISO strings. */
+export interface PurchaseView {
+  purchase: string;
+  pack: string;
+  credits: number;
+  cents: number;
+  state: PurchaseState;
+  createdAt: string;
+  paidAt: string | null;
+  /** A paid purchase's credits that are unused (M4d-5): granted credits are spent first, then the oldest purchase's. */
+  unused?: number;
+  /** When a paid purchase's credits expire, 12 months after its payment. */
+  creditsExpireAt?: string | null;
+  /**
+   * Whether a paid purchase's unused credits can still be refunded: within 14 days of its payment, before they expire,
+   * and not disputed (M4d-6).
+   */
+  refundable?: boolean;
+  /**
+   * What refunds of this purchase took back and asked Stripe to return to the card (M4d-7), only when it has one that
+   * was asked for or sent. `unanswered` only while Stripe hasn't answered one of them yet.
+   */
+  refunded?: { credits: number; cents: number; unanswered?: true };
+  /** Only when a dispute was opened on the purchase's payment (M4d-7). */
+  disputed?: true;
+}
+
+/** Your purchases (GET /api/account/purchases): whether buying is on here, the packs on sale, and your purchases, newest first. */
+export interface AccountPurchases {
+  canBuy: boolean;
+  packs: PackView[];
+  purchases: PurchaseView[];
+}
+
+/**
+ * The answer to starting a purchase (POST /api/account/purchases): Stripe's page's address, a refusal, or Stripe
+ * failing, which leaves the purchase started with no credits.
+ */
+export type StartPurchaseAnswer =
+  | { status: "started"; purchase: string; url: string }
+  | { status: "refused"; reason: "unknown_pack" }
+  | { status: "refused"; reason: "hourly_limit"; limit: number }
+  | { status: "failed"; reason: "stripe_failed"; purchase: string };
+
+/**
+ * The answer to refunding a purchase (POST /api/account/purchases/:purchase/refund; K-04, M4d-6). Refunded: the unused
+ * credits taken back and the cents Stripe sends back to the card. Refused, with why. Failed: Stripe refused, and the
+ * credits came back (`stripe_failed`); or Stripe didn't answer, the credits stay taken, and the refund is finished
+ * later (`stripe_unanswered`).
+ */
+export type RefundPurchaseAnswer =
+  | { status: "refunded"; credits: number; cents: number }
+  | { status: "refused"; reason: "not_paid" | "disputed" | "too_late" | "nothing_unused" }
+  | { status: "refused"; reason: "hourly_limit"; limit: number }
+  | { status: "failed"; reason: "stripe_failed" | "stripe_unanswered"; credits: number };
+
+/**
  * One thing a person wrote, on a profile (L-03, M3d-16): an argument, a wording, or a source, on a board where the
  * viewer has a role.
  */
@@ -593,6 +909,12 @@ export interface Standing {
    * shape.
    */
   spaceClosed?: true;
+  /**
+   * Whether AI is on here for this reader (K-04, M4b-1), worked out afresh on each answer as `closing` is, so a switch
+   * reaches an open browser on its next poll. Left out while the steelman's own switch is what keeps AI off, its
+   * default, so an ordinary answer keeps its shape.
+   */
+  ai?: BoardAi;
 }
 
 /**
@@ -630,6 +952,8 @@ export type RefusalReason =
   | "cant_undo"
   /** The option was deleted (M3a-2). */
   | "option_deleted"
+  /** An answer to "Are the strongest arguments for the case represented here?" from someone who doesn't agree with that side (B-10, M5-2). */
+  | "not_agreed"
   /** An option with arguments can't be deleted; they'd have nowhere to go (M3a-2). */
   | "option_not_empty"
   /** A board keeps at least two options, and at most four (OPTIONS_PER_BOARD). */
@@ -640,6 +964,8 @@ export type RefusalReason =
   | "version_deleted"
   | "revision_changed"
   | "needs_evidence"
+  /** "AI draft" is a hide reason only for a wording with the AI mark (M4f-5). */
+  | "not_ai_draft"
   /** A new item's ID is already used by something else. */
   | "id_taken"
   /** Signed in, but hasn't picked a username yet, so there is nothing to credit a write to. */

@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -118,8 +118,8 @@ export async function setReport(board: string, version: string, report: { reason
   return (await response.json()) as Answer;
 }
 
-/** An Editor or the Owner hides a wording with a reason (M2-4), or with `null` restores it. Not queued. */
-export async function setHidden(board: string, version: string, reason: ReportReason | null): Promise<Answer> {
+/** An Editor or the Owner hides a wording with a reason (M2-4; "AI draft" on a marked wording, M4f-5), or with `null` restores it. Not queued. */
+export async function setHidden(board: string, version: string, reason: HideReason | null): Promise<Answer> {
   const path = `boards/${board}/versions/${encodeURIComponent(version)}/hidden`;
   const response = reason ? await call("PUT", path, { reason }) : await call("DELETE", path);
   if (response.status === 404) return { status: "not_found" };
@@ -145,6 +145,11 @@ export async function renameQuestion(board: string, question: string): Promise<A
 /** Closes the board now, or reopens it (M3b-6, I-05): the Owner's, in Settings. */
 export async function setClosed(board: string, closed: boolean): Promise<Answer> {
   return answerOf(await call(closed ? "PUT" : "DELETE", `boards/${board}/closed`));
+}
+
+/** Turns the steelman's AI on or off (K-04, M4b-2): the Owner's. */
+export async function setBoardAi(board: string, on: boolean): Promise<Answer> {
+  return answerOf(await call("PUT", `boards/${board}/ai`, { on }));
 }
 
 /** Sets the moment the board closes, or clears it with null. A moment that has passed is answered as invalid. */
@@ -298,6 +303,10 @@ export async function send(board: string, action: QueuedAction, keepalive = fals
         return call("PUT", `${at}/versions/${action.versionId}/articulation`, { value: action.value });
       case "assess":
         return call("PUT", `${at}/versions/${action.versionId}/assessment`, { rev: action.rev, supported: action.supported });
+      case "agreement":
+        return call("PUT", `${at}/options/${action.optionId}/agreement`, { agree: action.agree });
+      case "strongest":
+        return call("PUT", `${at}/options/${action.optionId}/strongest`, { strongest: action.strongest });
       case "addArgument":
         return call("POST", `${at}/arguments`, { id: action.id, optionId: action.optionId, versionId: action.versionId, wording: action.wording, context: action.context });
       case "addWording":
@@ -415,6 +424,174 @@ export async function changeMyUsername(username: string): Promise<UsernameChange
   }
 }
 
+/** Your own AI switch (K-04, M4b-2), or null when it can't be read now. */
+export async function readMyAi(): Promise<{ on: boolean } | null> {
+  try {
+    const response = await call("GET", "account/ai");
+    return response.ok ? ((await response.json()) as { on: boolean }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Your credits (K-04, M4b-4): the balance and a page of your ledger rows, starting before the row `before` names. Null when they can't be read now. */
+export async function readMyCredits(before: string | null = null): Promise<AccountCredits | null> {
+  try {
+    const response = await call("GET", before === null ? "account/credits" : `account/credits?before=${encodeURIComponent(before)}`);
+    return response.ok ? ((await response.json()) as AccountCredits) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Your AI jobs (M4c-5): "signed_out" when the service says nobody is signed in, and null when it can't be reached. */
+export async function readMyJobs(): Promise<AccountJobs | "signed_out" | null> {
+  try {
+    const response = await call("GET", "account/jobs");
+    if (response.status === 401) return "signed_out";
+    return response.ok ? ((await response.json()) as AccountJobs) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stops one of your own AI jobs (M4c-5). */
+export async function stopMyJob(job: string): Promise<StopJobAnswer | "failed"> {
+  try {
+    const response = await call("POST", `account/jobs/${encodeURIComponent(job)}/stop`);
+    return response.ok ? ((await response.json()) as StopJobAnswer) : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+/** Starts a test job on a steelman (M4c-5): the job, or the refusal the service gave, or "unreachable". */
+export async function startTestJob(board: string): Promise<TestJobAnswer | "unreachable"> {
+  try {
+    const response = await call("POST", `boards/${board}/test-jobs`);
+    if (response.status === 404) return { status: "refused", reason: "no_access" };
+    const body = (await response.json()) as TestJobAnswer;
+    return body;
+  } catch {
+    return "unreachable";
+  }
+}
+
+/**
+ * Asks AI to check a wording (K-02, M4e-8): of the revision the reader saw. The job, or the refusal the service gave;
+ * "not_found" when the service has no such wording or no queue, "invalid" when it couldn't read the request, and
+ * "unreachable" when it couldn't be reached.
+ */
+export async function startCheck(board: string, version: string, rev: number): Promise<CheckStartAnswer | "not_found" | "invalid" | "unreachable"> {
+  try {
+    const response = await call("POST", `boards/${board}/versions/${encodeURIComponent(version)}/checks`, { rev });
+    if (response.status === 404) return "not_found";
+    if (response.status === 400) return "invalid";
+    // An answer that isn't the service's JSON gets the honest default: the check didn't start.
+    return ((await response.json().catch(() => null)) as CheckStartAnswer | null) ?? "invalid";
+  } catch {
+    return "unreachable";
+  }
+}
+
+/**
+ * Asks AI for a clearer wording of a row (K-03, M4f-4), with the person's optional note. The job, or the refusal the
+ * service gave; "not_found" when the service has no such argument or offers no drafts, "invalid" when it couldn't read
+ * the request, and "unreachable" when it couldn't be reached.
+ */
+export async function startWordingDraft(board: string, argument: string, focus: string): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable"> {
+  try {
+    const response = await call("POST", `boards/${board}/arguments/${encodeURIComponent(argument)}/drafts`, { focus });
+    if (response.status === 404) return "not_found";
+    if (response.status === 400) return "invalid";
+    return ((await response.json().catch(() => null)) as DraftStartAnswer | null) ?? "invalid";
+  } catch {
+    return "unreachable";
+  }
+}
+
+/** A wording's newest check in full, for its panel (K-02, M4e-8), or null when it can't be read. */
+export async function readCheck(board: string, version: string): Promise<CheckDetails | null> {
+  try {
+    const response = await call("GET", `boards/${board}/versions/${encodeURIComponent(version)}/check`);
+    return response.ok ? ((await response.json()) as CheckDetails) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Your purchases of credits (K-04, M4d-7): whether buying is on, the packs, and your purchases. "signed_out" when the
+ * service says nobody is signed in, and null when they can't be read.
+ */
+export async function readMyPurchases(): Promise<AccountPurchases | "signed_out" | null> {
+  try {
+    const response = await call("GET", "account/purchases");
+    if (response.status === 401) return "signed_out";
+    return response.ok ? ((await response.json()) as AccountPurchases) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A response's JSON body, or null when it has none. */
+async function bodyOf(response: Response): Promise<Record<string, unknown> | null> {
+  const body: unknown = await response.json().catch(() => null);
+  return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : null;
+}
+
+/**
+ * Starts buying a pack (M4d-7): Stripe's page's address, the service's refusal, or why it couldn't be asked. Only the
+ * answers the route gives are read as such; anything else (a 500, a 403 from the origin check) is "failed".
+ */
+export async function buyPack(pack: string): Promise<StartPurchaseAnswer | "off" | "signed_out" | "unreachable" | "failed"> {
+  try {
+    const response = await call("POST", "account/purchases", { pack });
+    if (response.status === 404) return "off";
+    if (response.status === 401) return "signed_out";
+    if (response.status === 400) return { status: "refused", reason: "unknown_pack" };
+    const body = await bodyOf(response);
+    if (response.status === 200 && body?.status === "started" && typeof body.url === "string" && typeof body.purchase === "string") return { status: "started", purchase: body.purchase, url: body.url };
+    if (response.status === 429 && body?.reason === "hourly_limit" && typeof body.limit === "number") return { status: "refused", reason: "hourly_limit", limit: body.limit };
+    if (response.status === 502 && body?.status === "failed" && body.reason === "stripe_failed" && typeof body.purchase === "string") return { status: "failed", reason: "stripe_failed", purchase: body.purchase };
+    return "failed";
+  } catch {
+    return "unreachable";
+  }
+}
+
+const REFUSED_REFUNDS = new Set(["not_paid", "disputed", "too_late", "nothing_unused"]);
+
+/**
+ * Refunds what is unused of one of your purchases (M4d-7): the service's answer, or why it couldn't be asked. Only the
+ * answers the route gives are read as such; anything else (a 500, a 403 from the origin check) is "failed", and then
+ * nobody knows here whether the refund went through.
+ */
+export async function refundMyPurchase(purchase: string): Promise<RefundPurchaseAnswer | "not_found" | "signed_out" | "unreachable" | "failed"> {
+  try {
+    const response = await call("POST", `account/purchases/${encodeURIComponent(purchase)}/refund`);
+    if (response.status === 404) return "not_found";
+    if (response.status === 401) return "signed_out";
+    const body = await bodyOf(response);
+    if (response.status === 200 && body?.status === "refunded" && typeof body.credits === "number" && typeof body.cents === "number") return { status: "refunded", credits: body.credits, cents: body.cents };
+    if (response.status === 409 && body?.status === "refused" && REFUSED_REFUNDS.has(String(body.reason))) return { status: "refused", reason: body.reason as "not_paid" | "disputed" | "too_late" | "nothing_unused" };
+    if (response.status === 429 && body?.reason === "hourly_limit" && typeof body.limit === "number") return { status: "refused", reason: "hourly_limit", limit: body.limit };
+    if (response.status === 502 && body?.status === "failed" && (body.reason === "stripe_failed" || body.reason === "stripe_unanswered") && typeof body.credits === "number") return { status: "failed", reason: body.reason, credits: body.credits };
+    return "failed";
+  } catch {
+    return "unreachable";
+  }
+}
+
+/** Turns your own AI on or off (K-04, M4b-2). False when the service didn't take it. */
+export async function setMyAi(on: boolean): Promise<boolean> {
+  try {
+    return (await call("PUT", "account/ai", { on })).ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Delete account, confirmed by the username they typed. */
 export async function deleteMyAccount(username: string): Promise<"done" | "wrong_username" | "failed"> {
   try {
@@ -464,6 +641,21 @@ export function createSpace(space: { id: string; name: string; about: string; ca
 /** @param keepalive Lets the save finish after the page goes, for a canvas the arrow keys left waiting (SpaceSettings). */
 export function updateSpace(space: string, settings: { name: string; about: string; canvas: SpaceCanvas }, keepalive = false): Promise<SpaceAnswer> {
   return spaceAnswerOf(() => call("PUT", `spaces/${encodeURIComponent(space)}`, settings, keepalive));
+}
+
+/** A space's AI switches (K-04, M4b-2), which only its Owner and Admins read, or null when they can't be read now. */
+export async function readSpaceAi(space: string): Promise<SpaceAi | null> {
+  try {
+    const response = await call("GET", `spaces/${encodeURIComponent(space)}/ai`);
+    return response.ok ? ((await response.json()) as SpaceAi) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Turns a space's AI, or one AI feature it allows, on or off (K-04, M4b-2): an Admin's or the Owner's. */
+export function setSpaceAi(space: string, change: Partial<SpaceAi>): Promise<SpaceAnswer> {
+  return spaceAnswerOf(() => call("PUT", `spaces/${encodeURIComponent(space)}/ai`, change));
 }
 
 /**

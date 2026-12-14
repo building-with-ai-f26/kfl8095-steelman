@@ -1,0 +1,11 @@
+{
+  "_note": "Hand-written for the M4a-2 tests in the shape OpenRouter documents. It is not a recording of a real answer.",
+  "status": 200,
+  "json": {
+    "id": "gen-handwritten-error",
+    "provider": "Example Provider",
+    "model": "anthropic/claude-haiku-5.5",
+    "object": "chat.completion",
+    "error": { "code": 502, "message": "The provider stopped answering partway through." }
+  }
+}

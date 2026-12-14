@@ -25,9 +25,12 @@
 import { sql } from "kysely";
 import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
 import type { Clock } from "@steelman/shared";
+import { exportCredits, writeOffCredits } from "./credits.ts";
 import type { Db } from "./db/database.ts";
+import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
 import type { Trx } from "./write-path.ts";
 import { heldUsername } from "./username.ts";
+import { recountCase } from "./votes.ts";
 
 /** The stand-in that everything a deleted person wrote is credited to (migration 0009). */
 export const DELETED_ACCOUNT = "deleted_account";
@@ -84,7 +87,7 @@ export async function markTourSeen(db: Db, clock: Clock, person: string): Promis
 export async function exportData(db: Db, clock: Clock, person: string) {
   const summary = await accountSummary(db, person);
   if (!summary) return null;
-  const { created_at: joined, suspended_at: suspended } = await db.selectFrom("account").select(["created_at", "suspended_at"]).where("id", "=", person).executeTakeFirstOrThrow();
+  const { created_at: joined, suspended_at: suspended, ai_on: ownAi } = await db.selectFrom("account").select(["created_at", "suspended_at", "ai_on"]).where("id", "=", person).executeTakeFirstOrThrow();
 
   const importance = await db
     .selectFrom("importance_vote")
@@ -114,6 +117,14 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     .where("account_id", "=", person)
     .orderBy("assessed_at")
     .orderBy("version_id")
+    .execute();
+  // The side they agree with on each steelman and their answer about its case (B-10, M5-4): one row a steelman at most.
+  const cases = await db
+    .selectFrom("case_vote")
+    .select(["board_id", "option_id", "strongest", "agreed_at", "answered_at"])
+    .where("account_id", "=", person)
+    .orderBy("agreed_at")
+    .orderBy("board_id")
     .execute();
   // Their comments (M3b-8): what each is on and what it says. One they deleted has no text left to give.
   const comments = await db
@@ -215,6 +226,66 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     .orderBy("b.at")
     .orderBy("b.space_id")
     .execute();
+  const credits = await exportCredits(db, person);
+  // Their purchases of credits (K-04, M4d-7), oldest first, and each one's refunds and disputes: what was taken back,
+  // what was sent to the card, who started it, and how it stands. Stripe's own IDs stay out, as other services' IDs do.
+  const bought = await db
+    .selectFrom("credit_purchase")
+    .select(["id", "pack", "credits", "cents", "state", "created_at", "paid_at", "credits_expire_at"])
+    .where("buyer", "=", person)
+    .orderBy("created_at")
+    .orderBy("id")
+    .execute();
+  const refunds = bought.length
+    ? await db
+        .selectFrom("credit_refund")
+        .select(["purchase_id", "credits", "cents", "started_by", "state", "created_at"])
+        .where("purchase_id", "in", bought.map((purchase) => purchase.id))
+        .orderBy("created_at")
+        .orderBy("id")
+        .execute()
+    : [];
+  // The AI jobs they asked for (K-02, K-04, M-07, M4e-7), oldest first: each one's kind, steelman, wording and revision,
+  // state, price, times, and why it ended, and for a check that saved a result, its verdict and each source's outcome.
+  // A job outlives its wording, and a deleted wording's check goes with it. A draft (M4f-5) also says the argument or
+  // option it was for and the wording it posted, whose text is gone once the wording is deleted.
+  const jobs = await db
+    .selectFrom("ai_job")
+    .leftJoin("version_revision as posted", (join) =>
+      join.onRef("posted.board_id", "=", "ai_job.board_id").onRef("posted.version_id", "=", "ai_job.version_id").onRef("posted.rev", "=", "ai_job.rev").onRef("posted.origin_job", "=", "ai_job.id"),
+    )
+    .select([
+      "ai_job.id",
+      "ai_job.kind",
+      "ai_job.board_id",
+      "ai_job.version_id",
+      "ai_job.rev",
+      "ai_job.state",
+      "ai_job.price",
+      "ai_job.created_at",
+      "ai_job.claimed_at",
+      "ai_job.ended_at",
+      "ai_job.ended_reason",
+      "ai_job.argument_id",
+      "ai_job.option_id",
+      "posted.wording as posted_wording",
+    ])
+    .where("ai_job.asked_by", "=", person)
+    .orderBy("ai_job.created_at")
+    .orderBy("ai_job.id")
+    .execute();
+  const results = jobs.length
+    ? await db.selectFrom("ai_result").select(["job_id", "verdict"]).where("job_id", "in", jobs.map((job) => job.id)).execute()
+    : [];
+  const resultSources = results.length
+    ? await db
+        .selectFrom("ai_result_source")
+        .select(["job_id", "source_id", "outcome"])
+        .where("job_id", "in", results.map((result) => result.job_id))
+        .orderBy("job_id")
+        .orderBy("position")
+        .execute()
+    : [];
 
   return {
     exported: clock.now().toISOString(),
@@ -222,6 +293,50 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     heldUsername: held,
     // When the builder suspended the account (J-06, M3d-36), or null.
     suspended: suspended?.toISOString() ?? null,
+    // Their own AI switch (K-04, M4b-1): off only when they turned it off.
+    ai: { on: ownAi },
+    // Their credits (K-04, M4b-4): the balance, and every ledger row newest first, as the account page lists them.
+    credits,
+    purchases: bought.map((purchase) => ({
+      purchase: purchase.id,
+      pack: purchase.pack,
+      credits: purchase.credits,
+      cents: purchase.cents,
+      state: purchase.state,
+      started: purchase.created_at.toISOString(),
+      paid: purchase.paid_at?.toISOString() ?? null,
+      creditsExpire: purchase.credits_expire_at?.toISOString() ?? null,
+      refunds: refunds
+        .filter((refund) => refund.purchase_id === purchase.id)
+        .map((refund) => ({ at: refund.created_at.toISOString(), credits: refund.credits, cents: refund.cents, startedBy: refund.started_by, state: refund.state })),
+    })),
+    aiJobs: jobs.map((job) => {
+      const result = results.find((row) => row.job_id === job.id);
+      return {
+        job: job.id,
+        kind: job.kind,
+        board: job.board_id,
+        version: job.version_id,
+        rev: job.rev,
+        state: job.state,
+        price: job.price,
+        started: job.created_at.toISOString(),
+        claimed: job.claimed_at?.toISOString() ?? null,
+        ended: job.ended_at?.toISOString() ?? null,
+        endedReason: job.ended_reason,
+        ...(job.argument_id !== null || job.option_id !== null
+          ? { draft: { ...(job.argument_id !== null ? { argument: job.argument_id } : {}), ...(job.option_id !== null ? { option: job.option_id } : {}), wording: job.posted_wording ?? null } }
+          : {}),
+        ...(result
+          ? {
+              check: {
+                verdict: result.verdict,
+                sources: resultSources.filter((row) => row.job_id === job.id).map((row) => ({ source: row.source_id, outcome: row.outcome })),
+              },
+            }
+          : {}),
+      };
+    }),
     spaces: spaces.map((space) => ({
       space: space.space_id,
       role: space.role,
@@ -235,6 +350,7 @@ export async function exportData(db: Db, clock: Clock, person: string) {
       articulation: articulation.map((v) => ({ board: v.board_id, version: v.version_id, value: v.value, at: v.voted_at.toISOString() })),
       setAsideByCombine: setAside.map((v) => ({ board: v.board_id, combine: Number(v.seq), from: v.from_id, into: v.into_id, fromValue: v.from_value, intoValue: v.into_value, askedAgain: v.asked_again })),
       evidence: evidence.map((v) => ({ board: v.board_id, version: v.version_id, rev: v.rev, supported: v.supported, at: v.assessed_at.toISOString() })),
+      case: cases.map((v) => ({ board: v.board_id, option: v.option_id, strongest: v.strongest, agreed: v.agreed_at.toISOString(), answered: v.answered_at?.toISOString() ?? null })),
     },
     comments: comments.map((c) => ({ board: c.board_id, comment: c.id, version: c.version_id, option: c.option_id, body: c.body, at: c.created_at.toISOString() })),
     reports: reports.map((r) => ({ board: r.board_id, version: r.version_id, reason: r.reason, note: r.note, at: r.reported_at.toISOString(), withdrawn: r.withdrawn_at?.toISOString() ?? null })),
@@ -285,13 +401,19 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
     // Their spaces next (M3d-17), each handed over or deleted.
     await handOverSpaces(trx, person, now);
 
-    // Every board they're on or left a mark on, in one order, so two deletions can't wait on each other.
+    // Every board they're on or left a mark on, in one order, so two deletions can't wait on each other. The boards of
+    // their queued and running AI jobs are among them (M4f-2): someone who reaches a steelman through its space has no
+    // member row there, and their draft's save may be about to post a wording under their ID. Taking each such board's
+    // change number here, before the jobs are stopped below, keeps the lock order in runner/jobs.ts: a save that holds
+    // the board first commits before the deletion credits what it wrote, and a save that comes after finds the job
+    // stopped and the account deleted.
     const touched = await sql<{ board_id: string }>`
       select board_id from board_member where account_id = ${person}
       union select board_id from importance_vote where account_id = ${person}
       union select board_id from combine_vote where account_id = ${person}
       union select board_id from articulation_vote where account_id = ${person}
       union select board_id from assessment where account_id = ${person}
+      union select board_id from case_vote where account_id = ${person}
       union select board_id from argument where created_by = ${person}
       union select board_id from version where author_id = ${person} or hidden_by = ${person}
       union select board_id from version_revision where created_by = ${person}
@@ -299,6 +421,7 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
       union select id from board where created_by = ${person}
       union select board_id from report where reporter_id = ${person} or resolved_by = ${person}
       union select board_id from comment where author_id = ${person} or hidden_by = ${person}
+      union select board_id from ai_job where asked_by = ${person} and state in ('queued', 'running')
       order by 1`.execute(trx);
 
     for (const { board_id: boardId } of touched.rows) {
@@ -342,6 +465,16 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
         .where(sql<string>`lower(identifier)`, "in", identifiers)
         .execute();
     }
+
+    // Their AI jobs (K-04, M4c-2): each one still queued or running is stopped and its credit given back first, so a
+    // runner that finishes later can't refund it again and the write-off below leaves a ledger that adds up. The job
+    // rows are locked after the account and the boards and before the credit account (the lock order in runner/jobs.ts).
+    await stopJobsOfDeletedAccount(trx, person, now);
+
+    // Their credits (K-04, M4b-3): what is left is written off with one ledger row, and the rows stay under their own
+    // erased account. Unused bought credits go with it and nothing is refunded, as OpenRouter and Google do (M4d-6; the
+    // builder's decision of December 12); the delete dialog says how many first, and Refund stays on each purchase. The account row above is locked first, then the credit account row, the order credits.ts keeps.
+    await writeOffCredits(trx, person, now);
 
     // The person: email erased, marked deleted. The username is held (releaseHeldUsernames). An old name held after
     // a username change (L-04) keeps its hold until it ends: username_hold isn't touched, so no one takes it at once.
@@ -468,6 +601,9 @@ async function withdrawJudgments(trx: Trx, boardId: string, person: string, seq:
       .where("id", "in", versionIds)
       .execute();
   }
+  // Their vote on a side's case (B-10, M5-4): the side it was on loses them from its three totals.
+  const sides = await trx.deleteFrom("case_vote").where("board_id", "=", boardId).where("account_id", "=", person).returning("option_id").execute();
+  for (const { option_id } of sides) await recountCase(trx, boardId, option_id, seq);
 }
 
 /** What they wrote stays, credited to the stand-in. */
@@ -571,14 +707,18 @@ async function handOver(trx: Trx, boardId: string, person: string, now: Date, sp
  */
 async function deleteBoard(trx: Trx, boardId: string, now: Date, seq: number): Promise<void> {
   await trx.updateTable("board").set({ question: "", deleted_at: now }).where("id", "=", boardId).execute();
-  await trx.updateTable("option").set({ name: "", changed_seq: seq }).where("board_id", "=", boardId).execute();
+  await trx.updateTable("option").set({ name: "", agree_voters: 0, strongest_yes: 0, strongest_no: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("version_revision").set({ wording: null, context: null }).where("board_id", "=", boardId).execute();
   await trx.updateTable("source").set({ name: "", locator: "", finding: "", backs_up: "", limits: "", changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("comment").set({ body: null, deleted_at: sql`coalesce(deleted_at, ${now})`, changed_seq: seq } as never).where("board_id", "=", boardId).execute();
+  // Its evidence checks, each result's sources with it, and then what the fetcher saved of its sources (K-02, M4e-2).
+  await trx.deleteFrom("ai_result").where("board_id", "=", boardId).execute();
+  await trx.deleteFrom("source_snapshot").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("importance_vote").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("combine_vote").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("articulation_vote").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("assessment").where("board_id", "=", boardId).execute();
+  await trx.deleteFrom("case_vote").where("board_id", "=", boardId).execute();
   await trx.updateTable("argument").set({ importance: 0, importance_voters: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("version").set({ articulation: 0, articulation_voters: 0, yes: 0, no: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.deleteFrom("board_member").where("board_id", "=", boardId).execute();

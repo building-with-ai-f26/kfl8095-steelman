@@ -50,7 +50,7 @@ export function Privacy() {
       <TitleBar here="/privacy">
         <h1>Privacy</h1>
       </TitleBar>
-      <p className="sm-privacy-date">Updated November 29, 2026</p>
+      <p className="sm-privacy-date">Updated December 13, 2026</p>
       <p className="sm-privacy-lede">This page says what Steelman keeps about you, who can see it, how long Steelman keeps it, and what you can do about it.</p>
 
       <h2>What we collect</h2>
@@ -59,8 +59,16 @@ export function Privacy() {
         <li>If you sign in with Google, we also keep the ID that Google gives your account, but not your name or picture.</li>
         <li>One email address has one Steelman account, so signing in with Google opens the account that already uses your Google email.</li>
         <li>We keep when you made your account and whether you have seen the tour.</li>
+        <li>Steelman keeps your AI setting, your credit balance, and a record of each time your credits change.</li>
+        <li>
+          Stripe takes payments for credits. Steelman never sees your card number, and it keeps what you bought, when, what you paid, any refund, and any dispute of the payment with your bank. It tells Stripe the pack, its price, and a
+          random code for the purchase, but never your username or email, and Stripe’s page asks for the email its receipt goes to. Steelman also keeps Stripe’s reference for each payment, refund, and dispute, so that
+          a refund goes back to the card that paid and a dispute is matched to its purchase. Deleting your account forfeits any unused credits you bought, and the record of each purchase stays
+          without your name or email.
+        </li>
         <li>We keep the arguments, wordings, context, and sources that you write on the steelmen you join.</li>
         <li>We keep your importance votes, your wording votes, your assessments of whether a wording’s evidence holds up, and your reports.</li>
+        <li>We keep the side you agree with on each steelman and your answer to whether the strongest arguments for its case are represented.</li>
         <li>We keep the comments you write on steelmen, until you delete them.</li>
         <li>We keep the steelmen you are on, your role on each, and whether you were invited or came by the steelman’s link.</li>
         <li>We keep the spaces you make, the spaces you join and leave, and when.</li>
@@ -102,6 +110,13 @@ export function Privacy() {
         <li>Everyone who can open a steelman sees the usernames of everyone on it, whether they were invited or came by its link.</li>
         <li>Everyone who can open a steelman sees its history. The history shows who did what there and when, including when you added each argument and wording. It never shows your votes.</li>
         <li>When you report that a source can’t be opened, everyone who can open that steelman sees that you reported it. The steelman’s history keeps a record of your report even after the report is cleared.</li>
+        {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
+        <li>Everyone who can see a wording sees its AI check, including who asked for it.</li>
+        {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
+        <li>
+          A wording AI wrote shows who asked for it. Steelman keeps a record of the AI job that wrote it, even after the wording is deleted. If the person who asked deletes their account, the wording shows
+          deleted_account instead of their name, and the record of the job stays.
+        </li>
         <li>No one but you sees your email.</li>
         <li>Steelman shows you counts of what you wrote, worked out from what it already keeps, and no one else sees them.</li>
       </ul>
@@ -122,6 +137,15 @@ export function Privacy() {
         </li>
         <li>
           <b>Google Fonts</b> serves the page’s fonts. Your browser asks Google for them, so Google sees your IP address.
+        </li>
+        {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
+        <li>
+          When you ask for an AI evidence check, Steelman sends the wording, its steelman’s question and side, and the text of its sources to OpenRouter, which passes them to the company that makes the AI model. Neither receives your email or your account details.
+        </li>
+        {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
+        <li>
+          When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman’s question, the option’s name, the row’s visible wordings and their context, your note if you wrote one, and the text of up to 10
+          sources that the top three wordings cite. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.
         </li>
         <li>
           <b>Cloudflare</b> manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.
@@ -159,6 +183,8 @@ export function Privacy() {
         </li>
         <li>Google Cloud keeps request logs, which hold your IP address, your browser, and the address of each page you visit, for 30 days. It keeps Steelman’s own log for 30 days too.</li>
         <li>We keep what you write, and the record of changes to a steelman, for as long as the steelman exists.</li>
+        {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
+        <li>Steelman opens the links people cite from its own servers and keeps the text it read for 30 days. Then it deletes the text and keeps the page’s address, status, type, and size, and a fingerprint of the text.</li>
         <li>When two arguments are combined, we keep your earlier importance votes on them for as long as the steelman exists, so the combine can be undone.</li>
         <li>
           We keep daily backups of the database for 14 days and weekly backups for 8 weeks. Something deleted stays in a backup until it expires. The

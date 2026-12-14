@@ -1,0 +1,11 @@
+{
+  "_note": "Hand-written for the M4a-2 tests in the shape OpenRouter documents. It is not a recording of a real answer.",
+  "status": 403,
+  "json": {
+    "error": {
+      "code": 403,
+      "message": "The input was flagged by a moderation filter.",
+      "metadata": { "reasons": ["example-category"], "flagged_input": "An invented wording...", "provider_name": "Example Provider", "model_slug": "anthropic/claude-haiku-5.5" }
+    }
+  }
+}

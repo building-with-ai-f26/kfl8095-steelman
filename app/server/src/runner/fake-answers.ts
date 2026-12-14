@@ -1,0 +1,73 @@
+// The fake model's recorded answers (M4c-3, K-02). The fake gateway
+// (gateway.ts) plays these in order for each job, so a job's whole life can
+// run locally and in tests with no model, no key, and no network.
+
+/** One answer the fake model gives: how long it takes, what it costs, and what comes back. */
+export interface RecordedAnswer {
+  /** How long the fake model takes to answer, in milliseconds. */
+  delayMs: number;
+  /** What the call costs, in dollars. */
+  costUsd: number;
+  /** An answer with its output, a refusal, or a failure with its reason. */
+  outcome: { kind: "answer"; output: unknown } | { kind: "refusal" } | { kind: "failure"; reason: string };
+}
+
+/** The test job's three steps: each takes about 8 seconds, costs $0.001, and is answered. */
+export const TEST_JOB_ANSWERS: readonly RecordedAnswer[] = [
+  { delayMs: 8000, costUsd: 0.001, outcome: { kind: "answer", output: { step: 1, text: "The first step is done." } } },
+  { delayMs: 8000, costUsd: 0.001, outcome: { kind: "answer", output: { step: 2, text: "The second step is done." } } },
+  { delayMs: 8000, costUsd: 0.001, outcome: { kind: "answer", output: { step: 3, text: "The third step is done." } } },
+];
+
+/** How many words of the text the fake model's check answer quotes. */
+const FAKE_QUOTE_WORDS = 12;
+
+/**
+ * The fake model's answer for one source of an evidence check (M4e-5), when no answers were recorded for the check:
+ * "supports", quoting the first 12 words of the text it was given, so staging's fake checks pass the quote rule on
+ * real pages. It takes about 3 seconds and costs $0.001.
+ */
+export function fakeCheckAnswer(input: unknown): RecordedAnswer {
+  const given = typeof input === "object" && input !== null ? (input as { sourceText?: unknown }).sourceText : undefined;
+  const text = typeof given === "string" ? given : "";
+  const quote = text.split(/\s+/u).filter(Boolean).slice(0, FAKE_QUOTE_WORDS).join(" ");
+  return {
+    delayMs: 3000,
+    costUsd: 0.001,
+    outcome: {
+      kind: "answer",
+      output: {
+        verdict: "supports",
+        quote,
+        basis: "The fake model says every source supports the wording, without reading it.",
+        limits: "No real model judged this source, so the verdict means nothing.",
+        answerCut: false,
+      },
+    },
+  };
+}
+
+/** The fake model's wording draft opens with this sentence, so staging's fake drafts are clearly fake and never repeat a wording. */
+export const FAKE_DRAFT_OPENING = "A clearer wording that the fake model wrote without reading the row: ";
+
+/** How many characters of the row's first wording the fake model's draft repeats. */
+const FAKE_DRAFT_CHARS = 300;
+
+/**
+ * The fake model's answer for a wording draft (M4f-2), when no answers were recorded for the kind: FAKE_DRAFT_OPENING
+ * and the first 300 characters of the first wording it was given. It takes about 3 seconds and costs $0.002.
+ */
+export function fakeWordingDraftAnswer(input: unknown): RecordedAnswer {
+  const wordings = typeof input === "object" && input !== null ? (input as { wordings?: unknown }).wordings : undefined;
+  const first = Array.isArray(wordings) ? (wordings[0] as { wording?: unknown } | undefined)?.wording : undefined;
+  const text = typeof first === "string" ? first : "";
+  return { delayMs: 3000, costUsd: 0.002, outcome: { kind: "answer", output: { wording: FAKE_DRAFT_OPENING + text.slice(0, FAKE_DRAFT_CHARS) } } };
+}
+
+/**
+ * The recorded answers for each job kind. A kind that isn't here gets a failed answer, except the check, which gets
+ * fakeCheckAnswer's, and the wording draft, which gets fakeWordingDraftAnswer's.
+ */
+export const FAKE_ANSWERS: Readonly<Record<string, readonly RecordedAnswer[]>> = {
+  test: TEST_JOB_ANSWERS,
+};

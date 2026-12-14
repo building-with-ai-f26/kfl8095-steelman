@@ -1,13 +1,11 @@
 // Which way articulation runs, on a phone (B-06, M-03, L-02), from the
 // builder's feedback on Nov 29: "On the articulation, on the phone it isn't
-// clear enough that it's left to right." At 640 px and below an unfolded
-// row's strip gets a line of its own above the pager, as the column's
-// "Most important first" caption sits above its rows: a left arrow, "Best
-// wording first", and three hexagons that fade from dark at the left, as
-// GitHub's contribution legend grades its squares from one end to the
-// other. Wider screens keep the hex key (M3d-27) and show no such line. The
-// tour's articulation step says the best wording sits on the left, and asks
-// people to press a wording's left arrow if they think it's better.
+// clear enough that it's left to right." At 860 px and below each column
+// shows two axis pills under its header (M3d-48), and the second has a left
+// arrow and "Best articulated", pointing toward the better wording. Wider
+// screens keep the hex key (M3d-27) and show no pills. The tour's
+// articulation step says the best wording sits on the left, and asks people
+// to press a wording's left arrow if they think it's better.
 
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
@@ -18,7 +16,7 @@ const SUNDAY = "Sunday is the only free day for many people who work weekdays.";
 const SECOND = "Shift workers can only come on Sundays.";
 const LEFT = "The best wording sits on the left, so press a wording's left arrow if you think it's better.";
 
-const direction = (page: Page) => row(page, SUNDAY).locator(".sm-art-direction");
+const direction = (page: Page) => page.locator("section.sm-column").first().locator('.sm-axis-chip[data-axis="h"]');
 
 async function unfold(page: Page): Promise<void> {
   await row(page, SUNDAY).getByRole("button", { name: "Compare 2 wordings of this argument" }).click();
@@ -26,27 +24,15 @@ async function unfold(page: Page): Promise<void> {
 }
 
 test.describe("without the tour", () => {
-  test("B-06, M-03: at 375 px an unfolded row says the best wording comes first, on the left, with a left arrow and hexagons that fade to the right", async ({ board }) => {
+  test("B-06, M-03: at 375 px the column's articulation pill says the best wording comes first, on the left, with a left arrow", async ({ board }) => {
     const page = await board.open("jordan_w", { width: 375, touch: true });
     await unfold(page);
 
     await expect(direction(page)).toBeVisible();
-    await expect(direction(page)).toHaveText("Best wording first");
+    await expect(direction(page)).toHaveText("Best articulated");
     await expect(direction(page).locator("svg.lucide-arrow-left")).toBeVisible();
-    // The hexagons run left to right from darkest to lightest.
-    const hexes = await direction(page)
-      .locator("polygon")
-      .evaluateAll((polygons) => polygons.map((polygon) => ({ x: polygon.getBoundingClientRect().left, tone: Number(polygon.getAttribute("fill-opacity")) })));
-    expect(hexes).toHaveLength(3);
-    expect(hexes.map((hex) => hex.x)).toEqual([...hexes.map((hex) => hex.x)].sort((a, b) => a - b));
-    expect(hexes[0]!.tone).toBe(1);
-    expect(hexes[1]!.tone).toBeLessThan(hexes[0]!.tone);
-    expect(hexes[2]!.tone).toBeLessThan(hexes[1]!.tone);
-    // It starts at the strip's left, above the pager, and stays within the screen.
+    // It stays within the screen.
     const line = (await direction(page).boundingBox())!;
-    const pager = (await row(page, SUNDAY).locator(".sm-pager").boundingBox())!;
-    expect(line.y + line.height).toBeLessThanOrEqual(pager.y + 1);
-    expect(line.x).toBeLessThanOrEqual(pager.x + 1);
     expect(line.x + line.width).toBeLessThanOrEqual(375);
     await expect(row(page, SUNDAY).locator(".sm-pager")).toBeVisible();
     await expect(row(page, SUNDAY).getByRole("button", { name: "Fold versions back into the stack" })).toBeVisible();
@@ -61,17 +47,17 @@ test.describe("without the tour", () => {
     expect(widths.page).toBeLessThanOrEqual(widths.window);
   });
 
-  test("B-06, M-03: the line is decoration, so a screen reader doesn't hear it, and the accessibility scan passes at 375 px", async ({ board }) => {
+  test("B-06, M-03: the pill is decoration, so a screen reader doesn't hear it, and the accessibility scan passes at 375 px", async ({ board }) => {
     const page = await board.open("jordan_w", { width: 375, touch: true });
     await unfold(page);
     await expect(direction(page)).toBeVisible();
 
-    await expect(direction(page)).toHaveAttribute("aria-hidden", "true");
+    await expect(page.locator("section.sm-column").first().locator(".sm-col-axis")).toHaveAttribute("aria-hidden", "true");
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   });
 
-  test("B-06: at 1280 px the hex key shows and the phone's line doesn't", async ({ board }) => {
+  test("B-06: at 1280 px the hex key shows and the phone's pill doesn't", async ({ board }) => {
     const page = await board.open("jordan_w");
     await unfold(page);
 

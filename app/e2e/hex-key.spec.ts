@@ -1,10 +1,10 @@
 // The hex keys (M3d-27) that replace the axis captions at widths above
-// 640 px. Down the first column, an outlined hexagon sits level with each
+// 860 px. Down the first column, an outlined hexagon sits level with each
 // row's vote, sized by the row's importance on the texture's own curve
 // (B-06). Above an unfolded row, a filled hexagon sits over the start of
 // each wording, toned by its articulation as the texture shades the row
-// (B-07). Phones keep today's captions. The approved specimen is
-// docs/design/index.html, section "Hex keys".
+// (B-07). Narrower screens show each column's two axis pills (M3d-48).
+// The approved specimen is docs/design/index.html, section "Hex keys".
 
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
@@ -210,7 +210,7 @@ test("B-07: a row of new wordings with no votes draws every hexagon at full tone
 test("B-06 B-07: at 375 px the captions show and no key does", async ({ board }) => {
   const page = await board.open("jordan_w", { width: 375 });
   const first = page.locator("section.sm-column").first();
-  await expect(first.locator(".sm-col-axis")).toHaveText("Most important first");
+  await expect(first.locator(".sm-col-axis .sm-axis-chip")).toHaveText(["Most important", "Best articulated"]);
   await expect(first.locator(".sm-col-axis")).toBeVisible();
   await expect(page.locator(".sm-hex-key:visible")).toHaveCount(0);
 

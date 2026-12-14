@@ -21,7 +21,8 @@
     "db:seed": "npm run db:seed --workspace @steelman/server",
     "test:browser": "playwright test",
     "test:soak": "tsx server/test/soak/run.ts",
-    "test:mutation": "tsx scripts/mutation/run.ts"
+    "test:mutation": "tsx scripts/mutation/run.ts",
+    "ai:slice": "tsx --env-file-if-exists=.env scripts/ai-slice.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
@@ -45,5 +46,8 @@
   },
   "overrides": {
     "minimatch": "^11.0.8"
+  },
+  "dependencies": {
+    "stripe": "23.3.0"
   }
 }

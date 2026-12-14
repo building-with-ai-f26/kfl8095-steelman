@@ -14,13 +14,22 @@
 // menu too (from memory). Your statistics (L-09, M3d-14) follows Username:
 // counts of what you wrote, each said as a sentence, as Wikipedia's
 // Special:Contributions says "A user with 15,156 edits." (checked Nov 25),
-// with zeros shown quieter, as the prototype's profile Points do.
+// with zeros shown quieter, as the prototype's profile Points do. With
+// bought credits left, Delete account says how many are lost and offers
+// Refund first (M4d-6), as OpenRouter warns that unused credits are forfeited
+// and Google asks you to spend a Play balance before closing an account (both
+// from memory).
 
 import { useEffect, useId, useRef, useState } from "react";
 import { CHOSEN, analyticsStatus, chooseAnalytics, turnOnAnalytics } from "./analytics.ts";
 import type { AnalyticsStatus } from "./analytics.ts";
-import type { AccountStatistics } from "@steelman/shared";
-import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyStatistics } from "./api.ts";
+import type { AccountCredits, AccountPurchases, AccountStatistics } from "@steelman/shared";
+import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyCredits, readMyPurchases, readMyStatistics, setMyAi } from "./api.ts";
+import { CreditList } from "./Credits.tsx";
+import { BuyCredits, PurchaseList, returnSaid, useStripeReturn } from "./Purchases.tsx";
+import { boughtLeft, deletionLoss, forgetSentToStripe } from "./purchases.ts";
+import { useJobs } from "./jobs/store.ts";
+import { OnOffRow } from "./OnOffRow.tsx";
 import { Icon } from "./icons.tsx";
 import { signOut } from "./signIn/account.ts";
 import { ChangeEmail } from "./signIn/ChangeEmail.tsx";
@@ -52,6 +61,8 @@ export function Account() {
   const deleteLink = useRef<HTMLButtonElement>(null);
   const signOutButton = useRef<HTMLButtonElement>(null);
   const wasDeleting = useRef(false);
+  /** Set by Refund first, so the cursor goes to the first Refund button instead of back to Delete account. */
+  const toRefund = useRef(false);
   /** Set when signing out failed, so the cursor goes back to Sign out once it can be pressed again. */
   const backToSignOut = useRef(false);
   const end = useRef<HTMLDivElement>(null);
@@ -80,9 +91,16 @@ export function Account() {
     backToSignOut.current = false;
     signOutButton.current?.focus();
   }, [signingOut]);
-  // Cancel puts the cursor back on Delete account.
+  // Cancel puts the cursor back on Delete account, and Refund first puts it on the first Refund button.
   useEffect(() => {
-    if (wasDeleting.current && !deleting) deleteLink.current?.focus();
+    if (wasDeleting.current && !deleting) {
+      const refund = toRefund.current ? document.querySelector<HTMLElement>(".sm-purchases .sm-refund") : null;
+      toRefund.current = false;
+      if (refund) {
+        refund.scrollIntoView({ block: "center" });
+        refund.focus();
+      } else deleteLink.current?.focus();
+    }
     wasDeleting.current = deleting;
   }, [deleting]);
 
@@ -110,6 +128,7 @@ export function Account() {
     setSigningOut(false);
     forgetTestUser();
     forgetPlaces();
+    forgetSentToStripe();
     // A fresh page, so nothing of the account stays in memory; signed out, it shows Sign in.
     window.location.assign("/");
   };
@@ -159,6 +178,7 @@ export function Account() {
               </Row>
             </div>
           )}
+          <AiGroup onChange={setStatus} />
           <div className="sm-rgroup">
             <h2>Privacy</h2>
             <AnalyticsRow onChange={setStatus} />
@@ -186,6 +206,10 @@ export function Account() {
               <DeleteForm
                 username={account.username ?? ""}
                 onCancel={() => setDeleting(false)}
+                onRefundFirst={() => {
+                  toRefund.current = true;
+                  setDeleting(false);
+                }}
                 onDeleted={() => {
                   forgetTestUser();
                   forgetPlaces();
@@ -246,6 +270,93 @@ function AnalyticsRow({ onChange }: { onChange(status: string): void }) {
   );
 }
 
+/**
+ * Your own AI switch (K-04, M4b-2; plans/ai-buildout.md §5), in a group of its own, then your credits (M4b-4): the
+ * balance in a row, and under it what moved it, newest first. Where buying is on (M4d-7), the packs and Buy credits sit
+ * under the balance, and Purchases under the usage list (Purchases.tsx). No group until the switch, the credits, and
+ * the purchases have been read, so it's drawn once, at its full height, as the analytics row waits for its status.
+ */
+function AiGroup({ onChange }: { onChange(status: string): void }) {
+  const [ai, setAi] = useState<{ on: boolean } | null>(null);
+  const [credits, setCredits] = useState<AccountCredits | "failed" | null>(null);
+  /** Null when they couldn't be read: then nothing about buying shows. */
+  const [purchases, setPurchases] = useState<AccountPurchases | null>(null);
+  const [buySaid, setBuySaid] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
+  /** The first row Show more added, which takes the keyboard's place once Show more has gone. */
+  const [firstAdded, setFirstAdded] = useState<string | null>(null);
+  const sending = useRef(false);
+  useEffect(() => {
+    void Promise.all([readMyAi(), readMyCredits(), readMyPurchases()]).then(([mine, read, bought]) => {
+      setCredits(read ?? "failed");
+      setPurchases(bought === "signed_out" ? null : bought);
+      setAi(mine);
+    });
+  }, []);
+  const rereadCredits = () => readMyCredits().then((read) => void (read && setCredits(read)));
+  // Back from Stripe's page (M4d-7): what the page says until the purchase is paid, then the balance read again.
+  const back = useStripeReturn(purchases, setPurchases, () => void rereadCredits());
+  const said = buySaid || returnSaid(back);
+  // A job that ends while the page is open gives its credit back, so the usage list reads its first page again (M4c-5).
+  const endedJobs = useJobs()?.ended.map((job) => job.job).join(" ") ?? null;
+  const seenEnded = useRef<string | null>(null);
+  useEffect(() => {
+    if (endedJobs === null) return;
+    const first = seenEnded.current === null;
+    seenEnded.current = endedJobs;
+    if (!first) void readMyCredits().then((read) => read && setCredits(read));
+  }, [endedJobs]);
+  if (ai === null) return null;
+  const showMore = async () => {
+    if (credits === null || credits === "failed" || loadingMore) return;
+    setLoadingMore(true);
+    const next = await readMyCredits(credits.rows.at(-1)?.id ?? null);
+    setLoadingMore(false);
+    if (!next) return onChange("Steelman couldn’t read more of your credits. Try again.");
+    setFirstAdded(next.rows[0]?.id ?? null);
+    setCredits({ balance: next.balance, rows: [...credits.rows, ...next.rows], more: next.more });
+  };
+  const change = async (on: boolean) => {
+    if (sending.current) return;
+    sending.current = true;
+    const taken = await setMyAi(on);
+    sending.current = false;
+    if (!taken) return onChange("Steelman couldn’t change your AI setting. Try again.");
+    setAi({ on });
+    onChange(on ? "AI is on for your account." : "AI is off for your account.");
+  };
+  return (
+    <section className="sm-rgroup" aria-labelledby="sm-account-ai-title">
+      <h2 id="sm-account-ai-title">AI</h2>
+      <OnOffRow label="AI" hint="While AI is off, Steelman shows you no AI tools or checks, and you can’t spend credits." on={ai.on} what="AI for your account" onChange={(on) => void change(on)} />
+      {/* ph-no-capture: what you spent is yours alone, so screen replays leave it out, as Your statistics. */}
+      {credits === "failed" ? (
+        <p className="sm-credit-empty">Steelman couldn’t read your credits. Reload the page to try again.</p>
+      ) : credits !== null ? (
+        <div className="sm-credits ph-no-capture">
+          <div className="sm-rrow">
+            <span className="sm-rrow-label">Credits</span>
+            <span className="sm-rrow-value">{credits.balance}</span>
+          </div>
+          {purchases?.canBuy ? <BuyCredits packs={purchases.packs} said={said} onSaid={setBuySaid} /> : null}
+          <CreditList rows={credits.rows} more={credits.more} busy={loadingMore} focusId={firstAdded} onMore={() => void showMore()} />
+          {purchases ? (
+            <PurchaseList
+              list={purchases}
+              onChanged={async () => {
+                const [bought] = await Promise.all([readMyPurchases(), rereadCredits()]);
+                if (bought === "signed_out" || bought === null) return null;
+                setPurchases(bought);
+                return bought;
+              }}
+            />
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 const STATISTIC_ICONS: Record<StatisticLine["name"], IconName> = {
   arguments: "arrow-up-down",
   wordings: "arrow-left-right",
@@ -281,13 +392,24 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-function DeleteForm({ username, onCancel, onDeleted }: { username: string; onCancel(): void; onDeleted(): void }) {
+function DeleteForm({ username, onCancel, onRefundFirst, onDeleted }: { username: string; onCancel(): void; onRefundFirst(): void; onDeleted(): void }) {
   const [typed, setTyped] = useState("");
+  /** The bought credits this deletion loses (M4d-6), read when the form opens; none until then, or when they can't be read. */
+  const [lost, setLost] = useState({ credits: 0, canRefund: false });
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const errorId = useId();
   useEffect(() => field.current?.focus(), []);
+  useEffect(() => {
+    let open = true;
+    void readMyPurchases().then((list) => {
+      if (open && list !== null && list !== "signed_out") setLost(boughtLeft(list));
+    });
+    return () => {
+      open = false;
+    };
+  }, []);
 
   const confirm = async () => {
     // As the service does, capitals don't matter.
@@ -311,6 +433,16 @@ function DeleteForm({ username, onCancel, onDeleted }: { username: string; onCan
       </p>
       <p>A board you own passes to its longest-standing contributor. A board with no other contributor is deleted.</p>
       <p>Your comments are deleted.</p>
+      {lost.credits > 0 ? (
+        <p className="sm-delete-credits">
+          {deletionLoss(lost.credits)}
+          {lost.canRefund ? (
+            <button type="button" className="sm-link-button cursor-interaction" onClick={onRefundFirst}>
+              Refund first
+            </button>
+          ) : null}
+        </p>
+      ) : null}
       <label>
         {`Type ${username} to confirm`}
         <input

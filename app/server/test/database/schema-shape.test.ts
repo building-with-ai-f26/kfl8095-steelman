@@ -11,14 +11,14 @@ import { useTestDatabase } from "../support/database.ts";
 const db = useTestDatabase({ migrated: true });
 const ids = createSeededIds(307);
 
-const BOARD_TABLES = ["option", "argument", "version", "version_revision", "revision_source", "source", "importance_vote", "articulation_vote", "assessment", "change", "published_order", "report", "combine_vote", "comment"];
+const BOARD_TABLES = ["option", "argument", "version", "version_revision", "revision_source", "source", "importance_vote", "articulation_vote", "assessment", "case_vote", "change", "published_order", "report", "combine_vote", "comment", "ai_job", "source_snapshot", "ai_result", "ai_result_source"];
 const STAMPED_TABLES = ["option", "argument", "version", "source", "published_order"];
 
 describe("the shape of the schema", () => {
   test("M-01: every table the plan lists exists", async () => {
     const tables = await db.client.query("select tablename from pg_tables where schemaname = 'public' order by tablename");
 
-    expect(tables.rows.map((row) => row.tablename)).toEqual(["account", "board", "board_member", "space", "space_block", "space_change", "space_member", "username_hold", ...BOARD_TABLES].sort());
+    expect(tables.rows.map((row) => row.tablename)).toEqual(["account", "board", "board_member", "credit_account", "credit_ledger", "credit_purchase", "credit_refund", "space", "space_block", "space_change", "space_member", "stripe_event", "username_hold", ...BOARD_TABLES].sort());
   });
 
   test("M-01: every table that belongs to a board carries board_id, tied to the board", async () => {

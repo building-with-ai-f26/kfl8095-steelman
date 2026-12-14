@@ -87,6 +87,20 @@ body { margin:0; }
    everything, until the person chooses. */
 #steelman-study .sm-analytics-notice { position:fixed; left:16px; bottom:16px; z-index:2147483000; max-width:min(380px, calc(100vw - 32px)); box-sizing:border-box; padding:14px 16px; border-radius:8px; background:var(--sm-ink); color:#fff; font:400 13px/1.5 var(--sm-sans); box-shadow:var(--sm-shadow-lg); }
 #steelman-study .sm-analytics-notice p { margin:0 0 10px; }
+/* The progress card (M4c-5): bottom right, in the prototype's progress styles (.sm-research), across every page, as
+   Google Drive's upload card stays in its corner. It sits under every drawer (z-index 30 and 50), menu (40), panel,
+   and dialog, so it never covers one; while a menu is open it drops under the board too, for a menu inside a card's
+   own layer. Under 760 px it spans the bottom of the screen, above the analytics notice while that shows
+   (--sm-notice-space, the notice's measured height and a gap, set by AnalyticsNotice.tsx). */
+#steelman-study .sm-jobs { position:fixed; right:16px; bottom:16px; z-index:29; display:grid; gap:8px; width:min(300px, calc(100vw - 32px)); }
+#steelman-study:has([role="menu"]) .sm-jobs { z-index:0; }
+#steelman-study .sm-job { padding-bottom:0; border:1px solid var(--sm-line); border-radius:10px; box-shadow:var(--sm-shadow-lg); }
+#steelman-study .sm-job .sm-card-meta { margin:0 -16px; }
+#steelman-study .sm-job-outcome { margin:0; font-size:13px; line-height:1.45; color:var(--sm-ink); }
+#steelman-study .sm-job .sm-link-button { font-size:12px; font-weight:600; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
+@media (max-width: 759px) { #steelman-study .sm-jobs { left:16px; width:auto; bottom:calc(16px + var(--sm-notice-space, 0px)); } }
+/* The test job's row in Settings (M4c-5): a refused start's sentence under the label. */
+#steelman-study .sm-test-job small:empty { display:none; }
 #steelman-study .sm-analytics-choices { display:flex; gap:8px; justify-content:flex-end; }
 #steelman-study .sm-analytics-choices button { padding:6px 12px; border-radius:6px; font:600 12px/1.2 var(--sm-sans); cursor:pointer; }
 #steelman-study .sm-analytics-off { border:1px solid #ffffff80; background:transparent; color:#fff; }
@@ -106,6 +120,8 @@ body { margin:0; }
 #steelman-study .sm-source-problem { margin:0; font-size:12px; color:#b4323f; }
 /* On Your account a row's value and buttons keep their width, and a long hint wraps instead (the analytics row, L-04). */
 #steelman-study .sm-account .sm-rrow-control { flex: none; }
+/* So does every on and off row (OnOffRow, M4b-2), in a steelman's Settings and a space's settings too. */
+#steelman-study .sm-onoff .sm-rrow-control { flex: none; }
 /* "Confirm your new email" is an h2 here, the level after the card's h1, drawn as the prototype's h3 (M2-8c). */
 #steelman-study .sm-rgroup .sm-email-confirm h2 { margin:0; padding:0; border:0; font:600 15px/1.3 var(--sm-serif); letter-spacing:0; text-transform:none; color:var(--sm-ink); }
 
@@ -162,8 +178,8 @@ body { margin:0; }
 /* Phones (M-03): while a row is unfolded, its column opens to the screen's right edge, its panel running off the
    page with no side or corners there, so the row's wordings scroll on inside the column instead of spilling past
    its side (the builder, Nov 20). The track reaches past its row by the board's side padding (10 px, .sm-scene)
-   and the column's (8 px). */
-@media(max-width:640px) {
+   and the column's (8 px). At 860 px and narrower, where the board shows one side at a time (M3d-48). */
+@media(max-width:860px) {
   #steelman-study .sm-column:has(.sm-idea.sm-open)::before { right:-10px; border-right:0; border-radius:10px 0 0 10px; }
   #steelman-study .sm-column .sm-idea.sm-open .sm-track { margin-right:calc(-8px - 10px); }
 }
@@ -224,10 +240,10 @@ body { margin:0; }
 /* History (M3a-4) says its name in words beside its icon, as the audit asks (plans/reviews/m3-design-audit.md),
    in the prototype's head button, widened as its comment button is. */
 #steelman-study .sm-head-button.sm-history-button { display:inline-flex; align-items:center; gap:6px; width:auto; padding:0 9px; font-size:13px; }
-/* Settings (M3b-2), the Owner's, beside History and drawn like it. At 640 px and narrower its word goes and its icon
-   stays, named Settings, as the prototype's head buttons are, so it fits on the line with the sharing pill. */
+/* Settings (M3b-2), the Owner's, beside History and drawn like it. At 860 px and narrower (M3d-48) its word goes and
+   its icon stays, named Settings, as the prototype's head buttons are, so it fits on the line with the sharing pill. */
 #steelman-study .sm-head-button.sm-settings-button { display:inline-flex; align-items:center; gap:6px; width:auto; padding:0 9px; font-size:13px; }
-@media(max-width:640px) {
+@media(max-width:860px) {
   #steelman-study .sm-head-button.sm-settings-button { width:32px; padding:0; justify-content:center; }
   #steelman-study .sm-settings-button span { display:none; }
 }
@@ -236,7 +252,7 @@ body { margin:0; }
 /* The question has the full width, and History sits under it, at the end of the line that says who can open the
    board, at every width (the builder, Nov 22). */
 #steelman-study .sm-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; padding-right:25px; }
-@media(max-width:640px) { #steelman-study .sm-head { padding-right:18px; } }
+@media(max-width:860px) { #steelman-study .sm-head { padding-right:18px; } }
 #steelman-study .sm-head > h1 { grid-column:1 / -1; grid-row:1; }
 #steelman-study .sm-head > .sm-question-meta { grid-column:1; grid-row:2; }
 #steelman-study .sm-head .sm-head-tools { position:static; grid-column:2; grid-row:2; align-self:end; margin:0 -8px -6px 0; }
@@ -312,9 +328,9 @@ body { margin:0; }
 #steelman-study .sm-card-comment .sm-comment-count { font-size:11px; }
 #steelman-study button.sm-card-comment:hover, #steelman-study .sm-card-comment[aria-expanded="true"] { background:var(--sm-soft); color:var(--sm-ink); }
 @media(pointer:coarse) { #steelman-study .sm-card-comment { min-height:44px; } }
-/* At 640 px and narrower Comments covers the board under the header, as Google Docs' phone comment view does, with
+/* At 860 px and narrower Comments covers the board under the header, as Google Docs' phone comment view does, with
    its box at the foot of the screen; History and Settings keep their own height. */
-@media(max-width:640px) {
+@media(max-width:860px) {
   #steelman-study .sm-comments-drawer { bottom:8px; }
   #steelman-study .sm-surface:has(> .sm-fresh:not([hidden])) .sm-comments-drawer { bottom:64px; }
 }
@@ -413,12 +429,12 @@ body { margin:0; }
 #steelman-study .sm-canvas-light { position:absolute; inset:0; background-image:var(--sm-canvas-light); background-size:100% 100%; pointer-events:none; }
 /* G-02, A-01: on a gradient canvas, what the board draws straight on it takes black or white ink by the canvas behind
    it (ink.ts), so it never disappears into the canvas: the importance key's caption and hexagons, and the wires from the
-   question to the options. The wires to the rows sit on the columns' panels, and keep their gray. */
+   question to the options and to the side tabs (M3d-48). The wires to the rows sit on the columns' panels, and keep their gray. */
 #steelman-study .sm-hex-vkey .sm-hex-caption[data-ink="dark"] { color:#000; }
 #steelman-study .sm-hex-vkey .sm-hex-caption[data-ink="light"] { color:#fff; }
 #steelman-study .sm-hex-vkey .sm-hex-caption[data-ink] { background-image:var(--sm-ink-text); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
 #steelman-study .sm-hex-vkey svg[data-inked] g { stroke:var(--sm-ink-paint); }
-#steelman-study .sm-links[data-inked] path[data-to^="option:"] { stroke:var(--sm-ink-paint); }
+#steelman-study .sm-links[data-inked] path:is([data-to^="option:"], [data-to^="side:"]) { stroke:var(--sm-ink-paint); }
 /* What sits on a list's canvas with no fill of its own, the "no match" box and the space's "couldn't leave" error,
    is filled nearly white on a gradient (--sm-on-canvas-fill and --sm-on-canvas-pad), where the canvas behind its text
    can be dark. + Option and the empty list's box take the fill in the prototype's own rules. */
@@ -482,8 +498,8 @@ body { margin:0; }
 /* The card's footer, under its rule, where the meter will be. */
 #steelman-study .sm-skeleton-foot { display:block; margin:6px -18px 0; padding:13px 18px; border-top:1px solid var(--sm-line); }
 #steelman-study .sm-skeleton-foot .sm-skeleton-bar { width:28%; height:10px; }
-/* On a phone the board shows one column under the dark strip of sides, and so does its skeleton. */
-@media(max-width:640px) {
+/* At 860 px and narrower the board shows one column under the dark strip of sides, and so does its skeleton. */
+@media(max-width:860px) {
   #steelman-study .sm-skeleton-scene { padding:20px 10px; }
   #steelman-study .sm-skeleton-head { width:100%; padding:20px 18px; }
   #steelman-study .sm-skeleton-question { width:80%; height:26px; }
@@ -693,19 +709,17 @@ body { margin:0; }
    its ends. The strip's 11 px left padding is taken back, so the key's hexagons line up with the wordings. */
 #steelman-study .sm-hex-hkey { position:relative; flex:1; align-self:stretch; min-width:0; margin-left:-11px; overflow:hidden; pointer-events:none; }
 #steelman-study .sm-hex-hkey .sm-hex-caption { position:absolute; top:50%; transform:translateY(-50%); }
-/* Phones keep today's captions: "Most important first" under the column head, and the pager in the strip. */
-@media(max-width:640px) {
+/* At 860 px and narrower each column's two axis pills say which way the axes run, and the strip shows the pager in
+   the pills' type (M3d-48, the prototype's own rules), so the keys are hidden. */
+@media(max-width:860px) {
   #steelman-study .sm-col-vaxis.sm-hex-vkey, #steelman-study .sm-hex-hkey { display:none; }
 }
-/* Which way an unfolded row's wordings run, on a phone only (the builder, Nov 29): a line of its own at the top of
-   the strip, set as the column's "Most important first" caption is, above the pager's 40 px line. */
-#steelman-study .sm-art-direction { display:none; }
-@media(max-width:640px) {
-  #steelman-study .sm-open > .sm-track-axis:not(.sm-track-note) { flex-wrap:wrap; height:auto; row-gap:0; }
-  #steelman-study .sm-art-direction { display:flex; flex:0 0 100%; align-items:center; gap:5px; height:22px; padding-top:4px; color:var(--sm-muted); font:400 12px/1 var(--sm-sans); }
-  #steelman-study .sm-art-direction > .lucide { width:13px; height:13px; }
-  #steelman-study .sm-art-direction > svg:last-child { margin-left:3px; fill:var(--sm-ink); }
-  #steelman-study .sm-open > .sm-track-axis:not(.sm-track-note) > .sm-pager { align-self:stretch; min-height:40px; }
+/* At 860 px and narrower the side tabs (51 px tall) pin to the top of the window while their side scrolls (M3d-48,
+   useSidesPin). The page's scroll padding keeps their height and an 8 px gap clear, so a control the browser scrolls
+   to on focus, or a card scrolled into view, stops below the pinned tabs instead of under them (WCAG 2.4.11). It's
+   set here rather than measured, so it's in place before anything scrolls. */
+@media(max-width:860px) {
+  html:has(#steelman-study .sm-board > .sm-sides) { scroll-padding-top:59px; }
 }
 /* The tour's opening sentence (L-02, the builder, Nov 29): above the first step's heading, in ink rather than the
    steps' muted grey, so it reads as what the board is for before the three votes. */
@@ -740,7 +754,7 @@ body { margin:0; }
 #steelman-study .sm-fold:hover .sm-fold-count { transform:scale(1.12); }
 /* A single-wording row's axis holds only the fold control, which is drawn on the row, so its pill shows nothing. */
 #steelman-study .sm-open > .sm-track-note { border-color:transparent; background:transparent; }
-@media(max-width:640px) {
+@media(max-width:860px) {
   #steelman-study .sm-open > .sm-track-axis { --sm-fold-axis:48px; }
   /* This comes after the phone rule that runs the track to the screen's edge, so the badge keeps its own space. */
   #steelman-study .sm-column .sm-idea.sm-open .sm-track { margin-right:36px; }
@@ -751,12 +765,111 @@ body { margin:0; }
   #steelman-study .sm-open > .sm-track-axis { --sm-fold-axis:48px; --sm-fold-hvote:42px; }
   #steelman-study .sm-fold-count::before { inset:-11px -6px; }
 }
-/* On a phone, a row with two or more wordings has the line that says which way they run above its pager (22 px and
-   its 4 px top padding), so the fold control starts that much lower and stays level with the lead card's middle. */
-@media(max-width:640px) {
-  #steelman-study .sm-open:not(.sm-single) > .sm-track-axis:not(.sm-track-note) { --sm-fold-axis:74px; }
-}
 
 /* A new argument's or version's draft says, in one small light line under its fields, that sources come after saving
    (the builder, Nov 29), as GOV.UK's hint text does. */
 #steelman-study .sm-compose-card .sm-draft-hint { margin:0; padding:2px 18px 10px; font:300 12px/1.45 var(--sm-sans); color:var(--sm-quiet); }
+
+/* The evidence check on the card (M4e-8), in the prototype's AI styles: the robot and its verdict dot (.sm-ai-glyph,
+   .sm-ai-dot) beside the meter and beside "Does the evidence back this wording?", Check with its price on its face in
+   the AI's dotted ochre edge (as .sm-ai-run), and the check's panel opening under them as "edited" opens its own. */
+#steelman-study .sm-evcheck { display:grid; width:100%; min-width:0; }
+#steelman-study .sm-evcheck-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; min-width:0; }
+#steelman-study .sm-ai-check { display:inline-flex; align-items:center; height:26px; padding:0 10px; border:1px dotted var(--sm-ai); border-radius:999px; background:var(--sm-card); color:var(--sm-ai-ink); font:600 12px/1 var(--sm-sans); white-space:nowrap; }
+#steelman-study .sm-ai-check > span { display:inline-flex; align-items:center; gap:5px; }
+#steelman-study .sm-ai-check svg { width:13px; height:13px; color:var(--sm-ai); }
+#steelman-study .sm-ai-check:not([aria-disabled]):hover { background:var(--sm-ai-hover); }
+#steelman-study .sm-ai-check[data-blocked] { opacity:.5; cursor:not-allowed; }
+/* Where the pointer is a finger, the robots that open something and Check are a fingertip tall and wide (44 px), as
+   .sm-card-comment is; a mouse keeps the prototype's sizes. */
+@media(pointer:coarse) {
+  #steelman-study button.sm-ai-glyph { min-width:44px; min-height:44px; justify-content:center; }
+  #steelman-study .sm-ai-check { min-height:44px; }
+}
+/* The AI mark's byline (K-01, M4f-5): the robot is a button, so on touch it takes the 44 px rule above, and a mouse keeps
+   the prototype's 18 px. It keeps the prototype's ochre (--sm-ai), which has 3.26:1 on the AI tint since the token was
+   darkened (the builder's decision of Dec 12), so every robot is one colour. What it says opens under the byline, as
+   "edited" opens .sm-prev, in regular weight and to the left, so on a phone it never covers the wording it asks the
+   reader to read. */
+/* Icons in place of sentences (the builder's decision of Dec 12): History's robot after the first edit of an AI draft,
+   and the icon before the note on the running card. Each is named and has a hover (Check.tsx's busy robot does the
+   same). The robot is ochre (--sm-ai), as every robot is. */
+#steelman-study .sm-history-ai { display:inline-flex; vertical-align:-3px; color:var(--sm-ai); }
+#steelman-study .sm-history-ai svg, #steelman-study .sm-research-note svg { width:14px; height:14px; }
+#steelman-study .sm-research-note { display:inline-flex; vertical-align:-2px; margin-right:5px; }
+#steelman-study .sm-ai-about { margin:2px 18px 12px; padding:9px 12px 10px; border:1px dotted var(--sm-ai); border-radius:6px; background:var(--sm-card); font:400 12px/1.45 var(--sm-sans); color:var(--sm-ink); text-align:left; overflow-wrap:anywhere; }
+#steelman-study .sm-evcheck-said { margin:0; font-size:12px; line-height:1.45; color:var(--sm-ink); }
+#steelman-study .sm-evcheck-said:not(:empty) { margin-top:6px; }
+#steelman-study .sm-evcheck-panel { margin:8px 0 0; overflow-wrap:anywhere; }
+#steelman-study .sm-evcheck-panel > p { margin:6px 0 0; }
+#steelman-study .sm-evcheck-sources { display:grid; gap:10px; margin:4px 0 0; padding:0; list-style:none; }
+#steelman-study .sm-evcheck-sources li { display:grid; gap:3px; padding-bottom:9px; border-bottom:1px solid #e4e0d6; }
+#steelman-study .sm-evcheck-sources p { margin:0; }
+#steelman-study .sm-evcheck-source { display:flex; align-items:center; gap:2px; color:var(--sm-ink); }
+#steelman-study .sm-evcheck-source .sm-ai-glyph { height:16px; padding:0 2px 0 0; cursor:default; }
+#steelman-study .sm-evcheck-source .sm-ai-glyph:hover { background:transparent; }
+#steelman-study .sm-evcheck-quote { margin:2px 0; padding-left:8px; border-left:2px solid var(--sm-ai); font-style:italic; color:var(--sm-ink); }
+#steelman-study .sm-evcheck-notes { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; margin:2px 0 0; }
+#steelman-study .sm-evcheck-notes dt { font:600 10px/1.6 var(--sm-sans); letter-spacing:.08em; text-transform:uppercase; color:var(--sm-quiet); }
+#steelman-study .sm-evcheck-notes dd { margin:0; }
+#steelman-study .sm-evcheck-sources .sm-link-button { justify-self:start; display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
+
+/* A row's AI draft (M4f-4), in the prototype's styles: the toggle (.sm-mode-toggle), the AI form's one field
+   (.sm-draft-solo), and the running card (.sm-research). Start carries its price on its face in the AI's dotted ochre
+   edge, as Check does (.sm-ai-check), and faded with the lock when the credits are short ([data-locked]). A refused
+   start says why between the field and the buttons. */
+#steelman-study .sm-ai-start { position:relative; display:inline-flex; align-items:center; height:28px; padding:0 11px; border:1px dotted var(--sm-ai); border-radius:999px; background:var(--sm-card); color:var(--sm-ai-ink); font:600 12px/1 var(--sm-sans); white-space:nowrap; }
+#steelman-study .sm-ai-start > span { display:inline-flex; align-items:center; gap:5px; }
+#steelman-study .sm-ai-start svg { width:13px; height:13px; color:var(--sm-ai); }
+#steelman-study .sm-ai-start:not([aria-disabled]):hover { background:var(--sm-ai-hover); }
+/* The refused start's line stays in the page while empty, with no height, so a screen reader announces what's written
+   into it; display:none would take the live region away. */
+#steelman-study .sm-compose-card .sm-draft-said { margin:0; padding:0 18px; font-size:12px; line-height:1.45; color:var(--sm-ink); }
+/* The note's label sits above it, in the weight and size of the app's other field labels (.sm-field > label), so it
+   stays once the note is typed. */
+#steelman-study .sm-compose-card .sm-draft-label { display:block; margin:0; padding:12px 18px 0; font:600 12px/1.4 var(--sm-sans); color:var(--sm-ink); }
+#steelman-study .sm-compose-card .sm-draft-label + .sm-draft-solo { padding-top:6px; min-height:120px; }
+/* The row's Stop looks like the progress card's (.sm-job .sm-link-button). */
+#steelman-study .sm-research .sm-link-button { font-size:12px; font-weight:600; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
+/* Short credits: the lock takes the robot's place on Start's face, and the price stays readable at half strength,
+   where the prototype's lock ([data-locked]) would sit over the middle of the words. */
+#steelman-study .sm-ai-start[data-locked] > span, #steelman-study .sm-ai-start[data-locked]:is(:hover,:focus-visible) > span { opacity:.5; }
+#steelman-study .sm-ai-start[data-locked]::after { inset:0 auto 0 11px; width:13px; height:13px; margin:auto 0; }
+#steelman-study .sm-ai-start[data-locked]:is(:hover,:focus-visible) svg { visibility:hidden; }
+@media (hover:none) { #steelman-study .sm-ai-start[data-locked] svg { visibility:hidden; } }
+/* On a touch screen the toggle's two icons, Start, Close, and Stop are a fingertip tall and wide (44 px). */
+@media(pointer:coarse) {
+  #steelman-study .sm-sort.sm-mode-toggle button { width:44px; height:44px; }
+  #steelman-study .sm-ai-start { min-height:44px; }
+  #steelman-study .sm-compose-card.sm-ai .sm-icon-button { min-width:44px; min-height:44px; }
+  #steelman-study .sm-research .sm-link-button { min-width:44px; min-height:44px; }
+}
+
+/* The two votes on a side's case in its header (M5-3, B-10, B-08), as the approved mock-up draws them
+   (docs/design/explorations/case-votes.html): a thumbs-up that fills when pressed, and a hexagon whose edges carry the
+   share of Yes, with the reader's own answer a small glyph inside on a pressed background. Each shows its count. */
+#steelman-study .sm-head-button:is(.cv, .hx) { display:inline-flex; align-items:center; justify-content:center; gap:4px; width:auto; min-width:32px; padding:0 7px; transition:background var(--sm-fast) var(--sm-ease), color var(--sm-fast) var(--sm-ease); }
+#steelman-study .sm-head-button:is(.cv, .hx) .sm-count { color:inherit; font:500 12px/1 var(--sm-sans); font-variant-numeric:tabular-nums; }
+#steelman-study .cv { color:#ffffffc7; }
+#steelman-study .cv[aria-pressed="true"], #steelman-study .cv[aria-pressed="true"]:hover { background:#fff; color:var(--sm-ink); }
+#steelman-study .cv[aria-pressed="true"] .thumb { fill:currentColor; }
+#steelman-study .cv[aria-pressed="true"] .cuff { stroke:#fff; }
+#steelman-study .cv svg { fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; }
+#steelman-study .hx { color:#ffffffc7; }
+#steelman-study .hx[aria-disabled="true"] { cursor:not-allowed; }
+#steelman-study .hx[aria-disabled="true"]:hover, #steelman-study .cv[data-blocked]:not([aria-pressed="true"]):hover { background:transparent; }
+#steelman-study .hx .icon { position:relative; display:grid; place-items:center; }
+#steelman-study .hx svg.hex { width:19px; height:19px; overflow:visible; }
+#steelman-study .hx[data-answered] { background:#ffffff24; color:#fff; }
+/* The answer panel: the app's small menu, holding the evidence assessment's question and buttons. */
+#steelman-study .sm-menu.sm-case-panel { width:244px; max-width:calc(100% - 16px); padding:12px; color:var(--sm-ink); }
+#steelman-study .sm-case-panel p { margin:0 0 10px; font-size:13px; line-height:1.45; }
+#steelman-study .sm-case-panel .sm-assess-actions { flex-wrap:nowrap; }
+#steelman-study .sm-case-panel .sm-button { flex:1; min-height:34px; padding:6px 10px; font-size:13px; font-weight:500; transition:background var(--sm-fast) var(--sm-ease), color var(--sm-fast) var(--sm-ease), border-color var(--sm-fast) var(--sm-ease); }
+@media (max-width:420px) {
+  #steelman-study .sm-column-head h2 { font-size:18px; }
+  #steelman-study .sm-column-head .sm-column-tools { margin-right:-6px; gap:0; }
+  #steelman-study .sm-column-head .sm-head-button:is(.cv, .hx, .sm-comment-button) { padding:0 5px; }
+}
+@media (pointer:coarse) { #steelman-study .sm-case-panel .sm-button { min-height:44px; } }
+@media (prefers-reduced-motion:reduce) { #steelman-study .sm-head-button:is(.cv, .hx), #steelman-study .sm-case-panel .sm-button { transition:none; } }

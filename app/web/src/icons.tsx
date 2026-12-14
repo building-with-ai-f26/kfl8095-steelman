@@ -53,6 +53,7 @@ const PATHS = {
   // Your account's Sign out (L-04), as the prototype's account card has it.
   // "Back to …" (M3a-1), as the prototype's back link has it.
   "arrow-left": ["m12 19-7-7 7-7", "M19 12H5"],
+  "arrow-up": ["m5 12 7-7 7 7", "M12 19V5"],
   "log-out": ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9"],
 
   "triangle-alert": ["m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01"],
@@ -83,6 +84,19 @@ const PATHS = {
   ],
   // Show only this column (M3d-6), as the prototype's menu draws it, from Lucide's maximize-2 (from memory).
   "maximize-2": ["M15 3h6v6", "m21 3-7 7", "m3 21 7-7", "M9 21H3v-6"],
+  // The progress card (M4c-5), as the prototype's research card draws it: Lucide's bot, loader-circle, and circle-dashed.
+  bot: ["M12 8V4H8", "M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z", "M2 14h2", "M20 14h2", "M15 13v2", "M9 13v2"],
+  "loader-circle": ["M21 12a9 9 0 1 1-6.219-8.56"],
+  "circle-dashed": [
+    "M10.1 2.182a10 10 0 0 1 3.8 0",
+    "M13.9 21.818a10 10 0 0 1-3.8 0",
+    "M17.609 3.721a10 10 0 0 1 2.69 2.7",
+    "M2.182 13.9a10 10 0 0 1 0-3.8",
+    "M20.279 17.609a10 10 0 0 1-2.7 2.69",
+    "M21.818 10.1a10 10 0 0 1 0 3.8",
+    "M3.721 6.391a10 10 0 0 1 2.7-2.69",
+    "M6.391 20.279a10 10 0 0 1-2.69-2.7",
+  ],
   eye: ["M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"],
 } as const;
 

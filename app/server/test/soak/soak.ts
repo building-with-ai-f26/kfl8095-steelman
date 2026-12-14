@@ -146,7 +146,7 @@ export async function soak(options: SoakOptions): Promise<SoakResult> {
   return result;
 }
 
-/** Rows whose stored counts differ from a recount of the votes and of the current revision's assessments. */
+/** Rows whose stored counts differ from a recount of the votes, of the current revision's assessments, and of the votes on each side's case. */
 export async function recount(client: pg.Client): Promise<string[]> {
   const { rows } = await client.query<{ item: string }>(
     `select 'argument ' || a.id as item from argument a
@@ -157,7 +157,12 @@ export async function recount(client: pg.Client): Promise<string[]> {
      where v.articulation <> (select coalesce(sum(value), 0) from articulation_vote where version_id = v.id)
         or v.articulation_voters <> (select count(*) from articulation_vote where version_id = v.id)
         or v.yes <> (select count(*) from assessment where version_id = v.id and rev = v.current_rev and supported)
-        or v.no <> (select count(*) from assessment where version_id = v.id and rev = v.current_rev and not supported)`,
+        or v.no <> (select count(*) from assessment where version_id = v.id and rev = v.current_rev and not supported)
+     union all
+     select 'option ' || o.id from option o
+     where o.agree_voters <> (select count(*) from case_vote where option_id = o.id)
+        or o.strongest_yes <> (select count(*) from case_vote where option_id = o.id and strongest)
+        or o.strongest_no <> (select count(*) from case_vote where option_id = o.id and not strongest)`,
   );
   return rows.map((row) => row.item);
 }
@@ -172,6 +177,13 @@ function pick(view: ReaderView, random: () => number, ids: ReturnType<typeof cre
   const roll = random();
 
   if (roll < 0.15) return null;
+  // The two votes on a side's whole case (B-10, M5-2): agree with a side, or take it back, or answer on the side the
+  // voter agrees with as far as it has seen (when it hasn't caught up, the service may refuse the answer).
+  if (roll < 0.2 && options.length) return { kind: "agreement", optionId: one(options)!, agree: random() < 0.85 };
+  if (roll < 0.25) {
+    const agreed = options.find((id) => view.rows.options[id]?.caseVotes?.myAgree);
+    if (agreed) return { kind: "strongest", optionId: agreed, strongest: [true, true, false, null][Math.floor(random() * 4)] as boolean | null };
+  }
   if (roll < 0.6 && argumentIds.length) return { kind: "importance", argumentId: one(argumentIds)!, value: vote() };
   if (roll < 0.85 && versionIds.length) return { kind: "articulation", versionId: one(versionIds)!, value: vote() };
   if (roll < 0.9 && versionIds.length) {
@@ -196,6 +208,10 @@ function send(call: (person: string, method: string, path: string, body?: unknow
       return call(person, "PUT", `/versions/${action.versionId}/articulation`, { value: action.value });
     case "assess":
       return call(person, "PUT", `/versions/${action.versionId}/assessment`, { rev: action.rev, supported: action.supported });
+    case "agreement":
+      return call(person, "PUT", `/options/${action.optionId}/agreement`, { agree: action.agree });
+    case "strongest":
+      return call(person, "PUT", `/options/${action.optionId}/strongest`, { strongest: action.strongest });
     case "addArgument":
       return call(person, "POST", "/arguments", { id: action.id, optionId: action.optionId, versionId: action.versionId, wording: action.wording, context: action.context });
     case "addWording":

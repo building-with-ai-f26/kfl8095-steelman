@@ -26,6 +26,7 @@ import { articulationShown, importanceShown } from "./display.ts";
 import { paintInk } from "./ink.ts";
 import { paintTextures } from "./Texture.tsx";
 import type { TextureVotes } from "./Texture.tsx";
+import { isNarrow } from "./narrow.ts";
 import { wireLayout } from "./wires.ts";
 import type { Box, WireColumn } from "./wires.ts";
 
@@ -100,7 +101,7 @@ export function Wires({ view, mine }: { view: ReaderView; mine: readonly QueuedA
     const resized = new ResizeObserver(schedule);
     resized.observe(scene);
     const changed = new MutationObserver((records) => {
-      if (records.some((record) => !decoration(record.target))) schedule();
+      if (records.some((record) => !decoration(record.target) && !pinning(record))) schedule();
     });
     changed.observe(scene, { subtree: true, childList: true, attributes: true, characterData: true });
     // An unfolded row's wordings scroll sideways: the wire stops at the row's edge, and the tone follows the wordings.
@@ -127,6 +128,19 @@ export function Wires({ view, mine }: { view: ReaderView; mine: readonly QueuedA
 function inkOn(scene: Element): void {
   const surface = scene.closest(".sm-surface");
   if (surface) paintInk(surface);
+}
+
+/**
+ * The side tabs moving with the scroll (useSidesPin writes their transform and `.sm-pinned` each frame), which the
+ * wires already measure past, so it isn't a change to redraw for.
+ */
+function pinning(record: MutationRecord): boolean {
+  return (
+    record.type === "attributes" &&
+    (record.attributeName === "style" || record.attributeName === "class") &&
+    record.target instanceof Element &&
+    record.target.matches(".sm-board > .sm-sides")
+  );
 }
 
 function decoration(node: Node): boolean {
@@ -178,7 +192,21 @@ function drawWires(svg: SVGSVGElement, scene: HTMLElement): void {
       // The option being named has no ID yet.
       return [{ id: column.dataset.option ?? "new", head: rect(head), rows }];
     });
-  const { paths, ports } = question ? wireLayout(rect(question), columns, window.matchMedia("(max-width: 640px)").matches) : { paths: [], ports: [] };
+  const narrow = isNarrow();
+  // The side tabs, when they show (M3d-48): measured where the bar rests, without the shift that pins it to the top
+  // of the window (useSidesPin), so the branches stay still while the board scrolls under it.
+  const bar = narrow ? scene.querySelector<HTMLElement>(".sm-board > .sm-sides") : null;
+  const sides =
+    bar && bar.offsetParent !== null
+      ? {
+          top: rect(bar).y - new DOMMatrix(getComputedStyle(bar).transform).m42,
+          tabs: [...bar.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => {
+            const t = rect(tab);
+            return { id: (tab.getAttribute("aria-controls") ?? "").replace(/^sm-col-/, ""), x: t.x + t.w / 2, chosen: tab.getAttribute("aria-selected") === "true" };
+          }),
+        }
+      : undefined;
+  const { paths, ports } = question ? wireLayout(rect(question), columns, narrow, sides) : { paths: [], ports: [] };
   const viewBox = `0 0 ${origin.width} ${origin.height}`;
   const key = JSON.stringify([viewBox, paths, ports]);
   if (drawn.get(svg) === key) return;
@@ -190,7 +218,7 @@ function drawWires(svg: SVGSVGElement, scene: HTMLElement): void {
     return made;
   };
   // In the prototype's order, which decides what's drawn over what: the question's circle, then each wire with the
-  // circle at its far end (a spine has none).
+  // circle at its far end (a spine has none). A tab's branch has its ring at the tab's top.
   const circle = (k: number) => element("circle", { cx: ports[k]!.x, cy: ports[k]!.y, r: 3 });
   let next = 1;
   const parts = ports.length ? [circle(0)] : [];

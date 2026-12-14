@@ -53,13 +53,13 @@ test("A-01: the importance key shows once the first column has an argument", asy
   await expect(axis(page)).toBeVisible();
 });
 
-test("A-01 M-03: on a phone, a column says \"Most important first\" only once it has two arguments", async ({ board }) => {
+test("A-01 M-03: on a phone, a column shows its two axis pills only once it has two arguments", async ({ board }) => {
   const page = await board.open("maya.chen", { width: 375 });
 
   await boardWith(board, page, 2, 1);
 
   const line = (column: number) => page.locator("section.sm-column").nth(column).locator(".sm-col-axis");
-  await expect(line(0)).toHaveText("Most important first");
+  await expect(line(0).locator(".sm-axis-chip")).toHaveText(["Most important", "Best articulated"]);
   await expect(line(0)).toBeVisible();
   await expect(line(1)).toHaveCount(0);
 });

@@ -3,7 +3,7 @@
 
 import { createDatabase } from "../db/database.ts";
 import { systemClock } from "../system.ts";
-import { dailyCleanUp } from "./daily.ts";
+import { dailyRun } from "./daily.ts";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -12,7 +12,7 @@ if (!databaseUrl) {
 }
 const db = createDatabase(databaseUrl);
 try {
-  console.log(JSON.stringify({ severity: "INFO", message: "daily clean-up", ...(await dailyCleanUp(db, systemClock)) }));
+  console.log(JSON.stringify({ severity: "INFO", message: "daily clean-up", ...(await dailyRun(db, systemClock)) }));
 } finally {
   await db.destroy();
 }

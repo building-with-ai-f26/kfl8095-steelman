@@ -94,7 +94,10 @@ export function editShown(version: VersionRow, mine: readonly QueuedAction[]): V
   for (const action of [...mine].reverse()) {
     if (action.kind !== "edit" || action.versionId !== version.id || action.baseRev !== shown.rev) continue;
     // The counts from before it are the service's to say (M2-5): none are shown until it has the edit.
-    shown = { ...shown, rev: shown.rev + 1, wording: action.wording, context: action.context, previousWording: shown.wording, votesBefore: null, yes: 0, no: 0, myAssessment: null };
+    // An edit makes the wording the author's own, so it no longer carries the AI mark (K-01, M4f-5), as the service will say.
+    const withoutMark: VersionRow = { ...shown };
+    delete withoutMark.ai;
+    shown = { ...withoutMark, rev: shown.rev + 1, wording: action.wording, context: action.context, previousWording: shown.wording, votesBefore: null, yes: 0, no: 0, myAssessment: null };
   }
   return shown;
 }

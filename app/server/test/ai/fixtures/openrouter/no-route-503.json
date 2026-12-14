@@ -1,0 +1,5 @@
+{
+  "_note": "Hand-written for the M4a-2 tests in the shape OpenRouter documents. It is not a recording of a real answer.",
+  "status": 503,
+  "json": { "error": { "code": 503, "message": "No endpoint meets the routing rules for this request." } }
+}
