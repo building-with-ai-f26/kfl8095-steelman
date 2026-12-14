@@ -4,8 +4,8 @@ import type { CaseVotePress, CaseVotes, OptionRow, QueuedAction } from "@steelma
 
 // The two votes on a side's whole case (B-10, M5-2): "I agree with this case"
 // (the thumbs-up, which is also declaring the side you support, B-08) and
-// "Is this the strongest case for it?", Yes or No, offered only on the side the
-// reader agrees with. One row per person per steelman: agreeing with another
+// "Are the strongest arguments for the case represented here?", Yes or No, offered only on
+// the side the reader agrees with. One row per person per steelman: agreeing with another
 // side moves the thumbs-up and takes back the answer on the side left.
 
 const NONE: CaseVotes = { agree: 0, yes: 0, no: 0, myAgree: false, myStrongest: null };

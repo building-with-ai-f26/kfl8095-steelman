@@ -356,7 +356,8 @@ export interface Database {
   importance_vote: { argument_id: string; account_id: string; board_id: string; value: number; voted_at: Date };
   /**
    * A person's vote on a side's whole case (B-10, M5-2; migration 0031): one row per person per steelman, on the side
-   * they agree with, and their answer to "Is this the strongest case for it?" (true Yes, false No, null not answered).
+   * they agree with, and their answer to "Are the strongest arguments for the case represented here?" (true Yes, false No,
+   * null not answered).
    */
   case_vote: { board_id: string; account_id: string; option_id: string; strongest: boolean | null; agreed_at: Date; answered_at: Date | null };
   /** Each person's importance votes on two arguments when they were combined (M3a-6), for undo and for asking them to vote again. */

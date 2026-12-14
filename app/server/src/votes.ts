@@ -1,8 +1,8 @@
 // The kinds of judgment, each as one write through the write path: an
 // importance vote on an argument (B-01), an articulation vote on a wording
 // (B-02), an assessment of a wording's evidence (B-03), and the two votes on a
-// side's whole case (B-10, M5-2): agreeing with it, and answering whether it is
-// the strongest case for it.
+// side's whole case (B-10, M5-2): agreeing with it, and answering whether the
+// strongest arguments for it are represented.
 //
 // Each says what the result should be ("my vote is +1", "my vote is none"),
 // so sending it twice changes nothing (invariant 10). The cached counts are
@@ -272,9 +272,9 @@ export function setAgreement({ db, clock }: Services, boardId: string, person: s
 }
 
 /**
- * "Is this the strongest case for it?" (B-10, M5-2): Yes (true), No (false), or none (null), only on the side the
- * reader agrees with. Taking an answer back on a side the reader doesn't agree with is already done, since no answer is
- * there (invariant 10). The answer stays when the side's arguments change.
+ * "Are the strongest arguments for the case represented here?" (B-10, M5-2): Yes (true), No (false), or none (null), only on
+ * the side the reader agrees with. Taking an answer back on a side the reader doesn't agree with is already done, since
+ * no answer is there (invariant 10). The answer stays when the side's arguments change.
  */
 export function setStrongest({ db, clock }: Services, boardId: string, person: string | null, optionId: string, strongest: boolean | null): Promise<WriteResult> {
   return writeToBoard(db, clock, boardId, person, {

@@ -68,7 +68,7 @@ export function Privacy() {
         </li>
         <li>We keep the arguments, wordings, context, and sources that you write on the steelmen you join.</li>
         <li>We keep your importance votes, your wording votes, your assessments of whether a wording’s evidence holds up, and your reports.</li>
-        <li>We keep the side you agree with on each steelman and your answer to whether its case is the strongest one.</li>
+        <li>We keep the side you agree with on each steelman and your answer to whether the strongest arguments for its case are represented.</li>
         <li>We keep the comments you write on steelmen, until you delete them.</li>
         <li>We keep the steelmen you are on, your role on each, and whether you were invited or came by the steelman’s link.</li>
         <li>We keep the spaces you make, the spaces you join and leave, and when.</li>

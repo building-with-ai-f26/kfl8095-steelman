@@ -8,8 +8,8 @@ import { useTestDatabase } from "../support/database.ts";
 // The two votes on a side's whole case through the API (B-10, M5-2):
 // PUT …/options/:id/agreement ("I agree with this case", the thumbs-up, which
 // is also declaring the side you support, B-08) and PUT …/options/:id/strongest
-// ("Is this the strongest case for it?", Yes or No, only on the side the reader
-// agrees with). One row per person per steelman. They change no order and no
+// ("Are the strongest arguments for the case represented here?", Yes or No, only on the
+// side the reader agrees with). One row per person per steelman. They change no order and no
 // score, and the change log gets nothing.
 
 const db = useTestDatabase({ migrated: true });

@@ -8,7 +8,7 @@
 <!--
   A mock-up for review only (Dec 12, 2026), for M5-1 (B-10, B-08): two votes on each side's whole case.
   A reader says "I agree with this case" with a thumbs-up in the option's header. Beside it a hexagon asks
-  "Is this the strongest case for …?", and only a reader who agrees with that side answers it, Yes or No.
+  "Are the strongest arguments for the case represented here?", and only a reader who agrees with that side answers it, Yes or No.
   The hexagon's six edges are the scale: the share of Yes, rounded to sixths, lights that many edges in the
   colours of the app's credibility meter.
   It reads the real tokens from ../tokens.css; the board is a simplified copy of the app, not the app.
@@ -56,7 +56,7 @@
   - Discourse polls: results "Only after voting". Considered: the builder chose to show the totals
     immediately instead.
   - Stack Overflow's help on accepted answers: an endorsement that only one kind of person may give.
-    Taken: only a reader who agrees with a side answers whether it is the strongest case.
+    Taken: only a reader who agrees with a side answers whether its strongest arguments are represented.
   - The app's own evidence assessment (app/web/src/board/Evidence.tsx): a one-sentence Yes or No question
     with check and cross icons, pressed buttons filled dark, and the reader's answer pressed again to take
     it back. Taken: the panel's question, its two buttons, their icons, and their pressed state.
@@ -76,7 +76,7 @@
   megaphone, smile, bookmark, and thumbs up and down). The builder chose the thumbs-up as the most intuitive.
   Its known risk is that a thumbs-up can read as a rating of the case rather than as the reader's own view.
   The mock-up answers that after the press: the status line says "You agree with the case for …", and the
-  hexagon then asks its own question about whether this is the strongest case.
+  hexagon then asks its own question about whether the strongest arguments for the case are represented.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -237,7 +237,7 @@
     <button type="button" class="btn" id="reset">Start over</button>
   </div>
 </header>
-<p class="intro">This mock-up adds two votes to each side’s header. A reader gives a thumbs-up to the side they agree with, and then answers Yes or No on its hexagon to say whether its arguments are the strongest case for it.</p>
+<p class="intro">This mock-up adds two votes to each side’s header. A reader gives a thumbs-up to the side they agree with, and then answers Yes or No on its hexagon to the question “Are the strongest arguments for the case represented here?”</p>
 <main class="frame" id="frame" data-zoom="read"></main>
 <div class="status" id="status" role="status" aria-live="polite"></div>
 <div class="sm-hint" id="hint" aria-hidden="true" hidden></div>
@@ -354,16 +354,16 @@
   function ratioSentence(o) {
     const { yes, no } = totals(o), n = yes + no;
     let s = n === 0 ? 'Nobody has answered yet.'
-      : n === 1 ? (yes ? 'The one person who answered says that this is the strongest case.' : 'The one person who answered says that this is not yet the strongest case.')
-      : yes === 0 ? `None of the ${n} people who answered say that this is the strongest case.`
-      : `${yes} of the ${n} people who answered ${yes === 1 ? 'says' : 'say'} that this is the strongest case.`;
+      : n === 1 ? (yes ? 'The one person who answered says that the strongest arguments are represented here.' : 'The one person who answered says that the strongest arguments are not yet represented here.')
+      : yes === 0 ? `None of the ${n} people who answered say that the strongest arguments are represented here.`
+      : `${yes} of the ${n} people who answered ${yes === 1 ? 'says' : 'say'} that the strongest arguments are represented here.`;
     if (n > 0 && n < 5) s += ' The colour shows after 5 answers.';
     return s;
   }
   const answerSentence = id => {
     if (!S.me.agree[id]) return 'Agree with this case first.';
-    if (S.me.ans[id] === 'yes') return 'You said that this is the strongest case.';
-    if (S.me.ans[id] === 'no') return 'You said that this is not yet the strongest case.';
+    if (S.me.ans[id] === 'yes') return 'You said that the strongest arguments are represented here.';
+    if (S.me.ans[id] === 'no') return 'You said that the strongest arguments are not yet represented here.';
     return null;
   };
 
@@ -372,7 +372,7 @@
     const id = o.id, agreed = !!S.me.agree[id], t = totals(o), n = t.yes + t.no;
     const agreeTip = agreed ? 'You agree with this case.' : 'I agree with this case.';
     const said = answerSentence(id);
-    const question = `Is this the strongest case for ${o.name}?`;
+    const question = 'Are the strongest arguments for the case represented here?';
     const hexTip = `${said || question} ${ratioSentence(o)}`;
     const mine = agreed ? S.me.ans[id] : null;
     return `
@@ -391,7 +391,7 @@
   function panel(o) {
     const ans = S.me.ans[o.id];
     return `<div class="sm-menu" id="panel" role="dialog" aria-labelledby="panel-q">
-      <p id="panel-q">Is this the strongest case for ${o.name}?</p>
+      <p id="panel-q">Are the strongest arguments for the case represented here?</p>
       <div class="sm-assess-actions" role="group" aria-labelledby="panel-q">
         <button type="button" class="sm-button" data-key="ans-yes" data-act="answer" data-id="yes" aria-pressed="${ans === 'yes'}">${icon('check')}Yes</button>
         <button type="button" class="sm-button" data-key="ans-no" data-act="answer" data-id="no" aria-pressed="${ans === 'no'}">${icon('x')}No</button>
@@ -497,7 +497,7 @@
     S.settle = `hex-${id}`;
     if (current === value) { clearAnswer(id); return 'You took back your answer.'; }
     S.me.ans[id] = value;
-    return value === 'yes' ? `You said that this is the strongest case for ${o.name}.` : `You said that this is not yet the strongest case for ${o.name}.`;
+    return value === 'yes' ? `You said that the strongest arguments for ${o.name} are represented here.` : `You said that the strongest arguments for ${o.name} are not yet represented here.`;
   }
   function closePanel(focusHex) {
     if (!S.panel) return;

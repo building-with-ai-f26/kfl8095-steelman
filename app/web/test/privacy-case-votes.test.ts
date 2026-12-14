@@ -13,7 +13,7 @@ import { Privacy } from "../src/Privacy.tsx";
 
 // The app's page lists it as "We keep …" and the Product Page's paragraph, which speaks of Steelman as "It", as "It also
 // keeps …": both say the rest in the same words.
-const KEPT = "the side you agree with on each steelman and your answer to whether its case is the strongest one.";
+const KEPT = "the side you agree with on each steelman and your answer to whether the strongest arguments for its case are represented.";
 const NOT_SHOWN = "Your votes and assessments count toward the totals everyone sees, but no one is shown which ones are yours.";
 
 /** The page's text, as a reader sees it, with curly apostrophes made straight. */

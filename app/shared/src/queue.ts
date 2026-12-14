@@ -15,7 +15,7 @@ export type QueuedAction =
   | { kind: "assess"; versionId: string; rev: number; supported: boolean | null }
   /** The thumbs-up on a side's whole case (B-10, B-08, M5-2): agree with this side, moving it from any other, or take it back. */
   | { kind: "agreement"; optionId: string; agree: boolean }
-  /** The answer to "Is this the strongest case for it?" on a side the reader agrees with (B-10, M5-2): Yes, No, or none. */
+  /** The answer to "Are the strongest arguments for the case represented here?" on a side the reader agrees with (B-10, M5-2): Yes, No, or none. */
   | { kind: "strongest"; optionId: string; strongest: boolean | null }
   | { kind: "addArgument"; id: string; optionId: string; versionId: string; wording: string; context: string }
   | { kind: "addWording"; argumentId: string; id: string; wording: string; context: string }
@@ -41,8 +41,8 @@ function choiceKey(action: QueuedAction): string | null {
 }
 
 /**
- * Whether a queued action the service refused is dropped without telling the reader (B-10, M5-2): a Yes or a No to "Is
- * this the strongest case for it?" refused because the reader no longer agrees with that side, as when they moved their
+ * Whether a queued action the service refused is dropped without telling the reader (B-10, M5-2): a Yes or a No to
+ * "Are the strongest arguments for the case represented here?" refused because the reader no longer agrees with that side, as when they moved their
  * thumbs-up in another window before this one was sent; and a take-back of either vote refused because the side was
  * deleted, which a move to another side replaces anyway. (Taking an answer back where the reader doesn't agree is
  * already done, not refused.)

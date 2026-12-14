@@ -967,7 +967,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   });
 
   // The two votes on a side's whole case (B-10, B-08, M5-2): agreeing with it, and, on the side the reader agrees with,
-  // whether it is the strongest case for it. Their events carry only the action's name (M5-4).
+  // whether the strongest arguments for it are represented. Their events carry only the action's name (M5-4).
   app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/options/:id/agreement", { config: { limit: "voting" } }, async (request, reply) => {
     const body = agreementInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });

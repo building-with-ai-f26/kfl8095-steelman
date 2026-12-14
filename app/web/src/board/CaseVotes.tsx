@@ -1,8 +1,9 @@
 // The two votes on a side's whole case, in its header (M5-3, B-10, B-08), as the approved mock-up draws them
 // (docs/design/explorations/case-votes.html): a thumbs-up for "I agree with this case", filled when pressed, and a
-// hexagon whose six edges are lit by the share of Yes to "Is this the strongest case for …?", in the credibility
-// meter's colours, neutral gray under 5 answers, and solid in every state. Pressing the hexagon opens a small panel
-// with the evidence assessment's question and buttons (Evidence.tsx); only a reader who agrees with the side answers.
+// hexagon whose six edges are lit by the share of Yes to "Are the strongest arguments for the case represented here?",
+// in the credibility meter's colours, neutral gray under 5 answers, and solid in every state. Pressing the hexagon opens
+// a small panel with the evidence assessment's question and buttons (Evidence.tsx); only a reader who agrees with the
+// side answers.
 //
 // Nothing is written beside them (the builder: "I don't like text."): each control's meaning is in its hint and its
 // name, its totals in a sentence for screen readers, and each press is announced in a sentence. A Viewer, and anyone
@@ -40,18 +41,18 @@ function ratioSentence({ yes, no }: CaseVotes): string {
       ? "Nobody has answered yet."
       : n === 1
         ? yes
-          ? "The one person who answered says that this is the strongest case."
-          : "The one person who answered says that this is not yet the strongest case."
+          ? "The one person who answered says that the strongest arguments are represented here."
+          : "The one person who answered says that the strongest arguments are not yet represented here."
         : yes === 0
-          ? `None of the ${n} people who answered say that this is the strongest case.`
-          : `${yes} of the ${n} people who answered ${yes === 1 ? "says" : "say"} that this is the strongest case.`;
+          ? `None of the ${n} people who answered say that the strongest arguments are represented here.`
+          : `${yes} of the ${n} people who answered ${yes === 1 ? "says" : "say"} that the strongest arguments are represented here.`;
   if (n > 0 && n < COLOUR_FROM) said += " The colour shows after 5 answers.";
   return said;
 }
 function answerSentence(votes: CaseVotes): string | null {
   if (!votes.myAgree) return "Agree with this case first.";
-  if (votes.myStrongest === true) return "You said that this is the strongest case.";
-  if (votes.myStrongest === false) return "You said that this is not yet the strongest case.";
+  if (votes.myStrongest === true) return "You said that the strongest arguments are represented here.";
+  if (votes.myStrongest === false) return "You said that the strongest arguments are not yet represented here.";
   return null;
 }
 
@@ -66,7 +67,7 @@ export function CaseVoteControls({ option, view, mine, blocked, onPress, announc
   const votes = shown[option.id] ?? { agree: 0, yes: 0, no: 0, myAgree: false, myStrongest: null };
   const answers = votes.yes + votes.no;
   const name = option.name;
-  const question = `Is this the strongest case for ${name}?`;
+  const question = "Are the strongest arguments for the case represented here?";
   const said = answerSentence(votes);
   const ratio = ratioSentence(votes);
   const mineNow = votes.myAgree ? votes.myStrongest : null;
@@ -103,7 +104,7 @@ export function CaseVoteControls({ option, view, mine, blocked, onPress, announc
   const answer = (value: boolean) => {
     settle();
     if (votes.myStrongest === value) return onPress({ kind: "strongest", optionId: option.id, strongest: null }, "You took back your answer.");
-    onPress({ kind: "strongest", optionId: option.id, strongest: value }, value ? `You said that this is the strongest case for ${name}.` : `You said that this is not yet the strongest case for ${name}.`);
+    onPress({ kind: "strongest", optionId: option.id, strongest: value }, value ? `You said that the strongest arguments for ${name} are represented here.` : `You said that the strongest arguments for ${name} are not yet represented here.`);
   };
   const close = (focusHex: boolean) => {
     setOpen(false);

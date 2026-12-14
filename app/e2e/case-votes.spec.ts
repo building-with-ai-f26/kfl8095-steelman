@@ -1,7 +1,8 @@
 // The two votes on a side's whole case in each side's header (M5-3, B-10, B-08), built from the approved mock-up
 // docs/design/explorations/case-votes.html: a thumbs-up for "I agree with this case", and beside it a hexagon whose
-// panel asks "Is this the strongest case for …?", which only a reader who agrees with that side answers. Neither has
-// visible words; each control's meaning is in its hint and its name, and each press is announced in a sentence.
+// panel asks "Are the strongest arguments for the case represented here?", which only a reader who agrees with that
+// side answers. Neither has visible words; each control's meaning is in its hint and its name, and each press is
+// announced in a sentence.
 
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
@@ -27,8 +28,9 @@ function head(page: Page, board: TestBoard, side: "yes" | "no"): Locator {
 const name = (side: "yes" | "no") => (side === "yes" ? "Yes" : "No");
 // Each name starts with what the control asks, and ends with the number it shows, in a sentence (label in name).
 const thumb = (page: Page, board: TestBoard, side: "yes" | "no") => head(page, board, side).getByRole("button", { name: new RegExp(`^I agree with the case for ${name(side)}\\.`) });
-const hexagon = (page: Page, board: TestBoard, side: "yes" | "no") => head(page, board, side).getByRole("button", { name: new RegExp(`^Is this the strongest case for ${name(side)}\\?`) });
-const panel = (page: Page, side: "yes" | "no") => page.getByRole("dialog", { name: `Is this the strongest case for ${name(side)}?` });
+const hexagon = (page: Page, board: TestBoard, side: "yes" | "no") => head(page, board, side).getByRole("button", { name: /^Are the strongest arguments for the case represented here\?/ });
+// The question doesn't name the side; only one panel is open at a time.
+const panel = (page: Page) => page.getByRole("dialog", { name: "Are the strongest arguments for the case represented here?" });
 const count = (control: Locator) => control.locator(".sm-count");
 
 /** On a phone the board shows one side at a time: its tab brings the other. */
@@ -93,9 +95,9 @@ for (const size of SIZES) {
     await expect(hex).toHaveAttribute("aria-disabled", "true");
     await expect(hex).not.toHaveAttribute("data-blocked");
     await expect(count(hex)).toHaveText("1");
-    await expect(hex).toHaveAccessibleName("Is this the strongest case for Yes? 1 person has answered.");
-    await expect(hex).toHaveAttribute("data-tooltip", "Agree with this case first. The one person who answered says that this is the strongest case. The colour shows after 5 answers.");
-    await expect(hex).toHaveAccessibleDescription("Agree with this case first. The one person who answered says that this is the strongest case. The colour shows after 5 answers.");
+    await expect(hex).toHaveAccessibleName("Are the strongest arguments for the case represented here? 1 person has answered.");
+    await expect(hex).toHaveAttribute("data-tooltip", "Agree with this case first. The one person who answered says that the strongest arguments are represented here. The colour shows after 5 answers.");
+    await expect(hex).toHaveAccessibleDescription("Agree with this case first. The one person who answered says that the strongest arguments are represented here. The colour shows after 5 answers.");
     // No words are drawn in the header beyond the side's name and the counts.
     await expect(head(page, board, "yes")).toHaveText(/^Yes\s*2\s*1\s*$/, { useInnerText: true });
     await expect(head(page, board, "yes")).toHaveScreenshot(`case-votes-head-start-${size.name}.png`);
@@ -123,10 +125,10 @@ for (const size of SIZES) {
     await expect(hex).toHaveAccessibleDescription("You have not answered. Nobody has answered yet.");
 
     await hex.click();
-    const open = panel(page, "yes");
+    const open = panel(page);
     await expect(open).toBeVisible();
     await expect(hex).toHaveAttribute("aria-expanded", "true");
-    await expect(open).toHaveText(/^Is this the strongest case for Yes\?\s*Yes\s*No$/);
+    await expect(open).toHaveText(/^Are the strongest arguments for the case represented here\?\s*Yes\s*No$/);
     await expect(open.getByRole("button", { name: "Yes" })).toBeFocused();
     if (size.width === 375) {
       const box = (await open.boundingBox())!;
@@ -136,11 +138,11 @@ for (const size of SIZES) {
     await expect(open).toHaveScreenshot(`case-votes-panel-${size.name}.png`);
 
     await open.getByRole("button", { name: "Yes" }).click();
-    await expect(status(page)).toHaveText("You said that this is the strongest case for Yes.");
+    await expect(status(page)).toHaveText("You said that the strongest arguments for Yes are represented here.");
     await expect(open.getByRole("button", { name: "Yes" })).toHaveAttribute("aria-pressed", "true");
     await expect(hex).toHaveAttribute("data-answered", "yes");
     await expect(count(hex)).toHaveText("1");
-    await expect(hex).toHaveAccessibleDescription("You said that this is the strongest case. The one person who answered says that this is the strongest case. The colour shows after 5 answers.");
+    await expect(hex).toHaveAccessibleDescription("You said that the strongest arguments are represented here. The one person who answered says that the strongest arguments are represented here. The colour shows after 5 answers.");
 
     await open.getByRole("button", { name: "Yes" }).click();
     await expect(status(page)).toHaveText("You took back your answer.");
@@ -148,9 +150,9 @@ for (const size of SIZES) {
     await expect(count(hex)).toHaveText("0");
 
     await open.getByRole("button", { name: "No" }).click();
-    await expect(status(page)).toHaveText("You said that this is not yet the strongest case for Yes.");
+    await expect(status(page)).toHaveText("You said that the strongest arguments for Yes are not yet represented here.");
     await expect(hex).toHaveAttribute("data-answered", "no");
-    await expect(hex).toHaveAttribute("data-tooltip", "You said that this is not yet the strongest case. The one person who answered says that this is not yet the strongest case. The colour shows after 5 answers.");
+    await expect(hex).toHaveAttribute("data-tooltip", "You said that the strongest arguments are not yet represented here. The one person who answered says that the strongest arguments are not yet represented here. The colour shows after 5 answers.");
 
     await page.keyboard.press("Escape");
     await expect(open).toHaveCount(0);
@@ -174,8 +176,8 @@ for (const size of SIZES) {
 
     await thumb(page, board, "yes").click();
     await hexagon(page, board, "yes").click();
-    await panel(page, "yes").getByRole("button", { name: "Yes" }).click();
-    await expect(status(page)).toHaveText("You said that this is the strongest case for Yes.");
+    await panel(page).getByRole("button", { name: "Yes" }).click();
+    await expect(status(page)).toHaveText("You said that the strongest arguments for Yes are represented here.");
     await page.keyboard.press("Escape");
     await blur(page);
     await expect(head(page, board, "yes")).toHaveScreenshot(`case-votes-head-answered-${size.name}.png`);
@@ -211,11 +213,11 @@ for (const size of SIZES) {
     await expect(count(thumb(page, board, "yes"))).toHaveText("5");
     await expect(thumb(page, board, "yes")).toHaveAccessibleName("I agree with the case for Yes. 5 people agree with this case.");
     await hex.click();
-    await panel(page, "yes").getByRole("button", { name: "Yes" }).click();
+    await panel(page).getByRole("button", { name: "Yes" }).click();
     await page.keyboard.press("Escape");
     await expect(count(hex)).toHaveText("5");
-    await expect(hex).toHaveAccessibleName("Is this the strongest case for Yes? 5 people have answered.");
-    await expect(hex).toHaveAccessibleDescription("You said that this is the strongest case. 4 of the 5 people who answered say that this is the strongest case.");
+    await expect(hex).toHaveAccessibleName("Are the strongest arguments for the case represented here? 5 people have answered.");
+    await expect(hex).toHaveAccessibleDescription("You said that the strongest arguments are represented here. 4 of the 5 people who answered say that the strongest arguments are represented here.");
     drawn = await edges(hex);
     const lit = drawn.filter((edge) => edge.width === "2.5");
     expect(lit).toHaveLength(5);
@@ -239,7 +241,7 @@ for (const size of SIZES) {
     await expect(agree).toHaveAccessibleDescription(VOTE_WHY);
     await expect(count(agree)).toHaveText("1");
     await expect(hex).toHaveAttribute("data-blocked", "");
-    await expect(hex).toHaveAttribute("data-tooltip", `${VOTE_WHY} The one person who answered says that this is the strongest case. The colour shows after 5 answers.`);
+    await expect(hex).toHaveAttribute("data-tooltip", `${VOTE_WHY} The one person who answered says that the strongest arguments are represented here. The colour shows after 5 answers.`);
     await expect(count(hex)).toHaveText("1");
     await expect(head(page, board, "yes")).toHaveScreenshot(`case-votes-head-viewer-${size.name}.png`);
 
@@ -274,13 +276,13 @@ test("M5-3, B-10: a second browser sees the totals change after its next poll", 
 
   await thumb(page, board, "yes").click();
   await hexagon(page, board, "yes").click();
-  await panel(page, "yes").getByRole("button", { name: "No" }).click();
+  await panel(page).getByRole("button", { name: "No" }).click();
   await expect.poll(() => serviceRow(board, "yes")).toMatchObject({ agree: 5, myStrongest: false });
 
   await other.clock.runFor(POLL_MS + 500);
   await expect(count(thumb(other, board, "yes"))).toHaveText("5");
   await expect(count(hexagon(other, board, "yes"))).toHaveText("2");
-  await expect(hexagon(other, board, "yes")).toHaveAccessibleDescription("You have not answered. 1 of the 2 people who answered says that this is the strongest case. The colour shows after 5 answers.");
+  await expect(hexagon(other, board, "yes")).toHaveAccessibleDescription("You have not answered. 1 of the 2 people who answered says that the strongest arguments are represented here. The colour shows after 5 answers.");
 });
 
 test("M5-3, B-10, B-08: presses made offline show at once and are sent on reconnecting", async ({ board }) => {
@@ -290,7 +292,7 @@ test("M5-3, B-10, B-08: presses made offline show at once and are sent on reconn
   await thumb(page, board, "no").click();
   await expect(thumb(page, board, "no")).toHaveAttribute("aria-pressed", "true");
   await hexagon(page, board, "no").click();
-  await panel(page, "no").getByRole("button", { name: "Yes" }).click();
+  await panel(page).getByRole("button", { name: "Yes" }).click();
   await expect(hexagon(page, board, "no")).toHaveAttribute("data-answered", "yes");
   await expect(count(hexagon(page, board, "no"))).toHaveText("1");
   await page.keyboard.press("Escape");
@@ -314,7 +316,7 @@ test("M5-3, B-10: when nobody who answered says Yes, the hexagon's sentence star
   const page = await board.open("jordan_w");
 
   await expect(hexagon(page, board, "yes")).toHaveAccessibleDescription(
-    "Agree with this case first. None of the 3 people who answered say that this is the strongest case. The colour shows after 5 answers.",
+    "Agree with this case first. None of the 3 people who answered say that the strongest arguments are represented here. The colour shows after 5 answers.",
   );
 });
 
@@ -334,7 +336,7 @@ test("M5-3, B-10: the keyboard reaches the thumbs-up, the hexagon, then comments
 
   await hex.focus();
   await page.keyboard.press("Enter");
-  const open = panel(page, "yes");
+  const open = panel(page);
   await expect(open.getByRole("button", { name: "Yes" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(open.getByRole("button", { name: "No" })).toBeFocused();
@@ -361,7 +363,7 @@ for (const size of SIZES) {
     await expectNoAxeViolations(page, "before any press");
     await thumb(page, board, "yes").click();
     await hexagon(page, board, "yes").click();
-    const yes = panel(page, "yes").getByRole("button", { name: "Yes" });
+    const yes = panel(page).getByRole("button", { name: "Yes" });
     await yes.click();
     await expect(yes).toHaveAttribute("aria-pressed", "true");
     // Its colours change over a short transition; the scan reads them once it has ended.
@@ -397,8 +399,8 @@ test("M5-3, B-10: Strongest case has the same two controls in each side's header
   await thumb(page, board, "no").click();
   await expect(status(page)).toHaveText("You agree with the case for No.");
   await hexagon(page, board, "no").click();
-  await panel(page, "no").getByRole("button", { name: "No" }).click();
-  await expect(status(page)).toHaveText("You said that this is not yet the strongest case for No.");
+  await panel(page).getByRole("button", { name: "No" }).click();
+  await expect(status(page)).toHaveText("You said that the strongest arguments for No are not yet represented here.");
   await expect.poll(() => serviceRow(board, "no")).toEqual({ agree: 1, yes: 0, no: 1, myAgree: true, myStrongest: false });
 });
 
