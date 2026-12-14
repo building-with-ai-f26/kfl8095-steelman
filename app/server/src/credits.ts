@@ -23,8 +23,11 @@ import type { AccountCredits, CreditRow } from "@steelman/shared";
 import type { Database } from "./db/database.ts";
 import type { Trx } from "./write-path.ts";
 
-/** The reasons a ledger row gives. M4d adds purchase, reversal, expiry, and adjustment. */
-export type CreditReason = "grant" | "spend" | "refund" | "write_off";
+/**
+ * The reasons a ledger row gives. A purchase adds a pack's credits, a reversal takes credits back for money returned at
+ * Stripe, and an adjustment gives back what a reversal took (a dispute won). M4d-5 adds expiry.
+ */
+export type CreditReason = "grant" | "spend" | "refund" | "write_off" | "purchase" | "reversal" | "adjustment";
 
 /** A ledger row that was added, by ID, and the balance after it. */
 export interface Movement {
@@ -58,12 +61,32 @@ export async function lockCredits(trx: Trx, account: string, at: Date): Promise<
 /** Adds one ledger row; the database moves the balance in the same statement. */
 async function addRow(
   trx: Trx,
-  row: { account: string; amount: number; reason: CreditReason; causedBy: string | null; note: string | null; refundOf: string | null; job?: string | undefined; at: Date },
+  row: {
+    account: string;
+    amount: number;
+    reason: CreditReason;
+    causedBy: string | null;
+    note: string | null;
+    refundOf: string | null;
+    job?: string | undefined;
+    purchase?: string | undefined;
+    at: Date;
+  },
 ): Promise<string> {
   const added = await trx
     .insertInto("credit_ledger")
-    // The job is named only when there is one, so a row with none asks for no right to the column.
-    .values({ account_id: row.account, amount: row.amount, reason: row.reason, caused_by: row.causedBy, note: row.note, refund_of: row.refundOf, ...(row.job ? { job_id: row.job } : {}), at: row.at })
+    // The job and the purchase are named only when there is one, so a row with none asks for no right to the column.
+    .values({
+      account_id: row.account,
+      amount: row.amount,
+      reason: row.reason,
+      caused_by: row.causedBy,
+      note: row.note,
+      refund_of: row.refundOf,
+      ...(row.job ? { job_id: row.job } : {}),
+      ...(row.purchase ? { purchase_id: row.purchase } : {}),
+      at: row.at,
+    })
     .returning("id")
     .executeTakeFirstOrThrow();
   return added.id;
@@ -115,6 +138,29 @@ export async function refundSpend(trx: Trx, refund: { spend: string; causedBy?: 
   return { status: "refunded", entry, balance: before - spend.amount };
 }
 
+/**
+ * Moves a purchase's credits (K-04, M4d-4): a `purchase` row adds a paid pack's credits, caused by the buyer; a
+ * `reversal` takes credits back for money Stripe returned, and may leave the balance below zero; an `adjustment` gives
+ * a reversal's credits back (a dispute won). Each row names its purchase. The caller holds the buyer's credit account
+ * row already (lockCredits), in the transaction that also records why the credits moved.
+ */
+export async function movePurchaseCredits(
+  trx: Trx,
+  move: { account: string; purchase: string; reason: "purchase" | "reversal" | "adjustment"; credits: number; at: Date },
+): Promise<string> {
+  wholeAboveZero(move.credits, move.reason);
+  return addRow(trx, {
+    account: move.account,
+    amount: move.reason === "reversal" ? -move.credits : move.credits,
+    reason: move.reason,
+    causedBy: move.reason === "purchase" ? move.account : null,
+    note: null,
+    refundOf: null,
+    purchase: move.purchase,
+    at: move.at,
+  });
+}
+
 /** A person's balance, or zero when their credits have never moved. It reads and locks nothing. */
 export async function balanceOf(db: Kysely<Database>, account: string): Promise<number> {
   const row = await db.selectFrom("credit_account").select("balance").where("account_id", "=", account).executeTakeFirst();
@@ -142,7 +188,7 @@ export async function writeOffCredits(trx: Trx, account: string, at: Date): Prom
 export const CREDIT_PAGE = 50;
 
 /** A ledger row as its person reads it: what happened, by how much, and when, naming no one. */
-function asCreditRow(row: { id: string; reason: string; amount: number; at: Date; note: string | null }): CreditRow {
+function asCreditRow(row: { id: string; reason: string; amount: number; at: Date; note: string | null; kind?: string | null }): CreditRow {
   return {
     id: String(row.id),
     reason: row.reason as CreditRow["reason"],
@@ -150,6 +196,8 @@ function asCreditRow(row: { id: string; reason: string; amount: number; at: Date
     at: row.at.toISOString(),
     // Only a refund's note is sent, since it says why the credits came back. A grant's is the builder's own.
     ...(row.reason === "refund" && row.note !== null ? { note: row.note } : {}),
+    // The kind of the person's own AI job a spend or its refund was for (M4f-4), only when the row names a job.
+    ...(row.kind ? { kind: row.kind } : {}),
   };
 }
 
@@ -161,14 +209,28 @@ function asCreditRow(row: { id: string; reason: string; amount: number; at: Date
 export async function readOwnCredits(db: Kysely<Database>, account: string, before: string | null): Promise<AccountCredits | null> {
   const person = await db.selectFrom("account").select("id").where("id", "=", account).where("deleted_at", "is", null).executeTakeFirst();
   if (!person) return null;
-  let query = db.selectFrom("credit_ledger").select(["id", "reason", "amount", "at", "note"]).where("account_id", "=", account);
-  if (before !== null) query = query.where("id", "<", before);
-  const rows = await query.orderBy("id", "desc").limit(CREDIT_PAGE + 1).execute();
+  // The job's kind comes from a left join on the job's primary key, so each ledger row stays one row (M4f-4).
+  let query = db
+    .selectFrom("credit_ledger")
+    .leftJoin("ai_job", "ai_job.id", "credit_ledger.job_id")
+    .select(["credit_ledger.id", "credit_ledger.reason", "credit_ledger.amount", "credit_ledger.at", "credit_ledger.note", "ai_job.kind"])
+    .where("credit_ledger.account_id", "=", account);
+  if (before !== null) query = query.where("credit_ledger.id", "<", before);
+  const rows = await query.orderBy("credit_ledger.id", "desc").limit(CREDIT_PAGE + 1).execute();
   return { balance: await balanceOf(db, account), rows: rows.slice(0, CREDIT_PAGE).map(asCreditRow), more: rows.length > CREDIT_PAGE };
 }
 
-/** Every one of a person's ledger rows, newest first, and their balance, for Download your data (M4b-4). */
+/**
+ * Every one of a person's ledger rows, newest first, and their balance, for Download your data (M4b-4). Each row names
+ * its AI job's kind as the usage list's does (readOwnCredits; the builder's decision of Dec 12), from the same left join.
+ */
 export async function exportCredits(db: Kysely<Database>, account: string): Promise<{ balance: number; rows: CreditRow[] }> {
-  const rows = await db.selectFrom("credit_ledger").select(["id", "reason", "amount", "at", "note"]).where("account_id", "=", account).orderBy("id", "desc").execute();
+  const rows = await db
+    .selectFrom("credit_ledger")
+    .leftJoin("ai_job", "ai_job.id", "credit_ledger.job_id")
+    .select(["credit_ledger.id", "credit_ledger.reason", "credit_ledger.amount", "credit_ledger.at", "credit_ledger.note", "ai_job.kind"])
+    .where("credit_ledger.account_id", "=", account)
+    .orderBy("credit_ledger.id", "desc")
+    .execute();
   return { balance: await balanceOf(db, account), rows: rows.map(asCreditRow) };
 }

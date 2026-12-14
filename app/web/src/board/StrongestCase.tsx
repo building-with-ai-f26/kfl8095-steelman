@@ -3,8 +3,9 @@
 // in the prototype's markup. Choosing one opens it on the board.
 
 import { Fragment } from "react";
+import type { ReactNode } from "react";
 import { strongestCase } from "@steelman/shared";
-import type { CaseItem, QueuedAction, ReaderView } from "@steelman/shared";
+import type { CaseItem, OptionRow, QueuedAction, ReaderView } from "@steelman/shared";
 import { Icon } from "../icons.tsx";
 import { Meter } from "./Card.tsx";
 import { Texture } from "./Texture.tsx";
@@ -17,9 +18,11 @@ interface StrongestCaseProps {
   /** The reader's choices not yet back, newest first. */
   mine: readonly QueuedAction[];
   onOpen(item: CaseItem): void;
+  /** The two votes on a side's case for its header (M5-3, B-10, B-08), as on the board. */
+  votes(option: OptionRow): ReactNode;
 }
 
-export function StrongestCase({ view, leftOut, mine, onOpen }: StrongestCaseProps) {
+export function StrongestCase({ view, leftOut, mine, onOpen, votes }: StrongestCaseProps) {
   return columns(view).map((option, index) => {
     const { items, total } = strongestCase(view, option.id, leftOut);
     const rest = total - items.length;
@@ -30,6 +33,7 @@ export function StrongestCase({ view, leftOut, mine, onOpen }: StrongestCaseProp
           <Texture />
           <div className="sm-column-head">
             <h2>{option.name}</h2>
+            <div className="sm-column-tools">{votes(option)}</div>
           </div>
           <p className="sm-case-caption">
             {items.length === 0 ? "The case for this option" : `Its ${items.length === 1 ? "argument" : `${items.length} most important arguments`}, in the best wording`}

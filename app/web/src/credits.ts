@@ -22,8 +22,18 @@ export function creditSentence(row: Pick<CreditRow, "reason" | "amount">): strin
       return `Steelman gave ${size} back.`;
     case "write_off":
       return `Steelman wrote off ${size} when the account was deleted.`;
+    // Buying credits (M4d-7): a pack bought, credits taken back for money returned to the card (a refund or a
+    // dispute), a purchase's unused credits expiring, and credits given back (a refund that failed, a dispute won).
+    case "purchase":
+      return `You bought ${size}.`;
+    case "reversal":
+      return `Steelman took back ${size} because money went back to your card.`;
+    case "expiry":
+      return `${Math.abs(row.amount)} ${Math.abs(row.amount) === 1 ? "credit" : "credits"} you bought expired unused.`;
+    case "adjustment":
+      return `Steelman corrected your balance and gave back ${size}.`;
     default:
-      // A reason this page doesn't know yet (M4d adds purchases), said plainly rather than not at all.
+      // A reason this page doesn't know yet, said plainly rather than not at all.
       return row.amount > 0 ? `Your balance went up by ${size}.` : `Your balance went down by ${size}.`;
   }
 }
@@ -36,4 +46,9 @@ export function signedAmount(amount: number): string {
 /** The amount as a screen reader says it, in a sentence. */
 export function spokenAmount(amount: number): string {
   return amount > 0 ? `Your balance went up by ${credits(amount)}.` : `Your balance went down by ${credits(Math.abs(amount))}.`;
+}
+
+/** What a spend was for, under its sentence, when the service names a kind this page says (M4f-4), or null. */
+export function creditNote(row: Pick<CreditRow, "reason" | "kind">): string | null {
+  return row.reason === "spend" && row.kind === "wording_draft" ? "You asked AI for a clearer wording." : null;
 }

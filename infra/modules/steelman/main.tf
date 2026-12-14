@@ -6,19 +6,21 @@
 #   database       Cloud SQL for Postgres 17: backups 14 days, restore to any
 #                  moment of the last 7, a weekly export kept 8 weeks
 #   secrets        Secret Manager: the database's logins and the sign-in secret,
-#                  which Terraform makes; Resend's key and Google's client
-#                  secret, which the builder adds (see infra/README.md)
+#                  which Terraform makes; Resend's key, Google's client
+#                  secret, Stripe's two, and OpenRouter's key, which the
+#                  builder adds (see infra/README.md)
 #   identities     a service account for each job to be done, each with only
 #                  what that job needs, and GitHub's way in without a key
 #   the service    Cloud Run: the service at the domain, the migration job,
 #                  the daily job, the operator job
-#   AI jobs        Cloud Tasks' queue and the private runner it calls (M4c-6)
+#   AI jobs        Cloud Tasks' queue, the private runner it calls (M4c-6),
+#                  and the private fetcher the runner calls (M4e-9)
 #   schedules      Cloud Scheduler: the daily job, the weekly export, and on
 #                  staging the nightly stop
 #   logs           Cloud Logging: request logs and Steelman's own log kept
 #                  30 days, as the privacy page says
-#   monitoring     an uptime check, the budget, and two log lines about AI
-#                  jobs, alerting by email
+#   monitoring     an uptime check, the budget, and four log lines about AI
+#                  jobs and payments, alerting by email
 #
 # The service and jobs start on Google's sample container; the deploy workflow
 # (M1-14c) puts Steelman's own image in, so Terraform leaves the image alone.
@@ -139,7 +141,8 @@ resource "google_sql_user" "owner" {
 # ── Secrets ──
 #
 # Terraform makes the first four, so their values are in Terraform's state, which is kept in a private bucket
-# with versioning (infra/README.md). The builder adds the last two: Terraform gives them a placeholder only.
+# with versioning (infra/README.md). The builder adds the rest: Terraform gives them a placeholder only. Stripe's
+# two (M4d-9) are read by the service's account alone, and OpenRouter's key (M4e-9) by the runner's account alone.
 
 resource "random_password" "auth" {
   length  = 48
@@ -153,7 +156,7 @@ locals {
     "service-database-password" = random_password.service.result
     "better-auth-secret"        = random_password.auth.result
   }
-  builder_secrets = ["resend-api-key", "google-client-secret"]
+  builder_secrets = ["resend-api-key", "google-client-secret", "stripe-secret-key", "stripe-webhook-secret", "openrouter-api-key"]
 }
 
 resource "google_secret_manager_secret" "made" {
@@ -215,12 +218,22 @@ resource "google_service_account" "scheduler" {
   depends_on   = [google_project_service.apis]
 }
 
-# The AI job runner (M4c-6; decision record 010). It reaches the database and reads the service's database
-# login, and nothing else: it can't add tasks or act as another account.
+# The AI job runner (M4c-6; decision record 010). It reaches the database, reads the service's database login and
+# OpenRouter's key (M4e-9), and may call the fetcher, and nothing else: it can't add tasks or act as another account.
 resource "google_service_account" "runner" {
   project      = var.project_id
   account_id   = "steelman-runner"
   display_name = "Steelman runner (runs AI jobs; reaches the database, adds no tasks)"
+  depends_on   = [google_project_service.apis]
+}
+
+# The fetcher (M4e-9; decision record 010) opens the addresses that sources cite. Somebody else supplies each
+# address, so this account holds no role anywhere: a trick address that reaches the metadata server gets a token
+# that opens nothing of ours.
+resource "google_service_account" "fetcher" {
+  project      = var.project_id
+  account_id   = "steelman-fetcher"
+  display_name = "Steelman fetcher (opens the pages sources cite; holds no rights)"
   depends_on   = [google_project_service.apis]
 }
 
@@ -254,9 +267,12 @@ locals {
     "service/better-auth-secret"        = ["service", google_secret_manager_secret.made["better-auth-secret"].id]
     "service/resend-api-key"            = ["service", google_secret_manager_secret.builder["resend-api-key"].id]
     "service/google-client-secret"      = ["service", google_secret_manager_secret.builder["google-client-secret"].id]
+    "service/stripe-secret-key"         = ["service", google_secret_manager_secret.builder["stripe-secret-key"].id]
+    "service/stripe-webhook-secret"     = ["service", google_secret_manager_secret.builder["stripe-webhook-secret"].id]
     "migrate/migrate-database-url"      = ["migrate", google_secret_manager_secret.made["migrate-database-url"].id]
     "migrate/service-database-password" = ["migrate", google_secret_manager_secret.made["service-database-password"].id]
     "runner/database-url"               = ["runner", google_secret_manager_secret.made["database-url"].id]
+    "runner/openrouter-api-key"         = ["runner", google_secret_manager_secret.builder["openrouter-api-key"].id]
   }
   accounts = { service = google_service_account.service.email, migrate = google_service_account.migrate.email, runner = google_service_account.runner.email }
 }
@@ -371,12 +387,19 @@ locals {
     },
     var.posthog_key == "" ? {} : { POSTHOG_KEY = var.posthog_key },
   )
-  service_secrets = {
+  service_secrets = merge({
     DATABASE_URL         = google_secret_manager_secret.made["database-url"].secret_id
     BETTER_AUTH_SECRET   = google_secret_manager_secret.made["better-auth-secret"].secret_id
     RESEND_API_KEY       = google_secret_manager_secret.builder["resend-api-key"].secret_id
     GOOGLE_CLIENT_SECRET = google_secret_manager_secret.builder["google-client-secret"].secret_id
-  }
+  }, local.payment_secrets)
+  # Stripe's two settings reach the service only once the builder turns payments_on on (M4d-9). The service
+  # refuses to start on the placeholder Terraform writes, so an apply made before the builder has filled both
+  # secrets must not give the service these settings, or its next version would never start.
+  payment_secrets = var.payments_on ? {
+    STRIPE_SECRET_KEY     = google_secret_manager_secret.builder["stripe-secret-key"].secret_id
+    STRIPE_WEBHOOK_SECRET = google_secret_manager_secret.builder["stripe-webhook-secret"].secret_id
+  } : {}
 }
 
 resource "google_cloud_run_v2_service" "app" {
@@ -647,6 +670,15 @@ resource "google_cloud_tasks_queue" "ai_jobs" {
   depends_on = [google_project_service.apis]
 }
 
+# The runner gets OpenRouter's key only once the builder turns ai_model_on on (M4e-9). The runner refuses to start on
+# the placeholder Terraform writes, so an apply made before the builder has filled the secret must not give the
+# runner this setting, or its next version would never start.
+locals {
+  model_secrets = var.ai_model_on ? {
+    OPENROUTER_API_KEY = google_secret_manager_secret.builder["openrouter-api-key"].secret_id
+  } : {}
+}
+
 # The runner: the service's image with the runner's start command, private, and with its own ceilings. A request
 # may last 30 minutes, which is also the longest deadline Cloud Tasks allows, and the CPU stays on for all of it.
 resource "google_cloud_run_v2_service" "runner" {
@@ -682,6 +714,23 @@ resource "google_cloud_run_v2_service" "runner" {
         name  = "AI_GATEWAY"
         value = "fake"
       }
+      # The address the runner sends each source to (M4e-9).
+      env {
+        name  = "AI_FETCHER_URL"
+        value = google_cloud_run_v2_service.fetcher.uri
+      }
+      dynamic "env" {
+        for_each = local.model_secrets
+        content {
+          name = env.key
+          value_source {
+            secret_key_ref {
+              secret  = env.value
+              version = "latest"
+            }
+          }
+        }
+      }
       env {
         name = "DATABASE_URL"
         value_source {
@@ -711,7 +760,7 @@ resource "google_cloud_run_v2_service" "runner" {
     ignore_changes = [template[0].containers[0].image, template[0].containers[0].command, template[0].containers[0].args, template[0].revision, client, client_version]
   }
 
-  depends_on = [google_secret_manager_secret_iam_member.readers, google_project_iam_member.sql_client, google_secret_manager_secret_version.made]
+  depends_on = [google_secret_manager_secret_iam_member.readers, google_project_iam_member.sql_client, google_secret_manager_secret_version.made, google_secret_manager_secret_version.builder_placeholder]
 }
 
 # Only Cloud Tasks, signing as the tasks account, may call the runner. No member lets everyone call it.
@@ -721,6 +770,61 @@ resource "google_cloud_run_v2_service_iam_member" "tasks_call_runner" {
   name     = google_cloud_run_v2_service.runner.name
   role     = "roles/run.invoker"
   member   = "serviceAccount:${google_service_account.tasks.email}"
+}
+
+# The fetcher (M4e-9; decision record 010): the service's image with the fetcher's start command, private, with its
+# own ceilings. It is the only code of ours that opens an address somebody else supplied, so it gets no secret, no
+# database, no Cloud SQL volume, and no network connector, and APP_ENVIRONMENT is its only setting. It reaches the
+# public web through Cloud Run's own outbound connection. A request may last 2 minutes, an instance takes 8 at a time,
+# and 1 GiB leaves room for pdf.js reading a large PDF.
+resource "google_cloud_run_v2_service" "fetcher" {
+  project             = var.project_id
+  name                = "${local.name}-fetcher"
+  location            = var.region
+  ingress             = "INGRESS_TRAFFIC_ALL" # Cloud Run's caller check keeps it private (decision record 010).
+  deletion_protection = false
+
+  template {
+    service_account                  = google_service_account.fetcher.email
+    timeout                          = "120s"
+    max_instance_request_concurrency = 8
+    scaling {
+      min_instance_count = 0
+      max_instance_count = var.fetcher_max_instances
+    }
+    containers {
+      # No command here, as with the runner: the deploy sets the image and the start command,
+      # node server/dist/fetcher.mjs, each time it deploys the fetcher.
+      image = local.placeholder
+      ports {
+        container_port = 8080
+      }
+      resources {
+        limits = { cpu = "1", memory = "1Gi" }
+      }
+      env {
+        name  = "APP_ENVIRONMENT"
+        value = var.environment
+      }
+    }
+  }
+
+  lifecycle {
+    # The deploy workflows own the image, the start command and its arguments, and the new version's name.
+    ignore_changes = [template[0].containers[0].image, template[0].containers[0].command, template[0].containers[0].args, template[0].revision, client, client_version]
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# Only the runner's account may call the fetcher. No member lets everyone call it, and the main service's right to
+# call it waits for M4h.
+resource "google_cloud_run_v2_service_iam_member" "runner_calls_fetcher" {
+  project  = var.project_id
+  location = var.region
+  name     = google_cloud_run_v2_service.fetcher.name
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${google_service_account.runner.email}"
 }
 
 # The service may add tasks to this one queue.
@@ -923,13 +1027,18 @@ resource "google_monitoring_alert_policy" "down" {
   notification_channels = [google_monitoring_notification_channel.email.id]
 }
 
-# Two log lines about AI jobs, each of which needs a person to look (M4c-6). Either can come from the service, the
-# runner, or the daily job, which all write one JSON line per entry, so each alert matches the field and not one
-# resource. Google sends at most one email for each every 5 minutes.
+# Log lines that each need a person to look: two about AI jobs (M4c-6) and two about payments (M4d-9). Any can come
+# from the service, the runner, or the daily job, which all write one JSON line per entry, so each alert matches the
+# field and not one resource. Google sends at most one email for each every 5 minutes. The name ai_log stays, so the
+# two alerts that exist already are kept rather than made again.
 locals {
   ai_log_alerts = {
-    ai_job_failed_by_sweep   = "The sweep failed an AI job"
-    ai_daily_ceiling_reached = "AI jobs reached the daily ceiling"
+    ai_job_failed_by_sweep       = "The sweep failed an AI job"
+    ai_daily_ceiling_reached     = "AI jobs reached the daily ceiling"
+    stripe_webhook_refused       = "Steelman refused a call to Stripe's webhook"
+    credit_refund_failed         = "A refund of credits failed"
+    credit_refund_unanswered     = "Stripe couldn't be asked about a refund of credits for a day"
+    credit_refund_after_deletion = "A payment came after its account was deleted and is refunded"
   }
 }
 

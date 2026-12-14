@@ -83,19 +83,74 @@ export interface Database {
     refund_of: ColumnType<string | null, string | null | undefined, never>;
     /** The job a spend or a refund is for (migration 0024). */
     job_id: ColumnType<string | null, string | null | undefined, never>;
+    /** The purchase a row is for (migration 0025): the row that adds its credits, at most one, and those that take them back. */
+    purchase_id: ColumnType<string | null, string | null | undefined, never>;
     at: Date;
+  };
+  /**
+   * One time a person started to buy a pack of credits (K-04, M4d-3; migration 0025). The buyer, the pack, its credits
+   * and cents, the list's version, and the start time are written once and never changed. The state is one of
+   * PurchaseState (payments/purchases.ts). Stripe's session and payment IDs are each unique.
+   */
+  credit_purchase: {
+    id: ColumnType<string, string, never>;
+    buyer: ColumnType<string, string, never>;
+    pack: ColumnType<string, string, never>;
+    credits: ColumnType<number, number, never>;
+    cents: ColumnType<number, number, never>;
+    price_version: ColumnType<string, string, never>;
+    stripe_session: ColumnType<string | null, never, string>;
+    stripe_payment: ColumnType<string | null, never, string>;
+    state: string;
+    created_at: ColumnType<Date, Date, never>;
+    paid_at: ColumnType<Date | null, never, Date>;
+    expired_at: ColumnType<Date | null, never, Date>;
+    credits_expire_at: ColumnType<Date | null, never, Date>;
+    /** When a dispute was opened on the purchase's payment (migration 0026). */
+    disputed_at: ColumnType<Date | null, never, Date>;
+  };
+  /** One of Stripe's events that changed something here, written once (K-04, M4d-4; migration 0026). */
+  stripe_event: {
+    id: ColumnType<string, string, never>;
+    type: ColumnType<string, string, never>;
+    received_at: ColumnType<Date, Date, never>;
+  };
+  /**
+   * One time a purchase's credits were taken back for money (K-04, M4d-4; migration 0026): a refund or a dispute. Who
+   * started it is one of RefundStarter and its state one of RefundState (payments/webhook.ts). Stripe's refund and
+   * dispute IDs are each unique. What it was for never changes; its Stripe refund ID, state, and the row that gave the
+   * credits back may.
+   */
+  credit_refund: {
+    id: ColumnType<string, string, never>;
+    purchase_id: ColumnType<string, string, never>;
+    credits: ColumnType<number, number, never>;
+    cents: ColumnType<number, number, never>;
+    stripe_refund: ColumnType<string | null, string | null | undefined, string>;
+    stripe_dispute: ColumnType<string | null, string | null | undefined, never>;
+    started_by: ColumnType<string, string, never>;
+    state: string;
+    taken_by: ColumnType<string | null, string | null | undefined, never>;
+    returned_by: ColumnType<string | null, never, string>;
+    created_at: ColumnType<Date, Date, never>;
+    updated_at: Date;
   };
   /**
    * One AI action (K-04, K-02; migration 0024). Its state is one of JobState (runner/jobs.ts). The revision, when it has
    * one, is the wording's three-part key with board_id. claimed_at is set once. Money columns are numeric, which reads
-   * back as a string.
+   * back as a string. A draft (migration 0030) names its argument or option, carries the asker's note until it is
+   * cleared, records what it read as numbers, and may be given its revision once, from empty.
    */
   ai_job: {
     id: ColumnType<string, string, never>;
     kind: ColumnType<string, string, never>;
     board_id: ColumnType<string, string, never>;
-    version_id: ColumnType<string | null, string | null | undefined, never>;
-    rev: ColumnType<number | null, number | null | undefined, never>;
+    version_id: ColumnType<string | null, string | null | undefined, string>;
+    rev: ColumnType<number | null, number | null | undefined, number>;
+    argument_id: ColumnType<string | null, string | null | undefined, never>;
+    option_id: ColumnType<string | null, string | null | undefined, never>;
+    focus: ColumnType<string | null, string | null | undefined, null>;
+    draft_counts: ColumnType<Record<string, number> | null, never, string>;
     asked_by: ColumnType<string, string, never>;
     price: ColumnType<number, number, never>;
     price_version: ColumnType<string, string, never>;
@@ -110,6 +165,59 @@ export interface Database {
     created_at: ColumnType<Date, Date, never>;
     claimed_at: ColumnType<Date | null, never, Date>;
     ended_at: ColumnType<Date | null, never, Date>;
+  };
+  /**
+   * What the fetcher saw of one source (K-02, M-07; migration 0029). Its only change is clearing its text, which the
+   * daily job does 30 days after fetched_at, keeping the hash. The ID is the database's, so it reads back as a string.
+   */
+  source_snapshot: {
+    id: ColumnType<string, never, never>;
+    board_id: ColumnType<string, string, never>;
+    source_id: ColumnType<string, string, never>;
+    asked_url: ColumnType<string, string, never>;
+    final_url: ColumnType<string | null, string | null | undefined, never>;
+    fetched_at: ColumnType<Date, Date, never>;
+    status: ColumnType<number | null, number | null | undefined, never>;
+    content_type: ColumnType<string | null, string | null | undefined, never>;
+    size_bytes: ColumnType<number | null, number | null | undefined, never>;
+    read: ColumnType<boolean, boolean, never>;
+    not_read_reason: ColumnType<string | null, string | null | undefined, never>;
+    text_hash: ColumnType<string | null, string | null | undefined, never>;
+    text: ColumnType<string | null, string | null | undefined, null>;
+  };
+  /**
+   * One finished evidence check, keyed by its job and on that job's own revision (K-02; migration 0029). Saved under
+   * the board's change number, and deleted, never changed. The verdict is supports, partly, doesnt, or unread.
+   */
+  ai_result: {
+    job_id: ColumnType<string, string, never>;
+    board_id: ColumnType<string, string, never>;
+    version_id: ColumnType<string, string, never>;
+    rev: ColumnType<number, number, never>;
+    verdict: ColumnType<string, string, never>;
+    sources_given: ColumnType<number, number, never>;
+    sources_unread: ColumnType<number, number, never>;
+    model: ColumnType<string, string, never>;
+    prompt_fingerprint: ColumnType<string, string, never>;
+    created_at: ColumnType<Date, Date, never>;
+    changed_seq: ColumnType<string, number | string, never>;
+  };
+  /**
+   * One source a check was given, in order (K-02; migration 0029). The snapshot is a snapshot of this source, or null
+   * when it wasn't fetched. The outcome is supports, partly, doesnt, not_enough, dead_link, not_read, unavailable, or
+   * quote_dropped.
+   */
+  ai_result_source: {
+    job_id: ColumnType<string, string, never>;
+    board_id: ColumnType<string, string, never>;
+    position: ColumnType<number, number, never>;
+    source_id: ColumnType<string, string, never>;
+    snapshot_id: ColumnType<string | null, number | string | null | undefined, never>;
+    outcome: ColumnType<string, string, never>;
+    not_read_reason: ColumnType<string | null, string | null | undefined, never>;
+    quote: ColumnType<string | null, string | null | undefined, never>;
+    basis: ColumnType<string | null, string | null | undefined, never>;
+    limits: ColumnType<string | null, string | null | undefined, never>;
   };
   /** A person an Admin or the Owner removed from a space, kept out until invited back (G-04, G-07; migration 0020). */
   space_block: { space_id: string; account_id: string; blocked_by: string; at: Date };
@@ -142,7 +250,19 @@ export interface Database {
   };
   /** A person's role on a board, and whether they came by the link or were added by name (migration 0008). */
   board_member: { board_id: string; account_id: string; role: string; joined_via: string; joined_at: Date };
-  option: { id: string; board_id: string; name: string; position: number; created_at: Date; deleted_at: Date | null; changed_seq: BigIntColumn };
+  option: {
+    id: string;
+    board_id: string;
+    name: string;
+    position: number;
+    created_at: Date;
+    deleted_at: Date | null;
+    /** Cached from case_vote (migration 0031): how many people agree with the side, and how many of them answered Yes and No. */
+    agree_voters: Generated<number>;
+    strongest_yes: Generated<number>;
+    strongest_no: Generated<number>;
+    changed_seq: BigIntColumn;
+  };
   argument: {
     id: string;
     board_id: string;
@@ -185,6 +305,8 @@ export interface Database {
     articulation_votes_before: number | null;
     created_by: string;
     created_at: Date;
+    /** The AI job a draft's first revision came from (migration 0030), set when it is added and never changed. */
+    origin_job: ColumnType<string | null, string | null | undefined, never>;
   };
   revision_source: { version_id: string; rev: number; source_id: string; board_id: string };
   comment: {
@@ -232,6 +354,12 @@ export interface Database {
   };
   published_order: { board_id: string; computed_at: Date; arguments: ColumnType<unknown, string, string>; versions: ColumnType<unknown, string, string>; changed_seq: BigIntColumn };
   importance_vote: { argument_id: string; account_id: string; board_id: string; value: number; voted_at: Date };
+  /**
+   * A person's vote on a side's whole case (B-10, M5-2; migration 0031): one row per person per steelman, on the side
+   * they agree with, and their answer to "Are the strongest arguments for the case represented here?" (true Yes, false No,
+   * null not answered).
+   */
+  case_vote: { board_id: string; account_id: string; option_id: string; strongest: boolean | null; agreed_at: Date; answered_at: Date | null };
   /** Each person's importance votes on two arguments when they were combined (M3a-6), for undo and for asking them to vote again. */
   combine_vote: {
     board_id: string;

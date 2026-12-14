@@ -8,7 +8,7 @@
 // from this list on every load.
 
 import { useEffect, useSyncExternalStore } from "react";
-import type { AccountJobs } from "@steelman/shared";
+import type { AccountJobs, JobView } from "@steelman/shared";
 import { readMyJobs } from "../api.ts";
 
 /** How often the store asks while a job is going, as the board asks for changes. */
@@ -84,5 +84,41 @@ export function useJobs(): AccountJobs | null {
     started = true;
     void jobStore.refresh();
   }, []);
-  return useSyncExternalStore(jobStore.subscribe, jobStore.get, () => null);
+  // Drawn outside a browser (a test's renderToString), the list is whatever the store last read.
+  return useSyncExternalStore(jobStore.subscribe, jobStore.get, jobStore.get);
+}
+
+/**
+ * The jobs still queued or running. The list reads running jobs and ended ones one after the other, so a job that ends
+ * between the two reads is in both: its end is the newer news (M4e-8).
+ */
+export function runningJobs(jobs: AccountJobs | null): JobView[] {
+  const ended = new Set((jobs?.ended ?? []).map((job) => job.job));
+  return (jobs?.running ?? []).filter((job) => !ended.has(job.job));
+}
+
+/** The jobs whose steps a row's own running card shows now (M4f-4), so the progress card shows each of them short. */
+let inRows: ReadonlySet<string> = new Set();
+const inRowsListeners = new Set<() => void>();
+
+/** A row's running card shows `job`'s steps until the answer is called. */
+export function showStepsInRow(job: string): () => void {
+  const change = (next: Set<string>) => {
+    inRows = next;
+    for (const listener of inRowsListeners) listener();
+  };
+  change(new Set([...inRows, job]));
+  return () => change(new Set([...inRows].filter((each) => each !== job)));
+}
+
+/** The jobs a row's running card shows the steps of. */
+export function useStepsInRows(): ReadonlySet<string> {
+  return useSyncExternalStore(
+    (listener) => {
+      inRowsListeners.add(listener);
+      return () => inRowsListeners.delete(listener);
+    },
+    () => inRows,
+    () => inRows,
+  );
 }

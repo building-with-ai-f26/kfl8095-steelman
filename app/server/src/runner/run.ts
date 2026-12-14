@@ -17,6 +17,20 @@
 // No database transaction is open while the gateway is called: every move
 // here is its own short statement or transaction that has ended before the
 // call, so a call that takes minutes holds no lock.
+//
+// The evidence check (M4e-5) runs its own way, in check.ts, which reads the
+// sources and calls the model once for each. Whoever builds the runner hands
+// it in (`kinds.check`), so this file, and the service that runs jobs in its
+// own process, load the check only where it is wired. A check job with no
+// check to run fails with the reason error and gets its credit back. The
+// wording draft (M4f-2) runs its own way too, in wording-draft.ts, handed in
+// as `kinds.wording_draft` in the same way.
+//
+// A kind that posts to the board (POSTS_TO_BOARD) never runs the generic steps
+// below, which post nothing: with no run of its own handed in, a delivered job
+// of that kind fails with the reason error and gets its credits back. So an
+// argument draft, whose run comes with M4g-3, can't end done with nothing
+// posted and nothing given back.
 
 import { JOB_STEPS } from "@steelman/shared";
 import type { Services } from "../write-path.ts";
@@ -28,8 +42,32 @@ import type { JobKind } from "./prices.ts";
 /** Every kind on the price list has its steps. */
 const STEPS: Record<JobKind, readonly string[]> = JOB_STEPS;
 
-/** Why the runner failed a job. */
-export type RunFailure = "refused" | "failed" | "over_cap" | "error";
+/** Whether each kind posts to the board, and so runs only its own way. Only the test job, which posts nothing, runs the generic steps. */
+export const POSTS_TO_BOARD: Record<JobKind, boolean> = { test: false, check: true, wording_draft: true, argument_draft: true };
+
+/**
+ * Why the runner failed a job. A check also fails with read_nothing when no source gave a verdict, and with
+ * wording_gone when its wording or steelman was deleted before its result was saved. It asks again after its claim and
+ * before its save (check.ts), and fails with ai_turned_off when AI or the space's checks were turned off for the
+ * steelman, the space, or the asker meanwhile; with wording_hidden when the wording was hidden; and with
+ * no_longer_allowed when the asker may no longer ask for a check there. A wording draft (M4f-2) also fails with
+ * draft_unusable when the model's wording can't be posted (empty, too long, or holding an address or markup), with
+ * draft_same when it matches a wording already in the row, and with argument_gone when its argument or steelman was
+ * deleted; with ai_turned_off and no_longer_allowed as a check does.
+ */
+export type RunFailure =
+  | "refused"
+  | "failed"
+  | "over_cap"
+  | "error"
+  | "read_nothing"
+  | "wording_gone"
+  | "ai_turned_off"
+  | "wording_hidden"
+  | "no_longer_allowed"
+  | "draft_unusable"
+  | "draft_same"
+  | "argument_gone";
 
 /** What one run did. */
 export type RunResult =
@@ -42,13 +80,31 @@ export type RunResult =
   | { status: "ended_meanwhile"; costUsd: number }
   | { status: "failed"; reason: RunFailure; costUsd: number };
 
+/** Runs one claimed job of a kind that runs its own way, as check.ts runs the evidence check. It never throws. */
+export type KindRun = (services: Services, gateway: Gateway, job: string) => Promise<RunResult>;
+
+/** The kinds that run their own way. The test job runs the steps below and needs nothing here. */
+export interface KindRuns {
+  check?: KindRun;
+  /** A row's wording draft (M4f-2, wording-draft.ts). */
+  wording_draft?: KindRun;
+  /** A side's argument draft, which M4g-3 builds. Until then a delivered one fails with the reason error. */
+  argument_draft?: KindRun;
+}
+
 /** Adds two costs in dollars, rounded to a billionth so that sums of small costs stay exact. */
-function plus(a: number, b: number): number {
+export function plus(a: number, b: number): number {
   return Math.round((a + b) * 1e9) / 1e9;
 }
 
+/** Fails a job and refunds it, recording its cost so far. A job someone else ended first is left as it is. */
+export async function failRun(services: Services, job: string, reason: RunFailure, costUsd: number): Promise<RunResult> {
+  const ended = await failJob(services, job, reason, { costUsd });
+  return ended.status === "failed" ? { status: "failed", reason, costUsd } : { status: "ended_meanwhile", costUsd };
+}
+
 /** Runs one job from its claim to its end. It never throws: a fault fails the job, and the answer says what happened. */
-export async function runJob(services: Services, gateway: Gateway, job: string): Promise<RunResult> {
+export async function runJob(services: Services, gateway: Gateway, job: string, kinds: KindRuns = {}): Promise<RunResult> {
   try {
     if ((await claimJob(services, job)) === "not_queued") return { status: "skipped" };
   } catch {
@@ -56,16 +112,16 @@ export async function runJob(services: Services, gateway: Gateway, job: string):
   }
 
   let costUsd = 0;
-  // Fails the job and refunds it. A job someone else ended first is left as it is.
-  const fail = async (reason: RunFailure): Promise<RunResult> => {
-    const ended = await failJob(services, job, reason, { costUsd });
-    return ended.status === "failed" ? { status: "failed", reason, costUsd } : { status: "ended_meanwhile", costUsd };
-  };
+  const fail = (reason: RunFailure): Promise<RunResult> => failRun(services, job, reason, costUsd);
 
   try {
     const row = await services.db.selectFrom("ai_job").select(["kind", "cost_cap_usd", "prompt_version"]).where("id", "=", job).executeTakeFirstOrThrow();
     if (!isJobKind(row.kind)) return await fail("error");
     const kind = row.kind;
+    if (POSTS_TO_BOARD[kind]) {
+      const own = kind === "test" ? undefined : kinds[kind];
+      return own ? await own(services, gateway, job) : await fail("error");
+    }
     // The cap the job was started with, which is its kind's cap on the price list that day.
     const capUsd = Number(row.cost_cap_usd);
     let model = "";

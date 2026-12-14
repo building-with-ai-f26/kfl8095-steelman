@@ -24,7 +24,7 @@
 
 import fc from "fast-check";
 import type pg from "pg";
-import { enqueue, nextBoardOrder, openView, pressUpdate, receive, subjectStands } from "@steelman/shared";
+import { droppedQuietly, enqueue, nextBoardOrder, openView, pressCaseVote, pressUpdate, receive, subjectStands } from "@steelman/shared";
 import type { BoardCounts, BoardOrder, CommentRow, QueuedAction, Ranked, ReaderView, RefusalReason } from "@steelman/shared";
 import { createFakeClock, createSeededIds } from "@steelman/shared/testing";
 import type { FakeClock } from "@steelman/shared/testing";
@@ -56,6 +56,9 @@ export type Step =
   | { kind: "importance"; reader: number; target: number; value: 1 | -1 | null }
   | { kind: "articulation"; reader: number; target: number; value: 1 | -1 | null }
   | { kind: "assess"; reader: number; target: number; supported: boolean | null }
+  /** The two votes on a side's whole case (B-10, M5-2): the thumbs-up on a side or its take-back, and Yes, No, or none. Queued while offline. */
+  | { kind: "agreement"; reader: number; option: number; agree: boolean }
+  | { kind: "strongest"; reader: number; option: number; strongest: boolean | null }
   | { kind: "addArgument"; reader: number; option: number }
   | { kind: "addWording"; reader: number; target: number }
   | { kind: "edit"; reader: number; target: number }
@@ -107,6 +110,8 @@ export const stepArbitrary: fc.Arbitrary<Step> = fc.oneof(
   { weight: 4, arbitrary: fc.record({ kind: fc.constant("importance" as const), reader, target, value: vote }) },
   { weight: 3, arbitrary: fc.record({ kind: fc.constant("articulation" as const), reader, target, value: vote }) },
   { weight: 3, arbitrary: fc.record({ kind: fc.constant("assess" as const), reader, target, supported: fc.constantFrom<boolean | null>(true, false, null) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant("agreement" as const), reader, option: fc.nat(1), agree: fc.boolean() }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant("strongest" as const), reader, option: fc.nat(1), strongest: fc.constantFrom<boolean | null>(true, false, null) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant("addArgument" as const), reader, option: fc.nat(1) }) },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant("addWording" as const), reader, target }) },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant("edit" as const), reader, target }) },
@@ -158,6 +163,11 @@ interface Reader {
   view: ReaderView;
   online: boolean;
   queue: QueuedAction[];
+  /**
+   * While offline, the side the reader's screen shows them agreeing with and their answer on it, worked out press by
+   * press from what each press means, not from the queue (B-10, M5-2). Null when they agree with none.
+   */
+  caseScreen?: { option: string; strongest: boolean | null } | null;
 }
 
 /** What a run exercised, so a passing run can show it did something. */
@@ -203,10 +213,12 @@ export interface Tally {
   /** Comments hidden and restored (M3b-14), kept apart from `hidden` and `restored`, which count wordings. */
   commentsHidden: number;
   commentsRestored: number;
+  /** Offline replays whose queued case votes were compared with where the reader's screen showed them (B-10, M5-2). */
+  caseVoteReplaysCompared: number;
 }
 
 export function emptyTally(): Tally {
-  return { sequences: 0, steps: 0, done: 0, alreadyDone: 0, refused: {}, queuedOffline: 0, updatesCompared: 0, ordersPublished: 0, hidden: 0, restored: 0, sourceReports: 0, sourceClears: 0, combined: 0, separated: 0, undone: 0, closedByHand: 0, closedByTime: 0, closedRefusals: {}, acceptedAfterReopen: {}, closeSentTwice: 0, commentsAdded: 0, replies: 0, resolves: 0, reopens: 0, commentsDeleted: 0, commentsWhileClosed: 0, commentRefused: {}, commentsResent: 0, commentsHidden: 0, commentsRestored: 0 };
+  return { sequences: 0, steps: 0, done: 0, alreadyDone: 0, refused: {}, queuedOffline: 0, updatesCompared: 0, ordersPublished: 0, hidden: 0, restored: 0, sourceReports: 0, sourceClears: 0, combined: 0, separated: 0, undone: 0, closedByHand: 0, closedByTime: 0, closedRefusals: {}, acceptedAfterReopen: {}, closeSentTwice: 0, commentsAdded: 0, replies: 0, resolves: 0, reopens: 0, commentsDeleted: 0, commentsWhileClosed: 0, commentRefused: {}, commentsResent: 0, commentsHidden: 0, commentsRestored: 0, caseVoteReplaysCompared: 0 };
 }
 
 class CheckFailed extends Error {}
@@ -323,6 +335,19 @@ export async function playSequence(code: ServerCode, { db, client }: { db: Db; c
     if (r.online) {
       // Like the board screen, a reader sees their own change straight away.
       if ((await send(r, action)).status === "done") await poll(r);
+    } else if (action.kind === "agreement" || action.kind === "strongest") {
+      // A press on a side's case states every side it leaves (B-10, M5-2), as the board's press does.
+      r.queue = pressCaseVote(r.queue, Object.values(r.view.rows.options), action);
+      tally.queuedOffline++;
+      if (r.caseScreen === undefined) {
+        const held = Object.values(r.view.rows.options).find((option) => option.caseVotes?.myAgree);
+        r.caseScreen = held ? { option: held.id, strongest: held.caseVotes!.myStrongest } : null;
+      }
+      const screen = r.caseScreen;
+      if (action.kind === "strongest") {
+        if (screen?.option === action.optionId) screen.strongest = action.strongest;
+      } else if (action.agree && screen?.option !== action.optionId) r.caseScreen = { option: action.optionId, strongest: null };
+      else if (!action.agree && screen?.option === action.optionId) r.caseScreen = null;
     } else {
       r.queue = enqueue(r.queue, action);
       tally.queuedOffline++;
@@ -587,7 +612,23 @@ export async function playSequence(code: ServerCode, { db, client }: { db: Db; c
         case "online":
           if (r.online) break;
           r.online = true;
-          for (const queued of r.queue) await send(r, queued);
+          {
+            // Where the reader's screen showed their votes on the sides' cases, press by press (B-10, M5-2).
+            const screen = r.caseScreen;
+            r.caseScreen = undefined;
+            let caseVotesRefused = false;
+            for (const queued of r.queue) {
+              const result = await send(r, queued);
+              if ((queued.kind === "agreement" || queued.kind === "strongest") && result.status === "refused" && !droppedQuietly(queued, result)) caseVotesRefused = true;
+            }
+            // A closed board refuses the queue, and then the screen is rightly not what the service holds.
+            if (screen !== undefined && !caseVotesRefused) {
+              const held = (await client.query("select option_id, strongest from case_vote where board_id = $1 and account_id = $2", [b.board, r.person])).rows[0];
+              const expected = screen ? { option_id: screen.option, strongest: screen.strongest } : undefined;
+              check(JSON.stringify(held) === JSON.stringify(expected), "B-10. A reader's queued case votes leave the service where their screen showed them", { person: r.person, held, expected, queue: r.queue });
+              tally.caseVoteReplaysCompared++;
+            }
+          }
           r.queue = [];
           await poll(r);
           break;
@@ -743,6 +784,10 @@ function chooseAction(step: Step, r: Reader, options: string[], ids: { itemId():
       const id = pick(shownVersions, step.target);
       return id ? { kind: "assess", versionId: id, rev: r.view.rows.versions[id]!.rev, supported: step.supported } : null;
     }
+    case "agreement":
+      return { kind: "agreement", optionId: options[step.option]!, agree: step.agree };
+    case "strongest":
+      return { kind: "strongest", optionId: options[step.option]!, strongest: step.strongest };
     case "addArgument":
       return { kind: "addArgument", id: ids.itemId(), optionId: options[step.option]!, versionId: ids.itemId(), wording: "A new argument.", context: "" };
     case "addWording": {
@@ -772,6 +817,10 @@ function perform(code: ServerCode, services: { db: Db; clock: FakeClock }, board
       return code.votes.setArticulation(services, board, person, action.versionId, action.value);
     case "assess":
       return code.votes.setAssessment(services, board, person, action.versionId, { rev: action.rev, supported: action.supported });
+    case "agreement":
+      return code.votes.setAgreement(services, board, person, action.optionId, action.agree);
+    case "strongest":
+      return code.votes.setStrongest(services, board, person, action.optionId, action.strongest);
     case "addArgument":
       return code.writing.addArgument(services, board, person, action);
     case "addWording":
@@ -833,6 +882,15 @@ async function expectedRefusal(client: pg.Client, person: string, action: Queued
       );
       return evidence.n === 0 ? "needs_evidence" : null;
     }
+    // The votes on a side's case (B-10, M5-2): a deleted side takes neither, and a Yes or a No needs the reader's
+    // agreement. Taking an answer back where the reader doesn't agree is already done, since no answer is there.
+    case "agreement":
+    case "strongest": {
+      if ((await one("select deleted_at from option where id = $1", [action.optionId])).deleted_at) return "option_deleted";
+      if (action.kind === "agreement" || action.strongest === null) return null;
+      const mine = await one("select option_id from case_vote where option_id = $1 and account_id = $2", [action.optionId, person]);
+      return mine ? null : "not_agreed";
+    }
     case "addArgument":
       return null;
     case "addWording":
@@ -872,7 +930,13 @@ async function alwaysTrue(client: pg.Client, board: string): Promise<void> {
        and (v.articulation <> (select coalesce(sum(value), 0) from articulation_vote where version_id = v.id)
          or v.articulation_voters <> (select count(*) from articulation_vote where version_id = v.id)
          or v.yes <> (select count(*) from assessment where version_id = v.id and rev = v.current_rev and supported)
-         or v.no <> (select count(*) from assessment where version_id = v.id and rev = v.current_rev and not supported))`,
+         or v.no <> (select count(*) from assessment where version_id = v.id and rev = v.current_rev and not supported))
+     union all
+     select 'option ' || o.id from option o
+     where o.board_id = $1
+       and (o.agree_voters <> (select count(*) from case_vote where option_id = o.id)
+         or o.strongest_yes <> (select count(*) from case_vote where option_id = o.id and strongest)
+         or o.strongest_no <> (select count(*) from case_vote where option_id = o.id and not strongest))`,
     [board],
   );
   check(drifted.rowCount === 0, "1 and 3. Every count equals a recount of the current votes and assessments", drifted.rows);
@@ -881,7 +945,8 @@ async function alwaysTrue(client: pg.Client, board: string): Promise<void> {
   const doubled = await client.query(
     `select 'importance' from importance_vote where board_id = $1 group by argument_id, account_id having count(*) > 1
      union all select 'articulation' from articulation_vote where board_id = $1 group by version_id, account_id having count(*) > 1
-     union all select 'assessment' from assessment where board_id = $1 group by version_id, rev, account_id having count(*) > 1`,
+     union all select 'assessment' from assessment where board_id = $1 group by version_id, rev, account_id having count(*) > 1
+     union all select 'case' from case_vote where board_id = $1 group by account_id having count(*) > 1`,
     [board],
   );
   check(doubled.rowCount === 0, "2. Nobody has two votes on one thing", doubled.rows);

@@ -4,10 +4,14 @@
 // 0024):
 //
 //   start   checks, in one transaction, that the person may, that AI is on,
-//           that their credits cover the price, that they have started
-//           fewer than 20 jobs in the last hour, and that today's dollars
-//           stay under the daily ceiling; then writes the spend and the
-//           queued job.
+//           for a check that the wording may be checked (M4e-6), for a
+//           wording draft that the row may be drafted and that the person
+//           has no draft of it running and has started fewer than 5 drafts
+//           in the last hour (M4f-1), for an argument draft the same for
+//           its side (M4g-1), that their credits cover the price, that a new buyer stays under the first
+//           week's limit, that they have started fewer than 20 jobs in the
+//           last hour, and that today's dollars stay under the daily
+//           ceiling; then writes the spend and the queued job.
 //   claim   moves a queued job to running, which only one caller can do.
 //   step    names the step a running job is on.
 //   finish  records what a running job cost and which model ran it.
@@ -49,8 +53,22 @@
 //   3. the board row: a start holds it FOR SHARE; every board write, the
 //      steelman's AI switch among them, updates it when it takes its change
 //      number.
-//   4. job rows, FOR UPDATE, in ID order when there are several.
-//   5. the person's credit account row (credits.ts). A transaction that may
+//   3a. the wording's row (version), FOR NO KEY UPDATE, which only a check's
+//      start takes, so two starts of one wording take turns and the second
+//      finds the first one's job (M4e-6). Every write to a wording (an edit,
+//      a deletion, a hiding) takes the board's change number first, so it
+//      waits for a start that holds the board, or the start waits for it.
+//   4. job rows, FOR UPDATE, in ID order when there are several. A check's
+//      save (check.ts) takes the board's change number first, which locks the
+//      board row, and then its job row, so it keeps this order too. So does a
+//      draft's save (wording-draft.ts), and Delete account takes the change
+//      number of every board where the person has a queued or running job
+//      before it stops their jobs (account.ts, M4f-2).
+//   5. the person's credit account row (credits.ts). A draft's start counts
+//      its own refusals (a draft of the same row, or side, running, and the
+//      drafts' hourly limit) while it holds this row, so two starts by one person
+//      take turns and the second finds the first one's job (M4f-1). A
+//      transaction that may
 //      refund several people's jobs (a steelman's or a space's AI switch)
 //      locks all of their credit accounts first, in account-ID order, before
 //      any refund. Delete account and a person's own switch lock one person's
@@ -65,11 +83,14 @@
 // passing the ceiling.
 
 import { sql } from "kysely";
-import { can, closedSince } from "@steelman/shared";
-import type { AiOffBy, IdSource, Refusal } from "@steelman/shared";
+import { can, checkMayBeAsked, closedSince, hasReadableSource } from "@steelman/shared";
+import type { Action, AiFeature, AiOffBy, IdSource, Refusal } from "@steelman/shared";
 import { entryTo, spaceShownTo } from "../access.ts";
 import { aiOn } from "../ai-switches.ts";
+import { newestCheckOf } from "../check-results.ts";
 import { lockCredits, refundSpend, spendCredits } from "../credits.ts";
+import { creditLots } from "../payments/lots.ts";
+import { argumentNow } from "../votes.ts";
 import type { Services, Trx } from "../write-path.ts";
 import { PRICE_LIST, isJobKind, priceOf } from "./prices.ts";
 import type { JobKind } from "./prices.ts";
@@ -82,9 +103,27 @@ export const DAILY_CEILING_USD = 5;
 export const QUEUED_TOO_LONG_MINUTES = 30;
 /** The advisory lock every start takes before it counts the daily ceiling. Any fixed number no other code uses. */
 export const DAILY_CEILING_LOCK = 4_242_001;
+/**
+ * The new buyer's limit (K-04, M4e-6; ai-buildout.md §6, "Payment fraud"): in the NEW_BUYER_DAYS days after a person's
+ * first paid purchase, they may spend at most NEW_BUYER_DAILY_CREDITS bought credits a day (UTC), counted from the
+ * ledger. Granted credits and spends given back don't count. The builder set the daily number to 235 on Dec 12 (it was
+ * the backlog's 30).
+ */
+export const NEW_BUYER_DAYS = 7;
+export const NEW_BUYER_DAILY_CREDITS = 235;
+/** How many drafts one person may start in an hour, whatever became of them, counted inside HOURLY_JOBS (M4f-1). */
+export const DRAFTS_PER_HOUR = 5;
+
+/** The rule book's action each kind asks for: whoever may vote may start the test job, whoever may check a check, and whoever may add a wording a draft. */
+export const ACTION_OF: Record<JobKind, Action> = { test: "vote", check: "check", wording_draft: "add", argument_draft: "add" };
+/** The space's AI feature each kind needs on, besides AI itself. The test job needs none. */
+export const FEATURE_OF: Record<JobKind, AiFeature | undefined> = { test: undefined, check: "checks", wording_draft: "drafts", argument_draft: "drafts" };
+/** The kinds that are drafts, which the drafts' hourly limit counts. */
+export const DRAFT_KINDS = (Object.keys(FEATURE_OF) as JobKind[]).filter((kind) => FEATURE_OF[kind] === "drafts");
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
 /** A job's state. The database doesn't list these words (Q24). */
 export type JobState = "queued" | "running" | "done" | "failed" | "stopped" | "cancelled";
@@ -102,6 +141,10 @@ export interface JobView {
   kind: string;
   board: string;
   revision: Revision | null;
+  /** The argument a row's wording draft is for. Left out for a job that isn't for one. */
+  argument?: string;
+  /** The option a side's draft is for (M4g). Left out for a job that isn't for one. */
+  option?: string;
   state: JobState;
   step: string | null;
   endedReason: string | null;
@@ -125,7 +168,19 @@ export type StartRefusal =
   | { reason: "not_found" }
   | { reason: "short"; price: number; balance: number }
   | { reason: "hourly_limit"; limit: number }
-  | { reason: "daily_ceiling" };
+  | { reason: "daily_ceiling" }
+  | { reason: "new_buyer_limit"; limit: number }
+  /** A check's own refusals (M4e-6): the wording's state, its sources, and its other checks. */
+  | { reason: CheckRefusal }
+  /** A draft's own refusals (M4f-1): the row's state, and the person's other drafts. */
+  | { reason: DraftRefusal }
+  | { reason: "draft_hourly_limit"; limit: number };
+
+/** Why a check of a wording can't start, besides what any job is refused for. */
+export type CheckRefusal = "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked";
+
+/** Why a draft of a row can't start, besides what any job is refused for. */
+export type DraftRefusal = "argument_deleted" | "no_wording" | "already_drafting" | "option_deleted";
 
 export type StartResult = { status: "started"; job: JobView; balance: number } | ({ status: "refused" } & StartRefusal);
 export type ClaimResult = "claimed" | "not_queued";
@@ -149,6 +204,8 @@ type JobRow = {
   board_id: string;
   version_id: string | null;
   rev: number | null;
+  argument_id: string | null;
+  option_id: string | null;
   state: string;
   step: string | null;
   ended_reason: string | null;
@@ -156,7 +213,7 @@ type JobRow = {
   created_at: Date;
   ended_at: Date | null;
 };
-const VIEW_COLUMNS = ["id", "kind", "board_id", "version_id", "rev", "state", "step", "ended_reason", "price", "created_at", "ended_at"] as const;
+const VIEW_COLUMNS = ["id", "kind", "board_id", "version_id", "rev", "argument_id", "option_id", "state", "step", "ended_reason", "price", "created_at", "ended_at"] as const;
 
 function viewOf(row: JobRow): JobView {
   return {
@@ -164,6 +221,8 @@ function viewOf(row: JobRow): JobView {
     kind: row.kind,
     board: row.board_id,
     revision: row.version_id === null || row.rev === null ? null : { version: row.version_id, rev: row.rev },
+    ...(row.argument_id === null ? {} : { argument: row.argument_id }),
+    ...(row.option_id === null ? {} : { option: row.option_id }),
     state: row.state as JobState,
     step: row.step,
     endedReason: row.ended_reason,
@@ -173,19 +232,135 @@ function viewOf(row: JobRow): JobView {
   };
 }
 
+/** Midnight (UTC) at the start of the day that holds `now`, when the daily ceiling and the new buyer's day start. */
+function startOfDay(now: Date): Date {
+  const day = new Date(now);
+  day.setUTCHours(0, 0, 0, 0);
+  return day;
+}
+
+/**
+ * Whether a check of this revision may start (M4e-6), inside the start's transaction, which holds the board: first the
+ * wording's row is held (step 3a of the lock order), then it must be there, not deleted, not hidden, and at this
+ * revision; one of the first 10 sources it cites must be one AI can read (hasReadableSource); no check of it may be
+ * queued or running, whoever asked; and its newest check may be asked for again (checkMayBeAsked). Answers null when
+ * it may.
+ */
+async function checkRefusal(trx: Trx, board: string, revision: Revision): Promise<StartRefusal | null> {
+  const version = await trx.selectFrom("version").select(["current_rev", "deleted_at", "hidden_at"]).where("id", "=", revision.version).where("board_id", "=", board).forNoKeyUpdate().executeTakeFirst();
+  if (!version) return { reason: "not_found" };
+  if (version.deleted_at) return { reason: "version_deleted" };
+  if (version.hidden_at) return { reason: "version_hidden" };
+  if (version.current_rev !== revision.rev) return { reason: "revision_changed" };
+  const cited = await trx
+    .selectFrom("revision_source as c")
+    .innerJoin("source as s", (join) => join.onRef("s.id", "=", "c.source_id").onRef("s.board_id", "=", "c.board_id"))
+    .select(["s.id", "s.locator", "s.unavailable_at"])
+    .where("c.board_id", "=", board)
+    .where("c.version_id", "=", revision.version)
+    .where("c.rev", "=", revision.rev)
+    .execute();
+  if (!hasReadableSource(cited.map((source) => ({ id: source.id, locator: source.locator, unavailable: source.unavailable_at !== null })))) return { reason: "no_readable_source" };
+  const checking = await trx.selectFrom("ai_job").select("id").where("kind", "=", "check").where("board_id", "=", board).where("version_id", "=", revision.version).where("state", "in", ACTIVE).executeTakeFirst();
+  if (checking) return { reason: "already_checking" };
+  if (!checkMayBeAsked(await newestCheckOf(trx, board, revision.version))) return { reason: "already_checked" };
+  return null;
+}
+
+/**
+ * Whether a draft of this row may start (M4f-1), inside the start's transaction, before the credits are held: the
+ * argument, followed through any combination to the one it went into, must be on the board and not deleted, and the row
+ * must have a wording that isn't hidden or deleted, since a draft reads only those. Answers the argument the draft is
+ * for, or the refusal. Takes no locks.
+ */
+async function rowForDraft(trx: Trx, board: string, argument: string): Promise<{ argument: string } | StartRefusal> {
+  const now = await argumentNow(trx, board, argument);
+  if (!now) return { reason: "not_found" };
+  if (now.deleted_at) return { reason: "argument_deleted" };
+  const readable = await trx.selectFrom("version").select("id").where("board_id", "=", board).where("argument_id", "=", now.id).where("deleted_at", "is", null).where("hidden_at", "is", null).executeTakeFirst();
+  if (!readable) return { reason: "no_wording" };
+  return { argument: now.id };
+}
+
+/**
+ * Whether a draft at the bottom of this side may start (M4g-1), inside the start's transaction, before the credits are
+ * held: the option must be on the board and not deleted. Answers the option, or the refusal. Takes no locks.
+ */
+async function sideForDraft(trx: Trx, board: string, option: string): Promise<{ option: string } | StartRefusal> {
+  const found = await trx.selectFrom("option").select(["id", "deleted_at"]).where("board_id", "=", board).where("id", "=", option).executeTakeFirst();
+  if (!found) return { reason: "not_found" };
+  if (found.deleted_at) return { reason: "option_deleted" };
+  return { option: found.id };
+}
+
+/**
+ * A draft's refusals that count the person's own jobs (M4f-1), while the start holds their credit account (step 5): a
+ * draft of the same row (or, for an argument draft, the same side, M4g-1) queued or running, and the drafts' hourly
+ * limit, which a stopped or failed draft of either kind still counts toward. Answers null when the draft may start.
+ * A running draft's row is followed through any combination, as the start follows its own (argumentNow): a draft of
+ * argument A, once A is combined into B, is a draft of B's row.
+ */
+async function draftLimits(trx: Trx, board: string, person: string, target: { argument: string } | { option: string }, now: Date): Promise<StartRefusal | null> {
+  const mine = trx.selectFrom("ai_job").where("asked_by", "=", person).where("board_id", "=", board).where("kind", "in", DRAFT_KINDS).where("state", "in", ACTIVE);
+  if ("argument" in target) {
+    const rows = await mine.select("argument_id").where("argument_id", "is not", null).execute();
+    for (const { argument_id: argument } of rows) {
+      if ((await argumentNow(trx, board, argument!))?.id === target.argument) return { reason: "already_drafting" };
+    }
+  } else if (await mine.select("id").where("option_id", "=", target.option).executeTakeFirst()) {
+    return { reason: "already_drafting" };
+  }
+  const lastHour = await trx
+    .selectFrom("ai_job")
+    .select((eb) => eb.fn.countAll<string>().as("n"))
+    .where("asked_by", "=", person)
+    .where("kind", "in", DRAFT_KINDS)
+    .where("created_at", ">", new Date(now.getTime() - HOUR))
+    .executeTakeFirstOrThrow();
+  if (Number(lastHour.n) >= DRAFTS_PER_HOUR) return { reason: "draft_hourly_limit", limit: DRAFTS_PER_HOUR };
+  return null;
+}
+
+/**
+ * Whether this start would take the person past the new buyer's limit: in the 7 days after their first paid purchase,
+ * the bought credits their spends took today (UTC), plus the bought credits this spend would take, may not pass 30.
+ * Which credits a spend took comes from the ledger through creditLots, which spends granted credits first, so granted
+ * credits, and spends given back, never count. The caller holds the person's credit account row.
+ */
+async function pastNewBuyerLimit(trx: Trx, person: string, price: number, now: Date): Promise<boolean> {
+  const first = await trx.selectFrom("credit_purchase").select((eb) => eb.fn.min("paid_at").as("paid")).where("buyer", "=", person).where("paid_at", "is not", null).executeTakeFirst();
+  const paid = first?.paid ? new Date(first.paid) : null;
+  if (paid === null || now.getTime() - paid.getTime() >= NEW_BUYER_DAYS * DAY) return false;
+  const rows = await trx.selectFrom("credit_ledger").select(["id", "amount", "reason", "refund_of", "purchase_id", "at"]).where("account_id", "=", person).orderBy("id", "asc").execute();
+  const lots = creditLots(rows.map((row) => ({ id: String(row.id), amount: row.amount, reason: row.reason, refundOf: row.refund_of === null ? null : String(row.refund_of), purchase: row.purchase_id })));
+  const today = startOfDay(now);
+  const spentToday = new Set(rows.filter((row) => row.reason === "spend" && row.at >= today).map((row) => String(row.id)));
+  const boughtToday = lots.spends.filter((spend) => spentToday.has(spend.spend)).reduce((sum, spend) => sum + spend.purchases.reduce((taken, from) => taken + from.credits, 0), 0);
+  const boughtNow = price - Math.min(lots.granted, price);
+  return boughtNow > 0 && boughtToday + boughtNow > NEW_BUYER_DAILY_CREDITS;
+}
+
 /**
  * Starts a job: runs the sweep for the person first, then checks and spends in one transaction (see the lock order
- * above). The checks come in this order: the board is there, the person is there, the person may vote on the
- * steelman and it isn't closed, AI is on, the revision is on the board, the credits cover the price, the hourly limit, and the
- * daily ceiling.
+ * above). The checks come in this order: the board is there, the person is there, the person may take the kind's
+ * action on the steelman (ACTION_OF: `vote` for the test job, `check` for a check, `add` for a draft) and it isn't
+ * closed, AI is on (with the kind's feature, FEATURE_OF), the revision is on the board (for a check, checkRefusal's
+ * checks), for a wording draft the row (rowForDraft), for an argument draft the side (sideForDraft), the credits are held, for a draft its running draft and the
+ * drafts' hourly limit (draftLimits), then the credits cover the price, the new buyer's limit, the hourly limit, and the
+ * daily ceiling. `promptVersion` is recorded on the job, for a check the version of the check's prompt and model it was
+ * started for (runner/check-model.ts). A wording draft takes its argument, and an argument draft its option, with the
+ * asker's note, `focus`, which is kept only when it isn't empty.
  */
 export async function startJob(
   services: JobServices,
-  request: { kind: JobKind; board: string; person: string; revision?: Revision },
+  request: { kind: JobKind; board: string; person: string; revision?: Revision; argument?: string; option?: string; focus?: string; promptVersion?: string },
   log: AlertLog = printAlert,
 ): Promise<StartResult> {
   const { db, clock, ids } = services;
   const { kind, board, person, revision } = request;
+  if (kind === "check" && !revision) throw new Error("A check is always of one revision of a wording");
+  if (kind === "wording_draft" && !request.argument) throw new Error("A wording draft is always of one argument's row");
+  if (kind === "argument_draft" && !request.option) throw new Error("An argument draft is always for one option's side");
   const price = priceOf(kind);
   await sweepJobs(services, { person }, log);
 
@@ -205,25 +380,52 @@ export async function startJob(
     if (held.space_id !== null && held.space_id !== found.space_id) await trx.selectFrom("space").select("id").where("id", "=", held.space_id).forShare().execute();
 
     // Entry and the role come before AI, so a person who may not start a job is told the same whatever AI's state.
-    // The same role lookup and rule a read uses, with the vote action: whoever may vote may start a test job (M4c).
+    // The same role lookup and rule a read uses, with the kind's action: whoever may vote may start a test job (M4c),
+    // whoever may check may start a check (M4e-6), and whoever may add a wording may start a draft (M4f-1).
     // These reads, and aiOn's and spaceShownTo's, take no locks, so the lock order above doesn't change.
     const { role } = await entryTo(trx, board, person);
-    const because = can(person, role, "vote", { closed: closedSince({ closedAt: held.closed_at, closesAt: held.closes_at }, now) !== null });
+    const because = can(person, role, ACTION_OF[kind], { closed: closedSince({ closedAt: held.closed_at, closesAt: held.closes_at }, now) !== null });
     if (because) return { status: "refused", reason: "not_allowed", because };
-    const ai = await aiOn(trx, board, person);
+    const ai = await aiOn(trx, board, person, FEATURE_OF[kind]);
     if (!ai.on) {
       // As boardAiFor tells the snapshot: a person the space isn't shown to hears the steelman turned AI off.
       const offBy = ai.offBy === "space" && (await spaceShownTo(trx, board, person)) === null ? "steelman" : ai.offBy;
       return { status: "refused", reason: "ai_off", offBy };
     }
-    if (revision) {
+    if (kind === "check") {
+      // 3a. The wording, held for the rest of this start.
+      const refused = await checkRefusal(trx, board, revision!);
+      if (refused) return { status: "refused", ...refused };
+    } else if (revision) {
       const there = await trx.selectFrom("version_revision").select("rev").where("board_id", "=", board).where("version_id", "=", revision.version).where("rev", "=", revision.rev).executeTakeFirst();
       if (!there) return { status: "refused", reason: "not_found" };
     }
+    let argument: string | null = null;
+    if (kind === "wording_draft") {
+      const row = await rowForDraft(trx, board, request.argument!);
+      if (!("argument" in row)) return { status: "refused", ...row };
+      argument = row.argument;
+    }
+    let option: string | null = null;
+    if (kind === "argument_draft") {
+      const side = await sideForDraft(trx, board, request.option!);
+      if (!("option" in side)) return { status: "refused", ...side };
+      option = side.option;
+    }
 
-    // 5. The credits, then the hourly limit, counted while the person's credit account is held.
+    // 5. The credits, then the hourly limit, counted while the person's credit account is held. A draft's own limits
+    // come first, so a person who couldn't start one hears why before they hear about credits.
     const balance = await lockCredits(trx, person, now);
+    if (argument !== null) {
+      const limited = await draftLimits(trx, board, person, { argument }, now);
+      if (limited) return { status: "refused", ...limited };
+    }
+    if (option !== null) {
+      const limited = await draftLimits(trx, board, person, { option }, now);
+      if (limited) return { status: "refused", ...limited };
+    }
     if (balance < price.credits) return { status: "refused", reason: "short", price: price.credits, balance };
+    if (await pastNewBuyerLimit(trx, person, price.credits, now)) return { status: "refused", reason: "new_buyer_limit", limit: NEW_BUYER_DAILY_CREDITS };
     const lastHour = await trx
       .selectFrom("ai_job")
       .select((eb) => eb.fn.countAll<string>().as("n"))
@@ -234,8 +436,7 @@ export async function startJob(
 
     // 6. The daily ceiling, counted under its own lock, so two people's starts take turns here.
     await sql`select pg_advisory_xact_lock(${DAILY_CEILING_LOCK})`.execute(trx);
-    const today = new Date(now);
-    today.setUTCHours(0, 0, 0, 0);
+    const today = startOfDay(now);
     const ceiling = await sql<{ fits: boolean }>`
       select coalesce(sum(case when state in ('queued', 'running') then cost_cap_usd
                                when cost_usd is not null then cost_usd
@@ -255,10 +456,14 @@ export async function startJob(
         board_id: board,
         version_id: revision?.version ?? null,
         rev: revision?.rev ?? null,
+        argument_id: argument,
+        option_id: option,
+        focus: request.focus?.trim() || null,
         asked_by: person,
         price: price.credits,
         price_version: PRICE_LIST.version,
         cost_cap_usd: String(price.costCapUsd),
+        prompt_version: request.promptVersion ?? null,
         state: "queued" satisfies JobState,
         created_at: now,
       })
@@ -297,13 +502,32 @@ export async function finishJob({ db, clock }: Services, job: string, done: { co
 }
 
 /**
+ * A running job finished, inside the caller's transaction: as finishJob, under the job row's lock, so a check's result
+ * and its job's end commit together. Answers not_running, having written nothing, when the job ended meanwhile.
+ */
+export async function finishJobIn(trx: Trx, job: string, done: { costUsd: number; model: string }, at: Date): Promise<"done" | "not_running"> {
+  const row = await trx.selectFrom("ai_job").select("state").where("id", "=", job).forUpdate().executeTakeFirst();
+  if (row?.state !== "running") return "not_running";
+  await trx.updateTable("ai_job").set({ state: "done" satisfies JobState, cost_usd: String(done.costUsd), model: done.model, ended_at: at }).where("id", "=", job).execute();
+  return "done";
+}
+
+/** A queued or running job failed, inside the caller's transaction: as failJob, so a check's result and its refund commit together. */
+export async function failJobIn(trx: Trx, job: string, reason: string, at: Date, costUsd?: number): Promise<"failed" | "already_ended" | "not_found"> {
+  const ended = await endJob(trx, job, { state: "failed", reason, at, from: ACTIVE, costUsd });
+  return ended === "ended" ? "failed" : ended;
+}
+
+/**
  * Ends a job that is in one of the `from` states, under its row's lock, and gives its spend back through refundSpend,
- * which refunds a spend once. `person`, when given, must be the one who asked, or the job isn't there.
+ * which refunds a spend once. `person`, when given, must be the one who asked, or the job isn't there. The asker's
+ * note on a draft is kept only while the job runs, so it is cleared here (M4f-2), except with `keepNote`, which Delete
+ * account passes because its role may not write the note's column; the sweep clears that note later (sweepJobs).
  */
 async function endJob(
   trx: Trx,
   job: string,
-  end: { state: "failed" | "stopped" | "cancelled"; reason: string; at: Date; from: JobState[]; costUsd?: number | undefined; person?: string },
+  end: { state: "failed" | "stopped" | "cancelled"; reason: string; at: Date; from: JobState[]; costUsd?: number | undefined; person?: string; keepNote?: boolean },
 ): Promise<"ended" | "already_ended" | "not_found"> {
   let query = trx.selectFrom("ai_job").select(["state", "spend_entry"]).where("id", "=", job);
   if (end.person !== undefined) query = query.where("asked_by", "=", end.person);
@@ -312,7 +536,7 @@ async function endJob(
   if (!end.from.includes(row.state as JobState)) return "already_ended";
   await trx
     .updateTable("ai_job")
-    .set({ state: end.state, ended_reason: end.reason, ended_at: end.at, ...(end.costUsd === undefined ? {} : { cost_usd: String(end.costUsd) }) })
+    .set({ state: end.state, ended_reason: end.reason, ended_at: end.at, ...(end.costUsd === undefined ? {} : { cost_usd: String(end.costUsd) }), ...(end.keepNote ? {} : { focus: null }) })
     .where("id", "=", job)
     .execute();
   if (row.spend_entry !== null) await refundSpend(trx, { spend: row.spend_entry, note: end.reason, job, at: end.at });
@@ -336,12 +560,14 @@ export type SwitchScope = { board: string } | { space: string } | { person: stri
 
 /**
  * Cancels and refunds the queued jobs a switch covers, inside the switch's own transaction, and answers how many. A
- * running job is left to finish: the runner has already called the model. A space's switch covers the jobs on its
- * boards, and a person's covers the jobs they asked for on any board. Turning off only a space's checks or drafts
- * cancels nothing, because the only kind so far, the test job, belongs to neither feature.
+ * running job is left to the runner: a check asks again before its first read and before its save (check.ts), and a
+ * test job finishes. A space's switch covers the jobs on its boards, and a person's covers the jobs they asked for on
+ * any board. `kind`, when given, covers only that kind's jobs: turning off only a space's checks cancels its queued
+ * checks (setSpaceAi), and turning AI off cancels every kind.
  */
-export async function cancelQueuedJobs(trx: Trx, scope: SwitchScope, at: Date): Promise<number> {
+export async function cancelQueuedJobs(trx: Trx, scope: SwitchScope, at: Date, kind?: JobKind): Promise<number> {
   let query = trx.selectFrom("ai_job").select("id").where("state", "=", "queued");
+  if (kind !== undefined) query = query.where("kind", "=", kind);
   let offBy: AiOffBy;
   if ("board" in scope) {
     query = query.where("board_id", "=", scope.board);
@@ -374,7 +600,7 @@ export async function stopJobsOfDeletedAccount(trx: Trx, person: string, at: Dat
   const active = await trx.selectFrom("ai_job").select("id").where("asked_by", "=", person).where("state", "in", ACTIVE).orderBy("id").forUpdate().execute();
   let stopped = 0;
   for (const { id } of active) {
-    if ((await endJob(trx, id, { state: "stopped", reason: "account_deleted", at, from: ACTIVE })) === "ended") stopped++;
+    if ((await endJob(trx, id, { state: "stopped", reason: "account_deleted", at, from: ACTIVE, keepNote: true })) === "ended") stopped++;
   }
   return stopped;
 }
@@ -395,6 +621,8 @@ function overdue(job: { kind: string; state: string; created_at: Date; claimed_a
  * Fails and refunds every job, or one person's, that ran past its kind's time cap or waited in the queue longer than
  * 30 minutes, and answers how many. Each job is checked again under its row's lock, as publishOrderIfDue checks again,
  * so a job that ended meanwhile is left alone and a job is never failed twice. Each failure writes one alert line.
+ * The sweep of every job, which the daily job runs, then clears the note of every ended job that still has one: only
+ * Delete account leaves one (endJob's keepNote), since its role may not clear it (M4f-2).
  */
 export async function sweepJobs({ db, clock }: Services, scope: { person?: string } = {}, log: AlertLog = printAlert): Promise<number> {
   const now = clock.now();
@@ -416,6 +644,7 @@ export async function sweepJobs({ db, clock }: Services, scope: { person?: strin
       log({ event: "ai_job_failed_by_sweep", job: candidate.id, kind: candidate.kind, was });
     }
   }
+  if (scope.person === undefined) await db.updateTable("ai_job").set({ focus: null }).where("focus", "is not", null).where("state", "not in", ACTIVE).execute();
   return failed;
 }
 
