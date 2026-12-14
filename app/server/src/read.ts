@@ -24,6 +24,11 @@
 // M4f-5) as `ai`, for every reader whatever their AI switch, until its author
 // edits it (ai-mark.ts). Like `check`, it is left out with the text when the
 // wording is hidden from the reader, and once the wording is deleted.
+//
+// Each side carries the two votes on its whole case (B-10, M5-2) as
+// `caseVotes`: its three totals, for everyone who can open the board, and the
+// reader's own row. A vote stamps the side (both sides when the thumbs-up
+// moves), so the changes answer sends them.
 
 import { sql } from "kysely";
 import type { Kysely } from "kysely";
@@ -53,7 +58,7 @@ export async function readSnapshot(db: Db, boardId: string, person: string | nul
       const comments = await commentRows(trx, boardId, 0, [], moderator);
       return {
         board: { id: board.id, question: board.question, closed: now ? closedSince({ closedAt: board.closed_at, closesAt: board.closes_at }, now) !== null : board.closed_at !== null, seq: Number(board.last_seq) },
-        options: await optionRows(trx, boardId, 0),
+        options: await optionRows(trx, boardId, person, 0),
         arguments: await argumentRows(trx, boardId, person, 0),
         versions: await versionRows(trx, boardId, person, { after: 0 }, moderator, checks),
         sources: await sourceRows(trx, boardId, 0),
@@ -86,7 +91,7 @@ export async function readChanges(db: Db, boardId: string, person: string | null
       const comments = await commentRows(trx, boardId, after, restored, moderator);
       return {
         seq,
-        options: await optionRows(trx, boardId, after),
+        options: await optionRows(trx, boardId, person, after),
         arguments: await argumentRows(trx, boardId, person, after),
         versions: await versionRows(trx, boardId, person, { after }, moderator, checks),
         sources: await sourceRows(trx, boardId, after),
@@ -99,15 +104,24 @@ export async function readChanges(db: Db, boardId: string, person: string | null
     });
 }
 
-async function optionRows(db: Reader, boardId: string, after: number): Promise<OptionRow[]> {
+/** Each side, with its case-vote totals and the reader's own row (B-10, M5-2): `myAgree` is true on the side they agree with. */
+async function optionRows(db: Reader, boardId: string, person: string | null, after: number): Promise<OptionRow[]> {
   const rows = await db
-    .selectFrom("option")
-    .select(["id", "name", "position", "deleted_at", "changed_seq"])
-    .where("board_id", "=", boardId)
-    .where("changed_seq", ">", String(after))
-    .orderBy("position")
+    .selectFrom("option as o")
+    .leftJoin("case_vote as mine", (join) => join.onRef("mine.board_id", "=", "o.board_id").onRef("mine.option_id", "=", "o.id").on("mine.account_id", "=", person ?? ""))
+    .select(["o.id", "o.name", "o.position", "o.deleted_at", "o.changed_seq", "o.agree_voters", "o.strongest_yes", "o.strongest_no", "mine.account_id as my_row", "mine.strongest as my_strongest"])
+    .where("o.board_id", "=", boardId)
+    .where("o.changed_seq", ">", String(after))
+    .orderBy("o.position")
     .execute();
-  return rows.map((row) => ({ id: row.id, name: row.name, position: row.position, deleted: row.deleted_at !== null, changedSeq: Number(row.changed_seq) }));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    position: row.position,
+    deleted: row.deleted_at !== null,
+    changedSeq: Number(row.changed_seq),
+    caseVotes: { agree: row.agree_voters, yes: row.strongest_yes, no: row.strongest_no, myAgree: row.my_row !== null, myStrongest: row.my_strongest ?? null },
+  }));
 }
 
 async function argumentRows(db: Reader, boardId: string, person: string | null, after: number): Promise<ArgumentRow[]> {

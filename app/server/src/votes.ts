@@ -1,6 +1,8 @@
-// The three kinds of judgment, each as one write through the write path:
-// an importance vote on an argument (B-01), an articulation vote on a wording
-// (B-02), and an assessment of a wording's evidence (B-03).
+// The kinds of judgment, each as one write through the write path: an
+// importance vote on an argument (B-01), an articulation vote on a wording
+// (B-02), an assessment of a wording's evidence (B-03), and the two votes on a
+// side's whole case (B-10, M5-2): agreeing with it, and answering whether the
+// strongest arguments for it are represented.
 //
 // Each says what the result should be ("my vote is +1", "my vote is none"),
 // so sending it twice changes nothing (invariant 10). The cached counts are
@@ -206,6 +208,92 @@ export function setAssessment(
         })
         .where("id", "=", versionId)
         .execute();
+      return "done";
+    },
+  });
+}
+
+/**
+ * Recounts a side's three totals from case_vote and stamps it with the write's change number, so open boards learn of
+ * the change (read.ts sends only stamped rows). Deleting an account uses it too (account.ts), under a role that may
+ * read case_vote and option and write these four columns.
+ */
+export async function recountCase(trx: Trx, boardId: string, optionId: string, seq: number): Promise<void> {
+  const mine = sql`board_id = ${boardId} and option_id = ${optionId}`;
+  await trx
+    .updateTable("option")
+    .set({
+      agree_voters: sql<number>`(select count(*) from case_vote where ${mine})`,
+      strongest_yes: sql<number>`(select count(*) from case_vote where ${mine} and strongest)`,
+      strongest_no: sql<number>`(select count(*) from case_vote where ${mine} and not strongest)`,
+      changed_seq: seq,
+    })
+    .where("id", "=", optionId)
+    .execute();
+}
+
+/** The side named, and the reader's one row on this steelman, wherever it is. */
+async function loadCase(trx: Trx, boardId: string, person: string | null, optionId: string) {
+  const option = await trx.selectFrom("option").select("deleted_at").where("id", "=", optionId).where("board_id", "=", boardId).executeTakeFirst();
+  if (!option) return null;
+  const mine = await trx.selectFrom("case_vote").select(["option_id", "strongest"]).where("board_id", "=", boardId).where("account_id", "=", person ?? "").executeTakeFirst();
+  return { deleted: option.deleted_at !== null, mine: mine ?? null };
+}
+
+/**
+ * "I agree with this case" (B-10, B-08, M5-2): true agrees with the side, moving the reader's thumbs-up from any other
+ * side and taking back their answer there; false takes it back from this side, deleting the row and the answer with
+ * it. Taking it back from a side the reader doesn't agree with is already done. A deleted side takes neither.
+ */
+export function setAgreement({ db, clock }: Services, boardId: string, person: string | null, optionId: string, agree: boolean): Promise<WriteResult> {
+  return writeToBoard(db, clock, boardId, person, {
+    action: "vote",
+    load: (trx) => loadCase(trx, boardId, person, optionId),
+    stale: async (_trx, side) => (side.deleted ? { refused: "option_deleted" } : null),
+    change: async (trx, side, seq) => {
+      const left = side.mine?.option_id ?? null;
+      if (agree === (left === optionId)) return "already_done";
+      if (!agree) {
+        await trx.deleteFrom("case_vote").where("board_id", "=", boardId).where("account_id", "=", person!).execute();
+      } else {
+        const row = { board_id: boardId, account_id: person!, option_id: optionId, strongest: null, agreed_at: clock.now(), answered_at: null };
+        await trx
+          .insertInto("case_vote")
+          .values(row)
+          .onConflict((conflict) => conflict.columns(["board_id", "account_id"]).doUpdateSet({ option_id: optionId, strongest: null, agreed_at: row.agreed_at, answered_at: null }))
+          .execute();
+        // The side left, deleted or not, drops the reader and their answer.
+        if (left !== null) await recountCase(trx, boardId, left, seq);
+      }
+      await recountCase(trx, boardId, optionId, seq);
+      return "done";
+    },
+  });
+}
+
+/**
+ * "Are the strongest arguments for the case represented here?" (B-10, M5-2): Yes (true), No (false), or none (null), only on
+ * the side the reader agrees with. Taking an answer back on a side the reader doesn't agree with is already done, since
+ * no answer is there (invariant 10). The answer stays when the side's arguments change.
+ */
+export function setStrongest({ db, clock }: Services, boardId: string, person: string | null, optionId: string, strongest: boolean | null): Promise<WriteResult> {
+  return writeToBoard(db, clock, boardId, person, {
+    action: "vote",
+    load: (trx) => loadCase(trx, boardId, person, optionId),
+    stale: async (_trx, side) => {
+      if (side.deleted) return { refused: "option_deleted" };
+      if (side.mine?.option_id === optionId) return null;
+      return strongest === null ? "already_done" : { refused: "not_agreed" };
+    },
+    change: async (trx, side, seq) => {
+      if (side.mine!.strongest === strongest) return "already_done";
+      await trx
+        .updateTable("case_vote")
+        .set({ strongest, answered_at: strongest === null ? null : clock.now() })
+        .where("board_id", "=", boardId)
+        .where("account_id", "=", person!)
+        .execute();
+      await recountCase(trx, boardId, optionId, seq);
       return "done";
     },
   });

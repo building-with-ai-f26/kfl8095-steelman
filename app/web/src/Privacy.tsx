@@ -50,7 +50,7 @@ export function Privacy() {
       <TitleBar here="/privacy">
         <h1>Privacy</h1>
       </TitleBar>
-      <p className="sm-privacy-date">Updated December 12, 2026</p>
+      <p className="sm-privacy-date">Updated December 13, 2026</p>
       <p className="sm-privacy-lede">This page says what Steelman keeps about you, who can see it, how long Steelman keeps it, and what you can do about it.</p>
 
       <h2>What we collect</h2>
@@ -68,6 +68,7 @@ export function Privacy() {
         </li>
         <li>We keep the arguments, wordings, context, and sources that you write on the steelmen you join.</li>
         <li>We keep your importance votes, your wording votes, your assessments of whether a wording’s evidence holds up, and your reports.</li>
+        <li>We keep the side you agree with on each steelman and your answer to whether the strongest arguments for its case are represented.</li>
         <li>We keep the comments you write on steelmen, until you delete them.</li>
         <li>We keep the steelmen you are on, your role on each, and whether you were invited or came by the steelman’s link.</li>
         <li>We keep the spaces you make, the spaces you join and leave, and when.</li>

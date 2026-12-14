@@ -30,6 +30,7 @@ import type { Db } from "./db/database.ts";
 import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
 import type { Trx } from "./write-path.ts";
 import { heldUsername } from "./username.ts";
+import { recountCase } from "./votes.ts";
 
 /** The stand-in that everything a deleted person wrote is credited to (migration 0009). */
 export const DELETED_ACCOUNT = "deleted_account";
@@ -116,6 +117,14 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     .where("account_id", "=", person)
     .orderBy("assessed_at")
     .orderBy("version_id")
+    .execute();
+  // The side they agree with on each steelman and their answer about its case (B-10, M5-4): one row a steelman at most.
+  const cases = await db
+    .selectFrom("case_vote")
+    .select(["board_id", "option_id", "strongest", "agreed_at", "answered_at"])
+    .where("account_id", "=", person)
+    .orderBy("agreed_at")
+    .orderBy("board_id")
     .execute();
   // Their comments (M3b-8): what each is on and what it says. One they deleted has no text left to give.
   const comments = await db
@@ -341,6 +350,7 @@ export async function exportData(db: Db, clock: Clock, person: string) {
       articulation: articulation.map((v) => ({ board: v.board_id, version: v.version_id, value: v.value, at: v.voted_at.toISOString() })),
       setAsideByCombine: setAside.map((v) => ({ board: v.board_id, combine: Number(v.seq), from: v.from_id, into: v.into_id, fromValue: v.from_value, intoValue: v.into_value, askedAgain: v.asked_again })),
       evidence: evidence.map((v) => ({ board: v.board_id, version: v.version_id, rev: v.rev, supported: v.supported, at: v.assessed_at.toISOString() })),
+      case: cases.map((v) => ({ board: v.board_id, option: v.option_id, strongest: v.strongest, agreed: v.agreed_at.toISOString(), answered: v.answered_at?.toISOString() ?? null })),
     },
     comments: comments.map((c) => ({ board: c.board_id, comment: c.id, version: c.version_id, option: c.option_id, body: c.body, at: c.created_at.toISOString() })),
     reports: reports.map((r) => ({ board: r.board_id, version: r.version_id, reason: r.reason, note: r.note, at: r.reported_at.toISOString(), withdrawn: r.withdrawn_at?.toISOString() ?? null })),
@@ -403,6 +413,7 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
       union select board_id from combine_vote where account_id = ${person}
       union select board_id from articulation_vote where account_id = ${person}
       union select board_id from assessment where account_id = ${person}
+      union select board_id from case_vote where account_id = ${person}
       union select board_id from argument where created_by = ${person}
       union select board_id from version where author_id = ${person} or hidden_by = ${person}
       union select board_id from version_revision where created_by = ${person}
@@ -590,6 +601,9 @@ async function withdrawJudgments(trx: Trx, boardId: string, person: string, seq:
       .where("id", "in", versionIds)
       .execute();
   }
+  // Their vote on a side's case (B-10, M5-4): the side it was on loses them from its three totals.
+  const sides = await trx.deleteFrom("case_vote").where("board_id", "=", boardId).where("account_id", "=", person).returning("option_id").execute();
+  for (const { option_id } of sides) await recountCase(trx, boardId, option_id, seq);
 }
 
 /** What they wrote stays, credited to the stand-in. */
@@ -693,7 +707,7 @@ async function handOver(trx: Trx, boardId: string, person: string, now: Date, sp
  */
 async function deleteBoard(trx: Trx, boardId: string, now: Date, seq: number): Promise<void> {
   await trx.updateTable("board").set({ question: "", deleted_at: now }).where("id", "=", boardId).execute();
-  await trx.updateTable("option").set({ name: "", changed_seq: seq }).where("board_id", "=", boardId).execute();
+  await trx.updateTable("option").set({ name: "", agree_voters: 0, strongest_yes: 0, strongest_no: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("version_revision").set({ wording: null, context: null }).where("board_id", "=", boardId).execute();
   await trx.updateTable("source").set({ name: "", locator: "", finding: "", backs_up: "", limits: "", changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("comment").set({ body: null, deleted_at: sql`coalesce(deleted_at, ${now})`, changed_seq: seq } as never).where("board_id", "=", boardId).execute();
@@ -704,6 +718,7 @@ async function deleteBoard(trx: Trx, boardId: string, now: Date, seq: number): P
   await trx.deleteFrom("combine_vote").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("articulation_vote").where("board_id", "=", boardId).execute();
   await trx.deleteFrom("assessment").where("board_id", "=", boardId).execute();
+  await trx.deleteFrom("case_vote").where("board_id", "=", boardId).execute();
   await trx.updateTable("argument").set({ importance: 0, importance_voters: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("version").set({ articulation: 0, articulation_voters: 0, yes: 0, no: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.deleteFrom("board_member").where("board_id", "=", boardId).execute();

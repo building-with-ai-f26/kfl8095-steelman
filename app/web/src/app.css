@@ -844,3 +844,32 @@ body { margin:0; }
   #steelman-study .sm-compose-card.sm-ai .sm-icon-button { min-width:44px; min-height:44px; }
   #steelman-study .sm-research .sm-link-button { min-width:44px; min-height:44px; }
 }
+
+/* The two votes on a side's case in its header (M5-3, B-10, B-08), as the approved mock-up draws them
+   (docs/design/explorations/case-votes.html): a thumbs-up that fills when pressed, and a hexagon whose edges carry the
+   share of Yes, with the reader's own answer a small glyph inside on a pressed background. Each shows its count. */
+#steelman-study .sm-head-button:is(.cv, .hx) { display:inline-flex; align-items:center; justify-content:center; gap:4px; width:auto; min-width:32px; padding:0 7px; transition:background var(--sm-fast) var(--sm-ease), color var(--sm-fast) var(--sm-ease); }
+#steelman-study .sm-head-button:is(.cv, .hx) .sm-count { color:inherit; font:500 12px/1 var(--sm-sans); font-variant-numeric:tabular-nums; }
+#steelman-study .cv { color:#ffffffc7; }
+#steelman-study .cv[aria-pressed="true"], #steelman-study .cv[aria-pressed="true"]:hover { background:#fff; color:var(--sm-ink); }
+#steelman-study .cv[aria-pressed="true"] .thumb { fill:currentColor; }
+#steelman-study .cv[aria-pressed="true"] .cuff { stroke:#fff; }
+#steelman-study .cv svg { fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; }
+#steelman-study .hx { color:#ffffffc7; }
+#steelman-study .hx[aria-disabled="true"] { cursor:not-allowed; }
+#steelman-study .hx[aria-disabled="true"]:hover, #steelman-study .cv[data-blocked]:not([aria-pressed="true"]):hover { background:transparent; }
+#steelman-study .hx .icon { position:relative; display:grid; place-items:center; }
+#steelman-study .hx svg.hex { width:19px; height:19px; overflow:visible; }
+#steelman-study .hx[data-answered] { background:#ffffff24; color:#fff; }
+/* The answer panel: the app's small menu, holding the evidence assessment's question and buttons. */
+#steelman-study .sm-menu.sm-case-panel { width:244px; max-width:calc(100% - 16px); padding:12px; color:var(--sm-ink); }
+#steelman-study .sm-case-panel p { margin:0 0 10px; font-size:13px; line-height:1.45; }
+#steelman-study .sm-case-panel .sm-assess-actions { flex-wrap:nowrap; }
+#steelman-study .sm-case-panel .sm-button { flex:1; min-height:34px; padding:6px 10px; font-size:13px; font-weight:500; transition:background var(--sm-fast) var(--sm-ease), color var(--sm-fast) var(--sm-ease), border-color var(--sm-fast) var(--sm-ease); }
+@media (max-width:420px) {
+  #steelman-study .sm-column-head h2 { font-size:18px; }
+  #steelman-study .sm-column-head .sm-column-tools { margin-right:-6px; gap:0; }
+  #steelman-study .sm-column-head .sm-head-button:is(.cv, .hx, .sm-comment-button) { padding:0 5px; }
+}
+@media (pointer:coarse) { #steelman-study .sm-case-panel .sm-button { min-height:44px; } }
+@media (prefers-reduced-motion:reduce) { #steelman-study .sm-head-button:is(.cv, .hx), #steelman-study .sm-case-panel .sm-button { transition:none; } }

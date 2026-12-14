@@ -4,8 +4,8 @@
 // (`openView`, `receive`, `pressUpdate`, `pillCount`, `enqueue`); this only
 // runs them at the right moments and tells React when something changed.
 
-import { enqueue, leaveOut, openView, pillCount, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
-import type { Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
+import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
+import type { CaseVotePress, Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
 import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
 import { browserIds } from "../system.ts";
@@ -288,6 +288,21 @@ export class BoardSession {
     const said = voteNote(action);
     // While the service asks to wait, the wait is what's said: the vote is only queued.
     if (said && !this.state.tooMany) this.announce(said);
+    void this.flush();
+  }
+
+  /**
+   * A press of the thumbs-up, or of Yes or No, on a side's header (M5-3, B-10, B-08). It goes through pressCaseVote, so
+   * that a move between sides queues the side left as taken back too, and says what it did in the sentence given. What
+   * was sent but isn't in the rows yet counts as the service's, as the screen shows it.
+   */
+  pressCase(press: CaseVotePress, said: string): void {
+    const options = Object.values(this.state.view?.rows.options ?? {});
+    const sentShown = caseVotesShown(options, this.sent);
+    const held = options.map((option) => ({ ...option, caseVotes: sentShown[option.id]! }));
+    this.queue = pressCaseVote(this.queue, held, press);
+    this.mineChanged();
+    if (!this.state.tooMany) this.announce(said);
     void this.flush();
   }
 
@@ -1015,7 +1030,10 @@ export class BoardSession {
         // By this action, not by place: a newer choice made while it was on its way may have replaced it in the queue.
         this.queue = this.queue.filter((queued) => queued !== action);
         if (answer.status === "done" || answer.status === "already_done") this.sent.push(action);
-        else if (action.kind === "assess" && answer.status === "refused" && answer.reason === "revision_changed") {
+        else if (droppedQuietly(action, answer)) {
+          // A Yes or a No on a side the reader no longer agrees with, as when they moved their thumbs-up in another window,
+          // or a take-back on a side deleted since: out of the queue, the screen shows what the service holds, so nothing is said (M5-2).
+        } else if (action.kind === "assess" && answer.status === "refused" && answer.reason === "revision_changed") {
           // The card itself says this, beside the answer it couldn't take, so it isn't said again at the foot of the window.
           this.announce(refusalNote(answer));
           this.set({ stale: [...this.state.stale, action.versionId] });

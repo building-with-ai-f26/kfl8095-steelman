@@ -250,7 +250,19 @@ export interface Database {
   };
   /** A person's role on a board, and whether they came by the link or were added by name (migration 0008). */
   board_member: { board_id: string; account_id: string; role: string; joined_via: string; joined_at: Date };
-  option: { id: string; board_id: string; name: string; position: number; created_at: Date; deleted_at: Date | null; changed_seq: BigIntColumn };
+  option: {
+    id: string;
+    board_id: string;
+    name: string;
+    position: number;
+    created_at: Date;
+    deleted_at: Date | null;
+    /** Cached from case_vote (migration 0031): how many people agree with the side, and how many of them answered Yes and No. */
+    agree_voters: Generated<number>;
+    strongest_yes: Generated<number>;
+    strongest_no: Generated<number>;
+    changed_seq: BigIntColumn;
+  };
   argument: {
     id: string;
     board_id: string;
@@ -342,6 +354,12 @@ export interface Database {
   };
   published_order: { board_id: string; computed_at: Date; arguments: ColumnType<unknown, string, string>; versions: ColumnType<unknown, string, string>; changed_seq: BigIntColumn };
   importance_vote: { argument_id: string; account_id: string; board_id: string; value: number; voted_at: Date };
+  /**
+   * A person's vote on a side's whole case (B-10, M5-2; migration 0031): one row per person per steelman, on the side
+   * they agree with, and their answer to "Are the strongest arguments for the case represented here?" (true Yes, false No,
+   * null not answered).
+   */
+  case_vote: { board_id: string; account_id: string; option_id: string; strongest: boolean | null; agreed_at: Date; answered_at: Date | null };
   /** Each person's importance votes on two arguments when they were combined (M3a-6), for undo and for asking them to vote again. */
   combine_vote: {
     board_id: string;

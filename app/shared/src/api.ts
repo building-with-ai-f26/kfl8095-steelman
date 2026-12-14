@@ -14,6 +14,12 @@ import type { Refusal, Role, SpaceAction, SpaceRole } from "./policy.ts";
 /** A vote: +1, -1, or null to withdraw it. */
 export const voteInput = z.strictObject({ value: z.union([z.literal(1), z.literal(-1), z.null()]) });
 
+/** Agreeing with a side's whole case (B-10, B-08, M5-2): true agrees, moving it from any other side; false takes it back. */
+export const agreementInput = z.strictObject({ agree: z.boolean() });
+
+/** The answer to "Are the strongest arguments for the case represented here?" on the side the reader agrees with (B-10, M5-2): Yes, No, or null to take it back. */
+export const strongestInput = z.strictObject({ strongest: z.boolean().nullable() });
+
 /** An assessment names the revision the person read; null withdraws it. */
 export const assessmentInput = z.strictObject({ rev: z.number().int().min(1), supported: z.boolean().nullable() });
 
@@ -318,6 +324,25 @@ export interface OptionRow {
   position: number;
   deleted: boolean;
   changedSeq: number;
+  /**
+   * The two votes on this side's whole case (B-10, M5-2). The service always sends them; a row made without them, as
+   * older tests make, counts as none.
+   */
+  caseVotes?: CaseVotes;
+}
+
+/**
+ * A side's totals, for everyone who can open the steelman, and the reader's own row (B-10, B-08, M5-2): how many
+ * people agree with the side and how many of them answered Yes and No to "Are the strongest arguments for the case represented here?";
+ * whether the reader agrees with this side, and their answer on it (true Yes, false No, null none). A reader agrees with one
+ * side at a time, so `myAgree` is true on one side at most.
+ */
+export interface CaseVotes {
+  agree: number;
+  yes: number;
+  no: number;
+  myAgree: boolean;
+  myStrongest: boolean | null;
 }
 
 export interface ArgumentRow {
@@ -927,6 +952,8 @@ export type RefusalReason =
   | "cant_undo"
   /** The option was deleted (M3a-2). */
   | "option_deleted"
+  /** An answer to "Are the strongest arguments for the case represented here?" from someone who doesn't agree with that side (B-10, M5-2). */
+  | "not_agreed"
   /** An option with arguments can't be deleted; they'd have nowhere to go (M3a-2). */
   | "option_not_empty"
   /** A board keeps at least two options, and at most four (OPTIONS_PER_BOARD). */

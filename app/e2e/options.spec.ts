@@ -348,7 +348,7 @@ test("M3a-2, A-07, E-01: in Strongest case, a held option is left out and its Un
   await addOption(page, "Only in winter");
   await deleteOption(page, "Only in winter");
 
-  await page.getByRole("button", { name: "Strongest case" }).click();
+  await page.getByRole("button", { name: "Strongest case", exact: true }).click();
   await expect(page.locator(".sm-case-column")).toHaveCount(2);
   await expect(page.locator('[aria-label="The case for Only in winter"]')).toHaveCount(0);
   await page.locator(".sm-option-undo").getByRole("button", { name: "Undo" }).click();
