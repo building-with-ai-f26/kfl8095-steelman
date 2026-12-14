@@ -35,7 +35,8 @@ jobs:
   deploy:
     name: deploy to staging
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Up to 25 minutes of starting the database, one last 10-minute wait by gcloud, and about 8 for the rest.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       # The smoke test's tools, first: nothing is deployed until they're ready.
@@ -63,8 +64,17 @@ jobs:
           test "$DIGEST" != "$IMAGE@" || { echo "The registry has no digest for $IMAGE:$GITHUB_SHA"; exit 1; }
           echo "DIGEST=$DIGEST" >> "$GITHUB_ENV"
 
+      # Starting the stopped database can take longer than the 10 minutes gcloud waits (11 minutes 39 seconds on
+      # December 13), and while the start is under way gcloud refuses another one. So the step tries again every
+      # 30 seconds for up to 25 minutes, and any other error stops the deploy. A running database takes a second.
       - name: Start staging's database (it's stopped every night)
-        run: gcloud sql instances patch steelman-staging --project "$PROJECT" --activation-policy ALWAYS --quiet
+        run: |
+          until gcloud sql instances patch steelman-staging --project "$PROJECT" --activation-policy ALWAYS --quiet 2> patch.log; do
+            cat patch.log
+            grep -Eq "taking longer than expected|another operation was already in progress" patch.log || exit 1
+            test "$SECONDS" -lt 1500 || { echo "Staging's database didn't start within 25 minutes."; exit 1; }
+            sleep 30
+          done
 
       # Migrations only ever add, so the version serving now keeps working with them (AGENTS.md rule 7).
       - name: Run the migrations
