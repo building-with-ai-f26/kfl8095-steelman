@@ -4436,6 +4436,19 @@ The second reader found six things in the batch, and one commit on top of M5-2, 
 | Waits for the builder | The thumbs-up now shows "0" when nobody agrees, as the hexagon and the comments button do. |
 | Not checked | The full suite, the Linux screenshots, staging (rule 14), and a real phone weren't checked. |
 
+## December 13 — The hexagon asks "Are the strongest arguments for the case represented here?" (M5-3; B-10)
+
+The builder asked: "Can we tweak the wording 'Is this the Strongest case for ___?' Replace with: 'Are the strongest arguments for the case represented here?'" The hexagon's panel now asks the builder's sentence word for word, and the question no longer names the side. The sentences that answer it changed to match, and every other sentence stayed as it was.
+
+| Check | Observed result |
+|---|---|
+| What changed | `web/src/board/CaseVotes.tsx` asks the new question in the panel, in the dialog's name, and at the start of the hexagon's name, which still ends with the count, such as "Are the strongest arguments for the case represented here? 1 person has answered." A Yes is announced as "You said that the strongest arguments for [side] are represented here.", and a No as "You said that the strongest arguments for [side] are not yet represented here." The hint says "You said that the strongest arguments are represented here." or "… are not yet represented here.", and its totals say, for example, "4 of the 5 people who answered say that the strongest arguments are represented here." The mock-up `docs/design/explorations/case-votes.html` says the same. Both privacy pages now say that Steelman keeps "your answer to whether the strongest arguments for its case are represented". The build plan's quotes of the question and comments in the server and shared code that quoted it now quote the new one. No CSS changed, because the panel is 244 px wide and its question already wrapped. |
+| Tests first | `e2e/case-votes.spec.ts` was changed to expect the new sentences, and its locators now find the hexagon and the panel by the new question. Against the unchanged app, 18 of its 20 tests failed and 2 passed: the one-line header at 375 px and the hidden column's strip, which don't read the question. `web/test/privacy-case-votes.test.ts` was changed to the new privacy sentence, and 2 of its 3 tests failed before the pages changed. |
+| Checked by machine | After the change, `case-votes` passed 20 of 20 while its two missing panel screenshots were drawn, and then 20 of 20 again without redrawing. `options` passed 19 of 19 and `accessibility` passed 12 of 12 in the same run. `privacy-case-votes` passed 3 of 3. Typecheck, eslint on the changed files, and `git diff --check` pass. No end-to-end test of the privacy page pins the sentence. |
+| Screenshots | Only `case-votes-panel-1280-darwin.png` and `case-votes-panel-375-darwin.png` changed, and both were redrawn. The question takes two lines at both widths, and nothing is cut off. At 375 px the open panel stays inside the screen. The two `-linux` copies were removed for CI to draw again. No other saved screenshot changed. |
+| Products compared | No new component was built, so no product was compared. |
+| Not checked | The Linux screenshots, the full suite, staging (rule 14), a screen reader, and a real phone weren't checked. Migration `0031_case_votes.sql` and `plans/architecture.md` still quote the old question in a comment and a table row, and were left alone. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

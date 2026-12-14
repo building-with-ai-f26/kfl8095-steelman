@@ -1,9 +1,9 @@
 -- The two votes on a side's whole case (B-10, B-08, M5-2; plans/build-plan.md,
 -- "M5. Votes on a side's whole case").
 --
--- "I agree with this case" (the thumbs-up) and "Is this the strongest case for
--- it?" (Yes or No, only on the side the reader agrees with) are one row per
--- person per steelman. That is the whole rule the database holds (invariant 1,
+-- "I agree with this case" (the thumbs-up) and "Are the strongest arguments
+-- for the case represented here?" (Yes or No, only on the side the reader
+-- agrees with) are one row per person per steelman. That is the whole rule the database holds (invariant 1,
 -- plans/architecture.md §2): a reader agrees with one side at a time, the
 -- answer belongs to that side, and agreeing with another side replaces the
 -- row. Taking the thumbs-up back deletes the row, and the answer with it.
