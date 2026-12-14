@@ -279,8 +279,8 @@ Production's two secrets stay as the placeholder, and its `payments_on` stays of
 
 ## The fetcher and the OpenRouter key (M4e-9)
 
-This apply adds what the evidence check reads sources and calls the model with (decision record 010). Nothing here
-has been applied, and staging comes first.
+This apply adds what the evidence check reads sources and calls the model with (decision record 010). Staging's
+apply ran on December 14, with `ai_model_on` off, and production's hasn't run.
 
 - **One account with no rights.** `steelman-fetcher` holds no role on the project, no secret, and no right on any
   other resource. The fetcher opens addresses that somebody else supplied, so a trick address that reaches the
@@ -326,6 +326,20 @@ this order.
    ```bash
    terraform -chdir=infra/staging apply plan.tfplan
    ```
+
+   On December 14 this apply made all 31 additions and then stopped on its one change, the app's four new
+   settings, with "Error 409: Revision named 'steelman-00244-liy' with different configuration already exists".
+   It is the same error as on November 23: Terraform sends the version name the last deploy gave the service,
+   and Cloud Run refuses a name that already exists. Staging kept serving. The builder set the four settings
+   with gcloud, and the next plan said "No changes":
+
+   ```bash
+   gcloud run services update steelman --project steelman-staging --region us-central1 --update-env-vars AI_QUEUE=projects/steelman-staging/locations/us-central1/queues/steelman-ai-jobs,AI_RUNNER_URL=https://steelman-runner-qfyuur4bfq-uc.a.run.app,AI_TASKS_ACCOUNT=steelman-tasks@steelman-staging.iam.gserviceaccount.com,APP_ENVIRONMENT=staging
+   ```
+
+   Expect the same error on any later apply that changes a service the deploy has deployed, which now includes
+   the runner and the fetcher. Make the change with `gcloud run services update` on that service, then plan
+   again and check that it says "No changes".
 
 3. Merge pull request 207 straight away. The staging deploy that follows gives the runner and the fetcher their
    image and start command, and fails at those steps if the apply hasn't run. Wait until the deploy has finished,
