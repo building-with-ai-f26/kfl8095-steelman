@@ -279,12 +279,16 @@ export function holdReveal(scene: HTMLElement, versionId: string): { versionId: 
 export function playReveal(scene: HTMLElement, opened: string | null, closing: ReturnType<typeof holdReveal>): Animation[] {
   const started: Animation[] = [];
   const medium = duration("medium", scene);
+  // The browser can draw a frame a fraction of a millisecond before an animation starts. Without a backwards fill,
+  // the details were drawn at full height in that frame and cut short in the next, so a control in them could vanish
+  // between a press and its release, and the click was lost (seen in CI on Dec 14). The fill holds the first height.
+  const timing = { duration: medium, fill: "backwards" } as const;
   if (closing) {
     const real = document.getElementById(`sm-reveal-${closing.versionId}`);
     if (real && real.hidden && scene.contains(real)) {
       real.after(closing.copy);
       closing.copy.style.height = "0px";
-      const shut = play(closing.copy, [{ height: `${closing.height}px` }, { height: "0px" }], { duration: medium });
+      const shut = play(closing.copy, [{ height: `${closing.height}px` }, { height: "0px" }], timing);
       if (shut) started.push(shut);
       removeAfter(closing.copy, shut ? [shut] : [], medium);
     }
@@ -292,7 +296,7 @@ export function playReveal(scene: HTMLElement, opened: string | null, closing: R
   const reveal = opened ? document.getElementById(`sm-reveal-${opened}`) : null;
   if (reveal && !reveal.hidden && scene.contains(reveal)) {
     const height = reveal.getBoundingClientRect().height;
-    const grow = play(reveal, [{ height: "0px" }, { height: `${height}px` }], { duration: medium });
+    const grow = play(reveal, [{ height: "0px" }, { height: `${height}px` }], timing);
     if (grow) started.push(grow);
   }
   return started;
