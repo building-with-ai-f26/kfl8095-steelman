@@ -149,6 +149,44 @@ gcloud sql instances patch steelman-staging --project=steelman-staging --activat
  Terraform leaves alone what other things change: the image (each deploy), and staging's
 database being stopped or started.
 
+### The version-name line a plan shows after a deploy
+
+A plan made after a deploy shows one change to the app's service, even when nothing in `infra/` changed. It is
+on `module.steelman.google_cloud_run_v2_service.app`, with whatever name the last deploy gave:
+
+```text
+  ~ template {
+      - revision = "steelman-00249-zar" -> null
+```
+
+This line is expected. When nothing else changed, the plan says `Plan: 0 to add, 1 to change, 0 to destroy.`, and
+you don't have to apply it. Applying it has Cloud Run make a new version of the app under a name Cloud Run
+chooses, with the image and the settings the service already has. That version takes all the traffic without the
+deploy's smoke test, as any change Terraform makes to the service does. The plan after that says "No changes."
+until the next deploy. The runner and the fetcher show no such line.
+
+The line is there because the deploy names each new version of the app and Terraform names none. `gcloud run
+deploy` names the version only when it is given `--tag` or `--revision-suffix`, and the app's deploy passes
+`--tag candidate` for its test address. Cloud Run keeps that name in the service's template. The runner's and the
+fetcher's deploys pass neither, so their templates hold no name. On December 14 staging's `steelman` held
+`steelman-00249-zar`, and `steelman-runner` and `steelman-fetcher` held none.
+
+Until the module was changed on December 14, it told Terraform to ignore that name (`template[0].revision` in
+`ignore_changes`). Terraform then kept the name and sent it back with its next change to the service, and Cloud
+Run answered "Error 409: Revision named '…' with different configuration already exists", on November 23 in
+production and on December 14 in staging. The Google provider declares the name as a plain optional setting and sends the whole
+template on every update (`resource_cloud_run_v2_service.go` in version 8.11.0), so an ignored name always goes
+back. The module no longer ignores it, so Terraform sends no name and Cloud Run chooses one. That was read from
+the provider's source and from staging's services, and no apply has run with it yet.
+
+If an apply still stops with that 409, the service is unchanged and keeps serving. Make the same change with
+gcloud, which gives the new version no name, then plan again and check that the service shows nothing more than
+the version-name line:
+
+```bash
+gcloud run services update steelman --project steelman-staging --region us-central1 --update-env-vars NAME=value
+```
+
 ## The AI job runner (M4c-6)
 
 This apply adds what AI jobs run on (decision record 010). It isn't applied yet, and staging comes first:
@@ -228,7 +266,8 @@ both secrets hold real values. Every step below is the builder's, and staging co
    Stripe then shows the endpoint's signing secret, which starts with `whsec_`.
 
 4. Apply once with `payments_on` still off. This creates the two secrets with the placeholder, lets the service's
-   account read them, and adds the two alerts. It doesn't change the running service. Start the database first:
+   account read them, and adds the two alerts. It doesn't change the service's settings, and the plan shows only
+   the version-name line on the service ("Changing it later"). Start the database first:
 
    ```bash
    gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
@@ -337,9 +376,9 @@ this order.
    gcloud run services update steelman --project steelman-staging --region us-central1 --update-env-vars AI_QUEUE=projects/steelman-staging/locations/us-central1/queues/steelman-ai-jobs,AI_RUNNER_URL=https://steelman-runner-qfyuur4bfq-uc.a.run.app,AI_TASKS_ACCOUNT=steelman-tasks@steelman-staging.iam.gserviceaccount.com,APP_ENVIRONMENT=staging
    ```
 
-   Expect the same error on any later apply that changes a service the deploy has deployed, which now includes
-   the runner and the fetcher. Make the change with `gcloud run services update` on that service, then plan
-   again and check that it says "No changes".
+   The module no longer has Terraform keep that name, so a later apply that changes the service shouldn't stop
+   this way ("Changing it later", "The version-name line a plan shows after a deploy"). The runner and the
+   fetcher were never affected, because their deploys give their versions no name.
 
 3. Merge pull request 207 straight away. The staging deploy that follows gives the runner and the fetcher their
    image and start command, and fails at those steps if the apply hasn't run. Wait until the deploy has finished,
@@ -387,7 +426,8 @@ this order.
 
    This starts a new version of the runner with the key and the real gateway, without the deploy's checks. If the
    secret still holds the placeholder or a key of the wrong shape, the new version doesn't start, the old one keeps
-   running, and the apply fails.
+   running, and the apply fails. The plan shows no version-name line on the runner, and it still shows the one
+   on the app's service ("Changing it later").
 
 9. Ask for a check on a wording on https://staging.steelman-argument.com and watch it finish (AGENTS.md rule 14).
 
@@ -539,6 +579,7 @@ production.
      variable in its template changes to `https://steelman-argument.com`. Cloud Run then makes a new revision
      on the image already running, since Terraform leaves the image alone. Traffic was last set with
      `--to-latest`, so the new revision should take the traffic, but that is inferred and wasn't checked.
+     The same change shows the version-name line, `revision = "steelman-…" -> null` ("Changing it later").
    - `module.steelman.google_monitoring_alert_policy.down` is updated in place, because its filter names the
      new uptime check.
    - Under Changes to Outputs, `dns_records` is known after apply.
@@ -552,19 +593,20 @@ production.
    terraform -chdir=infra/production apply plan.tfplan
    ```
 
-   The apply may stop with a 409 on the service. On November 23, `terraform apply` failed that way, because
-   Terraform sends the revision name the last deploy gave the service and Cloud Run refuses a name that
-   already exists (tests/build-1-manual.md, "PostHog on the live app"). If it stops this way, the old address
-   may already be unmapped while the new one isn't mapped yet, so production is down at both addresses until
-   you finish. The agent proposes this way through, the same as on November 23, and it hasn't been run.
-   First, set the variable with gcloud:
+   The apply shouldn't stop with a 409 on the service any more. On November 23, `terraform apply` failed that
+   way, because Terraform sent the revision name the last deploy gave the service and Cloud Run refuses a name
+   that already exists (tests/build-1-manual.md, "PostHog on the live app"). The module no longer has Terraform
+   keep that name ("Changing it later"), which was read from the provider's source and hasn't been proven by an
+   apply. If it stops this way all the same, the old address may already be unmapped while the new one isn't
+   mapped yet, so production is down at both addresses until you finish. The agent proposes this way through,
+   the same as on November 23, and it hasn't been run. First, set the variable with gcloud:
 
    ```bash
    gcloud run services update steelman --project steelman-production --region us-central1 --update-env-vars APP_ORIGIN=https://steelman-argument.com
    ```
 
-   Then make the plan again. It should now leave the service alone and only add what the first apply didn't
-   finish, such as the domain mapping:
+   Then make the plan again. It should now show only the version-name line on the service and add what the
+   first apply didn't finish, such as the domain mapping:
 
    ```bash
    terraform -chdir=infra/production plan -out=plan.tfplan

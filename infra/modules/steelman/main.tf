@@ -456,9 +456,16 @@ resource "google_cloud_run_v2_service" "app" {
   }
 
   lifecycle {
-    # The deploy workflows own what each release changes: the image, the new version's name, and which version
-    # gets the traffic (each is deployed with none at a test address, then given all of it).
-    ignore_changes = [template[0].containers[0].image, template[0].revision, traffic, client, client_version]
+    # The deploy workflows own what each release changes: the image, and which version gets the traffic (each is
+    # deployed with none at a test address, then given all of it).
+    #
+    # The version's name is not in this list, and must stay out of it. `gcloud run deploy --tag candidate` names
+    # each new version, and Cloud Run keeps that name in the service's template. Ignoring template[0].revision made
+    # Terraform send the name back with its next change, and Cloud Run answered "Error 409: Revision named '…' with
+    # different configuration already exists" (November 23 and December 14). Without it, a plan made after a deploy
+    # shows `revision = "steelman-…" -> null` on this service, and the apply has Cloud Run name a new version with
+    # the same image and settings (infra/README.md, "Changing it later").
+    ignore_changes = [template[0].containers[0].image, traffic, client, client_version]
   }
 
   depends_on = [google_secret_manager_secret_iam_member.readers, google_project_iam_member.sql_client, google_secret_manager_secret_version.made, google_secret_manager_secret_version.builder_placeholder]
@@ -756,10 +763,10 @@ resource "google_cloud_run_v2_service" "runner" {
   }
 
   lifecycle {
-    # The deploy workflows own the image, the start command and its arguments, and the new version's name, so a
-    # later apply doesn't undo what a deploy set. The runner gets no traffic split, so Terraform keeps all of its
-    # traffic on the newest version.
-    ignore_changes = [template[0].containers[0].image, template[0].containers[0].command, template[0].containers[0].args, template[0].revision, client, client_version]
+    # The deploy workflows own the image and the start command and its arguments, so a later apply doesn't undo
+    # what a deploy set. The runner gets no traffic split, so Terraform keeps all of its traffic on the newest
+    # version. The version's name stays out of this list, for the reason given on the app's service above.
+    ignore_changes = [template[0].containers[0].image, template[0].containers[0].command, template[0].containers[0].args, client, client_version]
   }
 
   depends_on = [google_secret_manager_secret_iam_member.readers, google_project_iam_member.sql_client, google_secret_manager_secret_version.made, google_secret_manager_secret_version.builder_placeholder]
@@ -812,8 +819,9 @@ resource "google_cloud_run_v2_service" "fetcher" {
   }
 
   lifecycle {
-    # The deploy workflows own the image, the start command and its arguments, and the new version's name.
-    ignore_changes = [template[0].containers[0].image, template[0].containers[0].command, template[0].containers[0].args, template[0].revision, client, client_version]
+    # The deploy workflows own the image and the start command and its arguments. The version's name stays out of
+    # this list, for the reason given on the app's service above.
+    ignore_changes = [template[0].containers[0].image, template[0].containers[0].command, template[0].containers[0].args, client, client_version]
   }
 
   depends_on = [google_project_service.apis]
