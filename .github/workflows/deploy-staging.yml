@@ -35,7 +35,8 @@ jobs:
   deploy:
     name: deploy to staging
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Up to 25 minutes of starting the database, one last 10-minute wait by gcloud, and about 8 for the rest.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       # The smoke test's tools, first: nothing is deployed until they're ready.
@@ -63,8 +64,17 @@ jobs:
           test "$DIGEST" != "$IMAGE@" || { echo "The registry has no digest for $IMAGE:$GITHUB_SHA"; exit 1; }
           echo "DIGEST=$DIGEST" >> "$GITHUB_ENV"
 
+      # Starting the stopped database can take longer than the 10 minutes gcloud waits (11 minutes 39 seconds on
+      # December 13), and while the start is under way gcloud refuses another one. So the step tries again every
+      # 30 seconds for up to 25 minutes, and any other error stops the deploy. A running database takes a second.
       - name: Start staging's database (it's stopped every night)
-        run: gcloud sql instances patch steelman-staging --project "$PROJECT" --activation-policy ALWAYS --quiet
+        run: |
+          until gcloud sql instances patch steelman-staging --project "$PROJECT" --activation-policy ALWAYS --quiet 2> patch.log; do
+            cat patch.log
+            grep -Eq "taking longer than expected|another operation was already in progress" patch.log || exit 1
+            test "$SECONDS" -lt 1500 || { echo "Staging's database didn't start within 25 minutes."; exit 1; }
+            sleep 30
+          done
 
       # Migrations only ever add, so the version serving now keeps working with them (AGENTS.md rule 7).
       - name: Run the migrations
@@ -82,6 +92,23 @@ jobs:
       - name: Smoke test the new version, before anyone is sent to it
         working-directory: app
         run: npx tsx server/src/smoke-cli.ts "$CANDIDATE"
+
+      # The AI job runner (M4c-6, K-02; plans/decisions/010-runner-and-fetcher.md) runs the same image with its own
+      # start command. It goes here, after the new version passed its smoke test and before anyone is sent to it:
+      # a version that fails its smoke test never reaches the runner, and a runner that fails to deploy stops the
+      # run before the traffic moves, so the service and the runner stay on the image they had. The runner is
+      # private and the deploy account may not call it, so this step is its smoke test: `gcloud run deploy` fails
+      # when the new version doesn't become ready, and the runner's startup checks refuse to start on a bad setting.
+      - name: Deploy the AI job runner from the same image, before anyone is sent to the new version
+        run: gcloud run deploy steelman-runner --project "$PROJECT" --region "$REGION" --image "$DIGEST" --command=node --args=server/dist/runner.mjs --quiet
+
+      # The fetcher (M4e-9, K-02; plans/decisions/010-runner-and-fetcher.md) runs the same image with its own start
+      # command. It goes here for the same reasons as the runner: after the new version passed its smoke test and
+      # before anyone is sent to it. The fetcher is private, and no invoker grant in the Terraform names the deploy
+      # account, so this step doesn't call it. Its smoke test is that `gcloud run deploy` fails when the new version
+      # doesn't become ready.
+      - name: Deploy the fetcher from the same image, before anyone is sent to the new version
+        run: gcloud run deploy steelman-fetcher --project "$PROJECT" --region "$REGION" --image "$DIGEST" --command=node --args=server/dist/fetcher.mjs --quiet
 
       - name: Send everyone to the new version, and give the daily and operator jobs their image
         run: |

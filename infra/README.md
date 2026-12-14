@@ -170,32 +170,25 @@ This apply adds what AI jobs run on (decision record 010). It isn't applied yet,
   whose token is signed as that account.
 - **The service's new settings:** `APP_ENVIRONMENT`, `AI_QUEUE`, `AI_RUNNER_URL`, and `AI_TASKS_ACCOUNT`.
 
-Apply it on staging before the deploy workflow is changed to deploy `steelman-runner`, since the workflow can
-only update a service that exists. Start the database, then plan, read what it will add, and apply:
-
-```bash
-gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
-```
-```bash
-terraform -chdir=infra/staging plan -out=plan.tfplan
-```
-```bash
-terraform -chdir=infra/staging apply plan.tfplan
-```
-
-The runner becomes real when a deploy first sets its image and start command. A second pull request, after the
-staging apply, changes the deploy workflow to run this each time it deploys the runner:
+The runner becomes real when a deploy first sets its image and start command. Pull request 207 (branch
+`m4c-deploy-runner`) changes the staging deploy to run this each time, after the new version's smoke test and
+before anyone is sent to it:
 
 ```bash
 gcloud run deploy steelman-runner --image "$DIGEST" --command=node --args=server/dist/runner.mjs
 ```
 
-Terraform leaves the runner's image, command, and arguments to the deploy, so a later apply doesn't undo them.
+That pull request also lets the deploy account act as `steelman-runner` (Service Account User,
+`roles/iam.serviceAccountUser`, on that account only), which deploying the runner needs. The runner is private,
+so the deploy doesn't call it: the deploy fails when the runner's new version doesn't become ready, and the
+runner's startup checks refuse to start on a bad setting. Terraform leaves the runner's image, command, and
+arguments to the deploy, so a later apply doesn't undo them.
 
-Keep to this order on staging: merge the pull request that carries the runner's code, apply, merge the second
-pull request straight away, and start a test job only after its deploy has finished. Between the apply and that
-deploy the service already has its queue settings, and the sample image answers 200 to anything, so a test job
-started then is counted as delivered and stays queued until the sweep refunds it 30 minutes later.
+Pull request 207 also carries the fetcher's deploy edits, so one apply covers both. Pull request 206, which
+carries the runner's code, has merged. Keep to the order in "The fetcher and the OpenRouter key (M4e-9)" below.
+Between the apply and 207's deploy, the service already has its queue settings and the sample image answers 200
+to anything, so a test job started then is counted as delivered and stays queued until the sweep refunds it 30
+minutes later.
 
 Production's apply can wait for M4e. The runner refuses to start with the fake gateway in production, so the
 release doesn't deploy it yet.
@@ -306,30 +299,23 @@ has been applied, and staging comes first.
 - **A switch,** `ai_model_on`, which both roots set to `false`. Only when it is `true` does the runner get the key
   as `OPENROUTER_API_KEY` and `AI_GATEWAY=openrouter`. Until then it keeps the fake gateway.
 
-The deploy edits wait for the builder's yes in a second pull request: the staging deploy deploys `steelman-fetcher`
-from the same digest, and the deploy account may act as the fetcher's account. The release doesn't change (see
-"Production waits" below). Every step below is the builder's, in this order.
+Pull request 207 (branch `m4c-deploy-runner`) carries the deploy edits for both the runner and the fetcher, as the
+builder approved on December 14. Its staging deploy deploys `steelman-runner` and then `steelman-fetcher` from the
+same digest, after the new version's smoke test and before the traffic moves, and the deploy account may act as
+both services' accounts. No invoker grant in the Terraform names the deploy account, so neither deploy step calls
+its service: each step's smoke test is that `gcloud run deploy` fails when the new version doesn't become ready.
+The release doesn't change (see "Production waits" below). Pull request 206, which carries the runner's code, and
+pull request 210, which carries M4e's code and this Terraform, have merged. Every step below is the builder's, in
+this order.
 
-**Pull request 207 merges first.** Nothing on M4e's branch deploys the runner on staging: that step is in pull
-request 207 (branch `m4c-deploy-runner`), which deploys `steelman-runner` from the same digest and lets the deploy
-account act as the runner's account. The deploy edits for the fetcher go on top of it, and its staging deploy must
-then deploy both services, the runner and then the fetcher, before the traffic moves. The waiting patch made before
-207 adds only the fetcher at the same lines as 207, so it doesn't apply after 207. A second version, made against a
-tree with 207's change, is the one to use. No invoker grant in the Terraform names the deploy account, so neither
-deploy step calls its service: each step's smoke test is that `gcloud run deploy` fails when the new version doesn't
-become ready.
-
-1. Merge pull request 207, then the pull request that carries M4e's code and this Terraform.
-
-2. Check out the second pull request, the deploy edits made after 207, without merging it, so that the apply also
-   gives the deploy account its right to act as the fetcher's account. Put that pull request's number in place of
-   `NUMBER`:
+1. Check out pull request 207 without merging it, so that one apply adds the runner, the queue, and the fetcher,
+   and gives the deploy account its right to act as the runner's and the fetcher's accounts:
 
    ```bash
-   gh pr checkout NUMBER
+   gh pr checkout 207
    ```
 
-3. Start the database, then plan, read what it will add, and apply, with `ai_model_on` still off:
+2. Start the database, then plan, read what it will add, and apply, with `ai_model_on` still off:
 
    ```bash
    gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
@@ -341,11 +327,21 @@ become ready.
    terraform -chdir=infra/staging apply plan.tfplan
    ```
 
-4. Merge the deploy edits straight away. The staging deploy that follows gives the fetcher its image and start
-   command, and fails at that step if the apply hasn't run. Then return to `main`:
+3. Merge pull request 207 straight away. The staging deploy that follows gives the runner and the fetcher their
+   image and start command, and fails at those steps if the apply hasn't run. Wait until the deploy has finished,
+   check that the runner runs Steelman's image, and then return to `main`:
 
    ```bash
+   gcloud run services describe steelman-runner --project steelman-staging --region us-central1 --format='value(spec.template.spec.containers[0].image)'
+   ```
+   ```bash
    git checkout main && git pull
+   ```
+
+4. Grant yourself credits, then start a test job on staging from the app:
+
+   ```bash
+   gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=grant-credits,<your username>,50 --wait
    ```
 
 5. Open an OpenRouter account, buy a few dollars of credits, and create a key with a credit limit of a few dollars
@@ -385,7 +381,7 @@ become ready.
 fetcher yet. The runner refuses the fake gateway in production, so a release that deployed it while production's
 gateway is still the fake would fail at that step every time. The release learns to deploy `steelman-runner` and
 `steelman-fetcher` at the production gate, as its own change, once production's apply has run with a real key in
-its `openrouter-api-key` and `ai_model_on` set to `true`. For production's apply, follow steps 3, 5, 6, and 8 with
+its `openrouter-api-key` and `ai_model_on` set to `true`. For production's apply, follow steps 2, 5, 6, and 8 with
 `production` and `steelman-production` in place of `staging` and `steelman-staging`, and skip the database start,
 since production's database is always on.
 

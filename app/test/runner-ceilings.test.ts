@@ -98,8 +98,10 @@ describe("the runner's ceilings", () => {
     for (const field of ["image", "command", "args"]) expect(ignored).toContain(`template[0].containers[0].${field}`);
   });
 
-  test("M4c-6, K-02: the runner calls the fake model gateway until a later item changes it", () => {
-    expect(resource("google_cloud_run_v2_service", "runner")).toMatch(/name\s*=\s*"AI_GATEWAY"\s*\n\s*value\s*=\s*"fake"/);
+  test("M4c-6, M4e-9, K-02: the runner calls the fake model gateway unless ai_model_on is on, and then openrouter", () => {
+    expect(resource("google_cloud_run_v2_service", "runner")).toMatch(/name\s*=\s*"AI_GATEWAY"\s*\n\s*value\s*=\s*var\.ai_model_on \? "openrouter" : "fake"\s*$/m);
+    expect(block(VARIABLES, 'variable "ai_model_on"')).toMatch(/^\s*default\s*=\s*false\s*$/m);
+    for (const environment of ENVIRONMENTS) expect(environment.terraform, environment.name).not.toMatch(/ai_model_on\s*=\s*true/);
   });
 
   test("M4c-6, K-02: the queue tries a task at most three times", () => {

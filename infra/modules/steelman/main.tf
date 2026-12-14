@@ -337,8 +337,10 @@ resource "google_artifact_registry_repository_iam_member" "deploy_push" {
   member     = "serviceAccount:${google_service_account.deploy.email}"
 }
 
+# The deploy runs the service, the migrations, the AI job runner (M4c-6), and the fetcher (M4e-9) as their own
+# accounts, so it may act as each. Its Cloud Run role is on the project, so neither service needs a grant of its own.
 resource "google_service_account_iam_member" "deploy_acts_as" {
-  for_each           = { service = google_service_account.service.name, migrate = google_service_account.migrate.name }
+  for_each           = { service = google_service_account.service.name, migrate = google_service_account.migrate.name, runner = google_service_account.runner.name, fetcher = google_service_account.fetcher.name }
   service_account_id = each.value
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${google_service_account.deploy.email}"
@@ -708,9 +710,11 @@ resource "google_cloud_run_v2_service" "runner" {
         name  = "APP_ENVIRONMENT"
         value = var.environment
       }
+      # The real model only once the builder turns ai_model_on on, together with the key (M4e-9). Until then the
+      # fake gateway, which the runner refuses in production.
       env {
         name  = "AI_GATEWAY"
-        value = "fake"
+        value = var.ai_model_on ? "openrouter" : "fake"
       }
       # The address the runner sends each source to (M4e-9).
       env {
