@@ -34,6 +34,8 @@ export interface SoakOptions {
 export interface SoakResult {
   requests: number;
   writes: number;
+  /** Writes that changed something, by the action's kind. An answer of "already_done" is a write but not a change, so it isn't here. */
+  accepted: Record<string, number>;
   /** Writes the service refused as stale, by reason: expected, since voters race each other. */
   refused: Record<string, number>;
   /** Anything that shouldn't happen: a 5xx, a failed request, an answer the client couldn't read. */
@@ -63,7 +65,7 @@ export async function soak(options: SoakOptions): Promise<SoakResult> {
   const app = buildApp({ clock: systemClock, ids: systemIds, database: createDatabase(options.databaseUrl), mode: "test" });
   await app.listen({ port: 0, host: "127.0.0.1" });
   const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}/api/boards/${DEMO_BOARD}`;
-  const result: SoakResult = { requests: 0, writes: 0, refused: {}, errors: [], drifted: [], disagreeing: [] };
+  const result: SoakResult = { requests: 0, writes: 0, accepted: {}, refused: {}, errors: [], drifted: [], disagreeing: [] };
   const deadline = "seconds" in options.stop ? performance.now() + options.stop.seconds * 1000 : Number.POSITIVE_INFINITY;
   const actions = "actionsPerVoter" in options.stop ? options.stop.actionsPerVoter : Number.POSITIVE_INFINITY;
   const random = rng(options.seed);
@@ -98,7 +100,10 @@ export async function soak(options: SoakOptions): Promise<SoakResult> {
       if (action === null) await catchUp();
       else {
         const answer = await send(call, person, action);
-        if (answer.status === 200) result.writes++;
+        if (answer.status === 200) {
+          result.writes++;
+          if ((answer.json as { status?: string }).status === "done") result.accepted[action.kind] = (result.accepted[action.kind] ?? 0) + 1;
+        }
         else if (answer.status === 409 || answer.status === 403) {
           const reason = (answer.json as { reason?: string }).reason ?? String(answer.status);
           result.refused[reason] = (result.refused[reason] ?? 0) + 1;
@@ -142,7 +147,7 @@ export async function soak(options: SoakOptions): Promise<SoakResult> {
   } finally {
     await client.end();
   }
-  log(`Soak: ${result.requests} requests, ${result.writes} writes, refused ${JSON.stringify(result.refused)}, ${result.errors.length} errors, ${result.drifted.length} drifted, ${result.disagreeing.length} disagreeing`);
+  log(`Soak: ${result.requests} requests, ${result.writes} writes, accepted ${JSON.stringify(result.accepted)}, refused ${JSON.stringify(result.refused)}, ${result.errors.length} errors, ${result.drifted.length} drifted, ${result.disagreeing.length} disagreeing`);
   return result;
 }
 

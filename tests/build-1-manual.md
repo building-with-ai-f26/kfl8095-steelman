@@ -4484,6 +4484,48 @@ The builder approved this on December 14 when asked whether to add the fetcher's
 | Checked by machine | Every test file that reads a workflow or the Terraform passed 74 tests: `staging-database-start` 4, `cost-ceilings` 2, `deploy-trust` 6, `email-sender` 2, `fetcher-terraform` 17, `log-retention` 3, `operator-job` 5, `payments-terraform` 10, `protected-files` 5, `runner-ceilings` 11, `runner-deploy` 4, and `staging-retention` 5. `npm run typecheck` passes, eslint passes on the four changed tests, and `git diff --check` passes. The protected-files guard lists the deploy workflow and three existing tests: `deploy-trust`, `runner-ceilings`, and `staging-retention`. |
 | Not checked | The patch's test edits weren't run against the tree before the patch, so this entry doesn't show them failing first. Nothing ran against Google Cloud, and no `terraform` command ran. The new right, the fetcher's deploy, and the fetcher's start on Cloud Run are checked only by the first deploy after the builder's apply on staging. Decision record 010 still speaks of "the second pull request" in two paragraphs, and it wasn't changed. The browser tests and the whole suite weren't run, and CI runs them. |
 
+## December 14 — M5-2, B-10: the soak's case-vote test counts the votes cast during the run
+
+**What changed.** `app/server/test/soak/case-votes.test.ts` failed once in CI on December 14 with `expected 0 to be greater than 0` at `expect(rows[0].answered).toBeGreaterThan(0)`. The test checked the rows left in `case_vote` after the run, but a voter takes its answer back when it moves sides, takes its agreement back, or answers "none", so the end state varies. The soak (`app/server/test/soak/soak.ts`) now counts the writes the service accepted with "done", by the action's kind, and the nightly summary line prints them. An "already_done" answer still counts as a write but not as accepted. The test now asserts at least one accepted agreement and one accepted strongest answer, and it runs 120 actions per voter instead of 40. The checks on errors, drift, and disagreeing readers are unchanged.
+
+**Why 120.** An exact model of `pick()` gives each voter a 55% chance of no accepted strongest answer in 40 actions (2.8% for all six voters) and 6.5% in 120 actions (about 1 in 14 million for all six).
+
+**Checks.**
+- Before the change, the unchanged test failed 1 time in 41 local runs (the first run, at line 20, the same assertion as CI); a loop of 40 then passed every time.
+- After the change, 60 runs in a loop all passed; the test files took 4.6 s to 8.1 s, with a median of 4.9 s.
+- Both soak test files passed (3 tests), `npm run typecheck` passed, eslint on the two files is clean, and `git diff --check` is clean.
+- A short nightly soak (`SOAK_VOTERS=4 SOAK_SECONDS=8 SOAK_SEED=2 npm run test:soak`) passed and printed the accepted counts.
+
+**Known limitation.** The edit changes a test that is already on main, so its pull request waits for the builder's label (rule 9).
+
+## December 14 — On staging: the two votes on a side's case, at 1280 px and 375 px (M5-2, M5-3; B-10, B-08, M-03)
+
+Checked on `https://staging.steelman-argument.com` after pull request 216's deploy (rule 14), in the app's browser pane, signed in as the builder, on the steelman "Is USA being hacked?".
+
+- **Before any press:** each side's header shows the thumbs-up and the hexagon, each with 0. The hexagon's name is "Are the strongest arguments for the case represented here? 0 people have answered."
+- **At 1280 px:** a thumbs-up on the first side shows 1. The hexagon then opens a panel with the question and Yes and No. Yes shows 1 on the hexagon, and both counts are still there after a reload, with the hint "You said that the strongest arguments are represented here."
+- **A move:** a thumbs-up on the second side moves the agreement (0 and 1) and takes back the answer (0 people have answered), and the page says so.
+- **At 375 px:** the header keeps the thumbs-up, the hexagon, and the comments button on one line beside a two-line heading, and the page doesn't scroll sideways (scroll width 375). The panel sits from 123 px to 367 px, inside the screen. No shows 1 with the cross mark, and it is still there after a reload.
+- **Taking back:** pressing the thumbs-up again takes back the agreement and the answer. After a reload every count is 0 again, as it was before the check.
+- **The requests:** each `PUT …/agreement` and `PUT …/strongest` answered 200.
+- **M3d-48 at 375 px:** the question's line splits to each side's tab, and Most important and Best articulated are matching pills.
+- **Your account at 375 px:** the AI row shows On with Turn off, Credits shows 0 with "You haven’t used any credits yet.", and the page doesn't scroll sideways. There is no Buy button, because buying is off on staging.
+
+**Not checked:** a second person's view of the totals, the coloured edges from the fifth answer (the steelman has one voter), a Viewer's faded controls, a screen reader, and a real phone. The steelman's AI switch in Settings wasn't opened.
+
+## December 14 — On staging: the runner, the fetcher, and a test job after pull request 207 (M4c-6, M4e-9, M4c-5; K-02, K-04)
+
+Checked on `https://staging.steelman-argument.com` after the builder's staging apply and pull request 207's deploy (rule 14).
+
+- **The apply:** the builder applied the plan for pull request 207 (31 to add, 1 to change). All 31 additions were made. The one change, four new settings on the app's service, stopped with "Error 409: Revision named 'steelman-00244-liy' with different configuration already exists", the same error as on November 23. The builder set the four settings with `gcloud run services update steelman … --update-env-vars AI_QUEUE=…,AI_RUNNER_URL=…,AI_TASKS_ACCOUNT=…,APP_ENVIRONMENT=staging`, and the next plan said "No changes."
+- **The deploy:** the merge's deploy (`2878e51`) passed every step, including the new database step, the runner's deploy, and the fetcher's deploy. The database was already running, so the step's long wait didn't run.
+- **The services:** `steelman`, `steelman-runner`, and `steelman-fetcher` run the same image digest. The runner starts with `node server/dist/runner.mjs` and the fetcher with `node server/dist/fetcher.mjs`. The app's new version kept the four settings.
+- **The credits:** the operator job answered "kieran_lamee had 0 credits and now has 50."
+- **The test job:** signed in as the builder at 1280 px, on the steelman "Should kids below 13 have access to social media?". Settings showed AI as Off. After Turn on, the Test job row appeared with "Start · 1 credit". The press closed the drawer, and the card said "The test job is waiting to start.", then showed the first, second, and third steps with Stop, then "The test job finished." The job took 25 seconds, and the balance went from 50 to 49.
+- **The runner's log:** Cloud Tasks called `/jobs/…/run` on the runner, which answered 200 and logged "The runner ran a job."
+
+**Not checked:** Stop and its refund, a refused start, a job that fails, the card at 375 px, and a start of the database from stopped through the new step. The fetcher wasn't called, because the test job reads no sources. The real model stays off (`ai_model_on = false`), and AI is still on for that steelman.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
