@@ -418,8 +418,13 @@ The builder's rule (December 10): the price brings back **all** the costs, and m
   | Evidence check, up to 10 sources | 1 credit | 9.5¢ (M4e) |
   | Wording draft, in a row, with web search | 10 credits | 75¢ |
   | Argument draft, at the bottom of a side, with web search | 10 credits | 75¢ |
+  | Draft without sources, in a row or at the bottom of a side | 1 credit | 9¢ |
 
-  Both drafts have one price because they do the same kind of work: each reads, searches the web, opens what it finds, writes, and checks its new citations. A draft's write step reads at most about 120,000 characters of source text in all, which keeps the most a job can cost under its 75¢ cap. The evaluation still has to confirm each action's cost. A flat credit for a check holds the multiplier of 3 on Gemini 4 Hydrogen only while a wording cites about two ordinary pages, and a check of ten long sources can cost more than its credit brings in. The analysis recommended 1 credit for each source read, and the builder kept 1 credit for up to 10 sources. The weekly margin report is where a loss on checks shows.
+  Both drafts have one price because they do the same kind of work: each reads, searches the web, opens what it finds, writes, and checks its new citations. A draft's write step reads at most about 120,000 characters of source text in all, which keeps the most a job can cost under its 75¢ cap. The evaluation still has to confirm each action's cost.
+
+  **The draft without sources** is the builder's idea of December 15 (§13, answer 31). It reads the steelman and writes, with no source text, no web search, and no evidence check, so it posts with no sources. Its cost is an estimate until the evaluation: about 1¢ for a wording and about 2¢ for a new argument on Gemini 4 Hydrogen, from the analysis's token prices. One credit pays three times any cost up to about 3.2¢, and the 9¢ cap sits under the 9.05¢ that one credit brings in after OpenRouter's fee. The same $10 pack buys 9 researched drafts or 90 of these.
+
+  A flat credit for a check holds the multiplier of 3 on Gemini 4 Hydrogen only while a wording cites about two ordinary pages, and a check of ten long sources can cost more than its credit brings in. The analysis recommended 1 credit for each source read, and the builder kept 1 credit for up to 10 sources. The weekly margin report is where a loss on checks shows.
 - **Dollars per credit.** Set by what a pack sells for. This is the number the builder turns when costs change.
 
 **All the costs a credit has to bring back:**
@@ -579,7 +584,8 @@ The main line is about 37 items in 5 pull requests, and the agents' track is abo
 
 - The hardest part: a search step that sees little of the board, the fetcher for every citation, the evidence check on each, and the "new idea" check against the side's arguments. With no surviving citation there is no draft, and the credits come back.
 - **Done when:** the column-draft evaluation's numbers are accepted by the builder, including its injection and leak cases, and the caps hold the most a job can cost under what its credits bring in.
-- **Size:** ~6 items, in the pull request that carries Phase 4.
+- **The draft without sources (December 15).** Both forms offer two drafts. The 1-credit draft reads the steelman's question, both sides' arguments, and the asker's note, and writes a wording (in a row) or a new argument (at the bottom of a side) from reasoning alone. It opens no page, searches nothing, and cites nothing, so it posts with no sources, and a person can add sources and check them afterwards. Its prompt tells the model to argue from reasoning and from what the steelman already says, and to state no statistic, study, quotation, or named finding of its own. The builder's words: "it shouldn't be inventing facts, obviously. I think that just would be covered by smarter context engineering." The evaluation counts the drafts that break that rule, and the builder accepts the number before a real model writes one. It needs no fetcher and no search, so it can run before the researched drafts do.
+- **Size:** ~6 items, and 3 more after December 15 for the draft without sources, in the pull request that carries Phase 4.
 
 ### Agents A1. Connected agents that read (M4h)
 
@@ -635,7 +641,7 @@ From AGENTS.md's Ask first list and architecture.md §8:
 
 ## 13. The builder's decisions, and what's still open
 
-**Decided by the builder in an interview on December 10,** and, for answers 23 and 24, on December 11. Answers 25 to 29 were given on December 15, after the builder read the pricing analysis of December 12 ([reviews/ai-pricing-2026-12-12.md](reviews/ai-pricing-2026-12-12.md)). Answer 30 was given the same day, after the builder saw the account page on staging. Where an answer overrules the audit, the agent, or the analysis, the table says so.
+**Decided by the builder in an interview on December 10,** and, for answers 23 and 24, on December 11. Answers 25 to 29 were given on December 15, after the builder read the pricing analysis of December 12 ([reviews/ai-pricing-2026-12-12.md](reviews/ai-pricing-2026-12-12.md)). Answers 30 and 31 were given the same day, after the builder saw the account page on staging. Where an answer overrules the audit, the agent, or the analysis, the table says so.
 
 | # | Question | The builder's answer | Where it lands |
 |---|---|---|---|
@@ -669,6 +675,7 @@ From AGENTS.md's Ask first list and architecture.md §8:
 | 28 | Which model? | **Gemini 4 Hydrogen is the builder's preference.** Record 007 stays a draft. The evaluation and the builder's sign-off still come before any real model call, and no setting names a model yet. | Record 007 |
 | 29 | Should prices follow costs? | **Yes, as the analysis's §4 designs it:** a fixed price on the button, repriced weekly within a band written in `prices.ts`, built in two steps. | §7, and the build plan's M4j |
 | 30 | How does the account page show the AI setting and sell credits? | **A switch, a Buy credits dialog, and a folded History.** The builder found the card awkward on staging: "The on / off toggle is weird / untraditional." *(This overrules answer 17. The builder then said: "Add the toggle to other yes / no toggles elsewhere in the app too." So every row that said "On" or "Off" with a button, in the account page, a steelman's Settings, and a space's settings, shows the switch.)* The packs leave the settings list for a dialog with one sentence and a price button for each pack, and the credit history folds into one row. | §5, and the build plan's M4d-10 and M4d-11 |
+| 31 | Is there a cheaper draft? | **Yes: a draft without sources for 1 credit,** beside the 10-credit draft that researches, for a wording in a row and for a new argument on a side. It reads the steelman, opens and searches nothing, and posts with no sources. It must not invent facts, which the builder expects its prompt and context to cover, and the evaluation measures. *(The builder's idea, after saying that $10 for 9 drafts "sounds like a lot". The agent agreed, and estimated its cost at 1¢ to 2¢.)* | §7, §10 (Phase 5), and the build plan's M4g-7 to M4g-9 |
 
 **Still open:**
 
