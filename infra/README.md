@@ -241,8 +241,9 @@ each on one JSON log line: `stripe_webhook_refused`, `credit_refund_failed` (a r
 `credit_refund_after_deletion` (a payment came after its account was deleted, and all of it is being refunded).
 
 The service gets the two settings, `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, only when `payments_on` is
-`true`. Both roots set it to `false`. The service refuses to start on the placeholder, so the switch stays off until
-both secrets hold real values. Every step below is the builder's, and staging comes first.
+`true`. Staging sets it to `true`, with Stripe's test mode only, and production sets it to `false`. The service
+refuses to start on the placeholder, so a root turns the switch on only once both of its secrets hold real values.
+Every step below is the builder's, and staging comes first.
 
 1. Open a Stripe account, and stay in test mode or in a sandbox. Nothing in these steps needs live mode.
 
@@ -293,8 +294,8 @@ both secrets hold real values. Every step below is the builder's, and staging co
    pbpaste | tr -d '\r\n' | gcloud secrets versions add stripe-webhook-secret --project=steelman-staging --data-file=-
    ```
 
-6. Change `payments_on = false` to `payments_on = true` in `infra/staging/main.tf`, in a pull request, as "Changing
-   it later" says. After it merges, start the database and apply again:
+6. The pull request of December 15 changes `payments_on = false` to `payments_on = true` in `infra/staging/main.tf`,
+   as "Changing it later" says. After it merges, start the database and apply again:
 
    ```bash
    gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
