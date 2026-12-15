@@ -52,10 +52,11 @@ test("M4d-10, K-04: History shows each entry's label, and keeps its full sentenc
   expect(reversal).toBe("Steelman took back 90 credits because money went back to your card.");
   expect(html).toContain(`<span class="sm-sr">${reversal}</span>`);
   // The label is for the eye, with the sentence as its hover title; a screen reader hears the sentence once, from the
-  // hidden span, so nothing the tree reads carries a title.
+  // hidden span, so the entry itself carries no title. The date keeps its own title, the full date, as before M4d-10.
   expect(html).toContain(`<span aria-hidden="true" title="${reversal}">Refund</span>`);
   expect(html.split(reversal)).toHaveLength(3);
-  expect(html).not.toMatch(/<(li|time)[^>]*title=/);
+  expect(html).not.toMatch(/<li[^>]*title=/);
+  expect(html).toMatch(/<time[^>]*title="[^"]*2026[^"]*"/);
 });
 
 test("M4d-10, K-04: History opens by itself while a purchase can be refunded, or a refund or a dispute is under way", () => {

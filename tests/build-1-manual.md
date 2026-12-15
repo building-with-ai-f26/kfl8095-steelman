@@ -4604,6 +4604,8 @@ After approving M4d-10's switch, the builder asked: "Add the toggle to other yes
 
 The follow-up "M4d-11: the switch's off track and touch target" makes the off track `--sm-wire`, which raises its contrast against the card from 1.53:1 to 4.47:1, and adds an invisible inset that makes the press area 44 by 44 px around the 32 by 18 px track; two new tests in `e2e/switch-rows.spec.ts` check both, failed first, and now pass.
 
+The second reader's findings: the Buy credits dialog now stays open while a purchase is starting, so Escape, Close (which is `aria-disabled` meanwhile), and the scrim do nothing until the service answers, and a refusal then shows inside it; each History entry's sentence is now heard once, from its hidden span, with the hover title moved onto the visible, hidden-from-the-tree label and no title left on the entry (its date keeps the full date as its own hover, as before); the badge's name is now a sentence, "This pack gives 4% more credits for each dollar."; `buy-credits.spec.ts` again checks each pack's credits beside its price, `credits-card.spec.ts` checks without a click that History is closed on load once nothing is refundable (it already checked that it opens by itself while a purchase is refundable), and two titles in `on-off-row.test.tsx` now say what they check; three new or changed tests failed first, and `credits-card.spec.ts`, `buy-credits.spec.ts`, and `switch-rows.spec.ts` pass with 50 browser tests and seven web unit files with 42 tests, with typecheck, eslint, and `git diff --check` clean. A second agent read the pull request and found these; it ran no tests.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
