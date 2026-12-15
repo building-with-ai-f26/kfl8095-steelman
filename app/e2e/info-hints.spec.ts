@@ -18,7 +18,8 @@ const ANALYTICS_HINT = "Steelman sends PostHog the pages you visit, what you cli
 const SPACE_OFF = "AI is off for this space.";
 
 const aiGroup = (scope: Locator) => scope.getByRole("region", { name: "AI", exact: true });
-const hint = (page: Page) => page.locator(".sm-hint");
+/** The hint's bubble beside its info button: a status region, so a press announces it (the second reader's findings). */
+const hint = (page: Page) => page.locator(".sm-info-bubble:not(:empty)");
 const quietPostHog = (context: BrowserContext) => context.route(`${TEST_POSTHOG.host}/**`, (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
 
 async function expectCleanScan(page: Page): Promise<void> {
@@ -46,20 +47,32 @@ async function expectOneHeading(group: Locator, printed: string): Promise<void> 
   await expect(group.getByText(/^AI$/)).toHaveCount(1);
   await expect(group.getByRole("heading", { name: "AI", exact: true })).toHaveCount(1);
   await expect(group.locator(".sm-rrow-label", { hasText: /^AI$/ })).toHaveCount(0);
-  await expect(group.getByText(printed)).toHaveCount(0);
+  await expect(group.getByText(printed).filter({ visible: true })).toHaveCount(0);
 }
 
-/** The hint shows on hover and on keyboard focus. */
+/** The hint shows on hover, on keyboard focus, and on a press, in a status region, and Escape and leaving close it. */
 async function expectHint(page: Page, info: Locator, text: string): Promise<void> {
   await info.hover();
   await expect(hint(page)).toHaveText(text);
+  await expect(hint(page)).toHaveAttribute("role", "status");
   await page.mouse.move(0, 0);
   await expect(hint(page)).toHaveCount(0);
   await info.focus();
   await page.keyboard.press("Shift+Tab");
+  await expect(hint(page)).toHaveCount(0);
   await page.keyboard.press("Tab");
   await expect(info).toBeFocused();
   await expect(hint(page)).toHaveText(text);
+  await page.keyboard.press("Escape");
+  await expect(hint(page)).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(hint(page)).toHaveText(text);
+  await page.keyboard.press("Escape");
+}
+
+/** The hint is in the accessibility tree once at rest: as the switch's description, never also as the button's name. */
+async function expectHeardOnce(scope: Locator, text: string): Promise<void> {
+  expect((await scope.ariaSnapshot()).split(text)).toHaveLength(1);
 }
 
 for (const width of [1280, 375]) {
@@ -67,7 +80,8 @@ for (const width of [1280, 375]) {
     const page = await board.open("maya.chen", { width });
     const group = aiGroup(await openSettings(page));
     await expectOneHeading(group, STEELMAN_HINT);
-    const info = group.getByRole("img", { name: STEELMAN_HINT });
+    const info = group.getByRole("button", { name: "About AI" });
+    await expectHeardOnce(group, STEELMAN_HINT);
     await expect(group.getByRole("switch", { name: "AI", exact: true })).toHaveAccessibleDescription(STEELMAN_HINT);
     await expectHint(page, info, STEELMAN_HINT);
     await expectCleanScan(page);
@@ -80,7 +94,8 @@ for (const width of [1280, 375]) {
     await expectOneHeading(card, SPACE_HINT);
     await expect(card.getByRole("switch", { name: "AI", exact: true })).toHaveAccessibleDescription(SPACE_HINT);
     for (const label of ["Evidence checks", "AI drafts"]) await expect(card.getByRole("switch", { name: label, exact: true })).toBeVisible();
-    await expectHint(page, card.getByRole("img", { name: SPACE_HINT }), SPACE_HINT);
+    await expectHeardOnce(card, SPACE_HINT);
+    await expectHint(page, card.getByRole("button", { name: "About AI" }), SPACE_HINT);
     await expectCleanScan(page);
   });
 }
@@ -94,14 +109,14 @@ test("M4d-12, K-01, M-07: with the space's AI off, the steelman's info icon lead
   await expect(control).toHaveAttribute("aria-disabled", "true");
   await expect(control).toHaveAccessibleDescription(said);
   await expect(control).toHaveAttribute("data-tooltip", SPACE_OFF);
-  await expectHint(page, group.getByRole("img", { name: said }), said);
+  await expectHint(page, group.getByRole("button", { name: "About AI" }), said);
   await expectCleanScan(page);
 });
 
 test("M4d-12, K-01, M-07: at 375 px on a touch screen, a tap on the info icon shows the hint, and the scan passes with it showing", async ({ board }) => {
   const page = await board.open("maya.chen", { width: 375, touch: true });
   const group = aiGroup(await openSettings(page));
-  await group.getByRole("img", { name: STEELMAN_HINT }).tap();
+  await group.getByRole("button", { name: "About AI" }).tap();
   await expect(hint(page)).toHaveText(STEELMAN_HINT);
   await expectCleanScan(page);
 });
@@ -114,9 +129,9 @@ test.describe("with a PostHog key", () => {
       const page = await board.open("maya.chen", { width, prepare: quietPostHog });
       await page.goto("/account");
       const row = page.getByRole("region", { name: "Your account" }).locator(".sm-rrow", { hasText: "Usage analytics" });
-      await expect(row.getByText(ANALYTICS_HINT)).toHaveCount(0);
+      await expect(row.getByText(ANALYTICS_HINT).filter({ visible: true })).toHaveCount(0);
       await expect(row.getByRole("switch", { name: "Usage analytics" })).toHaveAccessibleDescription(ANALYTICS_HINT);
-      await expectHint(page, row.getByRole("img", { name: ANALYTICS_HINT }), ANALYTICS_HINT);
+      await expectHint(page, row.getByRole("button", { name: "About usage analytics" }), ANALYTICS_HINT);
       await expectCleanScan(page);
     });
   }

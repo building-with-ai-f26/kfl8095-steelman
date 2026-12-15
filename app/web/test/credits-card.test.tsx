@@ -99,32 +99,62 @@ test("M4d-13, K-04: an AI job's entry names the job with its icon, a credit back
   expect(creditLabel(row("grant", 5))).toEqual({ label: "Gift", icon: "gift" });
 });
 
-test("M4d-13, K-04: a paid purchase's Bought line has its price and its sentences in its full sentence, and no tag", () => {
+test("M4d-13, K-04: a paid purchase's Bought line has its price, and its sentence says the price, the unused credits, and the expiry", () => {
   const p = purchase({ purchase: "p1", credits: 235, cents: 2500, unused: 233, creditsExpireAt: "2027-11-16T12:00:00.000Z", refundable: true });
   const [entry] = entriesOf([bought("p1")], [p]);
   expect(entry!.label).toBe("Bought · $25");
   expect(entry!.tag).toBeNull();
   expect(entry!.purchase).toEqual(p);
-  expect(entry!.said).toBe("You bought 235 credits. 233 of these 235 credits are unused. They expire on Nov 16, 2027.");
+  expect(entry!.said).toBe("You bought 235 credits for $25. 233 of these 235 credits are unused. They expire on Nov 16, 2027.");
 });
 
-test("M4d-13, K-04: a refund's entry shows the money, a dispute's says Dispute, and the Bought line says what is under way", () => {
-  const refunded = purchase({ purchase: "p1", unused: 0, refunded: { credits: 90, cents: 1000 } });
-  const reversal: CreditRow = { id: "r1", reason: "reversal", amount: -90, at: AT, purchase: "p1" };
-  const [back, line] = entriesOf([reversal, { ...bought("p1"), amount: 90 }], [refunded]);
-  expect(back!.label).toBe("Refund · $10");
-  expect(back!.said).toBe("Steelman took back 90 credits because money went back to your card.");
-  expect(line!.tag).toBeNull();
-  expect(line!.said).toContain("Stripe is returning $10 to your card for 90 credits.");
-  // A partial refund's money is the share of the price, as the service works it out.
-  expect(entriesOf([{ ...reversal, amount: -60 }], [purchase({ purchase: "p1", unused: 30, refunded: { credits: 50, cents: 555 } })])[0]!.label).toBe("Refund · $6.66");
+// The second reader's findings: a reversal line shows no money, and the Bought line's tag carries the purchase's money
+// state from the purchase's own exact figures, as the old Purchases list did.
+const reversal = (amount: number, id = "r1"): CreditRow => ({ id, reason: "reversal", amount, at: AT, purchase: "p1" });
+const tagAndSaid = (p: PurchaseView, rows: CreditRow[] = [bought("p1")]) => {
+  const entries = entriesOf(rows, [p]);
+  for (const each of entries) if (each.row !== null && rows.find((r) => r.id === each.row)?.reason === "reversal") expect(each.label).toBe("Refund");
+  const line = entries.find((each) => each.purchase !== null)!;
+  return { tag: line.tag, said: line.said, entries };
+};
 
-  expect(entriesOf([bought("p1")], [purchase({ purchase: "p1", refunded: { credits: 90, cents: 1000, unanswered: true } })])[0]!.tag).toBe("Refunding");
-  const disputed = purchase({ purchase: "p1", disputed: true, unused: 0 });
-  const [dispute, disputedLine] = entriesOf([reversal, bought("p1")], [disputed]);
-  expect(dispute!.label).toBe("Dispute · $10");
-  expect(disputedLine!.tag).toBe("Disputed");
-  expect(disputedLine!.said).toContain("This payment is disputed with your bank.");
+test("M4d-13, K-04: a reversal's line says Refund with its credits and no money", () => {
+  const { entries } = tagAndSaid(purchase({ refunded: { credits: 90, cents: 1000 }, unused: 0 }), [reversal(-90), { ...bought("p1"), amount: 90 }]);
+  expect(entries[0]!.label).toBe("Refund");
+  expect(entries[0]!.label).not.toMatch(/\$/);
+  expect(entries[0]!.amount).toBe(-90);
+  expect(entries[0]!.said).toBe("Steelman took back 90 credits because money went back to your card.");
+});
+
+test("M4d-13, K-04: the Bought line's tag says Refunding, Refunded with the exact total, or Disputed, and its sentence says the same", () => {
+  // A whole refund.
+  const whole = tagAndSaid(purchase({ refunded: { credits: 90, cents: 1000 }, unused: 0 }), [reversal(-90), bought("p1")]);
+  expect(whole.tag).toBe("Refunded · $10");
+  expect(whole.said.split("Stripe is returning $10 to your card for 90 credits.")).toHaveLength(2);
+  // Two part refunds: the purchase's own total, never a share worked out here.
+  const parts = tagAndSaid(purchase({ refunded: { credits: 50, cents: 555 }, unused: 40 }), [reversal(-20, "r2"), reversal(-30), bought("p1")]);
+  expect(parts.tag).toBe("Refunded · $5.55");
+  // A refund that took no credits still says what went back.
+  expect(tagAndSaid(purchase({ refunded: { credits: 0, cents: 300 }, unused: 0 })).tag).toBe("Refunded · $3");
+  // One still waiting on Stripe.
+  expect(tagAndSaid(purchase({ refunded: { credits: 90, cents: 1000, unanswered: true }, unused: 0 })).tag).toBe("Refunding");
+  // A dispute that took the 30 unused of 90 credits: the bank's money isn't worked out here, and the line says Disputed.
+  const dispute = tagAndSaid(purchase({ disputed: true, unused: 0 }), [reversal(-30), bought("p1")]);
+  expect(dispute.tag).toBe("Disputed");
+  expect(dispute.said).toContain("This payment is disputed with your bank.");
+  expect(dispute.entries.map((e) => e.label).join(" ")).not.toContain("$3.33");
+  // A dispute after a refund, and a dispute won or lost: the old list said Disputed for each, since a purchase names no outcome.
+  expect(tagAndSaid(purchase({ disputed: true, refunded: { credits: 40, cents: 444 }, unused: 0 }), [reversal(-50, "r2"), reversal(-40), bought("p1")]).tag).toBe("Disputed");
+  expect(tagAndSaid(purchase({ disputed: true, unused: 30 }), [{ id: "a1", reason: "adjustment", amount: 30, at: AT, purchase: "p1" }, reversal(-30), bought("p1")]).tag).toBe("Disputed");
+});
+
+test("M4d-13, K-04: History is in date order, newest first, after Show more adds older rows", () => {
+  const old = purchase({ purchase: "p9", state: "started", paidAt: null, unused: undefined, createdAt: "2026-12-05T12:00:00.000Z" });
+  const rows = [row("grant", 5, { id: "3", at: "2026-12-10T12:00:00.000Z" }), row("spend", -1, { id: "2", at: "2026-12-08T12:00:00.000Z" }), row("grant", 7, { id: "1", at: "2026-12-01T12:00:00.000Z" })];
+  expect(entriesOf(rows, [old]).map((e) => e.at)).toEqual(["2026-12-10T12:00:00.000Z", "2026-12-08T12:00:00.000Z", "2026-12-05T12:00:00.000Z", "2026-12-01T12:00:00.000Z"]);
+  // Entries at the same moment keep the ledger's order.
+  const same = [row("grant", 1, { id: "b" }), row("grant", 2, { id: "a" })];
+  expect(entriesOf(same, []).map((e) => e.row)).toEqual(["b", "a"]);
 });
 
 test("M4d-13, K-04: a purchase with no credit entry yet gets its own line at its date, saying where it stands", () => {
@@ -141,10 +171,11 @@ test("M4d-13, K-04: a purchase with no credit entry yet gets its own line at its
 
 test("M4d-13, K-04: History's entries print none of a purchase's sentences, and hear each once", () => {
   const p = purchase({ purchase: "p1", credits: 235, cents: 2500, unused: 233, creditsExpireAt: "2027-11-16T12:00:00.000Z", refundable: true });
-  const html = renderToString(<CreditList rows={[bought("p1")]} purchases={list([p])} more={false} busy={false} onMore={() => {}} />);
+  const html = renderToString(<CreditList rows={[bought("p1")]} purchases={list([p])} more={false} busy={false} onMore={() => {}} now={new Date("2026-12-15T12:00:00.000Z")} />);
+  expect(html).toContain(">Dec 10</time>");
   expect(html).not.toContain("Purchases");
   expect(html.match(/<ul/g)).toHaveLength(1);
-  for (const sentence of ["233 of these 235 credits are unused.", "They expire on Nov 16, 2027."]) {
+  for (const sentence of ["You bought 235 credits for $25.", "233 of these 235 credits are unused.", "They expire on Nov 16, 2027."]) {
     // Once in the hidden span and once in the label's tooltip, never as text of its own.
     expect(html.split(sentence)).toHaveLength(3);
     expect(html).not.toMatch(new RegExp(`<small>${sentence}`));

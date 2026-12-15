@@ -40,7 +40,7 @@ export function OnOffRow({ label, hint, on, blocked = null, hintAsIcon = false, 
       {hintAsIcon && said ? (
         <span className="sm-rrow-label sm-rrow-label-info">
           {label}
-          <InfoHint id={hintId} text={said} />
+          <InfoHint id={hintId} about={label.toLowerCase()} text={said} />
         </span>
       ) : (
         <span className="sm-rrow-label">

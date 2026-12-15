@@ -52,18 +52,17 @@ const JOB_LABELS: Record<string, { label: string; icon: IconName }> = {
 /**
  * A history entry's short label and icon (M4d-10, M4d-13), for the eye: its sentence stays its accessible text and its
  * tooltip. An AI job's spend says which job, and credits back after one keep "Returned" with the job's icon. With its
- * purchase, a purchase's entry gives the price and a reversal's the money ("Refund · $10"), or "Dispute" when the
- * money went back through a dispute. "Corrected", "Written off", and "Changed" name the kinds the design didn't list.
+ * purchase, a purchase's entry gives the price. A reversal is "Refund" with its credits and no money. "Corrected",
+ * "Written off", and "Changed" name the kinds the design didn't list.
  */
 export function creditLabel(row: Pick<CreditRow, "reason" | "amount" | "kind">, purchase?: PurchaseView | null): { label: string; icon: IconName } {
   const job = row.kind !== undefined && Object.hasOwn(JOB_LABELS, row.kind) ? JOB_LABELS[row.kind] : undefined;
   switch (row.reason) {
     case "purchase":
       return { label: purchase ? `Bought · ${dollars(purchase.cents)}` : "Bought", icon: "credit-card" };
-    case "reversal": {
-      const word = purchase?.disputed && !purchase.refunded ? "Dispute" : "Refund";
-      return { label: purchase ? `${word} · ${dollars(reversalCents(Math.abs(row.amount), purchase))}` : word, icon: "rotate-ccw" };
-    }
+    // A reversal shows no money: what went back is the purchase's own figure, on its Bought line's tag.
+    case "reversal":
+      return { label: "Refund", icon: "rotate-ccw" };
     case "spend":
       return job ?? { label: "Spent", icon: "bot" };
     case "refund":
@@ -79,12 +78,6 @@ export function creditLabel(row: Pick<CreditRow, "reason" | "amount" | "kind">, 
     default:
       return { label: "Changed", icon: "circle-dashed" };
   }
-}
-
-/** The money a reversal of these credits sent back: the refunds' own figure when they took exactly these, else the share of the price, rounded down. */
-function reversalCents(taken: number, purchase: PurchaseView): number {
-  if (purchase.refunded && purchase.refunded.credits === taken) return purchase.refunded.cents;
-  return Math.floor((taken * purchase.cents) / purchase.credits);
 }
 
 /** One line of History (M4d-13). */
@@ -105,10 +98,15 @@ export interface HistoryEntry {
   row: string | null;
 }
 
-/** The tag a purchase's line shows: a state no other entry says. A finished refund has its own "Refund" entry. */
+/**
+ * The tag a purchase's line shows (M4d-13): where its payment stands, from the purchase's own states and exact figures,
+ * as the old Purchases list said them. None while simply paid; "Refunded · $10" with the total refunded so far.
+ */
 function purchaseTag(purchase: PurchaseView): string | null {
   const state = purchaseState(purchase);
-  return state === "Paid" || state === "Refunded" ? null : state;
+  if (state === "Paid") return null;
+  if (state === "Refunded" && purchase.refunded) return `Refunded · ${dollars(purchase.refunded.cents)}`;
+  return state;
 }
 
 /**
@@ -123,13 +121,14 @@ export function historyEntries(rows: CreditRow[], list: AccountPurchases | null)
     const holds = row.reason === "purchase" && purchase !== null && !joined.has(purchase.purchase);
     if (holds) joined.add(purchase.purchase);
     const note = row.note ? refundNote(row.note, row.kind) : creditNote(row);
-    const lines = [creditSentence(row), ...(note ? [note] : []), ...(holds ? purchaseDetail(purchase) : [])];
+    const opening = holds ? `You bought ${credits(purchase.credits)} for ${dollars(purchase.cents)}.` : creditSentence(row);
+    const lines = [opening, ...(note ? [note] : []), ...(holds ? purchaseDetail(purchase) : [])];
     return { key: row.id, at: row.at, ...creditLabel(row, purchase), said: lines.join(" "), amount: row.amount, tag: holds ? purchaseTag(purchase) : null, purchase: holds ? purchase : null, row: row.id };
   });
   for (const purchase of list?.purchases ?? []) {
     if (joined.has(purchase.purchase)) continue;
     const paid = purchase.state === "paid";
-    const opening = paid ? `You bought ${credits(purchase.credits)}.` : `You started buying ${credits(purchase.credits)} for ${dollars(purchase.cents)}.`;
+    const opening = paid ? `You bought ${credits(purchase.credits)} for ${dollars(purchase.cents)}.` : `You started buying ${credits(purchase.credits)} for ${dollars(purchase.cents)}.`;
     const entry: HistoryEntry = {
       key: `purchase-${purchase.purchase}`,
       at: purchase.createdAt,
@@ -141,10 +140,10 @@ export function historyEntries(rows: CreditRow[], list: AccountPurchases | null)
       purchase,
       row: null,
     };
-    const at = entries.findIndex((each) => each.at < purchase.createdAt);
-    entries.splice(at === -1 ? entries.length : at, 0, entry);
+    entries.push(entry);
   }
-  return entries;
+  // Newest first by date; the sort is stable, so entries at the same moment keep the ledger's order.
+  return entries.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
 
 /** The amount with its sign: "+50", or "−1" with a real minus sign. */

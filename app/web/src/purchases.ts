@@ -121,7 +121,7 @@ export function refundOutcome(answer: RefundPurchaseAnswer | "not_found" | "sign
   if (answer === "signed_out") return "You’re signed out. Sign in to try again.";
   if (answer === "unreachable") return "Steelman couldn’t be reached. Try again.";
   // An answer the route never gives: the credits may already be taken, and the page reads the purchases again.
-  if (answer === "failed") return "Steelman doesn’t know whether the refund went through. Your purchases below show where it stands.";
+  if (answer === "failed") return "Steelman doesn’t know whether the refund went through. Your history below shows where it stands.";
   if (answer.status === "refunded") return `Steelman took back ${credits(answer.credits)}, and Stripe is returning ${dollars(answer.cents)} to your card.`;
   if (answer.status === "failed") {
     const one = answer.credits === 1;

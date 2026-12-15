@@ -61,8 +61,17 @@
 #steelman-study .sm-account .sm-credit > .sm-credit-what > svg { flex:none; color:var(--sm-muted); }
 #steelman-study .sm-account .sm-credit-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 /* A purchase's line (M4d-13): a small tag for a state no other entry shows, and the amount with Refund at the right. */
-#steelman-study .sm-account .sm-credit-tag { flex:none; padding:1px 7px; border-radius:999px; background:var(--sm-soft); font-size:11px; font-weight:600; color:var(--sm-muted); }
+#steelman-study .sm-account .sm-credit-tag { flex:none; padding:1px 6px; border-radius:999px; background:var(--sm-soft); font-size:11px; font-weight:600; color:var(--sm-muted); }
 #steelman-study .sm-account .sm-credit-end { display:flex; align-items:center; justify-content:flex-end; gap:10px; }
+/* On a phone the line keeps the price and the tag whole: the gaps narrow, and the label never gives up its price. */
+@media(max-width:480px) {
+  #steelman-study .sm-account .sm-credit { column-gap:8px; }
+  #steelman-study .sm-account .sm-credit > .sm-credit-what { gap:6px; overflow:hidden; }
+  #steelman-study .sm-account .sm-credit-label { flex:none; }
+  #steelman-study .sm-account .sm-credit-tag { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  #steelman-study .sm-account .sm-credit-end { gap:8px; }
+  #steelman-study .sm-account .sm-credit-end .sm-refund { padding:0 10px; }
+}
 #steelman-study .sm-account .sm-credit-end .sm-refund { min-height:32px; padding:0 12px; font-size:13px; }
 #steelman-study .sm-account .sm-credit[data-purchase]:focus { outline:none; }
 #steelman-study .sm-account .sm-credit[data-purchase]:focus-visible { outline:2px solid var(--sm-ink); outline-offset:2px; }
@@ -85,7 +94,12 @@
 #steelman-study .sm-account .sm-ai-head { min-height:52px; margin-top:4px; }
 #steelman-study .sm-ai-head > :is(h2, h3) { display:inline-flex; align-items:center; gap:8px; margin:0; font:600 11px/1 var(--sm-sans); letter-spacing:.12em; text-transform:uppercase; color:var(--sm-muted); }
 #steelman-study .sm-ai-head > :is(h2, h3) > svg { width:16px; height:16px; color:var(--sm-ai); }
-#steelman-study .sm-info { display:grid; place-items:center; flex:none; width:24px; height:24px; border-radius:50%; color:var(--sm-muted); }
+#steelman-study .sm-info { display:grid; place-items:center; flex:none; width:24px; height:24px; padding:0; border:0; border-radius:50%; background:none; color:var(--sm-muted); cursor:pointer; }
+/* The info button's bubble (the second reader's findings): under its row, across the row's width, so it never runs off
+   a phone's screen, in the dark of the app's tooltip. Empty, it takes no room. */
+#steelman-study .sm-ai-head, #steelman-study .sm-onoff { position:relative; }
+#steelman-study .sm-info-bubble { position:absolute; z-index:20; top:calc(100% - 4px); left:0; right:0; padding:8px 10px; border-radius:6px; background:var(--sm-ink); font:500 12px/1.45 var(--sm-sans); letter-spacing:0; text-transform:none; color:#fff; box-shadow:var(--sm-shadow-sm); }
+#steelman-study .sm-info-bubble:empty { display:none; }
 #steelman-study .sm-info svg { width:16px; height:16px; }
 #steelman-study .sm-info:hover { color:var(--sm-ink); }
 #steelman-study .sm-info:focus-visible { outline:2px solid var(--sm-ink); outline-offset:1px; }

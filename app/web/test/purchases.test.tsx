@@ -165,7 +165,7 @@ test("M4d-7, K-04: a refund the service answers in an unknown way says Steelman 
     answering(status, body);
     const answer = await refundMyPurchase("p1");
     expect(answer, `${status} ${JSON.stringify(body)}`).toBe("failed");
-    expect(refundOutcome(answer)).toBe("Steelman doesn’t know whether the refund went through. Your purchases below show where it stands.");
+    expect(refundOutcome(answer)).toBe("Steelman doesn’t know whether the refund went through. Your history below shows where it stands.");
   }
   answering(409, { status: "refused", reason: "too_late" });
   expect(await refundMyPurchase("p1")).toEqual({ status: "refused", reason: "too_late" });

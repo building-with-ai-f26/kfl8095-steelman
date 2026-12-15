@@ -75,3 +75,17 @@ test("M4d-13, K-04: another person's purchase never shows, and Download your dat
   expect(exported).toHaveLength(1);
   expect(Object.keys(exported[0])).not.toContain("purchase");
 });
+
+test("M4d-13, K-04: with a purchase, the usage list's purchase rows carry its ID and Download your data's rows carry none", async () => {
+  const ada = await addAccount(db.client, ids, "history_four", { confirmed: true });
+  const purchase = await paidPurchase(ada, 90, 20);
+
+  const listed = (await api.get("/api/account/credits", { as: ada })).body.rows as { reason: string; purchase?: string }[];
+  expect(listed.map((row) => [row.reason, row.purchase])).toEqual([
+    ["reversal", purchase],
+    ["purchase", purchase],
+  ]);
+  const exported = (await api.get("/api/account/data", { as: ada })).body.credits.rows as Record<string, unknown>[];
+  expect(exported.map((row) => row.reason)).toEqual(["reversal", "purchase"]);
+  for (const row of exported) expect(row).not.toHaveProperty("purchase");
+});

@@ -89,7 +89,7 @@ for (const width of [1280, 375]) {
     await expect(group.getByText(/^AI$/)).toHaveCount(1);
     await expect(group.locator(".sm-rrow-label", { hasText: /^AI$/ })).toHaveCount(0);
     // The hint isn't printed: it is the switch's description and the info icon's hint.
-    await expect(group.getByText(HINT)).toHaveCount(0);
+    await expect(group.getByText(HINT).filter({ visible: true })).toHaveCount(0);
     await expect(aiSwitch(page)).toHaveAccessibleDescription(HINT);
     await expect(aiSwitch(page)).toHaveAttribute("aria-checked", "true");
     await expect(group.getByRole("button", { name: /^Turn (on|off)/ })).toHaveCount(0);
@@ -143,13 +143,15 @@ test("M4d-10, K-04: a change the service refuses leaves the switch as it was and
 
 test("M4d-10, K-04: the info icon beside the heading shows the hint on hover and on keyboard focus", async ({ board }) => {
   const page = await board.open("omar_h", { at: "/account" });
-  const info = aiGroup(page).getByRole("img", { name: HINT });
+  // Since the second reader's findings the icon is a button named "About AI", and its bubble is a status region.
+  const info = aiGroup(page).getByRole("button", { name: "About AI" });
+  const bubble = aiGroup(page).locator(".sm-info-bubble:not(:empty)");
   await info.hover();
-  await expect(page.locator(".sm-hint")).toHaveText(HINT);
+  await expect(bubble).toHaveText(HINT);
   await page.mouse.move(0, 0);
-  await expect(page.locator(".sm-hint")).toHaveCount(0);
+  await expect(bubble).toHaveCount(0);
   await tabTo(page, info);
-  await expect(page.locator(".sm-hint")).toHaveText(HINT);
+  await expect(bubble).toHaveText(HINT);
 });
 
 test.describe("with buying on", () => {
@@ -320,16 +322,16 @@ test.describe("with buying on", () => {
 
       const sentences: [string, string][] = [
         ["Spent", "You spent 7 credits."],
-        ["Bought", "You bought 90 credits."],
+        ["Bought", "You bought 90 credits for $10."],
         ["Gift", "The builder gave you 5 credits."],
       ];
       for (const [label, sentence] of sentences) {
         // The hover title is on the visible label, and the tree holds the sentence once, from the hidden span.
         // Since M4d-13 the label's tooltip is the app's own, and a Bought line's sentence goes on with its purchase's.
-        await expect(entry(page, label).locator('.sm-credit-label > [aria-hidden="true"]')).toHaveAttribute("data-tooltip", new RegExp(`^${sentence}`));
+        await expect(entry(page, label).locator('.sm-credit-label > [aria-hidden="true"]')).toHaveAttribute("data-tooltip", new RegExp(`^${sentence.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
         await expect(entry(page, label)).not.toHaveAttribute("title");
         expect((await entry(page, label).ariaSnapshot()).split(sentence)).toHaveLength(2);
-        await expect(entry(page, label).locator(".sm-sr").first()).toHaveText(new RegExp(`^${sentence}`));
+        await expect(entry(page, label).locator(".sm-sr").first()).toHaveText(new RegExp(`^${sentence.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
         await expectOneLine(entry(page, label));
       }
       await expectCleanScan(page);
@@ -340,6 +342,11 @@ test.describe("with buying on", () => {
       await expect(entry(page, "Refund").locator('.sm-credit-label > [aria-hidden="true"]')).toHaveAttribute("data-tooltip", "Steelman took back 88 credits because money went back to your card.");
       await expectOneLine(entry(page, "Refund"));
       await expect(purchaseLine(page)).toContainText("Stripe is returning $9.77 to your card for 88 credits.");
+      // The Bought line's tag says what went back, whole, on one line at every width.
+      const tag = purchaseLine(page).locator(".sm-credit-tag");
+      await expect(tag).toHaveText("Refunded · $9.77");
+      expect(await tag.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await expectOneLine(purchaseLine(page));
       // With nothing left to refund, History is closed again on load, without a click.
       await page.reload();
       await expect(balance(page)).toHaveText("0");
@@ -367,7 +374,7 @@ test.describe("with buying on", () => {
       await expect(line).toHaveCount(1);
       await expect(line.locator(".sm-credit-label")).toHaveText(/^Bought · \$10/);
       await expect(line.locator(".sm-credit-tag")).toHaveCount(0);
-      const sentence = "You bought 90 credits. 90 of these 90 credits are unused. They expire on Nov 16, 2027.";
+      const sentence = "You bought 90 credits for $10. 90 of these 90 credits are unused. They expire on Nov 16, 2027.";
       expect((await line.ariaSnapshot()).split(sentence)).toHaveLength(2);
       await expect(line.locator('.sm-credit-label > [aria-hidden="true"]')).toHaveAttribute("data-tooltip", sentence);
       await expect(line.locator("small")).toHaveCount(0);
@@ -380,7 +387,10 @@ test.describe("with buying on", () => {
       await expect(question).toContainText("Steelman takes back 90 unused credits, and Stripe returns $10 to the card you paid with.");
       await question.getByRole("button", { name: "Refund $10" }).click();
       await expect(aiGroup(page).getByRole("status").filter({ hasText: "Steelman took back 90 credits, and Stripe is returning $10 to your card." })).toBeVisible();
-      await expect(entry(page, "Refund")).toContainText("Refund · $10");
+      // A reversal's line says Refund with no money; the Bought line's tag says what went back, from the purchase.
+      await expect(entry(page, "Refund").locator(".sm-credit-label > [aria-hidden]")).toHaveText("Refund");
+      await expect(line.locator(".sm-credit-tag")).toHaveText("Refunded · $10");
+      expect((await line.ariaSnapshot()).split("Stripe is returning $10 to your card for 90 credits.")).toHaveLength(2);
       await expect(line.getByRole("button")).toHaveCount(0);
       await expect(line).toBeFocused();
     });

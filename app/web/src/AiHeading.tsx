@@ -3,20 +3,51 @@
 // of the heading's line. The account card, a steelman's Settings, and a
 // space's settings share it, as the builder asked on December 15: "limit
 // dialogue as much as possible and focus on icons and intuitive design that
-// doesn't need an explanation". The hint is the icon's name and the switch's
-// description, and the app's tooltip (Hints.tsx) shows it on hover, keyboard
-// focus, and tap. A switch that can't be changed now leads the hint with why.
+// doesn't need an explanation". The icon is a button named "About AI"; its
+// bubble shows the hint on hover, keyboard focus, and a press or tap, and is a
+// status region, so a press announces it; Escape and leaving close it. The
+// switch is described by the hint from a hidden element, so at rest the hint
+// is in the accessibility tree once. A switch that can't be changed now leads
+// the hint with why.
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Icon } from "./icons.tsx";
 import { Switch } from "./Switch.tsx";
 
-/** An info icon whose sentence is its name and its tooltip, reachable by keyboard and by a tap. */
-export function InfoHint({ id, text }: { id: string; text: string }) {
+/**
+ * An info button, "About" what it explains, and its bubble. `id` names the hidden sentence that describes the control
+ * the hint is about; the bubble sits under the nearest positioned row (pages.css).
+ */
+export function InfoHint({ id, about, text }: { id: string; about: string; text: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <span id={id} className="sm-info" role="img" tabIndex={0} aria-label={text} data-tooltip={text}>
-      <Icon name="info" />
-    </span>
+    <>
+      <button
+        type="button"
+        className="sm-info cursor-interaction"
+        aria-label={`About ${about}`}
+        aria-expanded={open}
+        onPointerEnter={() => setOpen(true)}
+        // A finger leaves as soon as it lifts, so only a mouse leaving closes it.
+        onPointerLeave={(event) => event.pointerType !== "touch" && setOpen(false)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={() => setOpen(true)}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !open) return;
+          event.stopPropagation();
+          setOpen(false);
+        }}
+      >
+        <Icon name="info" />
+      </button>
+      <span className="sm-info-bubble" role="status">
+        {open ? text : ""}
+      </span>
+      <span id={id} hidden>
+        {text}
+      </span>
+    </>
   );
 }
 
@@ -42,7 +73,7 @@ export function AiHeading({ level, titleId, hint, on, blocked = null, onChange }
         <Icon name="bot" />
         AI
       </Heading>
-      <InfoHint id={infoId} text={blocked ? `${blocked} ${hint}` : hint} />
+      <InfoHint id={infoId} about="AI" text={blocked ? `${blocked} ${hint}` : hint} />
       <Switch label="AI" on={on} blocked={blocked} describedBy={infoId} onChange={onChange} />
     </div>
   );

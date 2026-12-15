@@ -150,7 +150,7 @@ test.describe("with a PostHog key", () => {
       const control = named(page.getByRole("region", { name: "Your account" }), "Usage analytics");
       await expect(control).toHaveAttribute("aria-checked", "true");
       await expect(control).toHaveAccessibleDescription(ANALYTICS_HINT);
-      await expect(page.getByRole("region", { name: "Your account" }).getByRole("button", { name: /usage analytics/ })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Your account" }).getByRole("button", { name: /^Turn (on|off) usage analytics/ })).toHaveCount(0);
       await expectCleanScan(page);
       await turnEachWay(control, true);
       await expect(status(page)).toHaveText("Usage analytics are off. Nothing more is sent from this browser.");

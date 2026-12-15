@@ -31,11 +31,13 @@ interface CreditListProps {
   purchases?: AccountPurchases | null;
   /** Reads the purchases and the balance again, for Refund; answers the purchases, or null. */
   onChanged?: () => Promise<AccountPurchases | null>;
+  /** Today, for whether a date shows its year; the browser's clock unless a test gives one. */
+  now?: Date;
 }
 
 const NOTHING_NEW = async () => null;
 
-export function CreditList({ rows, more, busy, onMore, focusId = null, purchases = null, onChanged = NOTHING_NEW }: CreditListProps) {
+export function CreditList({ rows, more, busy, onMore, focusId = null, purchases = null, onChanged = NOTHING_NEW, now }: CreditListProps) {
   const list = useRef<HTMLUListElement>(null);
   const refunds = useRefunds(list, onChanged);
   // Show more is disabled while it waits, and may then be gone, so the keyboard moves to the first row it added.
@@ -58,7 +60,7 @@ export function CreditList({ rows, more, busy, onMore, focusId = null, purchases
             tabIndex={entry.purchase !== null || (entry.row !== null && entry.row === focusId) ? -1 : undefined}
           >
             <time dateTime={entry.at} title={fullDate(entry.at)}>
-              {historyDate(entry.at)}
+              {historyDate(entry.at, now)}
             </time>
             <span className="sm-credit-what">
               <Icon name={entry.icon} />
@@ -69,7 +71,8 @@ export function CreditList({ rows, more, busy, onMore, focusId = null, purchases
                 <span className="sm-sr">{entry.said}</span>
               </span>
               {entry.tag ? (
-                <span className="sm-credit-tag" aria-hidden="true">
+                // On a narrow phone a long tag can shorten; its tooltip, and the entry's sentence, keep its words.
+                <span className="sm-credit-tag" aria-hidden="true" data-tooltip={entry.tag}>
                   {entry.tag}
                 </span>
               ) : null}

@@ -23,7 +23,7 @@ test.describe("with a PostHog key", () => {
     await page.goto("/account");
 
     // Since M4d-12 the hint is behind the row's info icon.
-    await expect(analyticsRow(page).getByRole("img", { name: "Steelman sends PostHog the pages you visit, what you click, and replays of your screen. Anything you type is hidden." })).toBeVisible();
+    await expect(analyticsRow(page).getByRole("switch", { name: "Usage analytics" })).toHaveAccessibleDescription("Steelman sends PostHog the pages you visit, what you click, and replays of your screen. Anything you type is hidden.");
     await expect(analyticsSwitch(page)).toHaveAttribute("aria-checked", "true");
     await analyticsSwitch(page).click();
 

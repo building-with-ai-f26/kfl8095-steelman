@@ -123,7 +123,7 @@ test.describe("with buying on", () => {
       await expect(row.locator(".sm-credit-tag")).toHaveCount(0);
       await expect(row).toContainText("235 of these 235 credits are unused.");
       await expect(row).toContainText("They expire on Nov 16, 2027.");
-      await expect(aiGroup(page).getByRole("list", { name: "Credit usage" })).toContainText("You bought 235 credits.");
+      await expect(aiGroup(page).getByRole("list", { name: "Credit usage" })).toContainText("You bought 235 credits for $25.");
       await expectCleanScan(page);
 
       await page.reload();
@@ -191,7 +191,7 @@ test.describe("with buying on", () => {
       await expect(balance(page)).toHaveText("0");
       const row = purchaseLines(page).first();
       // Since M4d-13 a finished refund is its own "Refund" entry, with the money.
-      await expect(purchases(page)).toContainText("Refund · $6.66");
+      await expect(row.locator(".sm-credit-tag")).toHaveText("Refunded · $6.66");
       await expect(row).toContainText("Stripe is returning $6.66 to your card for 60 credits.");
       await expect(refundButton(page)).toHaveCount(0);
       expect(board.stripe!.refundRequests.map((request) => request.cents)).toEqual([666]);
@@ -472,7 +472,7 @@ test.describe("with buying on", () => {
     const reread = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/account/purchases" && response.request().method() === "GET");
     await question(page).getByRole("button", { name: "Refund $10" }).click();
     await reread;
-    await expect(said(page, "Steelman doesn’t know whether the refund went through. Your purchases below show where it stands.")).toBeVisible();
+    await expect(said(page, "Steelman doesn’t know whether the refund went through. Your history below shows where it stands.")).toBeVisible();
     await expect(question(page)).toHaveCount(0);
     // The browser logs the failed answer, which the page expects.
     expect(board.errors.splice(0).every((error) => /status of 500/.test(error))).toBe(true);

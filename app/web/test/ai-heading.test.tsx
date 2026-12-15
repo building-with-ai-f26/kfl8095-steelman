@@ -10,7 +10,9 @@ import { OnOffRow } from "../src/OnOffRow.tsx";
 
 const HINT = "While AI is off, Steelman runs no AI on this steelman.";
 const draw = (props: Partial<Parameters<typeof AiHeading>[0]> = {}) => renderToString(<AiHeading level={3} titleId="t" hint={HINT} on={false} onChange={() => {}} {...props} />);
-const info = (html: string) => html.match(/<span[^>]*role="img"[^>]*>/)?.[0] ?? "";
+const info = (html: string) => html.match(/<button[^>]*class="sm-info[^"]*"[^>]*>/)?.[0] ?? "";
+/** The visually hidden sentence that describes the switch, by its id. */
+const described = (html: string, id: string) => html.match(new RegExp(`<span id="${id}"[^>]*>([^<]*)</span>`))?.[1];
 const control = (html: string) => html.match(/<button[^>]*role="switch"[^>]*>/)?.[0] ?? "";
 
 test("M4d-12, K-01, M-07: the heading says AI once, at the level asked, and the switch is named AI", () => {
@@ -21,19 +23,21 @@ test("M4d-12, K-01, M-07: the heading says AI once, at the level asked, and the 
   expect(draw({ level: 2 })).toMatch(/<h2 id="t">/);
 });
 
-test("M4d-12, K-01, M-07: the hint is the info icon's name and tooltip and the switch's description, and isn't printed", () => {
+test("M4d-12, K-01, M-07: the info icon is a button named About AI, and the hint describes the switch from a hidden element, once", () => {
   const html = draw();
-  const id = info(html).match(/id="([^"]+)"/)?.[1];
-  expect(info(html)).toContain(`aria-label="${HINT}"`);
-  expect(info(html)).toContain(`data-tooltip="${HINT}"`);
-  expect(info(html)).toContain('tabindex="0"');
-  expect(control(html)).toContain(`aria-describedby="${id}"`);
+  expect(info(html)).toContain('type="button"');
+  expect(info(html)).toContain('aria-label="About AI"');
+  expect(info(html)).not.toContain("data-tooltip");
+  const id = control(html).match(/aria-describedby="([^"]+)"/)?.[1];
+  expect(described(html, id!)).toBe(HINT);
+  expect(html).toMatch(/<span[^>]*class="sm-info-bubble"[^>]*role="status"[^>]*><\/span>/);
   expect(html).not.toContain("<small");
 });
 
 test("M4d-12, K-01, M-07: a blocked switch's reason leads the info icon's text, and the switch is faded but reachable", () => {
   const html = draw({ blocked: "AI is off for this space." });
-  expect(info(html)).toContain(`aria-label="AI is off for this space. ${HINT}"`);
+  const id = control(html).match(/aria-describedby="([^"]+)"/)?.[1];
+  expect(described(html, id!)).toBe(`AI is off for this space. ${HINT}`);
   expect(control(html)).toContain('aria-disabled="true"');
   expect(control(html)).toContain('data-tooltip="AI is off for this space."');
 });
@@ -41,7 +45,7 @@ test("M4d-12, K-01, M-07: a blocked switch's reason leads the info icon's text, 
 test("M4d-12, K-01, M-07: an On/Off row can carry its hint behind the info icon instead of printing it", () => {
   const html = renderToString(<OnOffRow label="Usage analytics" hint="Steelman sends PostHog the pages you visit." hintAsIcon on={true} onChange={() => {}} />);
   expect(html).not.toContain("<small");
-  const id = info(html).match(/id="([^"]+)"/)?.[1];
-  expect(info(html)).toContain('aria-label="Steelman sends PostHog the pages you visit."');
-  expect(control(html)).toContain(`aria-describedby="${id}"`);
+  expect(info(html)).toContain('aria-label="About usage analytics"');
+  const id = control(html).match(/aria-describedby="([^"]+)"/)?.[1];
+  expect(described(html, id!)).toBe("Steelman sends PostHog the pages you visit.");
 });
