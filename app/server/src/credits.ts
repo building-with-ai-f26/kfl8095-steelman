@@ -188,7 +188,7 @@ export async function writeOffCredits(trx: Trx, account: string, at: Date): Prom
 export const CREDIT_PAGE = 50;
 
 /** A ledger row as its person reads it: what happened, by how much, and when, naming no one. */
-function asCreditRow(row: { id: string; reason: string; amount: number; at: Date; note: string | null; kind?: string | null }): CreditRow {
+function asCreditRow(row: { id: string; reason: string; amount: number; at: Date; note: string | null; kind?: string | null; purchase_id?: string | null }): CreditRow {
   return {
     id: String(row.id),
     reason: row.reason as CreditRow["reason"],
@@ -198,6 +198,9 @@ function asCreditRow(row: { id: string; reason: string; amount: number; at: Date
     ...(row.reason === "refund" && row.note !== null ? { note: row.note } : {}),
     // The kind of the person's own AI job a spend or its refund was for (M4f-4), only when the row names a job.
     ...(row.kind ? { kind: row.kind } : {}),
+    // The person's own purchase a row moved credits for (M4d-13), so the account page's History can join them. Only the
+    // account page's read selects it, so Download your data stays as it was.
+    ...(row.purchase_id ? { purchase: row.purchase_id } : {}),
   };
 }
 
@@ -213,7 +216,7 @@ export async function readOwnCredits(db: Kysely<Database>, account: string, befo
   let query = db
     .selectFrom("credit_ledger")
     .leftJoin("ai_job", "ai_job.id", "credit_ledger.job_id")
-    .select(["credit_ledger.id", "credit_ledger.reason", "credit_ledger.amount", "credit_ledger.at", "credit_ledger.note", "ai_job.kind"])
+    .select(["credit_ledger.id", "credit_ledger.reason", "credit_ledger.amount", "credit_ledger.at", "credit_ledger.note", "ai_job.kind", "credit_ledger.purchase_id"])
     .where("credit_ledger.account_id", "=", account);
   if (before !== null) query = query.where("credit_ledger.id", "<", before);
   const rows = await query.orderBy("credit_ledger.id", "desc").limit(CREDIT_PAGE + 1).execute();

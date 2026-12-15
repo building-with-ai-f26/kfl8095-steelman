@@ -25,7 +25,8 @@ const priceButton = (page: Page, name: string): Locator => dialog(page).getByRol
 const historyButton = (page: Page): Locator => aiGroup(page).getByRole("button", { name: "History" });
 const usage = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit usage" });
 const entry = (page: Page, label: string): Locator => usage(page).getByRole("listitem").filter({ has: page.locator(".sm-credit-label", { hasText: new RegExp(`^${label}`) }) });
-const purchases = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Purchases" });
+/** Since M4d-13 a purchase lives on its line in History's one list. */
+const purchaseLine = (page: Page): Locator => usage(page).locator("li[data-purchase]");
 const status = (page: Page): Locator => page.locator("#sm-status");
 
 async function expectCleanScan(page: Page): Promise<void> {
@@ -305,7 +306,7 @@ test.describe("with buying on", () => {
       await expect(usage(page)).toHaveCount(0);
       await historyButton(page).click();
       await expect(historyButton(page)).toHaveAttribute("aria-expanded", "true");
-      await expect(entry(page, "From the builder")).toHaveCount(1);
+      await expect(entry(page, "Gift")).toHaveCount(1);
       await historyButton(page).click();
       await expect(usage(page)).toHaveCount(0);
 
@@ -314,20 +315,21 @@ test.describe("with buying on", () => {
       await board.inDatabase((db) => db.transaction().execute((trx) => spendCredits(trx, { account: board.demo.people.omar_h, price: 7, at: board.clock.now() })));
       await page.reload();
       await expect(historyButton(page)).toHaveAttribute("aria-expanded", "true");
-      const refund = purchases(page).getByRole("button", { name: /^Refund/ });
+      const refund = purchaseLine(page).getByRole("button", { name: /^Refund/ });
       await expect(refund).toBeVisible();
 
       const sentences: [string, string][] = [
         ["Spent", "You spent 7 credits."],
         ["Bought", "You bought 90 credits."],
-        ["From the builder", "The builder gave you 5 credits."],
+        ["Gift", "The builder gave you 5 credits."],
       ];
       for (const [label, sentence] of sentences) {
         // The hover title is on the visible label, and the tree holds the sentence once, from the hidden span.
-        await expect(entry(page, label).locator('.sm-credit-label > [aria-hidden="true"]')).toHaveAttribute("title", sentence);
+        // Since M4d-13 the label's tooltip is the app's own, and a Bought line's sentence goes on with its purchase's.
+        await expect(entry(page, label).locator('.sm-credit-label > [aria-hidden="true"]')).toHaveAttribute("data-tooltip", new RegExp(`^${sentence}`));
         await expect(entry(page, label)).not.toHaveAttribute("title");
         expect((await entry(page, label).ariaSnapshot()).split(sentence)).toHaveLength(2);
-        await expect(entry(page, label).locator(".sm-sr").first()).toHaveText(sentence);
+        await expect(entry(page, label).locator(".sm-sr").first()).toHaveText(new RegExp(`^${sentence}`));
         await expectOneLine(entry(page, label));
       }
       await expectCleanScan(page);
@@ -335,9 +337,9 @@ test.describe("with buying on", () => {
       await refund.click();
       await page.getByRole("dialog", { name: /^Refund/ }).getByRole("button", { name: /^Refund \$/ }).click();
       await expect(aiGroup(page).getByRole("status").filter({ hasText: "Steelman took back 88 credits" })).toBeVisible();
-      await expect(entry(page, "Refund").locator('.sm-credit-label > [aria-hidden="true"]')).toHaveAttribute("title", "Steelman took back 88 credits because money went back to your card.");
+      await expect(entry(page, "Refund").locator('.sm-credit-label > [aria-hidden="true"]')).toHaveAttribute("data-tooltip", "Steelman took back 88 credits because money went back to your card.");
       await expectOneLine(entry(page, "Refund"));
-      await expect(purchases(page).getByRole("listitem").first()).toContainText("Refunded");
+      await expect(purchaseLine(page)).toContainText("Stripe is returning $9.77 to your card for 88 credits.");
       // With nothing left to refund, History is closed again on load, without a click.
       await page.reload();
       await expect(balance(page)).toHaveText("0");
@@ -350,5 +352,75 @@ test.describe("with buying on", () => {
     await expect(historyButton(page)).toHaveAttribute("aria-expanded", "false");
     await expectOneLine(historyButton(page));
     await expectCleanScan(page);
+  });
+
+  for (const width of [1280, 375]) {
+    test(`M4d-13, K-04: at ${width} px, History is one list, and a refundable purchase's Bought line holds its price and a working Refund button`, async ({ board }) => {
+      const page = await board.open("omar_h", { width, at: "/account" });
+      await boughtTen(board, page);
+      await page.reload();
+      // Open on load, without a click, while the purchase can be refunded.
+      await expect(historyButton(page)).toHaveAttribute("aria-expanded", "true");
+      await expect(aiGroup(page).getByRole("list")).toHaveCount(1);
+      await expect(aiGroup(page).getByRole("heading", { name: "Purchases" })).toHaveCount(0);
+      const line = purchaseLine(page);
+      await expect(line).toHaveCount(1);
+      await expect(line.locator(".sm-credit-label")).toHaveText(/^Bought · \$10/);
+      await expect(line.locator(".sm-credit-tag")).toHaveCount(0);
+      const sentence = "You bought 90 credits. 90 of these 90 credits are unused. They expire on Nov 16, 2027.";
+      expect((await line.ariaSnapshot()).split(sentence)).toHaveLength(2);
+      await expect(line.locator('.sm-credit-label > [aria-hidden="true"]')).toHaveAttribute("data-tooltip", sentence);
+      await expect(line.locator("small")).toHaveCount(0);
+      await expectOneLine(line);
+      await expectCleanScan(page);
+
+      const refund = line.getByRole("button", { name: /^Refund 90 credits/ });
+      await refund.click();
+      const question = page.getByRole("dialog", { name: "Refund 90 unused credits?" });
+      await expect(question).toContainText("Steelman takes back 90 unused credits, and Stripe returns $10 to the card you paid with.");
+      await question.getByRole("button", { name: "Refund $10" }).click();
+      await expect(aiGroup(page).getByRole("status").filter({ hasText: "Steelman took back 90 credits, and Stripe is returning $10 to your card." })).toBeVisible();
+      await expect(entry(page, "Refund")).toContainText("Refund · $10");
+      await expect(line.getByRole("button")).toHaveCount(0);
+      await expect(line).toBeFocused();
+    });
+  }
+
+  test("M4d-13, K-04: a purchase with no credit entry yet has its own line at its date, tagged with where it stands", async ({ board }) => {
+    const at = board.clock.now();
+    await board.inDatabase((db) =>
+      db
+        .insertInto("credit_purchase")
+        .values([
+          { id: "started-one", buyer: board.demo.people.omar_h, pack: "pack25", credits: 235, cents: 2500, price_version: "v", state: "started", created_at: at },
+          { id: "expired-one", buyer: board.demo.people.omar_h, pack: "pack10", credits: 90, cents: 1000, price_version: "v", state: "expired", created_at: new Date(at.getTime() - 60_000) },
+        ])
+        .execute(),
+    );
+    const page = await board.open("omar_h", { width: 375, at: "/account" });
+    await historyButton(page).click();
+    const lines = purchaseLine(page);
+    await expect(lines).toHaveCount(2);
+    await expect(lines.nth(0).locator(".sm-credit-label")).toHaveText(/^Purchase · \$25/);
+    await expect(lines.nth(0).locator(".sm-credit-tag")).toHaveText("Not finished");
+    await expect(lines.nth(0)).toContainText("You started buying 235 credits for $25. Stripe hasn’t confirmed this payment.");
+    await expect(lines.nth(1).locator(".sm-credit-tag")).toHaveText("Not paid");
+    await expect(lines.nth(1)).toContainText("The payment wasn’t finished, so nothing was charged.");
+    for (const line of await lines.all()) await expectOneLine(line);
+    await expectCleanScan(page);
+  });
+
+  test("M4d-13, K-04: an entry shows its date without the year this year, and with it otherwise, and keeps the full date on hover", async ({ board }) => {
+    await board.inDatabase((db) =>
+      db.transaction().execute(async (trx) => {
+        await grantCredits(trx, { account: board.demo.people.omar_h, amount: 3, causedBy: null, at: new Date("2025-06-01T16:00:00.000Z") });
+        await grantCredits(trx, { account: board.demo.people.omar_h, amount: 4, causedBy: null, at: board.clock.now() });
+      }),
+    );
+    const page = await board.open("omar_h", { at: "/account" });
+    await historyButton(page).click();
+    const dates = usage(page).locator("time");
+    await expect(dates).toHaveText(["Nov 16", "Jun 1, 2025"]);
+    await expect(dates.first()).toHaveAttribute("title", /November 16, 2026/);
   });
 });

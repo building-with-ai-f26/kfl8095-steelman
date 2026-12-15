@@ -17,22 +17,22 @@
 // itself, so the page remembers in this tab which purchase it sent to Stripe,
 // and on coming back without the success address it says nothing was charged.
 //
-// Purchases are listed as GitHub's payment history and GOV.UK's table order
-// them: the date first, what was bought, and the amount at the right, with the
-// action last. Refund sits on the row, as OpenRouter refunds from the purchase
-// itself, for the unused credits within 14 days, as Steam refunds wallet
-// funds. It asks first in Primer's confirmation dialog: a question as the
+// Since M4d-13 a purchase lives on its "Bought" line in History (Credits.tsx),
+// as GitHub's payment history puts the date first and the action last. Refund
+// sits on that line, as OpenRouter refunds from the purchase itself, for the
+// unused credits within 14 days, as Steam refunds wallet funds. It asks first in Primer's confirmation dialog: a question as the
 // title, one sentence, Cancel, and a button with the specific verb.
 
 import { useEffect, useId, useRef, useState } from "react";
+import type { RefObject } from "react";
 import type { AccountPurchases, PackView, PurchaseView } from "@steelman/shared";
 import { buyPack, readMyPurchases, refundMyPurchase } from "./api.ts";
 import { busyButton } from "./busy.ts";
 import { Icon } from "./icons.tsx";
 import { useModalKeys } from "./modal.ts";
-import { SENT_TO_STRIPE, bonusName, buyRefusal, dollars, forgetSentToStripe, packBonus, packBuyName, purchaseDetail, purchaseState, refundCentsOf, refundOutcome, refundQuestion, refundWhat, returnSentence, stripeReturn } from "./purchases.ts";
+import { SENT_TO_STRIPE, bonusName, buyRefusal, dollars, forgetSentToStripe, packBonus, packBuyName, refundCentsOf, refundOutcome, refundQuestion, refundWhat, returnSentence, stripeReturn } from "./purchases.ts";
 import type { Return } from "./purchases.ts";
-import { fullDate, shortDate } from "./when.ts";
+import { shortDate } from "./when.ts";
 
 /** How often the page asks whether a purchase is paid, and for how long, after Stripe's page sends the person back. */
 export const CONFIRM_POLL_MS = 3_000;
@@ -243,28 +243,26 @@ export function returnSaid(back: Return | null): string {
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 
 /**
- * Purchases, under the usage list: each one's date, credits, state, what is unused and when it expires, and the
- * amount, with Refund on a purchase that can still be refunded. Where buying is off, only past purchases show, with
- * nothing to press. `onChanged` reads the purchases and the balance again, before the refund question opens (so its
- * dollars are fresh) and after a refund, and answers the purchases, or null when they couldn't be read.
+ * Refund, from a purchase's line in History (M4d-7, M4d-13): the question, the request, and what the page says after,
+ * as the Purchases list had them. `onChanged` reads the purchases and the balance again, before the question opens (so
+ * its dollars are fresh) and after a refund, and answers the purchases, or null when they couldn't be read. Afterwards
+ * the keyboard's place goes back to the purchase's Refund button, or to its line once the button is gone, inside `list`.
  */
-export function PurchaseList({ list, onChanged }: { list: AccountPurchases; onChanged(): Promise<AccountPurchases | null> }) {
+export function useRefunds(list: RefObject<HTMLElement | null>, onChanged: () => Promise<AccountPurchases | null>) {
   const [asking, setAsking] = useState<PurchaseView | null>(null);
   const [said, setSaid] = useState("");
   const [sending, setSending] = useState(false);
-  /** The purchase whose Refund button, or whose row once the button is gone, takes the keyboard's place back. */
+  /** The purchase whose Refund button, or whose line once the button is gone, takes the keyboard's place back. */
   const [focusOn, setFocusOn] = useState<{ purchase: string } | null>(null);
   /** The purchase whose question is being opened, while its numbers are read again. */
   const [opening, setOpening] = useState<string | null>(null);
-  const items = useRef<HTMLUListElement>(null);
   // Once: the place is cleared as soon as it is taken, so a later read of the list doesn't move the keyboard again.
   useEffect(() => {
     if (focusOn === null) return;
-    const row = items.current?.querySelector<HTMLElement>(`[data-purchase="${CSS.escape(focusOn.purchase)}"]`);
+    const row = list.current?.querySelector<HTMLElement>(`[data-purchase="${CSS.escape(focusOn.purchase)}"]`);
     (row?.querySelector<HTMLElement>(".sm-refund") ?? row)?.focus();
     setFocusOn(null);
-  }, [focusOn]);
-  if (!list.canBuy && list.purchases.length === 0) return null;
+  }, [focusOn, list]);
 
   const refund = async (purchase: PurchaseView) => {
     if (sending) return;
@@ -288,60 +286,26 @@ export function PurchaseList({ list, onChanged }: { list: AccountPurchases; onCh
     setSaid("This purchase can’t be refunded now.");
     setFocusOn({ purchase: purchase.purchase });
   };
+  const question = asking ? (
+    <RefundQuestion
+      purchase={asking}
+      sending={sending}
+      onCancel={() => {
+        setAsking(null);
+        setFocusOn({ purchase: asking.purchase });
+      }}
+      onConfirm={() => void refund(asking)}
+    />
+  ) : null;
+  return { ask, opening, said, question };
+}
+
+/** A purchase's Refund button, as the Purchases list had it: its name says how many unused credits and from when. */
+export function RefundButton({ purchase, busy, onPress }: { purchase: PurchaseView; busy: boolean; onPress(): void }) {
   return (
-    <div className="sm-purchases">
-      <h3 id="sm-purchases-title">Purchases</h3>
-      {list.purchases.length === 0 ? (
-        <p className="sm-credit-empty">You haven’t bought any credits yet.</p>
-      ) : (
-        <ul ref={items} className="sm-credit-list" aria-labelledby="sm-purchases-title">
-          {list.purchases.map((purchase) => (
-            <li key={purchase.purchase} className="sm-credit sm-purchase" data-purchase={purchase.purchase} tabIndex={-1}>
-              <time dateTime={purchase.createdAt} title={fullDate(purchase.createdAt)}>
-                {shortDate(purchase.createdAt)}
-              </time>
-              <span className="sm-credit-what">
-                <span className="sm-purchase-head">
-                  {credits(purchase.credits)}
-                  <span className="sm-purchase-state">{purchaseState(purchase)}</span>
-                </span>
-                {purchaseDetail(purchase).map((line) => (
-                  <small key={line}>{line}</small>
-                ))}
-              </span>
-              <span className="sm-purchase-end">
-                <span className="sm-credit-amount">{dollars(purchase.cents)}</span>
-                {list.canBuy && purchase.refundable ? (
-                  <button
-                    type="button"
-                    className="sm-button sm-refund cursor-interaction"
-                    aria-label={`Refund ${credits(purchase.unused ?? 0)} from ${shortDate(purchase.createdAt)}`}
-                    {...busyButton(opening === purchase.purchase)}
-                    onClick={() => void ask(purchase)}
-                  >
-                    Refund
-                  </button>
-                ) : null}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="sm-buy-said" role="status">
-        {said}
-      </p>
-      {asking ? (
-        <RefundQuestion
-          purchase={asking}
-          sending={sending}
-          onCancel={() => {
-            setAsking(null);
-            setFocusOn({ purchase: asking.purchase });
-          }}
-          onConfirm={() => void refund(asking)}
-        />
-      ) : null}
-    </div>
+    <button type="button" className="sm-button sm-refund cursor-interaction" aria-label={`Refund ${credits(purchase.unused ?? 0)} from ${shortDate(purchase.createdAt)}`} {...busyButton(busy)} onClick={onPress}>
+      Refund
+    </button>
   );
 }
 

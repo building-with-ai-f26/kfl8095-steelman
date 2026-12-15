@@ -33,7 +33,9 @@ for (const width of [1280, 375]) {
     await expect(items).toHaveCount(1);
     await expect(items.first()).toContainText("The builder gave you 50 credits.");
     await expect(items.first()).toContainText("+50");
-    await expect(items.first()).toContainText("Nov 16, 2026");
+    // Since M4d-13 a date in the current year has no year, and the full date is its title.
+    await expect(items.first().locator("time")).toHaveText("Nov 16");
+    await expect(items.first().locator("time")).toHaveAttribute("title", /November 16, 2026/);
     await expect(items.first()).toContainText("Your balance went up by 50 credits.");
     await expect(aiGroup(page).getByRole("button", { name: "Show more" })).toHaveCount(0);
     // In the AI group, whose heading is its only "AI" since M4d-10 (the switch sits on the heading's line).

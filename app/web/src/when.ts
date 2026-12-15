@@ -3,6 +3,8 @@
 // and "just now" under a minute. `now` is the service's, so a reader's wrong
 // clock can't make a board look older or newer than it is (E-03).
 
+import { browserNow } from "./system.ts";
+
 const MINUTE = 60_000;
 
 export function ago(then: string, now: string): string {
@@ -16,6 +18,12 @@ export function ago(then: string, now: string): string {
 /** The day, as "Nov 22, 2026", in the reader's own time zone. With the year, a report from another year can't look recent. */
 export function shortDate(at: string): string {
   return new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+/** A History entry's day (M4d-13), as "Nov 16", with the year only when it isn't the year of `now`: "Jun 1, 2025". */
+export function historyDate(at: string, now: Date = browserNow()): string {
+  const day = new Date(at);
+  return day.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(day.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 }
 
 /** The full date and time, for the tooltip, in the reader's own time zone. */

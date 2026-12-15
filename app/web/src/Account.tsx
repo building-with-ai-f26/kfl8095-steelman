@@ -26,7 +26,7 @@ import type { AnalyticsStatus } from "./analytics.ts";
 import type { AccountCredits, AccountPurchases, AccountStatistics } from "@steelman/shared";
 import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyCredits, readMyPurchases, readMyStatistics, setMyAi } from "./api.ts";
 import { CreditList } from "./Credits.tsx";
-import { BuyCredits, PurchaseList, returnSaid, useStripeReturn } from "./Purchases.tsx";
+import { BuyCredits, returnSaid, useStripeReturn } from "./Purchases.tsx";
 import { boughtLeft, deletionLoss, forgetSentToStripe, historyOpens } from "./purchases.ts";
 import { useJobs } from "./jobs/store.ts";
 import { OnOffRow } from "./OnOffRow.tsx";
@@ -95,7 +95,7 @@ export function Account() {
   // Cancel puts the cursor back on Delete account, and Refund first puts it on the first Refund button.
   useEffect(() => {
     if (wasDeleting.current && !deleting) {
-      const refund = toRefund.current ? document.querySelector<HTMLElement>(".sm-purchases .sm-refund") : null;
+      const refund = toRefund.current ? document.querySelector<HTMLElement>(".sm-history-fold .sm-refund") : null;
       toRefund.current = false;
       if (refund) {
         refund.scrollIntoView({ block: "center" });
@@ -269,7 +269,7 @@ const AI_HINT = "While AI is off, Steelman shows you no AI tools or checks, and 
  * as Google's and Apple's settings put one (WAI-ARIA's switch pattern). Then Credits, the balance, and, where buying is
  * on, one "Buy credits" button that opens the packs in a dialog, as OpenAI's, Anthropic Console's, and OpenRouter's
  * billing pages have one button by the balance. History is folded under it, as GOV.UK's details component folds
- * optional detail: the credit history, one line an entry, then Purchases. It opens by itself while a purchase can still
+ * optional detail: the credit history, one line an entry, each purchase on its own line (M4d-13). It opens by itself while a purchase can still
  * be refunded, or a refund or a dispute is under way, so Refund is never folded away from someone who needs it. No card
  * until the switch, the credits, and the purchases have been read, so it's drawn once, at its full height, as the
  * analytics row waits for its status.
@@ -354,18 +354,20 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
             <Icon name="chevron-down" className="sm-history-chevron" />
           </button>
           <div id={historyId} className="sm-history-fold" hidden={!historyOpen}>
-            <CreditList rows={credits.rows} more={credits.more} busy={loadingMore} focusId={firstAdded} onMore={() => void showMore()} />
-            {purchases ? (
-              <PurchaseList
-                list={purchases}
-                onChanged={async () => {
-                  const [bought] = await Promise.all([readMyPurchases(), rereadCredits()]);
-                  if (bought === "signed_out" || bought === null) return null;
-                  setPurchases(bought);
-                  return bought;
-                }}
-              />
-            ) : null}
+            <CreditList
+              rows={credits.rows}
+              more={credits.more}
+              busy={loadingMore}
+              focusId={firstAdded}
+              onMore={() => void showMore()}
+              purchases={purchases}
+              onChanged={async () => {
+                const [bought] = await Promise.all([readMyPurchases(), rereadCredits()]);
+                if (bought === "signed_out" || bought === null) return null;
+                setPurchases(bought);
+                return bought;
+              }}
+            />
           </div>
         </div>
       ) : null}

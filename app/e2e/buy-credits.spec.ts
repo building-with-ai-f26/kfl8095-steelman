@@ -31,7 +31,9 @@ async function buy(page: Page, name = "Buy 90 credits for $10."): Promise<void> 
 async function openHistory(page: Page): Promise<void> {
   if ((await historyButton(page).getAttribute("aria-expanded")) === "false") await historyButton(page).click();
 }
-const purchases = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Purchases" });
+/** Since M4d-13 History is one list, and each purchase lives on its own line in it. */
+const purchases = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit usage" });
+const purchaseLines = (page: Page): Locator => purchases(page).locator("li[data-purchase]");
 const refundButton = (page: Page): Locator => purchases(page).getByRole("button", { name: /^Refund/ });
 const question = (page: Page): Locator => page.getByRole("dialog");
 const said = (page: Page, text: string): Locator => aiGroup(page).getByRole("status").filter({ hasText: text });
@@ -84,12 +86,10 @@ test.describe("with buying on", () => {
       await expect(dialog(page).getByRole("listitem")).toHaveText([/^90 credits.*\$10$/, /^235 credits.*\$25$/, /^495 credits.*\$50$/]);
       await expect(pack(page, "Buy 90 credits for $10.")).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(aiGroup(page)).toContainText("You haven’t bought any credits yet.");
+      // Since M4d-13 History is one list, with no Purchases heading, and says so when it is empty.
+      await expect(aiGroup(page)).toContainText("You haven’t used any credits yet.");
       await openHistory(page);
-      // Purchases is a plain heading, as the Credits row's label is, not the group's uppercase one.
-      const heading = aiGroup(page).getByRole("heading", { name: "Purchases" });
-      await expect(heading).toHaveCSS("text-transform", "none");
-      await expect(heading).toHaveCSS("letter-spacing", "normal");
+      await expect(aiGroup(page).getByRole("heading", { name: "Purchases" })).toHaveCount(0);
       await expectCleanScan(page);
 
       await buy(page, "Buy 235 credits for $25.");
@@ -103,8 +103,8 @@ test.describe("with buying on", () => {
       // The address loses its query, so a reload doesn't say it again.
       await expect(page).toHaveURL(/\/account$/);
       await openHistory(page);
-      await expect(purchases(page).getByRole("listitem")).toHaveCount(1);
-      await expect(purchases(page).getByRole("listitem").first()).toContainText("Not finished");
+      await expect(purchaseLines(page)).toHaveCount(1);
+      await expect(purchaseLines(page).first()).toContainText("Not finished");
 
       // The page asks again in 3 seconds, and keeps asking while the purchase isn't paid.
       const asked = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/account/purchases");
@@ -115,11 +115,12 @@ test.describe("with buying on", () => {
       await page.clock.runFor(3_000);
       await expect(said(page, "Steelman added 235 credits.")).toBeVisible();
       await expect(balance(page)).toHaveText("235");
-      const row = purchases(page).getByRole("listitem").first();
-      await expect(row).toContainText("Nov 16, 2026");
+      const row = purchaseLines(page).first();
+      // Since M4d-13 the date has no year in the current year, and a paid purchase is its "Bought" line, with no tag.
+      await expect(row.locator("time")).toHaveText("Nov 16");
       await expect(row).toContainText("235 credits");
-      await expect(row).toContainText("$25");
-      await expect(row).toContainText("Paid");
+      await expect(row).toContainText("Bought · $25");
+      await expect(row.locator(".sm-credit-tag")).toHaveCount(0);
       await expect(row).toContainText("235 of these 235 credits are unused.");
       await expect(row).toContainText("They expire on Nov 16, 2027.");
       await expect(aiGroup(page).getByRole("list", { name: "Credit usage" })).toContainText("You bought 235 credits.");
@@ -188,8 +189,9 @@ test.describe("with buying on", () => {
       await question(page).getByRole("button", { name: "Refund $6.66" }).click();
       await expect(said(page, "Steelman took back 60 credits, and Stripe is returning $6.66 to your card.")).toBeVisible();
       await expect(balance(page)).toHaveText("0");
-      const row = purchases(page).getByRole("listitem").first();
-      await expect(row).toContainText("Refunded");
+      const row = purchaseLines(page).first();
+      // Since M4d-13 a finished refund is its own "Refund" entry, with the money.
+      await expect(purchases(page)).toContainText("Refund · $6.66");
       await expect(row).toContainText("Stripe is returning $6.66 to your card for 60 credits.");
       await expect(refundButton(page)).toHaveCount(0);
       expect(board.stripe!.refundRequests.map((request) => request.cents)).toEqual([666]);
@@ -242,7 +244,7 @@ test.describe("with buying on", () => {
     board.clock.advance(15 * 24 * 60 * 60_000);
     await page.reload();
     await openHistory(page);
-    await expect(purchases(page).getByRole("listitem")).toHaveCount(1);
+    await expect(purchaseLines(page)).toHaveCount(1);
     await expect(refundButton(page)).toHaveCount(0);
   });
 
@@ -329,7 +331,7 @@ test.describe("with buying on", () => {
     await expect(said(page, "Steelman took back 235 credits, and Stripe is returning $25 to your card.")).toBeVisible();
     await expect(balance(page)).toHaveText("0");
     // The keyboard's place is on the purchase, now that its Refund button is gone.
-    await expect(purchases(page).getByRole("listitem").first()).toBeFocused();
+    await expect(purchaseLines(page).first()).toBeFocused();
   });
 
   test("M4d-7, K-04: Buy credits pressed twice sends one request", async ({ board }) => {
@@ -508,7 +510,7 @@ test.describe("with buying off", () => {
     await expect(balance(page)).toHaveText("5");
     await expect(buyButton(page)).toHaveCount(0);
     await expect(aiGroup(page).getByRole("radio")).toHaveCount(0);
-    await expect(purchases(page)).toHaveCount(0);
+    await expect(purchaseLines(page)).toHaveCount(0);
     await expect(aiGroup(page).getByRole("heading", { name: "Purchases" })).toHaveCount(0);
     await expectCleanScan(page);
 
@@ -518,9 +520,9 @@ test.describe("with buying off", () => {
     );
     await page.reload();
     await openHistory(page);
-    await expect(purchases(page).getByRole("listitem")).toHaveCount(1);
-    await expect(purchases(page)).toContainText("Not paid");
+    await expect(purchaseLines(page)).toHaveCount(1);
+    await expect(purchaseLines(page)).toContainText("Not paid");
     await expect(buyButton(page)).toHaveCount(0);
-    await expect(purchases(page).getByRole("button")).toHaveCount(0);
+    await expect(purchaseLines(page).getByRole("button")).toHaveCount(0);
   });
 });

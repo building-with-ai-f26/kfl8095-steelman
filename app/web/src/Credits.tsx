@@ -4,16 +4,20 @@
 // signed amount, newest first, as a bank statement and Anthropic's Console
 // billing page lay one out; GitHub's usage table puts the date first and the
 // amount last, and so does this. The label is for the eye: a screen reader
-// hears the entry's whole sentence (AGENTS.md rule 13), which is also its hover
-// title. With more than 50 rows, Show more reads the next 50.
+// hears the entry's whole sentence (AGENTS.md rule 13), which is also the
+// label's tooltip. Since M4d-13 History is one list: each purchase lives on its
+// "Bought" line, with its price, a tag for a state no other entry shows, and
+// Refund at the line's right while it can be refunded; a purchase with no
+// credit entry yet has its own line at its date. With more than 50 rows, Show
+// more reads the next 50.
 
 import { useEffect, useRef } from "react";
-import type { CreditRow } from "@steelman/shared";
-import { NO_CREDITS_YET, creditLabel, creditNote, creditSentence, signedAmount, spokenAmount } from "./credits.ts";
+import type { AccountPurchases, CreditRow } from "@steelman/shared";
+import { NO_CREDITS_YET, historyEntries, signedAmount, spokenAmount } from "./credits.ts";
+import { RefundButton, useRefunds } from "./Purchases.tsx";
 import { Icon } from "./icons.tsx";
 import { busyButton } from "./busy.ts";
-import { refundNote } from "./jobs/words.ts";
-import { fullDate, shortDate } from "./when.ts";
+import { fullDate, historyDate } from "./when.ts";
 
 interface CreditListProps {
   rows: CreditRow[];
@@ -23,46 +27,71 @@ interface CreditListProps {
   onMore(): void;
   /** The row that the keyboard moves to once Show more has added it. */
   focusId?: string | null;
+  /** The person's purchases, each joined to its "Bought" line (M4d-13), or null when they couldn't be read. */
+  purchases?: AccountPurchases | null;
+  /** Reads the purchases and the balance again, for Refund; answers the purchases, or null. */
+  onChanged?: () => Promise<AccountPurchases | null>;
 }
 
-export function CreditList({ rows, more, busy, onMore, focusId = null }: CreditListProps) {
+const NOTHING_NEW = async () => null;
+
+export function CreditList({ rows, more, busy, onMore, focusId = null, purchases = null, onChanged = NOTHING_NEW }: CreditListProps) {
   const list = useRef<HTMLUListElement>(null);
+  const refunds = useRefunds(list, onChanged);
   // Show more is disabled while it waits, and may then be gone, so the keyboard moves to the first row it added.
   useEffect(() => {
-    if (focusId !== null) list.current?.querySelector<HTMLElement>('[tabindex="-1"]')?.focus();
+    if (focusId !== null) list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(focusId)}"]`)?.focus();
   }, [focusId]);
-  if (rows.length === 0) return <p className="sm-credit-empty">{NO_CREDITS_YET}</p>;
+  const entries = historyEntries(rows, purchases);
+  if (entries.length === 0) return <p className="sm-credit-empty">{NO_CREDITS_YET}</p>;
   return (
     <>
       <ul ref={list} className="sm-credit-list" aria-label="Credit usage">
-        {rows.map((row) => {
-          const note = row.note ? refundNote(row.note, row.kind) : creditNote(row);
-          const said = note ? `${creditSentence(row)} ${note}` : creditSentence(row);
-          const { label, icon } = creditLabel(row);
-          return (
-            // The sentence is heard once, from the hidden span; its hover title sits on the visible label, which the
-            // tree leaves out. The date keeps its own title, the full date, as before.
-            <li key={row.id} className="sm-credit" tabIndex={row.id === focusId ? -1 : undefined}>
-              <time dateTime={row.at} title={fullDate(row.at)}>
-                {shortDate(row.at)}
-              </time>
-              <span className="sm-credit-what">
-                <Icon name={icon} />
-                <span className="sm-credit-label">
-                  <span aria-hidden="true" title={said}>
-                    {label}
-                  </span>
-                  <span className="sm-sr">{said}</span>
+        {entries.map((entry) => (
+          // The sentence is heard once, from the hidden span; the visible label, which the tree leaves out, shows it
+          // in the app's tooltip on hover and tap. The date keeps its own title, the full date, as before.
+          <li
+            key={entry.key}
+            className="sm-credit"
+            data-row={entry.row ?? undefined}
+            data-purchase={entry.purchase?.purchase}
+            tabIndex={entry.purchase !== null || (entry.row !== null && entry.row === focusId) ? -1 : undefined}
+          >
+            <time dateTime={entry.at} title={fullDate(entry.at)}>
+              {historyDate(entry.at)}
+            </time>
+            <span className="sm-credit-what">
+              <Icon name={entry.icon} />
+              <span className="sm-credit-label">
+                <span aria-hidden="true" data-tooltip={entry.said}>
+                  {entry.label}
                 </span>
+                <span className="sm-sr">{entry.said}</span>
               </span>
-              <span className="sm-credit-amount" data-sign={row.amount > 0 ? "up" : "down"}>
-                <span aria-hidden="true">{signedAmount(row.amount)}</span>
-                <span className="sm-sr">{spokenAmount(row.amount)}</span>
-              </span>
-            </li>
-          );
-        })}
+              {entry.tag ? (
+                <span className="sm-credit-tag" aria-hidden="true">
+                  {entry.tag}
+                </span>
+              ) : null}
+            </span>
+            <span className="sm-credit-end">
+              {entry.amount !== null ? (
+                <span className="sm-credit-amount" data-sign={entry.amount > 0 ? "up" : "down"}>
+                  <span aria-hidden="true">{signedAmount(entry.amount)}</span>
+                  <span className="sm-sr">{spokenAmount(entry.amount)}</span>
+                </span>
+              ) : null}
+              {entry.purchase && purchases?.canBuy && entry.purchase.refundable ? (
+                <RefundButton purchase={entry.purchase} busy={refunds.opening === entry.purchase.purchase} onPress={() => void refunds.ask(entry.purchase!)} />
+              ) : null}
+            </span>
+          </li>
+        ))}
       </ul>
+      <p className="sm-buy-said" role="status">
+        {refunds.said}
+      </p>
+      {refunds.question}
       {more ? (
         <div className="sm-credit-more">
           <button type="button" className="sm-button cursor-interaction" {...busyButton(busy)} onClick={onMore}>
