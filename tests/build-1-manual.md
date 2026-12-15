@@ -4557,6 +4557,27 @@ On December 14 the browser test "M4e-8, K-04: a check that read nothing gives th
 | Not checked | The whole suite wasn't run, and CI runs it. The change wasn't seen on staging. The row unfold, the columns, and the draw-in use other animations; the draw-in already holds its parts with a backwards fill, and the row unfold and the columns weren't checked for the same frame. |
 | Also seen | Once, with 5 workers at once, a check stayed at "The evidence check is saving the result." for 15 seconds after a successful press. That is a different failure, and it wasn't followed up. |
 
+## December 14 — On staging: a card's details after pull request 219 (A-02, K-02)
+
+Pull request 219 merged as `0edd685` after one re-run: the Docker job for browser tests part 2 of 4 landed on a slow machine and was cut off at its 20-minute limit after 178 of 264 tests, where it normally takes about 6 minutes. The staging deploy then passed every step. The coordinator opened the builder's steelman "Should kids below 13 have access to social media?" on staging in the app's browser pane, signed in as the builder.
+
+| Check | Observed result |
+|---|---|
+| What staging serves | The service's newest ready version is `steelman-00255-qey`, and `/api/health` answers 200. Main's `check`, `container`, and deploy runs passed on `0edd685`. |
+| A card's details | A temporary wrapper on the page recorded each animation made on a card's details. Opening the first card made one growth of 200 ms with `fill: "backwards"`, and the details opened with their Context and Evidence sections as before. |
+| Not checked | The one-frame flash is too brief to confirm by eye, and the browser pane was hidden, so the growth itself wasn't watched. Only one card was opened, at the pane's own width. |
+
+## December 15 — Staging turns buying on, with Stripe's test mode only (M4d-9, K-04)
+
+`infra/staging/main.tf` now passes `payments_on = true`, so the next staging apply gives the service `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` from Stripe's two secrets, which the builder fills with test-mode values. `infra/production/main.tf` still passes `false`. The builder's label on the pull request approves the one edit to an existing test (AGENTS.md rule 9). Nothing was applied.
+
+| Check | Observed result |
+|---|---|
+| What changed | `infra/staging/main.tf`: `payments_on = true`, with the comment "On for staging since December 15, with Stripe's test mode only." `app/test/payments-terraform.test.ts`: the test "M4d-9, K-04: both roots pass payments_on and leave it off" becomes "M4d-9, K-04: staging passes payments_on = true, and production passes it false and never true". `infra/README.md`: the Stripe section says staging sets the switch to `true` and production to `false`, and step 6 names the pull request of December 15. |
+| Tests first | With only the Terraform change, `payments-terraform.test.ts` fails 1 of 10 tests: the old test finds no `payments_on = false` in staging. After the test edit, all 10 pass. |
+| Checked by machine | All of `app/test/` on Node 22: 342 files and 3,360 tests pass. `payments-terraform`, `email-sender`, `operator-job`, and `terraform-revision-name` (the files that read the README or this Terraform) pass again after the last whitespace fix: 4 files and 21 tests. `terraform fmt -check -recursive infra` passes. `git diff --check` is clean. |
+| Not checked | No `terraform plan` or apply has run, so nothing here proves what Google holds. No purchase has been made on staging. The service refuses to start if a secret still holds the placeholder, so the apply fails and the old version keeps serving until both secrets hold real values. `terraform validate` was not run for this change. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
