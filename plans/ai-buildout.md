@@ -635,7 +635,7 @@ From AGENTS.md's Ask first list and architecture.md §8:
 
 ## 13. The builder's decisions, and what's still open
 
-**Decided by the builder in an interview on December 10,** and, for answers 23 and 24, on December 11. Answers 25 to 29 were given on December 15, after the builder read the pricing analysis of December 12 ([reviews/ai-pricing-2026-12-12.md](reviews/ai-pricing-2026-12-12.md)). Where an answer overrules the audit, the agent, or the analysis, the table says so.
+**Decided by the builder in an interview on December 10,** and, for answers 23 and 24, on December 11. Answers 25 to 29 were given on December 15, after the builder read the pricing analysis of December 12 ([reviews/ai-pricing-2026-12-12.md](reviews/ai-pricing-2026-12-12.md)). Answer 30 was given the same day, after the builder saw the account page on staging. Where an answer overrules the audit, the agent, or the analysis, the table says so.
 
 | # | Question | The builder's answer | Where it lands |
 |---|---|---|---|
@@ -668,6 +668,7 @@ From AGENTS.md's Ask first list and architecture.md §8:
 | 27 | What does an evidence check cost? | **1 credit for up to 10 sources, as before.** *(The analysis recommended 1 credit for each source read, with a 9¢ cap for each source, 30,000 bytes of text for each source, and a 1,200-token output cap. None of those changes is made.)* On Gemini 4 Hydrogen a flat credit holds the multiplier only while a wording cites about two ordinary pages, and a check of ten long sources can cost more than the credit brings in. The margin report shows it when that happens. | §7 |
 | 28 | Which model? | **Gemini 4 Hydrogen is the builder's preference.** Record 007 stays a draft. The evaluation and the builder's sign-off still come before any real model call, and no setting names a model yet. | Record 007 |
 | 29 | Should prices follow costs? | **Yes, as the analysis's §4 designs it:** a fixed price on the button, repriced weekly within a band written in `prices.ts`, built in two steps. | §7, and the build plan's M4j |
+| 30 | How does the account page show the AI setting and sell credits? | **A switch, a Buy credits dialog, and a folded History.** The builder found the card awkward on staging: "The on / off toggle is weird / untraditional." *(This overrules answer 17 for the account page's AI row. The steelman's and the space's settings keep the row that says "On" or "Off" until the builder decides about them.)* The packs leave the settings list for a dialog with one sentence and a price button for each pack, and the credit history folds into one row. | §5, and the build plan's M4d-10 |
 
 **Still open:**
 
