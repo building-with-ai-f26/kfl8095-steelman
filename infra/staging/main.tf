@@ -49,7 +49,7 @@ module "steelman" {
   billing_account = var.billing_account
   alert_email     = var.alert_email
   posthog_key     = var.posthog_key
-  payments_on     = false # true only after the builder fills Stripe's two secrets (infra/README.md)
+  payments_on     = true  # On for staging since December 15, with Stripe's test mode only.
   ai_model_on     = false # true only after the builder fills openrouter-api-key (infra/README.md)
 }
 

@@ -152,11 +152,11 @@ locals {
     expect(settingsOutsideSwitch(planted)).toEqual(['STRIPE_WEBHOOK_SECRET = google_secret_manager_secret.builder["stripe-webhook-secret"].secret_id']);
   });
 
-  test("M4d-9, K-04: both roots pass payments_on and leave it off", () => {
-    for (const root of ROOTS) {
-      expect(root.terraform, root.name).toMatch(/^\s*payments_on\s*=\s*false\b/m);
-      expect(root.terraform, root.name).not.toMatch(/payments_on\s*=\s*true/);
-    }
+  test("M4d-9, K-04: staging passes payments_on = true, and production passes it false and never true", () => {
+    const [staging, production] = ROOTS;
+    expect(staging!.terraform, staging!.name).toMatch(/^\s*payments_on\s*=\s*true\b/m);
+    expect(production!.terraform, production!.name).toMatch(/^\s*payments_on\s*=\s*false\b/m);
+    expect(production!.terraform, production!.name).not.toMatch(/payments_on\s*=\s*true/);
   });
 });
 
