@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LIMITS, cleanText } from "@steelman/shared";
 import type { BoardAi, Closing } from "@steelman/shared";
-import { OnOffRow } from "../OnOffRow.tsx";
+import { AiHeading } from "../AiHeading.tsx";
 import { TestJobRow } from "../jobs/TestJobRow.tsx";
 import { browserNow } from "../system.ts";
 import { closedDay, momentWithZone, zoneName } from "../when.ts";
@@ -168,9 +168,9 @@ function AiGroup({ board, ai, closed, session, onStarted }: { board: string; ai:
   }
   return (
     <section className="sm-rgroup" aria-labelledby="sm-ai-title">
-      <h3 id="sm-ai-title">AI</h3>
-      <OnOffRow
-        label="AI"
+      <AiHeading
+        level={3}
+        titleId="sm-ai-title"
         hint="While AI is off, Steelman runs no AI on this steelman and nobody can post an AI draft here. A person’s own agent can still read what that person can read."
         on={!offBySpace && (ai?.steelman ?? false)}
         // A closed board's settings can't change (M3b-5), as its question can't.

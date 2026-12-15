@@ -12,6 +12,7 @@
 // nothing. The hint then says why in place of what the switch covers.
 
 import { useId } from "react";
+import { InfoHint } from "./AiHeading.tsx";
 import { Switch } from "./Switch.tsx";
 
 interface OnOffRowProps {
@@ -22,6 +23,8 @@ interface OnOffRowProps {
   on: boolean;
   /** Why it can't be changed now, as a sentence, or null when it can. */
   blocked?: string | null;
+  /** Puts the hint behind an info icon beside the label (M4d-12) instead of printing it under the label. */
+  hintAsIcon?: boolean;
   /**
    * Asks for the change. The switch stays pressable and keeps the keyboard's place while it's on its way, so the
    * caller sends one change at a time.
@@ -29,15 +32,22 @@ interface OnOffRowProps {
   onChange(next: boolean): void;
 }
 
-export function OnOffRow({ label, hint, on, blocked = null, onChange }: OnOffRowProps) {
+export function OnOffRow({ label, hint, on, blocked = null, hintAsIcon = false, onChange }: OnOffRowProps) {
   const hintId = useId();
   const said = blocked ?? hint;
   return (
     <div className="sm-rrow sm-onoff">
-      <span className="sm-rrow-label">
-        {label}
-        {said ? <small id={hintId}>{said}</small> : null}
-      </span>
+      {hintAsIcon && said ? (
+        <span className="sm-rrow-label sm-rrow-label-info">
+          {label}
+          <InfoHint id={hintId} text={said} />
+        </span>
+      ) : (
+        <span className="sm-rrow-label">
+          {label}
+          {said ? <small id={hintId}>{said}</small> : null}
+        </span>
+      )}
       <span className="sm-rrow-control">
         <Switch label={label} on={on} blocked={blocked} {...(said ? { describedBy: hintId } : {})} onChange={onChange} />
       </span>

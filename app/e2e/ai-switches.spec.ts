@@ -69,7 +69,8 @@ for (const width of [1280, 375]) {
     expect(headings.indexOf("AI")).toBeGreaterThanOrEqual(0);
     expect(headings.indexOf("AI")).toBeLessThan(headings.indexOf("Timing"));
     const group = aiGroup(panel);
-    await expect(row(group, "AI")).toContainText(STEELMAN_HINT);
+    // Since M4d-12 the hint is behind the heading's info icon and is the switch's description.
+    await expect(toggle(group, "AI")).toHaveAccessibleDescription(STEELMAN_HINT);
     await expect(toggle(group, "AI")).toHaveAttribute("aria-checked", "false");
     await expectCleanScan(page);
 
@@ -105,11 +106,11 @@ for (const width of [1280, 375]) {
     const group = aiGroup(await openSettings(page));
 
     await expect(toggle(group, "AI")).toHaveAttribute("aria-checked", "false");
-    await expect(row(group, "AI")).toContainText(SPACE_OFF);
-    await expect(row(group, "AI")).not.toContainText(STEELMAN_HINT);
+    // Since M4d-12 the reason leads the info icon's text, which describes the switch, and the tooltip says it alone.
     const button = toggle(group, "AI");
     await expect(button).toHaveAttribute("aria-disabled", "true");
-    await expect(button).toHaveAccessibleDescription(SPACE_OFF);
+    await expect(button).toHaveAccessibleDescription(`${SPACE_OFF} ${STEELMAN_HINT}`);
+    await expect(button).toHaveAttribute("data-tooltip", SPACE_OFF);
     expect(Number(await button.evaluate((element) => getComputedStyle(element).opacity))).toBeLessThan(1);
     await tabTo(page, button);
     await expect(button).toBeFocused();

@@ -22,7 +22,8 @@ test.describe("with a PostHog key", () => {
     const page = await board.open("maya.chen", { prepare: quietPostHog });
     await page.goto("/account");
 
-    await expect(analyticsRow(page)).toContainText("Steelman sends PostHog the pages you visit, what you click, and replays of your screen. Anything you type is hidden.");
+    // Since M4d-12 the hint is behind the row's info icon.
+    await expect(analyticsRow(page).getByRole("img", { name: "Steelman sends PostHog the pages you visit, what you click, and replays of your screen. Anything you type is hidden." })).toBeVisible();
     await expect(analyticsSwitch(page)).toHaveAttribute("aria-checked", "true");
     await analyticsSwitch(page).click();
 

@@ -52,6 +52,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PUBLIC_SPACES_MOST, SPACE_CANVASES, SPACE_LIMITS, canInSpace, cleanText, peopleIn, tooManyMessage } from "@steelman/shared";
 import type { BoardListing, MakePublicCounts, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary } from "@steelman/shared";
 import { createSpace, inviteToSpace, listBoards, listSpaces, readMakePublicCounts, readSpaceAi, readSpacePeople, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpace } from "./api.ts";
+import { AiHeading } from "./AiHeading.tsx";
 import { OnOffRow } from "./OnOffRow.tsx";
 import type { SpaceAnswer } from "./api.ts";
 import { busyButton } from "./busy.ts";
@@ -415,14 +416,14 @@ function AiCard({ space, onSaid }: { space: string; onSaid(sentence: string): vo
   );
   return (
     <section className="sm-rail-card" aria-labelledby="sm-space-ai-title">
-      <h2 id="sm-space-ai-title">AI</h2>
+      <AiHeading
+        level={2}
+        titleId="sm-space-ai-title"
+        hint="While AI is off, Steelman runs no AI on this space’s steelmen and nobody can post an AI draft in them. A person’s own agent can still read what that person can read."
+        on={ai.on}
+        onChange={(on) => void change("on", on)}
+      />
       <div className="sm-rgroup">
-        <OnOffRow
-          label="AI"
-          hint="While AI is off, Steelman runs no AI on this space’s steelmen and nobody can post an AI draft in them. A person’s own agent can still read what that person can read."
-          on={ai.on}
-          onChange={(on) => void change("on", on)}
-        />
         {feature("checks", "Evidence checks")}
         {feature("drafts", "AI drafts")}
       </div>

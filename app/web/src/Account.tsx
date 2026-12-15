@@ -30,7 +30,7 @@ import { BuyCredits, PurchaseList, returnSaid, useStripeReturn } from "./Purchas
 import { boughtLeft, deletionLoss, forgetSentToStripe, historyOpens } from "./purchases.ts";
 import { useJobs } from "./jobs/store.ts";
 import { OnOffRow } from "./OnOffRow.tsx";
-import { Switch } from "./Switch.tsx";
+import { AiHeading } from "./AiHeading.tsx";
 import { Icon } from "./icons.tsx";
 import { signOut } from "./signIn/account.ts";
 import { ChangeEmail } from "./signIn/ChangeEmail.tsx";
@@ -258,7 +258,7 @@ function AnalyticsRow({ onChange }: { onChange(status: string): void }) {
     onChange(now === "on" ? "Usage analytics are on." : "Usage analytics are off. Nothing more is sent from this browser.");
   };
   // The switch (M4d-11) keeps the keyboard's place itself, since it stays on the page as it changes.
-  return <OnOffRow label="Usage analytics" hint="Steelman sends PostHog the pages you visit, what you click, and replays of your screen. Anything you type is hidden." on={status === "on"} onChange={() => void change()} />;
+  return <OnOffRow label="Usage analytics" hint="Steelman sends PostHog the pages you visit, what you click, and replays of your screen. Anything you type is hidden." hintAsIcon on={status === "on"} onChange={() => void change()} />;
 }
 
 const AI_HINT = "While AI is off, Steelman shows you no AI tools or checks, and you can’t spend credits.";
@@ -284,7 +284,6 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
   /** The first row Show more added, which takes the keyboard's place once Show more has gone. */
   const [firstAdded, setFirstAdded] = useState<string | null>(null);
   const sending = useRef(false);
-  const hintId = useId();
   const historyId = useId();
   useEffect(() => {
     void Promise.all([readMyAi(), readMyCredits(), readMyPurchases()]).then(([mine, read, bought]) => {
@@ -331,17 +330,7 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
   };
   return (
     <section className="sm-rgroup sm-ai-card" aria-labelledby="sm-account-ai-title">
-      <div className="sm-ai-head">
-        <h2 id="sm-account-ai-title">
-          <Icon name="bot" />
-          AI
-        </h2>
-        {/* The hint is the icon's name and the switch's description, and shows on hover and keyboard focus (Hints.tsx). */}
-        <span id={hintId} className="sm-info" role="img" tabIndex={0} aria-label={AI_HINT} data-tooltip={AI_HINT}>
-          <Icon name="info" />
-        </span>
-        <Switch label="AI" on={ai.on} describedBy={hintId} onChange={(on) => void change(on)} />
-      </div>
+      <AiHeading level={2} titleId="sm-account-ai-title" hint={AI_HINT} on={ai.on} onChange={(on) => void change(on)} />
       {/* ph-no-capture: what you spent is yours alone, so screen replays leave it out, as Your statistics. */}
       {credits === "failed" ? (
         <p className="sm-credit-empty">Steelman couldn’t read your credits. Reload the page to try again.</p>

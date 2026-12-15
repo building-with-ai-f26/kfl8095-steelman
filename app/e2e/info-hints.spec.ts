@@ -1,0 +1,123 @@
+// The settings' AI headings and hints behind an info icon (K-01, M-07,
+// M4d-12), as the builder asked on December 15: "limit dialogue as much as
+// possible and focus on icons and intuitive design that doesn't need an
+// explanation". A steelman's Settings and a space's settings each say "AI"
+// once, as a heading with the robot, an info icon whose hint shows on hover,
+// keyboard focus, and tap, and the switch on the heading's line, as the
+// account card does. The account page's Usage analytics hint moves behind the
+// same icon. The app's own tooltip (Hints.tsx) shows each hint.
+
+import AxeBuilder from "@axe-core/playwright";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
+import { TEST_POSTHOG, expect, test } from "./support/board.ts";
+import type { TestBoard } from "./support/board.ts";
+
+const STEELMAN_HINT = "While AI is off, Steelman runs no AI on this steelman and nobody can post an AI draft here. A person’s own agent can still read what that person can read.";
+const SPACE_HINT = "While AI is off, Steelman runs no AI on this space’s steelmen and nobody can post an AI draft in them. A person’s own agent can still read what that person can read.";
+const ANALYTICS_HINT = "Steelman sends PostHog the pages you visit, what you click, and replays of your screen. Anything you type is hidden.";
+const SPACE_OFF = "AI is off for this space.";
+
+const aiGroup = (scope: Locator) => scope.getByRole("region", { name: "AI", exact: true });
+const hint = (page: Page) => page.locator(".sm-hint");
+const quietPostHog = (context: BrowserContext) => context.route(`${TEST_POSTHOG.host}/**`, (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
+
+async function expectCleanScan(page: Page): Promise<void> {
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll").toBe(true);
+}
+
+async function openSettings(page: Page): Promise<Locator> {
+  await page.locator(".sm-head").getByRole("button", { name: "Settings" }).click();
+  const drawer = page.getByRole("dialog", { name: "Settings" });
+  await expect(drawer).toBeVisible();
+  return drawer;
+}
+
+async function spaceWithBoard(board: TestBoard): Promise<string> {
+  const space = board.ids.itemId();
+  await board.api("maya.chen").post("../../spaces", { id: space, name: "Library friends" });
+  await board.api("maya.chen").put("space", { space });
+  return space;
+}
+
+/** The group says AI once, as its heading, and prints none of the hint. */
+async function expectOneHeading(group: Locator, printed: string): Promise<void> {
+  await expect(group.getByText(/^AI$/)).toHaveCount(1);
+  await expect(group.getByRole("heading", { name: "AI", exact: true })).toHaveCount(1);
+  await expect(group.locator(".sm-rrow-label", { hasText: /^AI$/ })).toHaveCount(0);
+  await expect(group.getByText(printed)).toHaveCount(0);
+}
+
+/** The hint shows on hover and on keyboard focus. */
+async function expectHint(page: Page, info: Locator, text: string): Promise<void> {
+  await info.hover();
+  await expect(hint(page)).toHaveText(text);
+  await page.mouse.move(0, 0);
+  await expect(hint(page)).toHaveCount(0);
+  await info.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(info).toBeFocused();
+  await expect(hint(page)).toHaveText(text);
+}
+
+for (const width of [1280, 375]) {
+  test(`M4d-12, K-01, M-07: at ${width} px, a steelman's Settings says AI once, and its hint is behind the info icon and describes the switch`, async ({ board }) => {
+    const page = await board.open("maya.chen", { width });
+    const group = aiGroup(await openSettings(page));
+    await expectOneHeading(group, STEELMAN_HINT);
+    const info = group.getByRole("img", { name: STEELMAN_HINT });
+    await expect(group.getByRole("switch", { name: "AI", exact: true })).toHaveAccessibleDescription(STEELMAN_HINT);
+    await expectHint(page, info, STEELMAN_HINT);
+    await expectCleanScan(page);
+  });
+
+  test(`M4d-12, K-01, M-07: at ${width} px, a space's settings say AI once, with its hint behind the info icon, and the two feature rows stay`, async ({ board }) => {
+    const space = await spaceWithBoard(board);
+    const page = await board.open("maya.chen", { width, at: `/s/${space}/settings` });
+    const card = aiGroup(page.locator("main"));
+    await expectOneHeading(card, SPACE_HINT);
+    await expect(card.getByRole("switch", { name: "AI", exact: true })).toHaveAccessibleDescription(SPACE_HINT);
+    for (const label of ["Evidence checks", "AI drafts"]) await expect(card.getByRole("switch", { name: label, exact: true })).toBeVisible();
+    await expectHint(page, card.getByRole("img", { name: SPACE_HINT }), SPACE_HINT);
+    await expectCleanScan(page);
+  });
+}
+
+test("M4d-12, K-01, M-07: with the space's AI off, the steelman's info icon leads with the reason, and the switch is faded and described by it", async ({ board }) => {
+  await spaceWithBoard(board);
+  const page = await board.open("maya.chen");
+  const group = aiGroup(await openSettings(page));
+  const said = `${SPACE_OFF} ${STEELMAN_HINT}`;
+  const control = group.getByRole("switch", { name: "AI", exact: true });
+  await expect(control).toHaveAttribute("aria-disabled", "true");
+  await expect(control).toHaveAccessibleDescription(said);
+  await expect(control).toHaveAttribute("data-tooltip", SPACE_OFF);
+  await expectHint(page, group.getByRole("img", { name: said }), said);
+  await expectCleanScan(page);
+});
+
+test("M4d-12, K-01, M-07: at 375 px on a touch screen, a tap on the info icon shows the hint, and the scan passes with it showing", async ({ board }) => {
+  const page = await board.open("maya.chen", { width: 375, touch: true });
+  const group = aiGroup(await openSettings(page));
+  await group.getByRole("img", { name: STEELMAN_HINT }).tap();
+  await expect(hint(page)).toHaveText(STEELMAN_HINT);
+  await expectCleanScan(page);
+});
+
+test.describe("with a PostHog key", () => {
+  test.use({ analytics: true });
+
+  for (const width of [1280, 375]) {
+    test(`M4d-12, K-01, M-07: at ${width} px, the account page's Usage analytics hint is behind the info icon and describes its switch`, async ({ board }) => {
+      const page = await board.open("maya.chen", { width, prepare: quietPostHog });
+      await page.goto("/account");
+      const row = page.getByRole("region", { name: "Your account" }).locator(".sm-rrow", { hasText: "Usage analytics" });
+      await expect(row.getByText(ANALYTICS_HINT)).toHaveCount(0);
+      await expect(row.getByRole("switch", { name: "Usage analytics" })).toHaveAccessibleDescription(ANALYTICS_HINT);
+      await expectHint(page, row.getByRole("img", { name: ANALYTICS_HINT }), ANALYTICS_HINT);
+      await expectCleanScan(page);
+    });
+  }
+});

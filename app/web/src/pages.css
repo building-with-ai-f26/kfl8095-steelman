@@ -73,13 +73,18 @@
 /* The AI card (K-04, M-07, M4d-10): the heading line holds the robot, "AI" in the card's small capitals, the info icon,
    and the switch at its right end. The switch keeps the prototype's look (.sm-switch); here it gains the keyboard's
    ring and the faded look of a control that can't be used now. */
-#steelman-study .sm-account .sm-ai-head { display:flex; align-items:center; gap:8px; min-height:52px; margin-top:4px; }
-#steelman-study .sm-account .sm-ai-head > h2 { display:inline-flex; align-items:center; gap:8px; margin:0; font:600 11px/1 var(--sm-sans); letter-spacing:.12em; text-transform:uppercase; color:var(--sm-muted); }
-#steelman-study .sm-account .sm-ai-head > h2 > svg { color:var(--sm-ai); }
-#steelman-study .sm-account .sm-info { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; color:var(--sm-muted); }
-#steelman-study .sm-account .sm-info:hover { color:var(--sm-ink); }
-#steelman-study .sm-account .sm-info:focus-visible { outline:2px solid var(--sm-ink); outline-offset:1px; }
-#steelman-study .sm-account .sm-ai-head > .sm-switch { margin-left:auto; }
+/* Since M4d-12 a steelman's Settings and a space's settings share the same heading line (AiHeading.tsx), and a row
+   can carry its hint behind the same info icon beside its label. */
+#steelman-study .sm-ai-head { display:flex; align-items:center; gap:8px; min-height:44px; }
+#steelman-study .sm-account .sm-ai-head { min-height:52px; margin-top:4px; }
+#steelman-study .sm-ai-head > :is(h2, h3) { display:inline-flex; align-items:center; gap:8px; margin:0; font:600 11px/1 var(--sm-sans); letter-spacing:.12em; text-transform:uppercase; color:var(--sm-muted); }
+#steelman-study .sm-ai-head > :is(h2, h3) > svg { width:16px; height:16px; color:var(--sm-ai); }
+#steelman-study .sm-info { display:grid; place-items:center; flex:none; width:24px; height:24px; border-radius:50%; color:var(--sm-muted); }
+#steelman-study .sm-info svg { width:16px; height:16px; }
+#steelman-study .sm-info:hover { color:var(--sm-ink); }
+#steelman-study .sm-info:focus-visible { outline:2px solid var(--sm-ink); outline-offset:1px; }
+#steelman-study .sm-ai-head > .sm-switch { margin-left:auto; }
+#steelman-study .sm-rrow-label.sm-rrow-label-info { display:flex; flex-direction:row; align-items:center; gap:6px; }
 /* The prototype's light grey off track is 1.5:1 against the card, so off it is --sm-wire, 4.5:1 with the white knob on
    it; on stays the ink. An invisible inset around the 32 x 18 track makes the press area 44 x 44 px (WCAG 2.5.5) without
    changing the row. */

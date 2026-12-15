@@ -73,7 +73,8 @@ for (const width of [1280, 375]) {
     const page = await board.open("maya.chen", { width });
     const control = named(aiGroup(await openSettings(page)), "AI");
     await expect(control).toHaveAttribute("aria-disabled", "true");
-    await expect(control).toHaveAccessibleDescription(SPACE_OFF);
+    // Since M4d-12 the reason leads the heading's info icon, which describes the switch.
+    await expect(control).toHaveAccessibleDescription(`${SPACE_OFF} ${STEELMAN_HINT}`);
     await control.focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Space");
