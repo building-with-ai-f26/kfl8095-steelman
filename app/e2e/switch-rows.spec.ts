@@ -174,3 +174,54 @@ test.describe("with a PostHog key", () => {
     });
   }
 });
+
+/** The contrast of the switch's track against the first background behind it that isn't transparent (WCAG's formula). */
+async function trackContrast(control: Locator): Promise<number> {
+  return control.evaluate((element) => {
+    const rgb = (colour: string) => (colour.match(/[\d.]+/g) ?? []).map(Number);
+    const opaque = (colour: string) => (rgb(colour)[3] ?? 1) > 0;
+    let behind = element.parentElement;
+    while (behind && !opaque(getComputedStyle(behind).backgroundColor)) behind = behind.parentElement;
+    const luminance = (colour: string) => {
+      const [r, g, b] = rgb(colour).slice(0, 3).map((c) => c / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const [a, b] = [luminance(getComputedStyle(element).backgroundColor), luminance(getComputedStyle(behind ?? document.body).backgroundColor)];
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+}
+
+/** Whether a press 20 px from the track's centre, in each of the four directions, lands on the switch. */
+async function hitsAround(control: Locator): Promise<boolean[]> {
+  return control.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+    return [[20, 0], [-20, 0], [0, 20], [0, -20]].map(([dx, dy]) => document.elementFromPoint(x + dx!, y + dy!)?.closest('[role="switch"]') === element);
+  });
+}
+
+test("M4d-11, K-01, M-07: an off switch's track has at least 3:1 contrast against its card, on the account page and in a steelman's Settings", async ({ board }) => {
+  const page = await board.open("omar_h", { at: "/account" });
+  const account = named(page.getByRole("region", { name: "Your account" }), "AI");
+  await account.click();
+  await expect(account).toHaveAttribute("aria-checked", "false");
+  await page.mouse.move(0, 0);
+  await expect.poll(() => trackContrast(account)).toBeGreaterThanOrEqual(3);
+
+  const owner = await board.open("maya.chen");
+  const steelman = named(aiGroup(await openSettings(owner)), "AI");
+  await expect(steelman).toHaveAttribute("aria-checked", "false");
+  await expect.poll(() => trackContrast(steelman)).toBeGreaterThanOrEqual(3);
+});
+
+test("M4d-11, K-01, M-07: at 375 px, a switch takes a press 20 px from its centre in every direction, a 44 px target", async ({ board }) => {
+  const page = await board.open("omar_h", { width: 375, at: "/account" });
+  const account = named(page.getByRole("region", { name: "Your account" }), "AI");
+  await account.scrollIntoViewIfNeeded();
+  expect(await hitsAround(account)).toEqual([true, true, true, true]);
+
+  const owner = await board.open("maya.chen", { width: 375 });
+  const steelman = named(aiGroup(await openSettings(owner)), "AI");
+  await steelman.scrollIntoViewIfNeeded();
+  expect(await hitsAround(steelman)).toEqual([true, true, true, true]);
+});

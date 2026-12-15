@@ -80,7 +80,12 @@
 #steelman-study .sm-account .sm-info:hover { color:var(--sm-ink); }
 #steelman-study .sm-account .sm-info:focus-visible { outline:2px solid var(--sm-ink); outline-offset:1px; }
 #steelman-study .sm-account .sm-ai-head > .sm-switch { margin-left:auto; }
-#steelman-study .sm-switch { cursor:pointer; }
+/* The prototype's light grey off track is 1.5:1 against the card, so off it is --sm-wire, 4.5:1 with the white knob on
+   it; on stays the ink. An invisible inset around the 32 x 18 track makes the press area 44 x 44 px (WCAG 2.5.5) without
+   changing the row. */
+#steelman-study .sm-switch { cursor:pointer; background:var(--sm-wire); }
+#steelman-study .sm-switch[aria-checked="true"] { background:var(--sm-ink); }
+#steelman-study .sm-switch::before { content:""; position:absolute; inset:-13px -6px; }
 #steelman-study .sm-switch:focus-visible { outline:2px solid var(--sm-ink); outline-offset:3px; }
 #steelman-study .sm-switch[data-blocked] { opacity:.45; cursor:not-allowed; }
 
