@@ -151,7 +151,8 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
 
 /**
  * The steelman's AI switch (K-04, M4b-2; plans/ai-buildout.md §5), the app's on and off row in a group of its own
- * before Timing. While the steelman's space has AI off, the row says Off and its button is faded with the reason, since
+ * before Timing, drawn as a switch since M4d-11. While the steelman's space has AI off, the switch shows off and is faded
+ * with the reason, since
  * nobody on the steelman can turn the space's back on. The row shows the steelman's own switch otherwise, even when
  * the Owner's own AI is off, which is theirs and not the steelman's.
  */
@@ -172,7 +173,6 @@ function AiGroup({ board, ai, closed, session, onStarted }: { board: string; ai:
         label="AI"
         hint="While AI is off, Steelman runs no AI on this steelman and nobody can post an AI draft here. A person’s own agent can still read what that person can read."
         on={!offBySpace && (ai?.steelman ?? false)}
-        what="AI for this steelman"
         // A closed board's settings can't change (M3b-5), as its question can't.
         blocked={offBySpace ? "AI is off for this space." : closed ? WHY.closed.why : null}
         onChange={(on) => void change(on)}

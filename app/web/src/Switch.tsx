@@ -4,8 +4,8 @@
 // "Off" word: the track and its knob say it, as the switches in Google's and
 // Apple's settings do. Its look is the prototype's own switch (.sm-switch in
 // docs/prototype/source/steelman-refined.html), which the prototype puts on
-// the same AI rows. The account page's AI card is its first use; the On/Off
-// row (OnOffRow.tsx) still draws the other AI rows and can move to it later.
+// the same AI rows. The account page's AI card draws it on its own, and the
+// On/Off row (OnOffRow.tsx) draws it for every other two-state setting (M4d-11).
 //
 // A switch that can't be changed now keeps the app's treatment for a control a
 // role can't use (board/display.ts's blockedProps), as the On/Off row's button

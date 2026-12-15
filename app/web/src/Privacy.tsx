@@ -28,6 +28,7 @@
 // What it says is the builder's call: it is a draft until they approve it.
 
 import { useEffect, useState } from "react";
+import { Switch } from "./Switch.tsx";
 import { analyticsStatus, chooseAnalytics, turnOnAnalytics } from "./analytics.ts";
 import type { AnalyticsStatus } from "./analytics.ts";
 import { TitleBar } from "./BackLink.tsx";
@@ -230,7 +231,7 @@ export function Privacy() {
   );
 }
 
-/** "Usage analytics are on in this browser." with Turn off, as the Product Page's privacy page has it. */
+/** "Usage analytics are on in this browser." with the switch (M4d-11), which the sentence describes. */
 function AnalyticsSwitch() {
   const [status, setStatus] = useState<AnalyticsStatus | null>(null);
   useEffect(() => {
@@ -248,9 +249,7 @@ function AnalyticsSwitch() {
         {STATE[status]}
       </p>
       {status === "on" || status === "off" ? (
-        <button type="button" className="sm-button cursor-interaction" onClick={() => void change(status === "off")}>
-          {status === "on" ? "Turn off" : "Turn on"}
-        </button>
+        <Switch label="Usage analytics" on={status === "on"} describedBy="sm-analytics-state" onChange={(on) => void change(on)} />
       ) : null}
     </div>
   );

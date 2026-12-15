@@ -29,6 +29,7 @@ import { CreditList } from "./Credits.tsx";
 import { BuyCredits, PurchaseList, returnSaid, useStripeReturn } from "./Purchases.tsx";
 import { boughtLeft, deletionLoss, forgetSentToStripe, historyOpens } from "./purchases.ts";
 import { useJobs } from "./jobs/store.ts";
+import { OnOffRow } from "./OnOffRow.tsx";
 import { Switch } from "./Switch.tsx";
 import { Icon } from "./icons.tsx";
 import { signOut } from "./signIn/account.ts";
@@ -235,7 +236,6 @@ export function Account() {
 /** Usage analytics, as the prototype's privacyGroup has it: the same choice as the first-visit notice and the privacy page, kept in this browser. No row when analytics aren't running here. */
 function AnalyticsRow({ onChange }: { onChange(status: string): void }) {
   const [status, setStatus] = useState<AnalyticsStatus | null>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const read = () => void analyticsStatus().then(setStatus);
     read();
@@ -256,18 +256,9 @@ function AnalyticsRow({ onChange }: { onChange(status: string): void }) {
     const now = await analyticsStatus();
     setStatus(now);
     onChange(now === "on" ? "Usage analytics are on." : "Usage analytics are off. Nothing more is sent from this browser.");
-    toggle.current?.focus();
   };
-  return (
-    <Row label="Usage analytics" hint="Steelman sends PostHog the pages you visit, what you click, and replays of your screen. Anything you type is hidden.">
-      <span className="sm-rrow-control">
-        <span className="sm-rrow-value">{status === "on" ? "On" : "Off"}</span>
-        <button ref={toggle} type="button" className="sm-button cursor-interaction" aria-label={status === "on" ? "Turn off usage analytics" : "Turn on usage analytics"} onClick={() => void change()}>
-          {status === "on" ? "Turn off" : "Turn on"}
-        </button>
-      </span>
-    </Row>
-  );
+  // The switch (M4d-11) keeps the keyboard's place itself, since it stays on the page as it changes.
+  return <OnOffRow label="Usage analytics" hint="Steelman sends PostHog the pages you visit, what you click, and replays of your screen. Anything you type is hidden." on={status === "on"} onChange={() => void change()} />;
 }
 
 const AI_HINT = "While AI is off, Steelman shows you no AI tools or checks, and you can’t spend credits.";
