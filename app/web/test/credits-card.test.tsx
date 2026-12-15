@@ -32,8 +32,8 @@ test("M4d-10, K-04: a pack's badge is how many more credits each dollar buys tha
 });
 
 test("M4d-10, K-04: a badge's accessible name and a price button's name are whole sentences", () => {
-  expect(bonusName(5)).toBe("5% more credits for each dollar.");
-  expect(bonusName(10)).toBe("10% more credits for each dollar.");
+  expect(bonusName(5)).toBe("This pack gives 5% more credits for each dollar.");
+  expect(bonusName(10)).toBe("This pack gives 10% more credits for each dollar.");
   expect(packBuyName(PACKS[0]!)).toBe("Buy 90 credits for $10.");
   expect(packBuyName({ id: "one", cents: 11, credits: 1 })).toBe("Buy 1 credit for $0.11.");
 });
@@ -50,10 +50,12 @@ test("M4d-10, K-04: History shows each entry's label, and keeps its full sentenc
   for (const label of ["Refund", "Bought", "Spent", "From the builder"]) expect(html).toContain(`>${label}</span>`);
   const reversal = creditSentence(row("reversal", -90));
   expect(reversal).toBe("Steelman took back 90 credits because money went back to your card.");
-  expect(html).toContain(`title="${reversal}"`);
   expect(html).toContain(`<span class="sm-sr">${reversal}</span>`);
-  // The label is for the eye; a screen reader hears the sentence.
-  expect(html).toMatch(/<span aria-hidden="true">Refund<\/span>/);
+  // The label is for the eye, with the sentence as its hover title; a screen reader hears the sentence once, from the
+  // hidden span, so nothing the tree reads carries a title.
+  expect(html).toContain(`<span aria-hidden="true" title="${reversal}">Refund</span>`);
+  expect(html.split(reversal)).toHaveLength(3);
+  expect(html).not.toMatch(/<(li|time)[^>]*title=/);
 });
 
 test("M4d-10, K-04: History opens by itself while a purchase can be refunded, or a refund or a dispute is under way", () => {

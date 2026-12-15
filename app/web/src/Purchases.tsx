@@ -82,7 +82,9 @@ export function BuyCredits({ packs }: { packs: PackView[] }) {
     setSending(null);
     setSaid(buyRefusal(answer));
   };
+  // While a purchase is starting the dialog stays open, so the page can't go to Stripe's page after it closed.
   const close = () => {
+    if (pressed.current) return;
     setOpen(false);
     setSaid("");
     opener.current?.focus();
@@ -117,7 +119,7 @@ function BuyDialog({ packs, sending, said, onBuy, onClose }: { packs: PackView[]
       <section ref={box} className="sm-preview sm-buy-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={whatId}>
         <div className="sm-buy-dialog-head">
           <h2 id={titleId}>Buy credits</h2>
-          <button type="button" className="sm-icon-button cursor-interaction" data-close="" aria-label="Close" data-tooltip="Close" onClick={onClose}>
+          <button type="button" className="sm-icon-button cursor-interaction" data-close="" aria-label="Close" data-tooltip="Close" {...(sending ? { "aria-disabled": true } : {})} onClick={onClose}>
             <Icon name="x" />
           </button>
         </div>

@@ -11,13 +11,13 @@ const draw = (props: Partial<Parameters<typeof OnOffRow>[0]> = {}) => renderToSt
 // Since M4d-11 the row's control is a switch (Switch.tsx): its state is aria-checked and its name is the row's label.
 const button = (html: string) => html.match(/<button[^>]*>[^<]*<\/button>/)?.[0] ?? "";
 
-test("M4b-2, K-04: an on row's switch says it is on, and its name says what it turns off", () => {
+test("M4b-2, K-04: an on row's switch says it is on, and is named by the row's label", () => {
   const html = draw({ on: true });
   expect(button(html)).toContain('aria-checked="true"');
   expect(button(html)).toContain('aria-label="AI"');
 });
 
-test("M4b-2, K-04: an off row's switch says it is off, and its name says what it turns on", () => {
+test("M4b-2, K-04: an off row's switch says it is off, and is named by the row's label", () => {
   const html = draw({ on: false, label: "Evidence checks" });
   expect(button(html)).toContain('aria-checked="false"');
   expect(button(html)).toContain('aria-label="Evidence checks"');

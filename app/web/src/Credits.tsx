@@ -13,7 +13,7 @@ import { NO_CREDITS_YET, creditLabel, creditNote, creditSentence, signedAmount, 
 import { Icon } from "./icons.tsx";
 import { busyButton } from "./busy.ts";
 import { refundNote } from "./jobs/words.ts";
-import { fullDate, shortDate } from "./when.ts";
+import { shortDate } from "./when.ts";
 
 interface CreditListProps {
   rows: CreditRow[];
@@ -40,14 +40,16 @@ export function CreditList({ rows, more, busy, onMore, focusId = null }: CreditL
           const said = note ? `${creditSentence(row)} ${note}` : creditSentence(row);
           const { label, icon } = creditLabel(row);
           return (
-            <li key={row.id} className="sm-credit" title={said} tabIndex={row.id === focusId ? -1 : undefined}>
-              <time dateTime={row.at} title={fullDate(row.at)}>
-                {shortDate(row.at)}
-              </time>
+            // The sentence is heard once, from the hidden span; its hover title sits on the visible label, which the
+            // tree leaves out, so nothing a screen reader reads carries a title.
+            <li key={row.id} className="sm-credit" tabIndex={row.id === focusId ? -1 : undefined}>
+              <time dateTime={row.at}>{shortDate(row.at)}</time>
               <span className="sm-credit-what">
                 <Icon name={icon} />
                 <span className="sm-credit-label">
-                  <span aria-hidden="true">{label}</span>
+                  <span aria-hidden="true" title={said}>
+                    {label}
+                  </span>
                   <span className="sm-sr">{said}</span>
                 </span>
               </span>

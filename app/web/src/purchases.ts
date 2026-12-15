@@ -35,9 +35,9 @@ export function packBonus(pack: PackView, packs: PackView[]): number {
   return Math.max(0, more);
 }
 
-/** A badge's accessible name: "5% more credits for each dollar." */
+/** A badge's accessible name: "This pack gives 5% more credits for each dollar." */
 export function bonusName(percent: number): string {
-  return `${percent}% more credits for each dollar.`;
+  return `This pack gives ${percent}% more credits for each dollar.`;
 }
 
 /** A price button's accessible name: "Buy 90 credits for $10." */

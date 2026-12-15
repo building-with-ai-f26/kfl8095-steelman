@@ -171,8 +171,8 @@ test.describe("with buying on", () => {
       await expect(rows).toHaveCount(3);
       expect(await rows.locator(".sm-pack-credits").allTextContents()).toEqual(["90 credits", "235 credits", "495 credits"]);
       await expect(rows.nth(0).getByRole("img")).toHaveCount(0);
-      await expect(rows.nth(1).getByRole("img", { name: "4% more credits for each dollar." })).toHaveText("+4%");
-      await expect(rows.nth(2).getByRole("img", { name: "10% more credits for each dollar." })).toHaveText("+10%");
+      await expect(rows.nth(1).getByRole("img", { name: "This pack gives 4% more credits for each dollar." })).toHaveText("+4%");
+      await expect(rows.nth(2).getByRole("img", { name: "This pack gives 10% more credits for each dollar." })).toHaveText("+10%");
       await expect(priceButton(page, "Buy 90 credits for $10.")).toHaveText("$10");
       await expect(priceButton(page, "Buy 235 credits for $25.")).toHaveText("$25");
       await expect(priceButton(page, "Buy 495 credits for $50.")).toHaveText("$50");
@@ -241,6 +241,49 @@ test.describe("with buying on", () => {
     expect(board.errors.splice(0).every((error) => /status of (429|502)/.test(error))).toBe(true);
   });
 
+  test("M4d-10, K-04: while a purchase is starting, Escape, Close, and the scrim leave the dialog open, and a refusal then shows inside it", async ({ board }) => {
+    const page = await board.open("omar_h", { at: "/account" });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/account/purchases", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await held;
+      await route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ status: "refused", reason: "hourly_limit", limit: 10 }) });
+    });
+    await buyButton(page).click();
+    await priceButton(page, "Buy 90 credits for $10.").click();
+    const close = dialog(page).getByRole("button", { name: "Close" });
+    await expect(close).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Escape");
+    await close.click({ force: true });
+    await page.mouse.click(5, 5);
+    await expect(dialog(page)).toBeVisible();
+    release();
+    await expect(dialog(page).getByRole("status")).toHaveText("You’ve started 10 purchases in the last hour. Try again later.");
+    await expect(close).not.toHaveAttribute("aria-disabled");
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    expect(board.errors.splice(0).every((error) => /status of 429/.test(error))).toBe(true);
+  });
+
+  test("M4d-10, K-04: Escape while a purchase is starting doesn't stop it from going to Stripe's page", async ({ board }) => {
+    const page = await board.open("omar_h", { at: "/account" });
+    await fakeCheckout(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/account/purchases", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await held;
+      await route.fallback();
+    });
+    await buyButton(page).click();
+    await priceButton(page, "Buy 90 credits for $10.").click();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toBeVisible();
+    release();
+    await page.waitForURL(`${CHECKOUT}**`);
+  });
+
   test("M4d-10, K-04: a price button pressed twice sends one request", async ({ board }) => {
     const page = await board.open("omar_h", { at: "/account" });
     await fakeCheckout(page);
@@ -280,7 +323,10 @@ test.describe("with buying on", () => {
         ["From the builder", "The builder gave you 5 credits."],
       ];
       for (const [label, sentence] of sentences) {
-        await expect(entry(page, label)).toHaveAttribute("title", sentence);
+        // The hover title is on the visible label, and the tree holds the sentence once, from the hidden span.
+        await expect(entry(page, label).locator('.sm-credit-label > [aria-hidden="true"]')).toHaveAttribute("title", sentence);
+        await expect(entry(page, label)).not.toHaveAttribute("title");
+        expect((await entry(page, label).ariaSnapshot()).split(sentence)).toHaveLength(2);
         await expect(entry(page, label).locator(".sm-sr").first()).toHaveText(sentence);
         await expectOneLine(entry(page, label));
       }
@@ -289,9 +335,13 @@ test.describe("with buying on", () => {
       await refund.click();
       await page.getByRole("dialog", { name: /^Refund/ }).getByRole("button", { name: /^Refund \$/ }).click();
       await expect(aiGroup(page).getByRole("status").filter({ hasText: "Steelman took back 88 credits" })).toBeVisible();
-      await expect(entry(page, "Refund")).toHaveAttribute("title", "Steelman took back 88 credits because money went back to your card.");
+      await expect(entry(page, "Refund").locator('.sm-credit-label > [aria-hidden="true"]')).toHaveAttribute("title", "Steelman took back 88 credits because money went back to your card.");
       await expectOneLine(entry(page, "Refund"));
       await expect(purchases(page).getByRole("listitem").first()).toContainText("Refunded");
+      // With nothing left to refund, History is closed again on load, without a click.
+      await page.reload();
+      await expect(balance(page)).toHaveText("0");
+      await expect(historyButton(page)).toHaveAttribute("aria-expanded", "false");
     });
   }
 

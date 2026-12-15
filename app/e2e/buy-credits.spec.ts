@@ -80,6 +80,8 @@ test.describe("with buying on", () => {
       // The three packs, in the list's order, in the Buy credits dialog (M4d-10).
       await buyButton(page).click();
       await expect(dialog(page).getByRole("listitem").getByRole("button")).toHaveText(["$10", "$25", "$50"]);
+      // Each pack's credits show beside its price.
+      await expect(dialog(page).getByRole("listitem")).toHaveText([/^90 credits.*\$10$/, /^235 credits.*\$25$/, /^495 credits.*\$50$/]);
       await expect(pack(page, "Buy 90 credits for $10.")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(aiGroup(page)).toContainText("You haven’t bought any credits yet.");
