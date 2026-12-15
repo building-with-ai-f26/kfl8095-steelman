@@ -3,9 +3,10 @@
 // (tests/build-1-manual.md, December 11): Anthropic's Console and OpenAI's
 // platform both name the button "Buy credits" and keep the balance above it
 // on the same page, so this does; Stripe's own Checkout button says "Buy".
-// Steelman sells three packs rather than a typed amount, so the packs are a
-// small set of choices, each with its dollars and credits, and one button
-// starts the purchase. The browser goes to Stripe's page by `window.location`,
+// Steelman sells three packs rather than a typed amount. Since M4d-10 they
+// are rows in a dialog that Buy credits opens, each with its price as the
+// button that starts the purchase, as Stripe's pricing table gives each option
+// its own button. The browser goes to Stripe's page by `window.location`,
 // not a form post (record 008), so the security headers need no Stripe entry.
 //
 // Stripe's docs say the page a buyer comes back to can't be trusted to mean a
@@ -27,7 +28,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { AccountPurchases, PackView, PurchaseView } from "@steelman/shared";
 import { buyPack, readMyPurchases, refundMyPurchase } from "./api.ts";
 import { busyButton } from "./busy.ts";
-import { SENT_TO_STRIPE, buyRefusal, dollars, forgetSentToStripe, packFace, purchaseDetail, purchaseState, refundCentsOf, refundOutcome, refundQuestion, refundWhat, returnSentence, stripeReturn } from "./purchases.ts";
+import { Icon } from "./icons.tsx";
+import { useModalKeys } from "./modal.ts";
+import { SENT_TO_STRIPE, bonusName, buyRefusal, dollars, forgetSentToStripe, packBonus, packBuyName, purchaseDetail, purchaseState, refundCentsOf, refundOutcome, refundQuestion, refundWhat, returnSentence, stripeReturn } from "./purchases.ts";
 import type { Return } from "./purchases.ts";
 import { fullDate, shortDate } from "./when.ts";
 
@@ -35,32 +38,40 @@ import { fullDate, shortDate } from "./when.ts";
 export const CONFIRM_POLL_MS = 3_000;
 export const CONFIRM_FOR_MS = 2 * 60_000;
 
-/** The packs as choices, and Buy credits, under the balance. A refusal, or where a person stands after Stripe's page, shows under them. */
-export function BuyCredits({ packs, said, onSaid }: { packs: PackView[]; said: string; onSaid(sentence: string): void }) {
-  const [chosen, setChosen] = useState(packs[0]?.id ?? "");
-  const [sending, setSending] = useState(false);
+/**
+ * Buy credits, at the right of the Credits row, and its dialog (M4d-10): the title with Close, one sentence, and one
+ * row a pack, its credits at the left, a badge when it gives more credits for each dollar than the cheapest, and its
+ * price as the button, which starts the purchase in one press, as Stripe's pricing table and an app store's in-app
+ * purchase rows do. A refusal is said inside the dialog. Escape and Close put the keyboard back on Buy credits.
+ */
+export function BuyCredits({ packs }: { packs: PackView[] }) {
+  const [open, setOpen] = useState(false);
+  /** The pack whose purchase is on its way. */
+  const [sending, setSending] = useState<string | null>(null);
+  const [said, setSaid] = useState("");
   /** Set at once on a press, so a second press before the button is drawn disabled sends nothing. */
   const pressed = useRef(false);
-  const name = useId();
+  const opener = useRef<HTMLButtonElement>(null);
   // Back from Stripe's page by the browser's Back button, the page can come from the browser's cache, still waiting,
   // with the purchase it sent still remembered. Nothing was paid on the way back, so it says nothing and forgets it.
   useEffect(() => {
     const shown = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
       pressed.current = false;
-      setSending(false);
+      setSending(null);
+      setOpen(false);
       forgetSentToStripe();
       unmark(true);
     };
     window.addEventListener("pageshow", shown);
     return () => window.removeEventListener("pageshow", shown);
   }, []);
-  const buy = async () => {
-    if (pressed.current || !chosen) return;
+  const buy = async (pack: string) => {
+    if (pressed.current) return;
     pressed.current = true;
-    setSending(true);
-    onSaid("");
-    const answer = await buyPack(chosen);
+    setSending(pack);
+    setSaid("");
+    const answer = await buyPack(pack);
     if (typeof answer === "object" && answer.status === "started") {
       sessionStorage.setItem(SENT_TO_STRIPE, answer.purchase);
       window.history.replaceState({ ...(typeof window.history.state === "object" && window.history.state !== null ? window.history.state : {}), [SENT_TO_STRIPE]: answer.purchase }, "");
@@ -68,27 +79,72 @@ export function BuyCredits({ packs, said, onSaid }: { packs: PackView[]; said: s
       return;
     }
     pressed.current = false;
-    setSending(false);
-    onSaid(buyRefusal(answer));
+    setSending(null);
+    setSaid(buyRefusal(answer));
+  };
+  const close = () => {
+    setOpen(false);
+    setSaid("");
+    opener.current?.focus();
   };
   return (
-    <div className="sm-buy">
-      <fieldset className="sm-packs">
-        <legend className="sm-sr">Pack</legend>
-        {packs.map((pack) => (
-          <label key={pack.id} className="sm-pack cursor-interaction">
-            <input type="radio" name={name} value={pack.id} checked={chosen === pack.id} onChange={() => setChosen(pack.id)} />
-            {packFace(pack)}
-          </label>
-        ))}
-      </fieldset>
-      <button type="button" className="sm-button sm-solid sm-buy-button cursor-interaction" {...busyButton(sending)} onClick={() => void buy()}>
+    <>
+      <button
+        ref={opener}
+        type="button"
+        className="sm-button sm-solid sm-buy-button cursor-interaction"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setSaid("");
+          setOpen(true);
+        }}
+      >
         Buy credits
       </button>
-      <p className="sm-buy-said" role="status">
-        {said}
-      </p>
-    </div>
+      {open ? <BuyDialog packs={packs} sending={sending} said={said} onBuy={(pack) => void buy(pack)} onClose={close} /> : null}
+    </>
+  );
+}
+
+function BuyDialog({ packs, sending, said, onBuy, onClose }: { packs: PackView[]; sending: string | null; said: string; onBuy(pack: string): void; onClose(): void }) {
+  const box = useRef<HTMLElement>(null);
+  const titleId = useId();
+  const whatId = useId();
+  useModalKeys(box, "[data-close]", onClose);
+  return (
+    <>
+      <div className="sm-preview-scrim" onClick={onClose} />
+      <section ref={box} className="sm-preview sm-buy-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={whatId}>
+        <div className="sm-buy-dialog-head">
+          <h2 id={titleId}>Buy credits</h2>
+          <button type="button" className="sm-icon-button cursor-interaction" data-close="" aria-label="Close" data-tooltip="Close" onClick={onClose}>
+            <Icon name="x" />
+          </button>
+        </div>
+        <p id={whatId}>AI drafts arguments and checks whether sources back them.</p>
+        <ul className="sm-pack-list">
+          {packs.map((pack) => {
+            const bonus = packBonus(pack, packs);
+            return (
+              <li key={pack.id} className="sm-pack">
+                <span className="sm-pack-credits">{credits(pack.credits)}</span>
+                {bonus > 0 ? (
+                  <span className="sm-pack-badge" role="img" aria-label={bonusName(bonus)} data-tooltip={bonusName(bonus)}>
+                    {`+${bonus}%`}
+                  </span>
+                ) : null}
+                <button type="button" className="sm-button sm-solid sm-pack-buy cursor-interaction" aria-label={packBuyName(pack)} {...busyButton(sending === pack.id)} onClick={() => onBuy(pack.id)}>
+                  {dollars(pack.cents)}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="sm-buy-said" role="status">
+          {said}
+        </p>
+      </section>
+    </>
   );
 }
 
@@ -294,31 +350,9 @@ export function PurchaseList({ list, onChanged }: { list: AccountPurchases; onCh
  */
 function RefundQuestion({ purchase, sending, onCancel, onConfirm }: { purchase: PurchaseView; sending: boolean; onCancel(): void; onConfirm(): void }) {
   const box = useRef<HTMLElement>(null);
-  const cancel = useRef(onCancel);
-  cancel.current = onCancel;
   const titleId = useId();
   const whatId = useId();
-  useEffect(() => {
-    box.current?.querySelector<HTMLElement>("[data-cancel]")?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        cancel.current();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const buttons = [...(box.current?.querySelectorAll<HTMLElement>("button") ?? [])];
-      const [first, last] = [buttons[0], buttons.at(-1)];
-      const here = document.activeElement;
-      if (event.shiftKey ? here === first || !box.current?.contains(here) : here === last || !box.current?.contains(here)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first)?.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
-  }, []);
+  useModalKeys(box, "[data-cancel]", onCancel);
   return (
     <>
       <div className="sm-preview-scrim" onClick={onCancel} />

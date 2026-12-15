@@ -1,14 +1,16 @@
-// The usage list under Credits on the account page (K-04, M4b-4;
-// plans/ai-buildout.md §5, "Afterwards"). Each row gives the date, what
-// happened in a sentence, and the signed amount, newest first, as a bank
-// statement and Anthropic's Console billing page (balance first, the history
-// under it) lay one out. GitHub's usage table puts the date first and the
-// amount last, and so does this. With more than 50 rows, Show more reads the
-// next 50. The amount's sign is drawn for the eye and spoken as a sentence.
+// The usage list on the account page (K-04, M4b-4; plans/ai-buildout.md §5,
+// "Afterwards"), inside the AI card's folded History since M4d-10. Each entry
+// is one line: the date, an icon, a label of one to three words, and the
+// signed amount, newest first, as a bank statement and Anthropic's Console
+// billing page lay one out; GitHub's usage table puts the date first and the
+// amount last, and so does this. The label is for the eye: a screen reader
+// hears the entry's whole sentence (AGENTS.md rule 13), which is also its hover
+// title. With more than 50 rows, Show more reads the next 50.
 
 import { useEffect, useRef } from "react";
 import type { CreditRow } from "@steelman/shared";
-import { NO_CREDITS_YET, creditNote, creditSentence, signedAmount, spokenAmount } from "./credits.ts";
+import { NO_CREDITS_YET, creditLabel, creditNote, creditSentence, signedAmount, spokenAmount } from "./credits.ts";
+import { Icon } from "./icons.tsx";
 import { busyButton } from "./busy.ts";
 import { refundNote } from "./jobs/words.ts";
 import { fullDate, shortDate } from "./when.ts";
@@ -33,25 +35,29 @@ export function CreditList({ rows, more, busy, onMore, focusId = null }: CreditL
   return (
     <>
       <ul ref={list} className="sm-credit-list" aria-label="Credit usage">
-        {rows.map((row) => (
-          <li
-            key={row.id}
-            className="sm-credit"
-            tabIndex={row.id === focusId ? -1 : undefined}
-          >
-            <time dateTime={row.at} title={fullDate(row.at)}>
-              {shortDate(row.at)}
-            </time>
-            <span className="sm-credit-what">
-              {creditSentence(row)}
-              {row.note ? <small>{refundNote(row.note, row.kind)}</small> : creditNote(row) ? <small>{creditNote(row)}</small> : null}
-            </span>
-            <span className="sm-credit-amount" data-sign={row.amount > 0 ? "up" : "down"}>
-              <span aria-hidden="true">{signedAmount(row.amount)}</span>
-              <span className="sm-sr">{spokenAmount(row.amount)}</span>
-            </span>
-          </li>
-        ))}
+        {rows.map((row) => {
+          const note = row.note ? refundNote(row.note, row.kind) : creditNote(row);
+          const said = note ? `${creditSentence(row)} ${note}` : creditSentence(row);
+          const { label, icon } = creditLabel(row);
+          return (
+            <li key={row.id} className="sm-credit" title={said} tabIndex={row.id === focusId ? -1 : undefined}>
+              <time dateTime={row.at} title={fullDate(row.at)}>
+                {shortDate(row.at)}
+              </time>
+              <span className="sm-credit-what">
+                <Icon name={icon} />
+                <span className="sm-credit-label">
+                  <span aria-hidden="true">{label}</span>
+                  <span className="sm-sr">{said}</span>
+                </span>
+              </span>
+              <span className="sm-credit-amount" data-sign={row.amount > 0 ? "up" : "down"}>
+                <span aria-hidden="true">{signedAmount(row.amount)}</span>
+                <span className="sm-sr">{spokenAmount(row.amount)}</span>
+              </span>
+            </li>
+          );
+        })}
       </ul>
       {more ? (
         <div className="sm-credit-more">

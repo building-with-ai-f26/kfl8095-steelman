@@ -164,22 +164,24 @@ for (const width of [1280, 375]) {
   test(`M4b-2, K-04: at ${width} px, the account's AI row turns off and on, and stays after a reload`, async ({ board }) => {
     const page = await board.open("omar_h", { width, at: "/account" });
     const group = aiGroup(page.getByRole("region", { name: "Your account" }));
-    await expect(row(group, "AI for your account")).toContainText(ACCOUNT_HINT);
-    await expect(value(group, "AI for your account")).toHaveText("On");
+    // Since M4d-10 the account's AI is a switch on the card's heading line, and its hint is the switch's description.
+    const accountSwitch = group.getByRole("switch", { name: "AI", exact: true });
+    await expect(accountSwitch).toHaveAccessibleDescription(ACCOUNT_HINT);
+    await expect(accountSwitch).toHaveAttribute("aria-checked", "true");
     await expectCleanScan(page);
 
-    await group.getByRole("button", { name: "Turn off AI for your account" }).click();
-    await expect(value(group, "AI for your account")).toHaveText("Off");
+    await accountSwitch.click();
+    await expect(accountSwitch).toHaveAttribute("aria-checked", "false");
     await expect(status(page)).toHaveText("AI is off for your account.");
-    await expect(group.getByRole("button", { name: "Turn on AI for your account" })).toBeFocused();
+    await expect(accountSwitch).toBeFocused();
 
     await page.reload();
-    await expect(value(group, "AI for your account")).toHaveText("Off");
-    await group.getByRole("button", { name: "Turn on AI for your account" }).click();
-    await expect(value(group, "AI for your account")).toHaveText("On");
+    await expect(accountSwitch).toHaveAttribute("aria-checked", "false");
+    await accountSwitch.click();
+    await expect(accountSwitch).toHaveAttribute("aria-checked", "true");
     await expect(status(page)).toHaveText("AI is on for your account.");
     await page.reload();
-    await expect(value(group, "AI for your account")).toHaveText("On");
+    await expect(accountSwitch).toHaveAttribute("aria-checked", "true");
     await expectCleanScan(page);
   });
 }

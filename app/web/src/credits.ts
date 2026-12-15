@@ -5,6 +5,7 @@
 // spend. A screen reader hears the amount as a sentence instead.
 
 import type { CreditRow } from "@steelman/shared";
+import type { IconName } from "./icons.tsx";
 
 export const NO_CREDITS_YET = "You haven’t used any credits yet.";
 
@@ -35,6 +36,34 @@ export function creditSentence(row: Pick<CreditRow, "reason" | "amount">): strin
     default:
       // A reason this page doesn't know yet, said plainly rather than not at all.
       return row.amount > 0 ? `Your balance went up by ${size}.` : `Your balance went down by ${size}.`;
+  }
+}
+
+/**
+ * A history entry's short label and icon (M4d-10), for the eye: its sentence stays its accessible text and its title.
+ * The ledger can't tell a refund's reversal from a dispute's, so both are "Refund"; "Corrected", "Written off", and
+ * "Changed" name the kinds the approved design didn't list.
+ */
+export function creditLabel(row: Pick<CreditRow, "reason">): { label: string; icon: IconName } {
+  switch (row.reason) {
+    case "purchase":
+      return { label: "Bought", icon: "credit-card" };
+    case "reversal":
+      return { label: "Refund", icon: "rotate-ccw" };
+    case "spend":
+      return { label: "Spent", icon: "bot" };
+    case "refund":
+      return { label: "Returned", icon: "undo-2" };
+    case "grant":
+      return { label: "From the builder", icon: "gift" };
+    case "expiry":
+      return { label: "Expired", icon: "hourglass" };
+    case "adjustment":
+      return { label: "Corrected", icon: "undo-2" };
+    case "write_off":
+      return { label: "Written off", icon: "trash-2" };
+    default:
+      return { label: "Changed", icon: "circle-dashed" };
   }
 }
 

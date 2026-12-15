@@ -18,5 +18,6 @@ test("M4f-4, K-04, K-03: a wording draft's spend and its refund, as the service 
   ]);
   expect(html).toContain("AI was turned off, so AI’s wording wasn’t posted.");
   expect(html).not.toContain("while the check ran");
-  expect(html.match(/You asked AI for a clearer wording\./g)).toHaveLength(1);
+  // Each entry carries its sentence twice, as its title and as its accessible text (M4d-10), so entries are counted.
+  expect(html.split("<li").filter((entry) => entry.includes("You asked AI for a clearer wording."))).toHaveLength(1);
 });

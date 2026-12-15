@@ -27,9 +27,9 @@ import type { AccountCredits, AccountPurchases, AccountStatistics } from "@steel
 import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyCredits, readMyPurchases, readMyStatistics, setMyAi } from "./api.ts";
 import { CreditList } from "./Credits.tsx";
 import { BuyCredits, PurchaseList, returnSaid, useStripeReturn } from "./Purchases.tsx";
-import { boughtLeft, deletionLoss, forgetSentToStripe } from "./purchases.ts";
+import { boughtLeft, deletionLoss, forgetSentToStripe, historyOpens } from "./purchases.ts";
 import { useJobs } from "./jobs/store.ts";
-import { OnOffRow } from "./OnOffRow.tsx";
+import { Switch } from "./Switch.tsx";
 import { Icon } from "./icons.tsx";
 import { signOut } from "./signIn/account.ts";
 import { ChangeEmail } from "./signIn/ChangeEmail.tsx";
@@ -270,22 +270,31 @@ function AnalyticsRow({ onChange }: { onChange(status: string): void }) {
   );
 }
 
+const AI_HINT = "While AI is off, Steelman shows you no AI tools or checks, and you can’t spend credits.";
+
 /**
- * Your own AI switch (K-04, M4b-2; plans/ai-buildout.md §5), in a group of its own, then your credits (M4b-4): the
- * balance in a row, and under it what moved it, newest first. Where buying is on (M4d-7), the packs and Buy credits sit
- * under the balance, and Purchases under the usage list (Purchases.tsx). No group until the switch, the credits, and
- * the purchases have been read, so it's drawn once, at its full height, as the analytics row waits for its status.
+ * The AI card (K-04, K-01, M-07; M4b-2, M4b-4, M4d-7, M4d-10), as the builder approved it on December 15: one "AI"
+ * heading with the robot, an info icon whose hint is the switch's description, and a switch at the heading's right end,
+ * as Google's and Apple's settings put one (WAI-ARIA's switch pattern). Then Credits, the balance, and, where buying is
+ * on, one "Buy credits" button that opens the packs in a dialog, as OpenAI's, Anthropic Console's, and OpenRouter's
+ * billing pages have one button by the balance. History is folded under it, as GOV.UK's details component folds
+ * optional detail: the credit history, one line an entry, then Purchases. It opens by itself while a purchase can still
+ * be refunded, or a refund or a dispute is under way, so Refund is never folded away from someone who needs it. No card
+ * until the switch, the credits, and the purchases have been read, so it's drawn once, at its full height, as the
+ * analytics row waits for its status.
  */
 function AiGroup({ onChange }: { onChange(status: string): void }) {
   const [ai, setAi] = useState<{ on: boolean } | null>(null);
   const [credits, setCredits] = useState<AccountCredits | "failed" | null>(null);
   /** Null when they couldn't be read: then nothing about buying shows. */
   const [purchases, setPurchases] = useState<AccountPurchases | null>(null);
-  const [buySaid, setBuySaid] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   /** The first row Show more added, which takes the keyboard's place once Show more has gone. */
   const [firstAdded, setFirstAdded] = useState<string | null>(null);
   const sending = useRef(false);
+  const hintId = useId();
+  const historyId = useId();
   useEffect(() => {
     void Promise.all([readMyAi(), readMyCredits(), readMyPurchases()]).then(([mine, read, bought]) => {
       setCredits(read ?? "failed");
@@ -293,10 +302,14 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
       setAi(mine);
     });
   }, []);
+  // History opens by itself when a purchase needs it, and stays as the person leaves it otherwise.
+  const needsHistory = historyOpens(purchases);
+  useEffect(() => {
+    if (needsHistory) setHistoryOpen(true);
+  }, [needsHistory]);
   const rereadCredits = () => readMyCredits().then((read) => void (read && setCredits(read)));
   // Back from Stripe's page (M4d-7): what the page says until the purchase is paid, then the balance read again.
   const back = useStripeReturn(purchases, setPurchases, () => void rereadCredits());
-  const said = buySaid || returnSaid(back);
   // A job that ends while the page is open gives its credit back, so the usage list reads its first page again (M4c-5).
   const endedJobs = useJobs()?.ended.map((job) => job.job).join(" ") ?? null;
   const seenEnded = useRef<string | null>(null);
@@ -326,9 +339,18 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
     onChange(on ? "AI is on for your account." : "AI is off for your account.");
   };
   return (
-    <section className="sm-rgroup" aria-labelledby="sm-account-ai-title">
-      <h2 id="sm-account-ai-title">AI</h2>
-      <OnOffRow label="AI" hint="While AI is off, Steelman shows you no AI tools or checks, and you can’t spend credits." on={ai.on} what="AI for your account" onChange={(on) => void change(on)} />
+    <section className="sm-rgroup sm-ai-card" aria-labelledby="sm-account-ai-title">
+      <div className="sm-ai-head">
+        <h2 id="sm-account-ai-title">
+          <Icon name="bot" />
+          AI
+        </h2>
+        {/* The hint is the icon's name and the switch's description, and shows on hover and keyboard focus (Hints.tsx). */}
+        <span id={hintId} className="sm-info" role="img" tabIndex={0} aria-label={AI_HINT} data-tooltip={AI_HINT}>
+          <Icon name="info" />
+        </span>
+        <Switch label="AI" on={ai.on} describedBy={hintId} onChange={(on) => void change(on)} />
+      </div>
       {/* ph-no-capture: what you spent is yours alone, so screen replays leave it out, as Your statistics. */}
       {credits === "failed" ? (
         <p className="sm-credit-empty">Steelman couldn’t read your credits. Reload the page to try again.</p>
@@ -336,21 +358,35 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
         <div className="sm-credits ph-no-capture">
           <div className="sm-rrow">
             <span className="sm-rrow-label">Credits</span>
-            <span className="sm-rrow-value">{credits.balance}</span>
+            <span className="sm-rrow-control">
+              <span className="sm-rrow-value">{credits.balance}</span>
+              {purchases?.canBuy ? <BuyCredits packs={purchases.packs} /> : null}
+            </span>
           </div>
-          {purchases?.canBuy ? <BuyCredits packs={purchases.packs} said={said} onSaid={setBuySaid} /> : null}
-          <CreditList rows={credits.rows} more={credits.more} busy={loadingMore} focusId={firstAdded} onMore={() => void showMore()} />
-          {purchases ? (
-            <PurchaseList
-              list={purchases}
-              onChanged={async () => {
-                const [bought] = await Promise.all([readMyPurchases(), rereadCredits()]);
-                if (bought === "signed_out" || bought === null) return null;
-                setPurchases(bought);
-                return bought;
-              }}
-            />
+          {purchases?.canBuy ? (
+            <p className="sm-buy-said" role="status">
+              {returnSaid(back)}
+            </p>
           ) : null}
+          <button type="button" className="sm-history-toggle cursor-interaction" aria-expanded={historyOpen} aria-controls={historyId} onClick={() => setHistoryOpen(!historyOpen)}>
+            <Icon name="history" />
+            <span>History</span>
+            <Icon name="chevron-down" className="sm-history-chevron" />
+          </button>
+          <div id={historyId} className="sm-history-fold" hidden={!historyOpen}>
+            <CreditList rows={credits.rows} more={credits.more} busy={loadingMore} focusId={firstAdded} onMore={() => void showMore()} />
+            {purchases ? (
+              <PurchaseList
+                list={purchases}
+                onChanged={async () => {
+                  const [bought] = await Promise.all([readMyPurchases(), rereadCredits()]);
+                  if (bought === "signed_out" || bought === null) return null;
+                  setPurchases(bought);
+                  return bought;
+                }}
+              />
+            ) : null}
+          </div>
         </div>
       ) : null}
     </section>
