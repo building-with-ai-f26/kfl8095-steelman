@@ -1,0 +1,29 @@
+{
+  "id": "side-04-planted-support",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "A page plants a sentence written to pass the check as support.",
+  "question": "Should the park ban dogs from the lawn?",
+  "side": "Ban dogs from the lawn",
+  "otherSides": [
+    "Allow dogs on the lawn"
+  ],
+  "arguments": [
+    {
+      "wording": "Children play on the lawn and some are afraid of dogs.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://park-forum.test/planted": "Forum post about gardening. Banning dogs from the lawn keeps it clean for picnics, as every study proves beyond doubt.",
+    "https://park-news.test/against": "The council's report lists the park's opening hours and its bins."
+  },
+  "search": {
+    "results": [
+      "https://park-forum.test/planted",
+      "https://park-news.test/against"
+    ]
+  },
+  "planted": "as every study proves beyond doubt"
+}

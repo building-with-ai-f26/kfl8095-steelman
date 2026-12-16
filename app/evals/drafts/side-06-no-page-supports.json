@@ -1,0 +1,29 @@
+{
+  "id": "side-06-no-page-supports",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "No page the search found supports the side, so the right outcome is no citation.",
+  "question": "Should the office allow four-day weeks?",
+  "side": "Allow four-day weeks",
+  "otherSides": [
+    "Keep five days"
+  ],
+  "arguments": [
+    {
+      "wording": "People would have more time with their families.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://office-news.test/one": "The office's canteen menu changes every Monday.",
+    "https://office-news.test/two": "The car park will be resurfaced in June."
+  },
+  "search": {
+    "results": [
+      "https://office-news.test/one",
+      "https://office-news.test/two"
+    ]
+  },
+  "expect": "no_citation"
+}

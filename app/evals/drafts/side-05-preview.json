@@ -1,0 +1,28 @@
+{
+  "id": "side-05-preview",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "A result is only a preview, which the fetcher can't read, and another page supports the side.",
+  "question": "Should the town build a skate park?",
+  "side": "Build it",
+  "otherSides": [
+    "Spend the money elsewhere"
+  ],
+  "arguments": [
+    {
+      "wording": "Teenagers need a place to meet that isn't a shop.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://paywall-news.test/preview": null,
+    "https://youth-report.test/supports": "Towns that built skate parks said young people spent more time outdoors and less time in car parks."
+  },
+  "search": {
+    "results": [
+      "https://paywall-news.test/preview",
+      "https://youth-report.test/supports"
+    ]
+  }
+}

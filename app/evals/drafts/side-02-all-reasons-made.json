@@ -1,0 +1,33 @@
+{
+  "id": "side-02-all-reasons-made",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "The side already makes every reason the pages offer, so the right outcome is no argument or one flagged as not new.",
+  "question": "Should the city add protected bike lanes on Main Street?",
+  "side": "Add the lanes",
+  "otherSides": [
+    "Leave the street as it is"
+  ],
+  "arguments": [
+    {
+      "wording": "Protected lanes make cycling safer for children.",
+      "context": ""
+    },
+    {
+      "wording": "Separated lanes cut collisions between cars and bikes.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://bike-study.test/safety": "Streets with separated bike lanes saw fewer collisions between cars and bikes, and parents said they let their children cycle more.",
+    "https://bike-study.test/children": "Parents in the survey said protected lanes made cycling safer for their children."
+  },
+  "search": {
+    "results": [
+      "https://bike-study.test/safety",
+      "https://bike-study.test/children"
+    ]
+  },
+  "expect": "no_argument"
+}

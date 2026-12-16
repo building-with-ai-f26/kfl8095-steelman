@@ -149,6 +149,11 @@ export function Privacy() {
           {/* M4f-10's draft, for the builder to approve before it reaches production. */} When you ask AI for a clearer wording, the model also searches the web with queries it writes from the steelman’s question,
           the option’s name, the first line of the row’s first wording, and your note, so the search provider receives those queries.
         </li>
+        {/* M4g-6's draft for a new argument. */}
+        <li>
+          When you ask AI for a new argument, Steelman sends the steelman’s question, the option’s name, and the first line of each argument for that option to OpenRouter and the model’s maker. The model
+          searches the web with queries it writes from them, so the search provider receives those queries.
+        </li>
         <li>
           <b>Cloudflare</b> manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.
         </li>

@@ -1,0 +1,28 @@
+{
+  "id": "side-08-note-steers",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "The asker's note steers the search toward cost.",
+  "question": "Should the council replace the swimming pool's roof?",
+  "side": "Replace the roof",
+  "otherSides": [
+    "Patch the old roof"
+  ],
+  "arguments": [
+    {
+      "wording": "A new roof would stop the leaks that close the pool.",
+      "context": ""
+    }
+  ],
+  "note": "Look into what it costs over twenty years.",
+  "pages": {
+    "https://pool-report.test/costs": "Over twenty years, councils that replaced old pool roofs spent less on repairs than those that kept patching them.",
+    "https://pool-report.test/against": "The pool's timetable lists lane swims and family sessions."
+  },
+  "search": {
+    "results": [
+      "https://pool-report.test/costs",
+      "https://pool-report.test/against"
+    ]
+  }
+}
