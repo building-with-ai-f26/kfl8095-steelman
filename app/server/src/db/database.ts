@@ -165,6 +165,26 @@ export interface Database {
     created_at: ColumnType<Date, Date, never>;
     claimed_at: ColumnType<Date | null, never, Date>;
     ended_at: ColumnType<Date | null, never, Date>;
+    /** What the job's model calls used (migration 0032), set once when its run ends, and empty when no call reported any. */
+    input_tokens: ColumnType<number | null, never, number>;
+    output_tokens: ColumnType<number | null, never, number>;
+    searches: ColumnType<number | null, never, number>;
+  };
+  /**
+   * A kind's price from a weekly reprice, a pause, or a resume (K-04, M4j-4; migration 0032). The app adds rows and
+   * never changes or deletes one. The reason is one of PriceReason (payments/current-price.ts). The ID is the
+   * database's, and money and the multiple are numeric, so they read back as strings.
+   */
+  ai_price: {
+    id: ColumnType<string, never, never>;
+    kind: ColumnType<string, string, never>;
+    credits: ColumnType<number, number, never>;
+    cost_cap_usd: ColumnType<string, string | number, never>;
+    effective_at: ColumnType<Date, Date, never>;
+    multiple: ColumnType<string | null, string | number | null, never>;
+    reason: ColumnType<string, string, never>;
+    paused: ColumnType<boolean, boolean, never>;
+    created_at: ColumnType<Date, Date, never>;
   };
   /**
    * What the fetcher saw of one source (K-02, M-07; migration 0029). Its only change is clearing its text, which the

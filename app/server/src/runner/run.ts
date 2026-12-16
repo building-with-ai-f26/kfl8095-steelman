@@ -13,6 +13,8 @@
 //      thrown fails the job with a short reason and gives the credit back
 //      through failJob, recording the cost so far.
 //   4. A job that gets through every step records its cost and model.
+//   5. However the run ended, the job records the token and search counts its
+//      calls reported (M4j-4), once.
 //
 // No database transaction is open while the gateway is called: every move
 // here is its own short statement or transaction that has ended before the
@@ -35,7 +37,7 @@
 import { JOB_STEPS } from "@steelman/shared";
 import type { Services } from "../write-path.ts";
 import type { Gateway } from "./gateway.ts";
-import { claimJob, failJob, finishJob, setStep } from "./jobs.ts";
+import { claimJob, failJob, finishJob, recordCounts, setStep } from "./jobs.ts";
 import { isJobKind } from "./prices.ts";
 import type { JobKind } from "./prices.ts";
 
@@ -114,6 +116,20 @@ export async function failRun(services: Services, job: string, reason: RunFailur
 
 /** Runs one job from its claim to its end. It never throws: a fault fails the job, and the answer says what happened. */
 export async function runJob(services: Services, gateway: Gateway, job: string, kinds: KindRuns = {}): Promise<RunResult> {
+  const result = await runClaimed(services, gateway, job, kinds);
+  // The counts the job's calls reported, recorded once its run has ended, whatever ended it (M4j-4). A job that wasn't
+  // claimed here made no call. Counts that can't be recorded are only lost: the job and its credits are already settled.
+  if (result.status !== "skipped" && result.status !== "unreachable") {
+    try {
+      await recordCounts(services, job, gateway.takeCounts?.(job) ?? null);
+    } catch {
+      // Nothing to do: the reprice prices a job with no counts from its measured cost alone.
+    }
+  }
+  return result;
+}
+
+async function runClaimed(services: Services, gateway: Gateway, job: string, kinds: KindRuns): Promise<RunResult> {
   try {
     if ((await claimJob(services, job)) === "not_queued") return { status: "skipped" };
   } catch {

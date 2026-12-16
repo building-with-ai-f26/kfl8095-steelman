@@ -26,6 +26,7 @@
 import { randomBytes } from "node:crypto";
 import { OPENROUTER_URL, buildCheckRequest, readCheckAnswer, tagCollides, worstCaseCost, type Effort, type FailureKind, type Price, type Verdict } from "../ai/model.ts";
 import { CHECK, checkFingerprint } from "./check-model.ts";
+import { callCounts, readCallCounts } from "./counts.ts";
 import type { Gateway, GatewayAnswer } from "./gateway.ts";
 
 /** The part of fetch the gateway uses. The real one is the global fetch; tests hand in a fake. */
@@ -108,7 +109,10 @@ export function openRouterGateway({
   timeLimitMs?: number;
 }): Gateway {
   const promptVersion = checkFingerprint(model, effort);
+  // Each job's token counts from OpenRouter's usage, which the runner takes when the job's run ends (M4j-4).
+  const counts = callCounts();
   return {
+    takeCounts: (job) => counts.take(job),
     async call(request) {
       if (request.kind !== "check") return nothingSent("The OpenRouter gateway runs only the evidence check, so it sent nothing.");
       if (request.promptVersion !== promptVersion) return nothingSent("The job was started for another version of the check's prompt or model, so the gateway sent nothing.");
@@ -148,6 +152,7 @@ export function openRouterGateway({
       } catch {
         return { status: "failed", reason: FAILURES.unreadable_body, costUsd: worstUsd };
       }
+      counts.add(request.job, readCallCounts(json, { search: false }));
 
       const outcome = readCheckAnswer(status, json);
       if (outcome.kind === "stop") return { status: "failed", reason: FAILURES.stop, costUsd: worstUsd };

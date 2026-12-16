@@ -92,6 +92,7 @@ import { lockCredits, refundSpend, spendCredits } from "../credits.ts";
 import { creditLots } from "../payments/lots.ts";
 import { argumentNow } from "../votes.ts";
 import type { Services, Trx } from "../write-path.ts";
+import type { CallCounts } from "./counts.ts";
 import { PRICE_LIST, isJobKind, priceOf } from "./prices.ts";
 import type { JobKind } from "./prices.ts";
 
@@ -519,6 +520,23 @@ export async function finishJobIn(trx: Trx, job: string, done: { costUsd: number
   if (row?.state !== "running") return "not_running";
   await trx.updateTable("ai_job").set({ state: "done" satisfies JobState, cost_usd: String(done.costUsd), model: done.model, ended_at: at }).where("id", "=", job).execute();
   return "done";
+}
+
+/**
+ * Records what a job's model calls used (M4j-4), once its run has ended, whatever ended it: done, failed, or stopped
+ * or swept while a call was out. Counts are set once (migration 0032), so a job that already has them keeps them, and
+ * null counts leave the job's empty.
+ */
+export async function recordCounts({ db }: Services, job: string, counts: CallCounts | null): Promise<void> {
+  if (!counts) return;
+  await db
+    .updateTable("ai_job")
+    .set({ input_tokens: counts.inputTokens, output_tokens: counts.outputTokens, searches: counts.searches })
+    .where("id", "=", job)
+    .where("input_tokens", "is", null)
+    .where("output_tokens", "is", null)
+    .where("searches", "is", null)
+    .execute();
 }
 
 /** A queued or running job failed, inside the caller's transaction: as failJob, so a check's result and its refund commit together. */

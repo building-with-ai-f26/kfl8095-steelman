@@ -48,6 +48,7 @@ import {
   type SearchViewInput,
   type WordingDraftRequestInput,
 } from "./draft-model.ts";
+import { addCounts, callCounts, readCallCounts } from "./counts.ts";
 import type { Gateway, GatewayAnswer } from "./gateway.ts";
 import { MODEL_TIME_LIMIT_MS, type OpenRouterFetch } from "./openrouter.ts";
 import { PRICE_LIST, isJobKind } from "./prices.ts";
@@ -133,7 +134,10 @@ export function openRouterDraftsGateway({
   newTag?: () => string;
   timeLimitMs?: number;
 }): Gateway {
+  // Each job's token and search counts from OpenRouter's usage, which the runner takes when the job's run ends (M4j-4).
+  const counts = callCounts();
   return {
+    takeCounts: (job) => counts.take(job),
     async call(request) {
       if (!isDraftKind(request.kind)) return nothingSent("The drafts' OpenRouter gateway runs only AI drafts, so it sent nothing.");
       const kind = request.kind;
@@ -178,6 +182,7 @@ export function openRouterDraftsGateway({
       } catch {
         return { status: "failed", reason: FAILURES.unreadable, costUsd: worstUsd };
       }
+      counts.add(request.job, readCallCounts(json, { search: step.search }));
 
       const outcome = step.read(status, json);
       if (outcome.kind === "stop") return { status: "failed", reason: FAILURES.stop, costUsd: worstUsd };
@@ -275,7 +280,11 @@ function isArgumentWriteInput(input: unknown): input is ArgumentWriteInput {
 
 /** Hands each draft to `drafts` and every other kind, the check among them, to `check`, where it went before. */
 export function routedGateway({ check, drafts }: { check: Gateway; drafts: Gateway }): Gateway {
-  return { call: (request) => (isDraftKind(request.kind) ? drafts : check).call(request) };
+  return {
+    call: (request) => (isDraftKind(request.kind) ? drafts : check).call(request),
+    // An argument draft checks its citations through the check's gateway under its own job, so both are taken (M4j-4).
+    takeCounts: (job) => addCounts(check.takeCounts?.(job) ?? null, drafts.takeCounts?.(job) ?? null),
+  };
 }
 
 /** Each draft kind's route, for the kinds whose model is named and priced in model.ts's table. */
