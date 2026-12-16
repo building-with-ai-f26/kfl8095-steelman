@@ -4974,6 +4974,33 @@ Pull request 225 merged as `a5bfa37` and staging served revision `steelman-00268
 | Credits | The balance went from 37 to 35. |
 | Not checked | No rise, no pause, and no changed price showed on staging, because the fake model's costs hold every price. The notice of a rise, the `price_changed` refusal, the `kind_paused` refusal, and `resume` were not tried there. The token and search counts on a job weren't read from staging's database. No real model, search, or price list ran. No screen reader or real phone was used. |
 
+## December 16 — Staging: the operator job's email settings, and the weekly report sent by email (M4j-3; K-04)
+
+The builder applied staging's Terraform twice on December 16. The first plan was made from a checkout 61 commits behind `main`, so it held none of M4j-3's settings and changed only the app's version name. The coordinator moved the checkout forward to `a5bfa37`, and the builder's second plan and apply gave the operator job its email settings. The coordinator then ran `margin-report --email` on staging.
+
+| Check | Observed result |
+|---|---|
+| The first apply | Its plan showed one change, `revision = "steelman-00268-hib" -> null` on the app's service. Cloud Run made the version `steelman-00137-9jx` with the same image digest as `steelman-00268-hib`. It serves all of staging, and `/api/health` answers 200. The operator job still had only `DATABASE_URL`. |
+| The second apply | Its plan showed one change, on `module.steelman.google_cloud_run_v2_job.operator`, adding `EMAIL_FROM`, `MARGIN_REPORT_TO`, and `RESEND_API_KEY` from the secret `resend-api-key`. After it, the operator job lists those three settings and `DATABASE_URL`. The app's service showed no change. |
+| The email | `gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=margin-report,--email --wait` exited 0. It printed the report and ended with "Steelman emailed this report to the builder." Its first two lines are "Steelman's margin report for the week to December 16." and "Nothing in this week's report needs a decision.", and it says no watched model's list price moved by more than 10%. |
+| What the report counted | 4 purchases worth $55.00, 2 refunds worth $20.00, 1 dispute worth $25.00, a grant of 50 credits, and each kind of job with too few runs to judge. |
+| Found | The report calls the same kind "argument draft without sources" in one line and "argument sketch job" in another. |
+| Not checked | The coordinator didn't open the builder's inbox, so the builder confirms that the email arrived and reads well. Staging's daily job has no email settings by design, so no Monday email is sent from staging. Production wasn't touched. |
+
+## December 16 — Staging: a paid purchase and a disputed one in Stripe's test mode (M4d-3, M4d-4, M4d-7; K-04)
+
+The builder made two payments on staging in Stripe's test mode, at 15:31 and 15:32 UTC: the $10 pack with Stripe's test card that pays, and the $25 pack with Stripe's test card that pays and is then disputed. The coordinator read the result in the app's browser pane, signed in as the builder, and in staging's logs. No real money moved.
+
+| Check | Observed result |
+|---|---|
+| The $10 payment | Stripe's webhook was answered 200 at 15:31:53, and the ledger gained 90 credits in the same second. History's line reads "Bought · $10", with "You bought 90 credits for $10. 90 of these 90 credits are unused. They expire on Dec 16, 2027." and a Refund button. |
+| The $25 payment | The webhook was answered 200 at 15:32:41, and the ledger gained 235 credits. |
+| An event that arrived early | At 15:32:41 one webhook call was answered 503 with the log line `stripe_webhook_later` and the reason `payment_not_seen`, which asks Stripe to send the event again. Stripe sent it again and it was answered 200. |
+| The dispute | At 15:32:57 the webhook was answered 200, and the ledger took back all 235 credits. History's purchase line reads "Bought · $25" with the label "Disputed" and no Refund button, and a line above it reads "Refund", with "Steelman took back 235 credits because money went back to your card." |
+| The balance | It went from 35 to 125, which is the 90 credits of the $10 payment. |
+| Found | The disputed purchase's line says "This payment is disputed with your bank. You used all of these credits." The second sentence is wrong here, because Steelman took the credits back and the person used none. History also opens by itself on every visit while any purchase can be refunded or is disputed, so it is open for everyone who has bought credits. |
+| Not checked | A part refund made from Stripe's dashboard waits for the builder's sign-in there. "Not paid" on the checkout abandoned on December 15 is due after 01:06 UTC on December 17. Which of Stripe's events was the early one wasn't read. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
