@@ -5054,6 +5054,18 @@ Pull request 226 merged as `cb80f21` and staging served revision `steelman-00271
 | Found | At 375 px, on the one line that holds a tag, an amount, and a Refund button together, the tag "Refunded · $5" is cut to "R…". Only a purchase that was part refunded from Stripe's dashboard and can still be refunded has all three. |
 | Not checked | A refund pressed on the fifth line, "Refund first" in Delete account, and History with five lines or fewer weren't tried on staging. No screen reader or real phone was used. The weekly report's new kind names weren't read on staging. |
 
+## December 16 — The plan gains a first page at the address, small UI fixes, and school plans (M6, M7, M8; L-10, M-16)
+
+The builder asked for three additions to the build plan: "we need a better landing page / intro for people going directly to steelman-argument.com", "We also need to go through a cleanup a bunch of little UI things.", and "we also need a way to monetize on enterprise contracts. I think the segment will be schools - universities in particular." The builder placed the first two after the AI buildout and after invitations and email, and hasn't placed the third. `plans/build-plan.md` gains M6, M7, and M8, each with one first item that explores or collects before anything is built, and `plans/features.csv` gains L-10 and M-16. Nothing in `app/` changes.
+
+| Check | Observed result |
+|---|---|
+| What changed | The overview table gains three rows after M3e's. Three sections follow M5's. M6 has M6-1 "Explore the first page", its questions, and what a signed-out visitor sees today. M7 has M7-1 "Collect the list" and the two small things known on December 16. M8 has M8-1 "Explore selling to schools, and write the strategy", its ten questions, where a school plan departs from what the app does today, and what it probably needs. `features.csv` gains L-10, "A first page for signed-out visitors", and M-16, "School plans, paid by the seat", both "Planned only". |
+| Tests first | None. The change is to the plans only. |
+| Existing tests changed | None. |
+| Checked by machine | The tests that read the plans, the log, and the feature audit pass, and `python3 scripts/build-feature-audit.py` rebuilds the workbook with 99 features. `git diff --check` is clean. |
+| Not checked | The IDs M6, M7, and M8, and the tiers and complexities of L-10 and M-16, are the coordinator's proposals and wait for the builder. The products named for M6-1 and M8-1 are from memory, and none was read. No price, buyer, or contract term is decided, and no school was contacted. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
