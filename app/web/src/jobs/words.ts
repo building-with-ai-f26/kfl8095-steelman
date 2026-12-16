@@ -167,6 +167,30 @@ export function outcomeSentence(job: JobView): string {
   return `${name.charAt(0).toUpperCase() + name.slice(1)} failed, and your credit came back.`;
 }
 
+/**
+ * On a phone, two or more ended jobs' notes collapse into one card (K-02, M-15), as Android groups notifications
+ * ("2 new messages") and Google Drive groups uploads ("2 uploads complete"): its heading counts them, "2 AI notes".
+ * It names what's counted, not how they ended, since one may have finished and another failed.
+ */
+export function notesHeading(count: number): string {
+  return `${count} AI notes`;
+}
+
+/** The collapsed card's chevron, closed: "Show the 2 notes". */
+export function showNotesLabel(count: number): string {
+  return `Show the ${count} notes`;
+}
+
+/** The collapsed card's chevron, open: "Hide the 2 notes". */
+export function hideNotesLabel(count: number): string {
+  return `Hide the ${count} notes`;
+}
+
+/** The collapsed card's X, which closes every note on it: "Close all 2 notes". */
+export function closeAllNotesLabel(count: number): string {
+  return `Close all ${count} notes`;
+}
+
 /** The button's face, which always shows the price: "Start · 1 credit". */
 export function startFace(price: number): string {
   return `Start · ${credits(price)}`;
