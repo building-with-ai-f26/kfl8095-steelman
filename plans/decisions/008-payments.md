@@ -61,7 +61,7 @@ A fact sheet written that day from Stripe's pages and library is the source for 
 - **How long Stripe remembers an idempotency key.** From memory it is 24 hours ([idempotent requests](https://docs.stripe.com/api/idempotent_requests), not opened). If so, the daily job's second try of an unanswered refund may come too late for the key to protect it. The page itself confirms the time, and M4d-6 should look for an existing refund with the refund row's ID in its metadata before sending again.
 - **That a redirect needs no new security header.** CSP's `connect-src` and `frame-src` don't govern a top-level navigation, and a `form-action 'self'` policy may block a form post that redirects to Stripe in some browsers (from memory). The app's plan to set `window.location` avoids both. M4d-7's browser test confirms it.
 - **That a sandbox restricted key starts `rk_test_`.** The keys page names `rk_live_` and not `rk_test_`. The builder sees the prefix when creating the key, and M4d-3's startup check accepts both shapes until then.
-- **That a refund made in the dashboard sends the same events as one made through the API.** Both create Refund objects, and the guide doesn't say the events are identical. A test-mode dashboard refund confirms it.
+- **That a refund made in the dashboard sends the same events as one made through the API.** Both create Refund objects, and the guide doesn't say the events are identical. A test-mode dashboard refund confirms it. *Confirmed on December 16:* a $5 refund of a $10 test payment, made in the sandbox dashboard, reached the app, and the app took back 45 of the 90 credits.
 - **Whether a reversal (a refund within about 2 hours) returns Stripe's fee.** The guide doesn't say clearly. The margin report treats the fee as kept.
 - **Card-only payments.** Card payments are `paid` at completion by inference from the fulfilment guide. The app still checks `payment_status` and handles the later success event.
 - **Events carry `livemode`,** from memory ([event object](https://docs.stripe.com/api/events/object), not opened). The session itself carries it, which the app reads.
@@ -73,8 +73,8 @@ A fact sheet written that day from Stripe's pages and library is the source for 
 3. Confirm that the webhook answered 2xx in Stripe's event deliveries, and that the credits arrived once.
 4. In Stripe's dashboard, resend the `checkout.session.completed` event. Confirm that the credits didn't change.
 5. Spend one credit on a test job, then press Refund. Confirm that Stripe shows a refund of the unused share against the same payment, and that the restricted key was allowed to make it.
-6. Buy again, and refund part of the payment from Stripe's dashboard. Confirm that the app took the matching share of credits.
-7. Buy with Stripe's dispute test card. Confirm that the credits went back, that the Refund button is gone, and what winning the dispute with the test evidence does.
+6. Buy again, and refund part of the payment from Stripe's dashboard. Confirm that the app took the matching share of credits. *Done on December 16: $5 of $10 took back 45 of 90 credits.*
+7. Buy with Stripe's dispute test card. Confirm that the credits went back, that the Refund button is gone, and what winning the dispute with the test evidence does. *Done on December 16, except winning the dispute: the 235 credits went back 16 seconds after the payment, and the Refund button was gone.*
 8. Leave Stripe's page without paying. Confirm that nothing was added and that the purchase later shows as expired.
 
 ## Settings the builder chooses in Stripe
