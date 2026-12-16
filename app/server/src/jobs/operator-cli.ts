@@ -21,7 +21,8 @@ if (!databaseUrl) {
 const db = createDatabase(databaseUrl);
 try {
   // Only margin-report --email reads these: MARGIN_REPORT_TO, RESEND_API_KEY, and EMAIL_FROM (M4j-3).
-  const { ok, sentence } = await runOperator(db, systemClock, command, { marginEmail: { fetch: globalThis.fetch, delivery: marginDelivery(process.env) } });
+  // reprice reads OpenRouter's public list of models (M4j-6).
+  const { ok, sentence } = await runOperator(db, systemClock, command, { marginEmail: { fetch: globalThis.fetch, delivery: marginDelivery(process.env) }, reprice: { fetch: globalThis.fetch } });
   if (ok) console.log(sentence);
   else {
     console.error(sentence);

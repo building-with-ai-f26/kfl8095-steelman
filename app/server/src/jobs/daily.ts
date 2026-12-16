@@ -9,6 +9,8 @@ import type { Db } from "../db/database.ts";
 import { expireCredits } from "../payments/expiry.ts";
 import { buildMarginEmail, deliverMarginEmail, isReportDay } from "../payments/report-email.ts";
 import type { MarginDelivery, MarginEmailOutcome } from "../payments/report-email.ts";
+import { reprice } from "../payments/reprice.ts";
+import type { RepriceResult } from "../payments/reprice.ts";
 import { sweepJobs } from "../runner/jobs.ts";
 import type { AlertLog } from "../runner/jobs.ts";
 import { releaseEndedHolds } from "../username.ts";
@@ -60,31 +62,64 @@ export interface DailyMarginEmail {
  * that died while nobody read its person's list, then expiry of purchases' credits (M4d-5), and then clearing source
  * text older than 30 days (M4e-2). The sweep prints one alert line for each job it fails (`log`).
  *
- * Last, on Mondays in UTC, the weekly margin email to the builder (M4j-3), when `options.marginEmail` is given. An email
+ * Last, on Mondays in UTC, the weekly reprice (M4j-6), when `options.reprice` is given, and then the weekly margin
+ * email to the builder (M4j-3), when `options.marginEmail` is given, which says what the reprice did. An email
  * that fails is said in the result and never fails the job, because the job's retry would run everything again.
  */
 export async function dailyRun(
   db: Db,
   clock: Clock,
   log?: AlertLog,
-  options: { marginEmail?: DailyMarginEmail } = {},
+  options: { marginEmail?: DailyMarginEmail; reprice?: DailyReprice } = {},
 ): Promise<
-  Awaited<ReturnType<typeof dailyCleanUp>> & { aiJobsFailed: number; creditsExpired: number; sourceTextsCleared: number; marginEmail: MarginEmailOutcome | "not_today" | "not_set_up" }
+  Awaited<ReturnType<typeof dailyCleanUp>> & {
+    aiJobsFailed: number;
+    creditsExpired: number;
+    sourceTextsCleared: number;
+    repriced: number | "not_today" | "not_set_up" | "failed";
+    marginEmail: MarginEmailOutcome | "not_today" | "not_set_up";
+  }
 > {
   const cleaned = await dailyCleanUp(db, clock);
   const aiJobsFailed = await sweepJobs({ db, clock }, {}, log);
   // Purchases whose credits expired, each given one expiry row for what was left (K-04, M4d-5).
   const creditsExpired = await expireCredits({ db, clock });
   const sourceTextsCleared = await clearOldSourceText(db, clock);
-  return { ...cleaned, aiJobsFailed, creditsExpired, sourceTextsCleared, marginEmail: await weeklyMarginEmail(db, clock.now(), options.marginEmail) };
+  // The reprice comes before the email, which says what it did (M4j-6).
+  const repriced = await weeklyReprice(db, clock.now(), options.reprice);
+  const result = typeof repriced === "object" ? repriced : undefined;
+  return {
+    ...cleaned,
+    aiJobsFailed,
+    creditsExpired,
+    sourceTextsCleared,
+    repriced: result ? result.lines.filter((line) => line.written).length : (repriced as "not_today" | "not_set_up" | "failed"),
+    marginEmail: await weeklyMarginEmail(db, clock.now(), options.marginEmail, result),
+  };
 }
 
-/** Sends the weekly margin email on a Monday (M4j-3). Anything that goes wrong is "failed", never an error. */
-async function weeklyMarginEmail(db: Db, now: Date, setUp: DailyMarginEmail | undefined): Promise<MarginEmailOutcome | "not_today" | "not_set_up"> {
+/** What the weekly reprice needs (K-04, M4j-6): a fetch for OpenRouter's list of models. */
+export interface DailyReprice {
+  fetch: (url: string, init?: RequestInit) => Promise<Response>;
+}
+
+/** Reprices on a Monday (M4j-6). Anything that goes wrong is "failed", never an error, and its transaction wrote nothing. */
+async function weeklyReprice(db: Db, now: Date, setUp: DailyReprice | undefined): Promise<RepriceResult | "not_today" | "not_set_up" | "failed"> {
   if (!setUp) return "not_set_up";
   if (!isReportDay(now)) return "not_today";
   try {
-    return await deliverMarginEmail(await buildMarginEmail({ db, now, fetch: setUp.fetch }), setUp.delivery, setUp.print);
+    return await reprice(db, { now, fetch: setUp.fetch });
+  } catch {
+    return "failed";
+  }
+}
+
+/** Sends the weekly margin email on a Monday (M4j-3), with what the reprice did. Anything that goes wrong is "failed", never an error. */
+async function weeklyMarginEmail(db: Db, now: Date, setUp: DailyMarginEmail | undefined, repriced: RepriceResult | undefined): Promise<MarginEmailOutcome | "not_today" | "not_set_up"> {
+  if (!setUp) return "not_set_up";
+  if (!isReportDay(now)) return "not_today";
+  try {
+    return await deliverMarginEmail(await buildMarginEmail({ db, now, fetch: setUp.fetch, ...(repriced ? { reprice: repriced } : {}) }), setUp.delivery, setUp.print);
   } catch {
     return "failed";
   }

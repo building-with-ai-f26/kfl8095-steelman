@@ -476,6 +476,14 @@ that matches nothing prints a sentence and fails the run.
   ```sh
   gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=margin-report,--email --wait
   ```
+- `reprice` reprices each AI action within its band at once (K-04, M4j-6), as the daily job does every Monday
+  (UTC), and prints each price it raised or lowered. A raise takes effect 30 days later and a fall at once. It
+  reads OpenRouter's public list of models, which needs no key. A second run on the same day writes nothing.
+  On staging the builder runs it by hand, then `margin-report --email`:
+
+  ```sh
+  gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=reprice --wait
+  ```
 - `check-report` prints the evidence check's report for the last 7 days (K-02, M4e-7), several lines of plain
   sentences. It gives the checks people asked for by state, the verdicts of those that saved a result, the
   share of sources read in all and by kind of page (a web page, a PDF, another kind, or not fetched), the

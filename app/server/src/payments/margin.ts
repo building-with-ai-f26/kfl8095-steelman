@@ -36,6 +36,7 @@ import type { LedgerRow, SpendSource } from "./lots.ts";
 import { PACK_LIST } from "./packs.ts";
 import { MULTIPLIER, STRIPE_FIXED_CENTS, STRIPE_SHARE, UNMEASURED_KIND, cheapestCreditNetValueUsd, loadedCostUsd, purchaseNetCentsPerCredit, stripeFeeCents } from "./pricing.ts";
 import { PRICE_LIST } from "../runner/prices.ts";
+import { currentPrices } from "./current-price.ts";
 
 /** How many days the report's week is. */
 export const REPORT_DAYS = 7;
@@ -170,7 +171,7 @@ export async function marginReport(db: Kysely<Database>, { now }: { now: Date })
     week: lines(jobs.filter((job) => inWeek(job.createdAt))),
     allTime: lines(jobs),
     needsDays: NEEDS_DAYS,
-    needs: kindNeeds(jobs.filter((job) => job.createdAt > needsStart)),
+    needs: kindNeeds(jobs.filter((job) => job.createdAt > needsStart), await currentPrices(db, now)),
     purchases: {
       count: paid.length,
       cents: paid.reduce((sum, purchase) => sum + purchase.cents, 0),
@@ -220,13 +221,14 @@ function kindLines(jobs: readonly Job[], netCents: ReadonlyMap<string, number>):
 }
 
 /** Each priced kind's credits needed over these jobs, in the price list's order, the test job left out (M4j-1). */
-function kindNeeds(jobs: readonly Job[]): KindNeed[] {
+function kindNeeds(jobs: readonly Job[], prices: Readonly<Record<string, { credits: number }>>): KindNeed[] {
   const netUsd = cheapestCreditNetValueUsd(PACK_LIST.packs);
   const kinds = Object.keys(PRICE_LIST.kinds).filter((kind) => kind !== UNMEASURED_KIND) as (keyof typeof PRICE_LIST.kinds)[];
   return kinds.map((kind) => {
     const ofKind = jobs.filter((job) => job.kind === kind);
     const charged = ofKind.filter((job) => job.paid !== null).length;
-    const credits = PRICE_LIST.kinds[kind].credits;
+    // The kind's price today, from the price table (M4j-5), which is its floor on the list until a reprice moves it.
+    const credits = prices[kind]?.credits ?? PRICE_LIST.kinds[kind].credits;
     const meanCostUsd = ofKind.length === 0 ? null : ofKind.reduce((sum, job) => sum + job.costUsd, 0) / ofKind.length;
     if (ofKind.length < ENOUGH_JOBS || charged === 0 || meanCostUsd === null) {
       return { kind, jobs: ofKind.length, charged, meanCostUsd, loadedCostUsd: null, creditsNeeded: null, credits, multiple: null };
