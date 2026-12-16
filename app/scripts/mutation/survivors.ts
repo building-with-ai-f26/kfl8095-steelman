@@ -69,6 +69,20 @@ export function readReport(report: Report): Summary {
   return { score: ran === 0 ? null : (caught / ran) * 100, survivors };
 }
 
+/**
+ * The reports of the nightly run's parts (scripts/mutation/shards.ts, M3f-2), as one report: each file's breaks from
+ * every part that broke some of it. The parts break different statements, so nothing is counted twice.
+ */
+export function mergeReports(reports: readonly Report[]): Report {
+  const files: Report["files"] = {};
+  for (const report of reports) {
+    for (const [file, { source, mutants }] of Object.entries(report.files)) {
+      files[file] = { source, mutants: [...(files[file]?.mutants ?? []), ...mutants] };
+    }
+  }
+  return { ...reports[0], files };
+}
+
 /** Stryker's lines start at 1 and its columns at 1. */
 function textBetween(source: string, start: Position, end: Position): string {
   const lines = source.split("\n");
