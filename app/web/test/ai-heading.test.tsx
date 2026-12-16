@@ -49,3 +49,10 @@ test("M4d-12, K-01, M-07: an On/Off row can carry its hint behind the info icon 
   const id = control(html).match(/aria-describedby="([^"]+)"/)?.[1];
   expect(described(html, id!)).toBe("Steelman sends PostHog the pages you visit.");
 });
+
+test("M4d-12, K-01, M-07: the info button is described by the same hidden hint as the switch, and its bubble is empty at rest", () => {
+  const html = draw();
+  const id = control(html).match(/aria-describedby="([^"]+)"/)?.[1];
+  expect(info(html)).toContain(`aria-describedby="${id}"`);
+  expect(html).toMatch(/<span[^>]*class="sm-info-bubble"[^>]*role="status"[^>]*><\/span>/);
+});

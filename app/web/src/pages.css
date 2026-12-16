@@ -99,7 +99,12 @@
    a phone's screen, in the dark of the app's tooltip. Empty, it takes no room. */
 #steelman-study .sm-ai-head, #steelman-study .sm-onoff { position:relative; }
 #steelman-study .sm-info-bubble { position:absolute; z-index:20; top:calc(100% - 4px); left:0; right:0; padding:8px 10px; border-radius:6px; background:var(--sm-ink); font:500 12px/1.45 var(--sm-sans); letter-spacing:0; text-transform:none; color:#fff; box-shadow:var(--sm-shadow-sm); }
-#steelman-study .sm-info-bubble:empty { display:none; }
+/* Empty, the bubble stays in the accessibility tree, so its status region is there before a press fills it, but takes
+   no room and can't be seen or pointed at. The wrapper around the button and the bubble takes no box of its own. A
+   strip above the bubble bridges the gap from the button, so the pointer can move onto it (WCAG 1.4.13). */
+#steelman-study .sm-info-wrap { display:contents; }
+#steelman-study .sm-info-bubble:empty { right:auto; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); box-shadow:none; pointer-events:none; }
+#steelman-study .sm-info-bubble:not(:empty)::before { content:""; position:absolute; left:0; right:0; bottom:100%; height:20px; }
 #steelman-study .sm-info svg { width:16px; height:16px; }
 #steelman-study .sm-info:hover { color:var(--sm-ink); }
 #steelman-study .sm-info:focus-visible { outline:2px solid var(--sm-ink); outline-offset:3px; }

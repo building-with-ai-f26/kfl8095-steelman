@@ -121,6 +121,54 @@ test("M4d-12, K-01, M-07: at 375 px on a touch screen, a tap on the info icon sh
   await expectCleanScan(page);
 });
 
+// A third reader's findings: a screen reader hears the hint from the button itself, the bubble's status region is in
+// the tree before it fills, focus and hover don't read the hint a second time, a press announces it once, and the
+// pointer can move from the button onto the bubble without it closing (WCAG 1.4.13).
+test("M4d-12, K-01, M-07: the info button is described by the hint, its empty status region is in the tree, and a press announces the hint once", async ({ board }) => {
+  const page = await board.open("maya.chen");
+  const group = aiGroup(await openSettings(page));
+  const info = group.getByRole("button", { name: "About AI" });
+  await expect(info).toHaveAccessibleDescription(STEELMAN_HINT);
+  await expect(group.getByRole("status")).toHaveCount(1);
+  await expect(group.getByRole("status")).toHaveText("");
+  // Focus shows the bubble for the eye; the hint is heard as the button's description, not read again from the bubble.
+  await info.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(hint(page)).toHaveText(STEELMAN_HINT);
+  expect((await group.ariaSnapshot()).split(STEELMAN_HINT)).toHaveLength(1);
+  // A press puts the hint in the status region, so it is announced, once.
+  await page.keyboard.press("Enter");
+  await expect(hint(page)).toHaveText(STEELMAN_HINT);
+  expect((await group.ariaSnapshot()).split(STEELMAN_HINT)).toHaveLength(2);
+  await page.keyboard.press("Escape");
+  await expect(hint(page)).toHaveCount(0);
+  expect((await group.ariaSnapshot()).split(STEELMAN_HINT)).toHaveLength(1);
+});
+
+for (const width of [1280, 375]) {
+  test(`M4d-12, K-01, M-07: at ${width} px, the pointer can move from the info button onto its bubble without it closing, and leaving both closes it`, async ({ board }) => {
+    const page = await board.open("maya.chen", { width });
+    const group = aiGroup(await openSettings(page));
+    const info = group.getByRole("button", { name: "About AI" });
+    await info.hover();
+    await expect(hint(page)).toHaveText(STEELMAN_HINT);
+    const from = (await info.boundingBox())!;
+    const to = (await hint(page).boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2, { steps: 12 });
+    await expect(hint(page)).toHaveText(STEELMAN_HINT);
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
+    await expect(hint(page)).toHaveText(STEELMAN_HINT);
+    await page.keyboard.press("Escape");
+    await expect(hint(page)).toHaveCount(0);
+    await info.hover();
+    await expect(hint(page)).toHaveText(STEELMAN_HINT);
+    await page.mouse.move(2, 2, { steps: 6 });
+    await expect(hint(page)).toHaveCount(0);
+  });
+}
+
 test.describe("with a PostHog key", () => {
   test.use({ analytics: true });
 

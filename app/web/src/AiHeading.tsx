@@ -3,51 +3,67 @@
 // of the heading's line. The account card, a steelman's Settings, and a
 // space's settings share it, as the builder asked on December 15: "limit
 // dialogue as much as possible and focus on icons and intuitive design that
-// doesn't need an explanation". The icon is a button named "About AI"; its
-// bubble shows the hint on hover, keyboard focus, and a press or tap, and is a
-// status region, so a press announces it; Escape and leaving close it. The
-// switch is described by the hint from a hidden element, so at rest the hint
-// is in the accessibility tree once. A switch that can't be changed now leads
+// doesn't need an explanation". The icon is a button named "About AI" and
+// described by the hint; its bubble shows the hint on hover, keyboard focus,
+// and a press or tap, and is a status region, so a press announces it; Escape,
+// leaving, and blur close it. The switch is described by the same hidden
+// copy, so at rest the hint is in the accessibility tree once. A switch that can't be changed now leads
 // the hint with why.
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Icon } from "./icons.tsx";
 import { Switch } from "./Switch.tsx";
 
 /**
- * An info button, "About" what it explains, and its bubble. `id` names the hidden sentence that describes the control
- * the hint is about; the bubble sits under the nearest positioned row (pages.css).
+ * An info button, "About" what it explains, and its bubble. `id` names the hidden sentence that describes both the
+ * button and the control the hint is about; the bubble sits under the nearest positioned row (pages.css).
+ *
+ * A screen reader hears the hint once each way: on focus as the button's description, while the bubble's copy is for
+ * the eye only; on a press the hint goes into the bubble's status region, which is in the tree before it fills, so
+ * it is announced. The pointer can move from the button onto the bubble without it closing (WCAG 1.4.13), as the
+ * cards' "edited" and robot hints do; Escape, leaving both, and moving focus away close it.
  */
 export function InfoHint({ id, about, text }: { id: string; about: string; text: string }) {
-  const [open, setOpen] = useState(false);
+  /** How the bubble was opened, or null while it is shut: only a press announces it. */
+  const [open, setOpen] = useState<"look" | "press" | null>(null);
+  const look = () => setOpen((now) => now ?? "look");
+  // While it shows, Escape closes it wherever the keyboard is, without moving the pointer (WCAG 1.4.13), before a
+  // drawer or dialog around it hears the key.
+  const shown = open !== null;
+  useEffect(() => {
+    if (!shown) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setOpen(null);
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [shown]);
   return (
-    <>
+    // The wrapper takes no box of its own (pages.css), so the row lays out as before, and its pointer events cover the
+    // button and the bubble together.
+    <span className="sm-info-wrap" onPointerLeave={(event) => event.pointerType !== "touch" && setOpen(null)}>
       <button
         type="button"
         className="sm-info cursor-interaction"
         aria-label={`About ${about}`}
-        aria-expanded={open}
-        onPointerEnter={() => setOpen(true)}
-        // A finger leaves as soon as it lifts, so only a mouse leaving closes it.
-        onPointerLeave={(event) => event.pointerType !== "touch" && setOpen(false)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        onClick={() => setOpen(true)}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || !open) return;
-          event.stopPropagation();
-          setOpen(false);
-        }}
+        aria-describedby={id}
+        aria-expanded={open !== null}
+        onPointerEnter={look}
+        onFocus={look}
+        onBlur={() => setOpen(null)}
+        onClick={() => setOpen("press")}
       >
         <Icon name="info" />
       </button>
       <span className="sm-info-bubble" role="status">
-        {open ? text : ""}
+        {open === "press" ? text : open === "look" ? <span aria-hidden="true">{text}</span> : ""}
       </span>
       <span id={id} hidden>
         {text}
       </span>
-    </>
+    </span>
   );
 }
 
