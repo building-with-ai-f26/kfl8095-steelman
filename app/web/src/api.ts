@@ -408,11 +408,11 @@ export async function setEmailNotifications(choice: Partial<EmailNotifications>)
 }
 
 /** What an unsubscribe link is for (M3e-5), sent in the body so it reaches no address the service logs; null for a link that doesn't work. "unreachable" when Steelman can't be reached. */
-export async function checkUnsubscribe(token: string): Promise<"replies" | "closing" | null | "unreachable"> {
+export async function checkUnsubscribe(token: string): Promise<"replies" | "closing" | "all" | null | "unreachable"> {
   try {
     const response = await call("POST", "unsubscribe/check", { token });
     if (!response.ok) return "unreachable";
-    return ((await response.json()) as { kind: "replies" | "closing" | null }).kind;
+    return ((await response.json()) as { kind: "replies" | "closing" | "all" | null }).kind;
   } catch (error) {
     if (error instanceof Unreachable) return "unreachable";
     throw error;

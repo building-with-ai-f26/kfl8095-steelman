@@ -160,3 +160,16 @@ test.describe("with a PostHog key", () => {
     for (const each of sent) expect(each).not.toContain(token.slice(0, 16));
   });
 });
+
+test("L-07: the daily email's link stops both kinds, after its button is pressed", async ({ site }) => {
+  const token = sealUnsubscribe(SECRET, site.demo.people["lin.zhao"], "all");
+  const page = await site.browse();
+  await page.goto(`/unsubscribe#${token}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Stop daily emails?");
+  await expect(page.getByText("Steelman stops emailing you about replies and steelmen that close soon.")).toBeVisible();
+  await page.getByRole("button", { name: "Stop emails" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Daily emails are off.");
+  const lin = await linOnAccount(site);
+  await expect(toggle(lin, "Replies")).toHaveAttribute("aria-checked", "false");
+  await expect(toggle(lin, "Closing soon")).toHaveAttribute("aria-checked", "false");
+});

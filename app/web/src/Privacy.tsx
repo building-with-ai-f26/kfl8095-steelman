@@ -246,7 +246,7 @@ export function Privacy() {
         {/* M3e-5: the two email choices. Invitations and sign-in codes have no switch. */}
         <li>
           <b>Email notifications</b> are in <a href="/account">Your account</a>. Replies emails you once a day when someone replies to your comment, and Closing soon emails you the day before a
-          steelman you took part in closes. Each of these emails has a link that turns its kind off without signing in.
+          steelman you took part in closes. Each daily email has a link that turns both off without signing in.
         </li>
       </ul>
 

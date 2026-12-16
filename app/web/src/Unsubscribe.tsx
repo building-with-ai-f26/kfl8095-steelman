@@ -15,10 +15,11 @@ import { Logo } from "./icons.tsx";
 
 const ASK = {
   replies: { title: "Stop reply emails?", text: "Steelman stops emailing you about replies to your comments.", done: "Reply emails are off." },
+  all: { title: "Stop daily emails?", text: "Steelman stops emailing you about replies and steelmen that close soon.", done: "Daily emails are off." },
   closing: { title: "Stop closing-soon emails?", text: "Steelman stops emailing you the day before a steelman you took part in closes.", done: "Closing-soon emails are off." },
 } as const;
 
-type Shown = { step: "reading" } | { step: "ask" | "done"; kind: "replies" | "closing" } | { step: "bad" } | { step: "unreachable" };
+type Shown = { step: "reading" } | { step: "ask" | "done"; kind: "replies" | "closing" | "all" } | { step: "bad" } | { step: "unreachable" };
 
 /** The sealed value, read from the address once per page and kept here, since the address no longer holds it. */
 let taken: string | null = null;
@@ -46,7 +47,7 @@ export function Unsubscribe() {
   // Each new step takes the keyboard's place, as a new page does, so a screen reader reads its title.
   useEffect(() => title.current?.focus(), [shown.step]);
 
-  const stop = async (kind: "replies" | "closing") => {
+  const stop = async (kind: "replies" | "closing" | "all") => {
     setBusy(true);
     const answered = await unsubscribe(tokenOnce());
     setBusy(false);

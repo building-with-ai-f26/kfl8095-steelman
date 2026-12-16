@@ -16,7 +16,7 @@ test("L-07, M-07: the privacy page says it keeps the two email choices and where
   const page = text();
   expect(page).toContain("We keep your two email choices, Replies and Closing soon. Both are on until you turn them off.");
   expect(page).toContain(
-    "Email notifications are in Your account . Replies emails you once a day when someone replies to your comment, and Closing soon emails you the day before a steelman you took part in closes. Each of these emails has a link that turns its kind off without signing in.",
+    "Email notifications are in Your account . Replies emails you once a day when someone replies to your comment, and Closing soon emails you the day before a steelman you took part in closes. Each daily email has a link that turns both off without signing in.",
   );
 });
 
