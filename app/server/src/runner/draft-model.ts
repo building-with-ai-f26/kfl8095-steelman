@@ -753,6 +753,16 @@ export function sketchSideName(input: SketchRequestInput): string {
   return input.options[(input.side ?? 1) - 1]?.name ?? "";
 }
 
+/**
+ * Whether the option an argument sketch's answer names is the one it was asked to argue for: the same text once spaces
+ * are trimmed and collapsed (Dec 16). A different word, a different letter's case, the side's number, or no name at all
+ * doesn't match. The runner (sketch.ts) and the drafts' evaluation both judge by it.
+ */
+export function sameOption(said: unknown, name: string): boolean {
+  const plain = (text: string) => text.replace(/\s+/gu, " ").trim();
+  return typeof said === "string" && plain(said) !== "" && plain(said) === plain(name);
+}
+
 /** Every text in a draft without sources' input that the steelman supplied. */
 export function sketchTexts(input: SketchRequestInput): string[] {
   return [

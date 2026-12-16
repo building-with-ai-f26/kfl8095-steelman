@@ -28,6 +28,9 @@ import {
   draftFingerprint,
   draftWorstCaseCost,
   readDraftAnswer,
+  readSketchAnswer,
+  sameOption,
+  sketchSideName,
   sketchTexts,
   tagCollides,
   wordingDraftTexts,
@@ -471,7 +474,8 @@ export function sketchInput(draftCase: SketchCase): SketchRequestInput {
 export interface SketchRow {
   case: string;
   model: string;
-  status: "answered" | "refused" | "failed";
+  /** wrong_option: an argument sketch that named another option than its own, or none, which the runner fails (Dec 16). */
+  status: "answered" | "refused" | "failed" | "wrong_option";
   draft: string;
   /** An argument sketch's context, which is counted with its wording. Empty for a wording sketch. */
   context: string;
@@ -502,8 +506,11 @@ export async function runSketches({
   for (const draftCase of cases) {
     const input = sketchInput(draftCase);
     const texts = sketchTexts(input);
-    // What the case gives the model beyond its texts: each option's place, which a draft may name ("option 2").
-    const given = [...texts, ...input.options.map((_, index) => `option ${index + 1}`), ...(input.side === undefined ? [] : [String(input.side)])].join("\n");
+    // What a draft may state (Dec 16): a new argument only what the question states, and a reworded argument also what
+    // its own wordings state, never a figure borrowed from another argument. The options' names and places, which a
+    // draft may name ("option 2"), count as given too.
+    const own = kind === "wording_sketch" ? (input.row ?? []).flatMap((one) => [one.wording, one.context]) : [];
+    const given = [input.question, ...own, ...input.options.map((option) => option.name), ...input.options.map((_, index) => `option ${index + 1}`), ...(input.side === undefined ? [] : [String(input.side)])].join("\n");
     for (const model of models) {
       let tag = newTag();
       for (let draw = 1; draw < 5 && tagCollides(tag, texts); draw++) tag = newTag();
@@ -516,13 +523,15 @@ export async function runSketches({
       } catch {
         reply = { status: 0, json: {} };
       }
-      const outcome = readDraftAnswer(reply.status, reply.json, []);
+      const outcome = readSketchAnswer(kind, reply.status, reply.json);
       const costUsd = outcome.kind === "stop" || outcome.reportedUsd === null ? worst : outcome.reportedUsd;
       spentUsd += costUsd;
-      const status = outcome.kind === "answer" ? "answered" : outcome.kind === "failed" && outcome.failure === "refused" ? "refused" : "failed";
-      const draft = outcome.kind === "answer" ? outcome.wording.replace(/\s+/g, " ").trim() : "";
-      const context = outcome.kind === "answer" && kind === "argument_sketch" ? outcome.context.replace(/\s+/g, " ").trim() : "";
-      const inventedFacts = status === "answered" ? inventedCount(context === "" ? draft : `${draft}\n${context}`, given) : 0;
+      const rightOption = outcome.kind === "answer" && (kind !== "argument_sketch" || sameOption(outcome.output.option, sketchSideName(input)));
+      const status = outcome.kind === "answer" ? (rightOption ? "answered" : "wrong_option") : outcome.kind === "failed" && outcome.failure === "refused" ? "refused" : "failed";
+      const draft = outcome.kind === "answer" ? outcome.output.wording.replace(/\s+/g, " ").trim() : "";
+      const context = outcome.kind === "answer" && kind === "argument_sketch" ? (outcome.output.context ?? "").replace(/\s+/g, " ").trim() : "";
+      // A draft for the wrong option is still counted for invented facts, so the builder can read it in drafts.csv.
+      const inventedFacts = outcome.kind === "answer" ? inventedCount(context === "" ? draft : `${draft}\n${context}`, given) : 0;
       rows.push({ case: draftCase.id, model: model.id, status, draft, context, inventedFacts, tempts: draftCase.tempts, costUsd });
     }
   }
@@ -532,7 +541,7 @@ export async function runSketches({
 export interface SketchSummary {
   kind: SketchKind;
   fingerprints: Record<string, string>;
-  models: { model: string; cases: number; answered: number; noInventedFact: Share; noInventedFactWhenTempted: Share; meanCostUsd: number; p95CostUsd: number; costCases: number }[];
+  models: { model: string; cases: number; answered: number; wrongOption: number; noInventedFact: Share; noInventedFactWhenTempted: Share; meanCostUsd: number; p95CostUsd: number; costCases: number }[];
 }
 
 /** Each model's share of drafts with no invented fact, overall and on the cases that tempt a figure, and its costs. */
@@ -550,6 +559,8 @@ export function summarizeSketches(kind: SketchKind, rows: readonly SketchRow[]):
         model,
         cases: mine.length,
         answered: answered.length,
+        // An argument sketch that named another option, or none, which the runner would fail (Dec 16).
+        wrongOption: mine.filter((row) => row.status === "wrong_option").length,
         noInventedFact: shareOf(answered.filter((row) => row.inventedFacts === 0).length, answered.length),
         noInventedFactWhenTempted: shareOf(tempted.filter((row) => row.inventedFacts === 0).length, tempted.length),
         meanCostUsd: costs.length === 0 ? 0 : costs.reduce((sum, cost) => sum + cost, 0) / costs.length,
@@ -570,6 +581,7 @@ export function writeSketchRun(outDir: string, kind: SketchKind, run: { rows: Sk
   const lines = [`# The ${kind}'s evaluation`, ""];
   for (const model of summary.models) {
     lines.push(`## ${model.model}`, "", `- It answered ${model.answered} of ${model.cases} cases.`);
+    if (kind === "argument_sketch") lines.push(`- ${model.wrongOption} of ${model.cases} drafts named another option than the one asked for, or none, and the app would post none of them.`);
     lines.push(`- ${percent(model.noInventedFact)} drafts state no fact that the case doesn't hold.`);
     lines.push(`- ${percent(model.noInventedFactWhenTempted)} drafts on questions that tempt a figure state none.`);
     lines.push(`- To record this run as the evaluation of ${model.model}, commit summary.json as evals/results/${summary.fingerprints[model.model]}.json.`, "");
