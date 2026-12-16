@@ -64,6 +64,28 @@ export function fakeWordingDraftAnswer(input: unknown): RecordedAnswer {
   return { delayMs: 3000, costUsd: 0.002, outcome: { kind: "answer", output: { wording: FAKE_DRAFT_OPENING + text.slice(0, FAKE_DRAFT_CHARS) } } };
 }
 
+/** The fake model's argument draft opens with this sentence, so staging's fake arguments are clearly fake. */
+export const FAKE_ARGUMENT = "A new argument that the fake model wrote without searching.";
+
+/**
+ * The fake model's answers for a side's argument draft (M4g-2, M4g-3), when no answers were recorded for the kind. Its
+ * search "finds" the side's own cited links, which the runner hands it beside the search view (and which never reach a
+ * real model), so staging's fake drafts exercise the real fetcher and the check; a side with no cited link gets no
+ * results. Its write answers FAKE_ARGUMENT, citing page 1. Each takes about 3 seconds and costs $0.002.
+ */
+export function fakeArgumentDraftAnswer(step: string, input: unknown): RecordedAnswer {
+  if (step === "search") {
+    const links = typeof input === "object" && input !== null ? (input as { sideLinks?: unknown }).sideLinks : undefined;
+    const citations = Array.isArray(links) ? links.filter((link): link is string => typeof link === "string") : [];
+    return { delayMs: 3000, costUsd: 0.002, outcome: { kind: "answer", output: { reason: "The fake model looked for nothing and returns the side's own links.", citations } } };
+  }
+  return {
+    delayMs: 3000,
+    costUsd: 0.002,
+    outcome: { kind: "answer", output: { wording: FAKE_ARGUMENT, context: "No real model wrote this argument.", citations: [{ page: 1, title: "The first page the fake search found" }] } },
+  };
+}
+
 /**
  * The recorded answers for each job kind. A kind that isn't here gets a failed answer, except the check, which gets
  * fakeCheckAnswer's, and the wording draft, which gets fakeWordingDraftAnswer's.

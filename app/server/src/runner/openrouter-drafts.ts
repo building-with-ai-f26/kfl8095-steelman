@@ -23,19 +23,31 @@ import { randomBytes } from "node:crypto";
 import { OPENROUTER_URL, type Price } from "../ai/model.ts";
 import {
   DRAFTS,
+  SEARCH_SPEC,
+  SEARCH_WORST_USD,
+  argumentWriteTexts,
+  buildArgumentWriteRequest,
+  buildSearchRequest,
   buildWordingDraftRequest,
   citablePages,
   draftFingerprint,
   draftWorstCaseCost,
   isDraftKind,
   readDraftAnswer,
+  readSearchAnswer,
+  searchTexts,
   tagCollides,
   wordingDraftTexts,
+  type ArgumentWriteInput,
   type Citation,
+  type DraftFailure,
   type DraftKind,
   type DraftOutcome,
+  type DraftRequest,
+  type SearchViewInput,
   type WordingDraftRequestInput,
 } from "./draft-model.ts";
+import { plus } from "./run.ts";
 import type { Gateway, GatewayAnswer } from "./gateway.ts";
 import { MODEL_TIME_LIMIT_MS, type OpenRouterFetch } from "./openrouter.ts";
 import { PRICE_LIST, isJobKind } from "./prices.ts";
@@ -49,6 +61,19 @@ export interface DraftRoute {
 /** What an answered draft gives back as its output. The runner reads the wording, and from M4f-8 the citations. */
 export interface DraftOutput {
   wording: string;
+  citations: Citation[];
+}
+
+/** What a search step gives back: its sentence and the addresses of its citations, which candidates.ts turns into pages. */
+export interface SearchOutput {
+  reason: string;
+  citations: string[];
+}
+
+/** What an argument draft's write step gives back. */
+export interface ArgumentOutput {
+  wording: string;
+  context: string;
   citations: Citation[];
 }
 
@@ -115,20 +140,18 @@ export function openRouterDraftsGateway({
       const route = routes[kind];
       if (route === undefined || route.model === "") return nothingSent("This kind of draft has no model yet, so the gateway sent nothing.");
       if (estimate(kind)) return nothingSent("This kind of draft's price still rests on an estimate, so the gateway sent nothing.");
-      // A draft without sources (M4g-9) has its prompt, and M4g-7 sends it.
-      if (kind !== "wording_draft") return nothingSent("This kind of draft isn't sent through OpenRouter yet, so the gateway sent nothing.");
       const spec = DRAFTS[kind];
       if (request.promptVersion !== draftFingerprint(kind, route.model, spec.effort)) return nothingSent("The job was started for another version of the draft's prompt or model, so the gateway sent nothing.");
-      if (!isWordingDraftInput(request.input)) return nothingSent("The draft's input isn't a row's wordings, sources, and note, so the gateway sent nothing.");
-      const input = request.input;
-      const texts = wordingDraftTexts(input);
+      const step = prepare(kind, request.step, request.input);
+      if (typeof step === "string") return nothingSent(step);
 
       let tag = newTag();
-      for (let draw = 1; draw < TAG_DRAWS && tagCollides(tag, texts); draw += 1) tag = newTag();
-      if (tagCollides(tag, texts)) return nothingSent("A text from the steelman held each random tag drawn, so the gateway sent nothing.");
+      for (let draw = 1; draw < TAG_DRAWS && tagCollides(tag, step.texts); draw += 1) tag = newTag();
+      if (tagCollides(tag, step.texts)) return nothingSent("A text from the steelman held each random tag drawn, so the gateway sent nothing.");
 
-      const body = JSON.stringify(buildWordingDraftRequest(input, { model: route.model, effort: spec.effort, tag }));
-      const worstUsd = draftWorstCaseCost(route.price, Buffer.byteLength(body, "utf8"), spec.maxTokens);
+      const body = JSON.stringify(step.build(route.model, tag));
+      const tokensUsd = draftWorstCaseCost(route.price, Buffer.byteLength(body, "utf8"), step.maxTokens);
+      const worstUsd = step.searchWorstUsd === 0 ? tokensUsd : plus(tokensUsd, step.searchWorstUsd);
       if (worstUsd > request.maxCostUsd) return nothingSent("The draft's worst case is more than the job may still spend, so the gateway sent nothing.");
 
       let status: number;
@@ -156,7 +179,7 @@ export function openRouterDraftsGateway({
         return { status: "failed", reason: FAILURES.unreadable, costUsd: worstUsd };
       }
 
-      const outcome = readDraftAnswer(status, json, citablePages(input));
+      const outcome = step.read(status, json);
       if (outcome.kind === "stop") return { status: "failed", reason: FAILURES.stop, costUsd: worstUsd };
       const costUsd = outcome.reportedUsd ?? worstUsd;
       const answeredBy = outcome.responseModel === "" ? route.model : outcome.responseModel;
@@ -164,10 +187,88 @@ export function openRouterDraftsGateway({
         if (outcome.failure === "refused") return { status: "refused", model: answeredBy, costUsd };
         return { status: "failed", reason: FAILURES[outcome.failure], costUsd };
       }
-      const output: DraftOutput = { wording: outcome.wording, citations: outcome.citations };
-      return { status: "answered", output, model: answeredBy, costUsd };
+      return { status: "answered", output: outcome.output, model: answeredBy, costUsd };
     },
   };
+}
+
+type Read = { kind: "stop" } | { kind: "failed"; failure: DraftFailure; reportedUsd: number | null; responseModel: string } | { kind: "answer"; output: unknown; reportedUsd: number | null; responseModel: string };
+
+/** One step's request, ready to send: its texts from the steelman, its builder, its caps, and how its answer is read. */
+interface Prepared {
+  texts: string[];
+  build: (model: string, tag: string) => DraftRequest;
+  maxTokens: number;
+  /** What the web search may add to the worst case: only a search step searches. */
+  searchWorstUsd: number;
+  read: (status: number, json: unknown) => Read;
+}
+
+const answered = <T extends { kind: string; reportedUsd?: number | null; responseModel?: string }>(outcome: T, output: (answer: Extract<T, { kind: "answer" }>) => unknown): Read =>
+  outcome.kind === "answer" ? { kind: "answer", output: output(outcome as Extract<T, { kind: "answer" }>), reportedUsd: outcome.reportedUsd ?? null, responseModel: outcome.responseModel ?? "" } : (outcome as unknown as Read);
+
+/** The request for a kind's step, or the sentence why nothing is sent. */
+function prepare(kind: DraftKind, step: string, input: unknown): Prepared | string {
+  if (kind === "wording_draft" && step === "write") {
+    if (!isWordingDraftInput(input)) return "The draft's input isn't a row's wordings, sources, and note, so the gateway sent nothing.";
+    return {
+      texts: wordingDraftTexts(input),
+      build: (model, tag) => buildWordingDraftRequest(input, { model, effort: DRAFTS.wording_draft.effort, tag }),
+      maxTokens: DRAFTS.wording_draft.maxTokens,
+      searchWorstUsd: 0,
+      read: (status, json) => answered(readDraftAnswer(status, json, citablePages(input)), (a): DraftOutput => ({ wording: a.wording, citations: a.citations })),
+    };
+  }
+  if (kind === "argument_draft" && step === "search") {
+    // Only the view is sent. The side's links, which the runner hands over for the fake model, never leave.
+    const view = (input as { view?: unknown } | null)?.view;
+    if (!isSearchView(view)) return "The search's input isn't a search view, so the gateway sent nothing.";
+    return {
+      texts: searchTexts(view),
+      build: (model, tag) => buildSearchRequest(view, { model, tag }),
+      maxTokens: SEARCH_SPEC.maxTokens,
+      searchWorstUsd: SEARCH_WORST_USD,
+      read: (status, json) => answered(readSearchAnswer(status, json), (a): SearchOutput => ({ reason: a.reason, citations: a.citations })),
+    };
+  }
+  if (kind === "argument_draft" && step === "write") {
+    if (!isArgumentWriteInput(input)) return "The draft's input isn't a side's arguments and pages, so the gateway sent nothing.";
+    return {
+      texts: argumentWriteTexts(input),
+      build: (model, tag) => buildArgumentWriteRequest(input, { model, tag }),
+      maxTokens: DRAFTS.argument_draft.maxTokens,
+      searchWorstUsd: 0,
+      read: (status, json) =>
+        answered(readDraftAnswer(status, json, input.pages.map((_, index) => index + 1)), (a): ArgumentOutput => ({ wording: a.wording, context: a.context, citations: a.citations })),
+    };
+  }
+  // A draft without sources (M4g-9) has its prompt, and M4g-7 sends it.
+  return "This kind of draft isn't sent through OpenRouter yet, so the gateway sent nothing.";
+}
+
+const isText = (value: unknown): value is string => typeof value === "string";
+const isTextList = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
+
+function isSearchView(view: unknown): view is SearchViewInput {
+  if (view === null || typeof view !== "object") return false;
+  const { question, side, lines, note } = view as Record<string, unknown>;
+  return isText(question) && isText(side) && isTextList(lines) && (note === null || isText(note));
+}
+
+function isArgumentWriteInput(input: unknown): input is ArgumentWriteInput {
+  if (input === null || typeof input !== "object") return false;
+  const { question, side, otherSides, arguments: args, reason, focus, pages } = input as Record<string, unknown>;
+  return (
+    isText(question) &&
+    isText(side) &&
+    isTextList(otherSides) &&
+    Array.isArray(args) &&
+    args.every((one) => one !== null && typeof one === "object" && isText(one.wording) && isText(one.context)) &&
+    isText(reason) &&
+    (focus === null || isText(focus)) &&
+    Array.isArray(pages) &&
+    pages.every((one) => one !== null && typeof one === "object" && isText(one.text))
+  );
 }
 
 /** Hands each draft to `drafts` and every other kind, the check among them, to `check`, where it went before. */
