@@ -5066,6 +5066,20 @@ The builder asked for three additions to the build plan: "we need a better landi
 | Checked by machine | The tests that read the plans, the log, and the feature audit pass, and `python3 scripts/build-feature-audit.py` rebuilds the workbook with 99 features. `git diff --check` is clean. |
 | Not checked | The IDs M6, M7, and M8, and the tiers and complexities of L-10 and M-16, are the coordinator's proposals and wait for the builder. The products named for M6-1 and M8-1 are from memory, and none was read. No price, buyer, or contract term is decided, and no school was contacted. |
 
+## December 16 — The backlog for connected agents that read, and a draft of record 009 (M4h; K-08)
+
+The builder said "Continue on the remaining buildout for AI". Two research agents read the vendors' pages, the MCP specification, the packages' published source, and our own sign-in code. The plans gain the nine items of M4h and a draft of decision record 009. Nothing in `app/` changes, and nothing is built before the builder approves both.
+
+| Check | Observed result |
+|---|---|
+| What changed | `plans/decisions/009-agent-sign-in.md` is new. `plans/build-plan.md` gains M4h's row and its backlog, M4h-1 to M4h-9. `plans/ai-buildout.md` marks the question about which plans can add a connector as answered, and lists the two new questions that record 009 asks. |
+| Who can connect | By the vendors' pages on December 16, every Claude plan can add a connector by its address, and Free allows one. ChatGPT Free can't. OpenAI's pages disagree about Plus and Pro. |
+| Where the draft departs from the plan | ai-buildout.md §6 has the fetcher open any app's registration document. The draft proposes a list of known apps, Claude and ChatGPT, kept in the code, so the service opens no address. The builder decides. |
+| Tests first | None. The change is to the plans only. |
+| Existing tests changed | None. |
+| Checked by machine | The tests that read the plans, the log, and the feature audit pass. `git diff --check` is clean. |
+| Not checked | No app was connected to anything, and no package was installed or run. The estimate that 15 to 20 of 20 classmates could connect is an inference. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
