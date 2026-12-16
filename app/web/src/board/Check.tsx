@@ -33,6 +33,7 @@ import { WHY } from "./display.ts";
 import type { EvidenceBoard } from "./Evidence.tsx";
 import { CHECKING, CHECK_NOT_ALLOWED, HIDDEN_TEXT, JUDGES_ONLY, STALE, askerSentence, checkFace, checkRefusal, checkShown, firstSourcesSentence, modelSentence, sourceSentence, verdictSentence } from "./check-words.ts";
 import type { CheckShown } from "./check-words.ts";
+import { isPaused, noticeFor } from "../priceNotice.ts";
 import { shortSentence } from "../jobs/words.ts";
 
 /** The verdict's dot, as the prototype's aiDot draws it: 9 px, filled by how far the sources support the wording. */
@@ -208,11 +209,15 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   if (!board.checks) return <>{heading}</>;
 
   const cited = version.sourceIds.map((id) => board.sources[id]).filter((source) => source !== undefined);
-  const offered = jobs !== null && !busy && hasReadableSource(cited) && checkMayBeAsked(version.check);
+  // A check switched off because it loses money isn't offered (M4j-8).
+  const offered = jobs !== null && !busy && !isPaused(jobs, "check") && hasReadableSource(cited) && checkMayBeAsked(version.check);
   const price = jobs?.checkPrice ?? 1;
   const refusal = can(reader, board.role, "check", { closed: board.closed });
   const blocked = refusal === "not_allowed" ? CHECK_NOT_ALLOWED : refusal === "board_closed" ? WHY.closed.why : null;
   const short = !blocked && jobs !== null && jobs.balance < price ? shortSentence(price, jobs.balance, jobs.canBuy ?? false) : null;
+  // A rise of the check's price waiting to take effect, said after the lock's sentence in the button's hint (M4j-7).
+  const notice = blocked ? null : noticeFor(jobs?.priceChanges, "check");
+  const hint = blocked ?? ([short, notice].filter((said) => said !== null).join(" ") || null);
 
   const start = async () => {
     if (blocked || short || sending) return;
@@ -220,7 +225,8 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
     awaited.current = { at: version.check?.at };
     setSending(true);
     setSaid(null);
-    const answer = await board.startCheck(version);
+    // The price the button shows goes with the start, so a price moved since is refused and nothing is spent (M4j-5).
+    const answer = await board.startCheck(version, price);
     await jobStore.refresh();
     setSending(false);
     if (typeof answer === "object" && answer.status === "started") {
@@ -265,11 +271,8 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
             <button
               type="button"
               className="sm-button sm-ai-check cursor-interaction"
-              {...(blocked
-                ? { "aria-disabled": true, "data-blocked": "", "data-tooltip": blocked, "aria-describedby": noteId }
-                : short
-                  ? { "aria-disabled": true, "data-locked": "", "data-tooltip": short, "aria-describedby": noteId }
-                  : {})}
+              {...(blocked ? { "aria-disabled": true, "data-blocked": "" } : short ? { "aria-disabled": true, "data-locked": "" } : {})}
+              {...(hint ? { "data-tooltip": hint, "aria-describedby": noteId } : {})}
               onClick={() => void start()}
             >
               <span>
@@ -277,9 +280,9 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
                 {checkFace(price, version.check !== undefined)}
               </span>
             </button>
-            {blocked || short ? (
+            {hint ? (
               <span id={noteId} className="sm-sr">
-                {blocked ?? short}
+                {hint}
               </span>
             ) : null}
           </>

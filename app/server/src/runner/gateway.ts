@@ -7,6 +7,8 @@
 // runner can fail the job and refund it in one place. It doesn't check the
 // job's cap either: the runner compares the cost it reports with the cap.
 
+import { callCounts } from "./counts.ts";
+import type { CallCounts } from "./counts.ts";
 import { FAKE_ANSWERS, fakeArgumentDraftAnswer, fakeSketchAnswer, fakeCheckAnswer, fakeWordingDraftAnswer, type RecordedAnswer } from "./fake-answers.ts";
 
 /** One call for one step of one job. */
@@ -33,6 +35,11 @@ export type GatewayAnswer =
 
 export interface Gateway {
   call(request: GatewayRequest): Promise<GatewayAnswer>;
+  /**
+   * The token and search counts the job's calls reported, added up, once: a second take answers null (M4j-4). Null when
+   * no call reported any. A gateway that doesn't count leaves it out, and the job's counts stay empty.
+   */
+  takeCounts?(job: string): CallCounts | null;
 }
 
 /** The fake model's name, as a job records it. */
@@ -59,7 +66,9 @@ export function fakeGateway({
   // How many calls each job has made. This grows with every job the process
   // sees, which is fine for a fake that only runs locally and in tests.
   const callsByJob = new Map<string, number>();
+  const counts = callCounts();
   return {
+    takeCounts: (job) => counts.take(job),
     async call(request) {
       // A row draft's search (M4f-8) plays its own list, "wording_draft:search", so recorded writes keep their places.
       const list = request.kind === "wording_draft" && request.step === "search" ? "wording_draft:search" : request.kind;
@@ -87,6 +96,7 @@ export function fakeGateway({
       if (!recorded) return { status: "failed", reason: `The fake model has no recorded answer for call ${call} of this job.`, costUsd: 0 };
       await wait(recorded.delayMs);
       const { outcome, costUsd } = recorded;
+      counts.add(request.job, recorded.counts ?? null);
       if (outcome.kind === "answer") return { status: "answered", output: outcome.output, model: FAKE_MODEL, costUsd };
       if (outcome.kind === "refusal") return { status: "refused", model: FAKE_MODEL, costUsd };
       return { status: "failed", reason: outcome.reason, costUsd };

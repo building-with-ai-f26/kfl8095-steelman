@@ -8,6 +8,8 @@ export interface RecordedAnswer {
   delayMs: number;
   /** What the call costs, in dollars. */
   costUsd: number;
+  /** The tokens and searches the call reports, as OpenRouter's usage would (M4j-4). Left out, the call reports none. */
+  counts?: { inputTokens: number; outputTokens: number; searches: number };
   /** An answer with its output, a refusal, or a failure with its reason. */
   outcome: { kind: "answer"; output: unknown } | { kind: "refusal" } | { kind: "failure"; reason: string };
 }

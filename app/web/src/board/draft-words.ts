@@ -11,7 +11,7 @@
 // said by the progress card (jobs/words.ts).
 
 import type { DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
-import { refusalSentence, shortSentence } from "../jobs/words.ts";
+import { priceChangedSentence, refusalSentence, shortSentence } from "../jobs/words.ts";
 import { aiByline } from "./ai-words.ts";
 import { WHY } from "./display.ts";
 
@@ -89,6 +89,11 @@ export function draftRefusal(answer: Exclude<DraftStartAnswer, { status: "starte
       return shortSentence(answer.price, answer.balance, canBuy);
     case "new_buyer_limit":
       return `In the week after your first purchase, you can spend up to ${answer.limit} bought credits a day. Try again tomorrow.`;
+    case "kind_paused":
+      // The weekly reprice switched this kind off because it loses money (M4j-8); the job list then leaves its button out.
+      return "Steelman has turned this AI draft off for now, and your credits are untouched.";
+    case "price_changed":
+      return priceChangedSentence(answer.price);
     case "signed_out":
     case "ai_off":
     case "hourly_limit":
@@ -116,10 +121,13 @@ export interface DraftWords {
   searchAbout: string;
   runningLabel(name: string | null): string;
   refusal(answer: DraftRefused, price: number, canBuy?: boolean): string;
+  /** The job kinds the form starts, with Search off and on, whose waiting rise Start's hint says (M4j-7). */
+  kinds?: { plain: string; researched: string };
 }
 
 /** A row's wording draft (M4f-4). */
 export const ROW_DRAFT_WORDS: DraftWords = {
+  kinds: { plain: "wording_sketch", researched: "wording_draft" },
   formLabel: "AI draft of a clearer wording",
   groupLabel: "How to add the wording",
   about: draftAbout(),
@@ -144,6 +152,7 @@ export function sideDraftRefusal(answer: DraftRefused, price: number, canBuy = f
  * A side's argument draft (M4g-5). The robot's hover leaves the price to Start's face, as the row's does since M4f-9.
  */
 export const SIDE_DRAFT_WORDS: DraftWords = {
+  kinds: { plain: "argument_sketch", researched: "argument_draft" },
   formLabel: "AI draft of a new argument",
   groupLabel: "How to add the argument",
   about: "AI reads the arguments on this side, looks for a reason none of them makes, and writes it.",

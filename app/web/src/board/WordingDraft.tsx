@@ -30,6 +30,7 @@ import { Icon } from "../icons.tsx";
 import { JobSteps } from "../jobs/JobCard.tsx";
 import { jobStore, runningJobs, showStepsInRow, useJobs } from "../jobs/store.ts";
 import { shortSentence, stopFailedSentence } from "../jobs/words.ts";
+import { isPaused, noticeFor } from "../priceNotice.ts";
 import { ArgumentSlot, DraftCard, WORDING_CARD } from "./Forms.tsx";
 import type { DraftText } from "./Forms.tsx";
 import { DRAFT_LANDED, ROW_DRAFT_WORDS, SEARCH_ABOUT, SIDE_DRAFT_WORDS, SIDE_LANDED, YOUR_NOTE, draftChoice, draftRunningTitle } from "./draft-words.ts";
@@ -39,11 +40,11 @@ import type { Blocked } from "./display.ts";
 /** What the rows need to start a draft: present only while AI drafts are on for the reader on this board. */
 export interface RowDrafts {
   board: string;
-  start(argumentId: string, focus: string, research?: boolean): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable">;
+  start(argumentId: string, focus: string, research?: boolean, credits?: number): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable">;
   /** The row an argument's wordings are in now: itself, or the one it was combined into (display.ts finalArgument). */
   rowOf(argumentId: string): string;
   /** Starting a side's argument draft (M4g-5); without it, the sides offer no AI draft. */
-  startSide?(optionId: string, focus: string, research?: boolean): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable">;
+  startSide?(optionId: string, focus: string, research?: boolean, credits?: number): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable">;
 }
 
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
@@ -119,9 +120,30 @@ export function SearchToggle({ pressed, onToggle, about = SEARCH_ABOUT }: { pres
   );
 }
 
-/** Start, with the price on its face; faded with the lock when the credits can't cover it. */
-export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }: { price: number; balance: number; canBuy: boolean; sending: boolean; noteId: string; onStart(): void }) {
+/**
+ * Start, with the price on its face; faded with the lock when the credits can't cover it. In the 30 days before a rise
+ * of its price, its hint and its description add the rise's sentence (M4j-7), after the lock's, and the face keeps the
+ * old price until the date.
+ */
+export function DraftStart({
+  price,
+  balance,
+  canBuy,
+  sending,
+  noteId,
+  notice = null,
+  onStart,
+}: {
+  price: number;
+  balance: number;
+  canBuy: boolean;
+  sending: boolean;
+  noteId: string;
+  notice?: string | null;
+  onStart(): void;
+}) {
   const short = balance < price ? shortSentence(price, balance, canBuy) : null;
+  const hint = [short, notice].filter((said) => said !== null).join(" ") || null;
   // Its name is its face, as Check's is, so a person who says what they see can press it (WCAG 2.5.3). Its form is named
   // "AI draft of a clearer wording", so it needs no sentence of its own (the builder's decision of Dec 12); a screen
   // reader hears why it's faded when the credits are short. The face's middle dot is only for the eye, so the name is
@@ -131,8 +153,9 @@ export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }:
       <button
         type="button"
         className="sm-ai-start cursor-interaction"
-        aria-describedby={short ? noteId : undefined}
-        {...(short ? { "aria-disabled": true, "data-locked": "", "data-tooltip": short } : sending ? { "aria-disabled": true } : {})}
+        aria-describedby={hint ? noteId : undefined}
+        {...(short ? { "aria-disabled": true, "data-locked": "" } : sending ? { "aria-disabled": true } : {})}
+        {...(hint ? { "data-tooltip": hint } : {})}
         onClick={() => short || sending || onStart()}
       >
         <span>
@@ -140,9 +163,9 @@ export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }:
           Start <span aria-hidden="true">·</span> {credits(price)}
         </span>
       </button>
-      {short ? (
+      {hint ? (
         <span id={noteId} className="sm-sr">
-          {short}
+          {hint}
         </span>
       ) : null}
     </>
@@ -220,7 +243,8 @@ interface AiFormProps {
   onNote(note: string): void;
   onMode(mode: "write" | "ai"): void;
   onClose(): void;
-  onStart(focus: string, research: boolean): Promise<Refused | null>;
+  /** Starts the draft, naming the price Start showed (M4j-5). */
+  onStart(focus: string, research: boolean, credits: number): Promise<Refused | null>;
 }
 
 /** The AI form: the toggle, the note under its label, Close, and Start. */
@@ -228,6 +252,8 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
   const jobs = useJobs();
   const [search, setSearch] = useState(false);
   const { price, research } = draftChoice({ search, price: basePrice, searchPrice, sources });
+  // The rise waiting for the kind Start would start, said in its hint (M4j-7).
+  const notice = words.kinds ? noticeFor(jobs?.priceChanges, research ? words.kinds.researched : words.kinds.plain) : null;
   const [sending, setSending] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -237,7 +263,7 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
   const go = async () => {
     setSending(true);
     setSaid(null);
-    const refused = await onStart(note.trim(), research);
+    const refused = await onStart(note.trim(), research, price);
     // A start the service took closes the form, so only a refusal comes back here.
     if (refused === null) return;
     setSending(false);
@@ -280,7 +306,7 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
         <button type="button" className="sm-icon-button cursor-interaction" aria-label="Close" data-tooltip="Close" onClick={onClose}>
           <Icon name="x" />
         </button>
-        <DraftStart price={price} balance={jobs?.balance ?? 0} canBuy={jobs?.canBuy ?? false} sending={sending} noteId={noteId} onStart={() => void go()} />
+        <DraftStart price={price} balance={jobs?.balance ?? 0} canBuy={jobs?.canBuy ?? false} sending={sending} noteId={noteId} notice={notice} onStart={() => void go()} />
       </div>
     </form>
   );
@@ -290,6 +316,17 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
  * What a slot's AI form offers from the service's prices (M4g-8): both kinds, with the draft without sources first and
  * the globe for the researched one; only one of them; or nothing, and then no robot.
  */
+export function draftOfferFor(
+  jobs: { draftPrices?: Partial<Record<string, number>>; sketchPrices?: Partial<Record<string, number>>; paused?: readonly string[] } | null | undefined,
+  sketchKind: "wording_sketch" | "argument_sketch",
+  researchedKind: "wording_draft" | "argument_draft",
+): { price: number; searchPrice?: number; sources?: boolean } | undefined {
+  // A kind switched off because it loses money is offered as if the service didn't offer it (M4j-8).
+  const sketch = isPaused(jobs, sketchKind) ? undefined : jobs?.sketchPrices?.[sketchKind];
+  const researched = isPaused(jobs, researchedKind) ? undefined : jobs?.draftPrices?.[researchedKind];
+  return draftOffer(sketch, researched);
+}
+
 function draftOffer(sketch: number | undefined, researched: number | undefined): { price: number; searchPrice?: number; sources?: boolean } | undefined {
   if (sketch !== undefined) return researched !== undefined ? { price: sketch, searchPrice: researched } : { price: sketch, sources: false };
   return researched !== undefined ? { price: researched } : undefined;
@@ -317,7 +354,7 @@ export function RowDraftSlot({ argumentId, drafts, open, draft, onOpen, onChange
   /** The job whose last Stop the service didn't take, as the progress card keeps it. */
   const [stopFailed, setStopFailed] = useState<string | null>(null);
   const plus = useRef<HTMLButtonElement>(null);
-  const offer = draftOffer(jobs?.sketchPrices?.wording_sketch, jobs?.draftPrices?.wording_draft);
+  const offer = draftOfferFor(jobs, "wording_sketch", "wording_draft");
   const price = offer?.price;
   // The draft's argument may have been combined into this row since it started.
   const running = runningJobs(jobs).find((job) => (job.kind === "wording_draft" || job.kind === "wording_sketch") && job.board === drafts.board && job.argument !== undefined && drafts.rowOf(job.argument) === argumentId);
@@ -339,8 +376,8 @@ export function RowDraftSlot({ argumentId, drafts, open, draft, onOpen, onChange
     plus.current?.focus({ preventScroll: true });
   });
 
-  const start = async (focus: string, research: boolean): Promise<Refused | null> => {
-    const answer = await drafts.start(argumentId, focus, research);
+  const start = async (focus: string, research: boolean, credits: number): Promise<Refused | null> => {
+    const answer = await drafts.start(argumentId, focus, research, credits);
     if (typeof answer === "object" && answer.status === "started") {
       // Noted before the job list is read, since the running card is drawn as soon as the list shows the job.
       startedHere.add(answer.job.job);
@@ -461,7 +498,7 @@ export function SideDraftSlot({ optionId, optionName, drafts, open, draft, onOpe
   const [note, setNote] = useState("");
   const [stopping, setStopping] = useState(false);
   const [stopFailed, setStopFailed] = useState<string | null>(null);
-  const offer = blocked ? undefined : draftOffer(jobs?.sketchPrices?.argument_sketch, jobs?.draftPrices?.argument_draft);
+  const offer = blocked ? undefined : draftOfferFor(jobs, "argument_sketch", "argument_draft");
   const price = offer?.price;
   const running = runningJobs(jobs).find((job) => (job.kind === "argument_draft" || job.kind === "argument_sketch") && job.board === drafts.board && job.option === optionId);
   const name = useMyName(running !== undefined);
@@ -480,8 +517,8 @@ export function SideDraftSlot({ optionId, optionName, drafts, open, draft, onOpe
     document.querySelector<HTMLElement>(`#sm-col-${CSS.escape(optionId)} .sm-add-idea`)?.focus({ preventScroll: true });
   });
 
-  const start = async (focus: string, research: boolean): Promise<Refused | null> => {
-    const answer = drafts.startSide ? await drafts.startSide(optionId, focus, research) : "not_found";
+  const start = async (focus: string, research: boolean, credits: number): Promise<Refused | null> => {
+    const answer = drafts.startSide ? await drafts.startSide(optionId, focus, research, credits) : "not_found";
     if (typeof answer === "object" && answer.status === "started") {
       startedHere.add(answer.job.job);
       if (focus) notes.set(answer.job.job, focus);

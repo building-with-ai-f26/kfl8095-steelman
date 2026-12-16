@@ -99,6 +99,22 @@ body { margin:0; }
 #steelman-study .sm-job-outcome { margin:0; font-size:13px; line-height:1.45; color:var(--sm-ink); }
 #steelman-study .sm-job .sm-link-button { font-size:12px; font-weight:600; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
 @media (max-width: 759px) { #steelman-study .sm-jobs { left:16px; width:auto; bottom:calc(16px + var(--sm-notice-space, 0px)); } }
+/* On a phone, an ended job's note puts its X beside its name (.sm-job-note), and two or more notes collapse into one
+   card (.sm-job-group, K-02, M-15) whose list opens upward and scrolls inside the card past 40% of the screen. The
+   page keeps the cards' height free at its foot (--sm-jobs-space, set by JobCard.tsx), so nothing stays under them. */
+@media (max-width: 759px) {
+  #steelman-study { padding-bottom:calc(var(--sm-jobs-space, 0px) + var(--sm-notice-space, 0px)); }
+  #steelman-study .sm-job-head { display:flex; align-items:center; gap:0; min-width:0; }
+  #steelman-study .sm-job-head > p { flex:1; min-width:0; }
+  #steelman-study .sm-job-head .sm-icon-button { flex:none; width:44px; height:44px; }
+  #steelman-study .sm-job.sm-job-note { gap:0; padding:2px 2px 10px 16px; }
+  #steelman-study .sm-job-note .sm-job-outcome { margin-top:-6px; padding-right:14px; }
+  #steelman-study .sm-job.sm-job-group { gap:0; padding:3px 2px 3px 16px; }
+  #steelman-study .sm-job-list { display:grid; gap:8px; max-height:40vh; margin:0; padding:6px 14px 10px 0; overflow-y:auto; list-style:none; border-top:1px solid var(--sm-line); }
+  #steelman-study .sm-job-list[hidden] { display:none; }
+  #steelman-study .sm-job-list .sm-job-outcome { margin-top:-6px; }
+  #steelman-study .sm-job-name { margin:0; font-size:13px; font-weight:600; color:var(--sm-ink); }
+}
 /* The test job's row in Settings (M4c-5): a refused start's sentence under the label. */
 #steelman-study .sm-test-job small:empty { display:none; }
 #steelman-study .sm-analytics-choices { display:flex; gap:8px; justify-content:flex-end; }

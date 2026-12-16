@@ -45,8 +45,11 @@ function dollars(usd: number): string {
   return clean >= 0.1 || clean === 0 ? `$${clean.toFixed(2)}` : `$${Number(clean.toPrecision(3))}`;
 }
 
-/** Reads the list, or answers null when it can't be fetched, answers an error, or isn't a list of models. */
-async function readList(fetch: Fetch): Promise<{ data: unknown[] } | null> {
+/**
+ * Reads the list, or answers null when it can't be fetched, answers an error, or isn't a list of models. The weekly
+ * reprice reads it too, to price each job's counts at the day's list (M4j-6).
+ */
+export async function readList(fetch: Fetch): Promise<{ data: unknown[] } | null> {
   try {
     const response = await fetch(OPENROUTER_MODELS_URL, { redirect: "error", signal: AbortSignal.timeout(30_000) });
     if (!response.ok) return null;

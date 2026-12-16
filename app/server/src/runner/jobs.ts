@@ -92,7 +92,9 @@ import { lockCredits, refundSpend, spendCredits } from "../credits.ts";
 import { creditLots } from "../payments/lots.ts";
 import { argumentNow } from "../votes.ts";
 import type { Services, Trx } from "../write-path.ts";
-import { PRICE_LIST, isJobKind, priceOf } from "./prices.ts";
+import type { CallCounts } from "./counts.ts";
+import { currentPrice } from "../payments/current-price.ts";
+import { isJobKind, priceOf } from "./prices.ts";
 import type { JobKind } from "./prices.ts";
 
 /** How many jobs one person may start in an hour, whatever became of them. */
@@ -181,7 +183,11 @@ export type StartRefusal =
   | { reason: CheckRefusal }
   /** A draft's own refusals (M4f-1): the row's state, and the person's other drafts. */
   | { reason: DraftRefusal }
-  | { reason: "draft_hourly_limit"; limit: number };
+  | { reason: "draft_hourly_limit"; limit: number }
+  /** The kind is switched off because it loses money, until the builder turns it back on (M4j-8). */
+  | { reason: "kind_paused" }
+  /** The price the start's button showed isn't the price now (M4j-5); `price` is the price now. */
+  | { reason: "price_changed"; price: number };
 
 /** Why a check of a wording can't start, besides what any job is refused for. */
 export type CheckRefusal = "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked";
@@ -194,12 +200,17 @@ export type ClaimResult = "claimed" | "not_queued";
 export type EndResult<Ended extends string> = { status: Ended } | { status: "already_ended" } | { status: "not_found" };
 
 /** The two lines the alerts match. */
-export type AlertLine = { event: "ai_job_failed_by_sweep"; job: string; kind: string; was: "queued" | "running" } | { event: "ai_daily_ceiling_reached"; kind: string };
+export type AlertLine =
+  | { event: "ai_job_failed_by_sweep"; job: string; kind: string; was: "queued" | "running" }
+  | { event: "ai_daily_ceiling_reached"; kind: string }
+  /** The weekly reprice switched a kind off because it loses money (M4j-8). */
+  | { event: "ai_kind_paused"; kind: string };
 export type AlertLog = (line: AlertLine) => void;
 
 const ALERT_MESSAGES: Record<AlertLine["event"], string> = {
   ai_job_failed_by_sweep: "The sweep failed an AI job and gave its credits back.",
   ai_daily_ceiling_reached: "An AI job was refused because the daily ceiling is reached.",
+  ai_kind_paused: "The weekly reprice turned an AI action off because it loses money.",
 };
 
 /** Prints one alert as one JSON line, which names a job and its kind and no person. */
@@ -354,13 +365,14 @@ async function pastNewBuyerLimit(trx: Trx, person: string, price: number, now: D
  * closed, AI is on (with the kind's feature, FEATURE_OF), the revision is on the board (for a check, checkRefusal's
  * checks), for a wording draft the row (rowForDraft), for an argument draft the side (sideForDraft), the credits are held, for a draft its running draft and the
  * drafts' hourly limit (draftLimits), then the credits cover the price, the new buyer's limit, the hourly limit, and the
- * daily ceiling. `promptVersion` is recorded on the job, for a check the version of the check's prompt and model it was
+ * daily ceiling. A start that names `credits`, the price its button showed, is refused with price_changed, after
+ * kind_paused, when that isn't the price now (M4j-5). `promptVersion` is recorded on the job, for a check the version of the check's prompt and model it was
  * started for (runner/check-model.ts). A wording draft takes its argument, and an argument draft its option, with the
  * asker's note, `focus`, which is kept only when it isn't empty.
  */
 export async function startJob(
   services: JobServices,
-  request: { kind: JobKind; board: string; person: string; revision?: Revision; argument?: string; option?: string; focus?: string; promptVersion?: string },
+  request: { kind: JobKind; board: string; person: string; revision?: Revision; argument?: string; option?: string; focus?: string; promptVersion?: string; credits?: number },
   log: AlertLog = printAlert,
 ): Promise<StartResult> {
   const { db, clock, ids } = services;
@@ -370,11 +382,13 @@ export async function startJob(
   const forSide = kind === "argument_draft" || kind === "argument_sketch";
   if (forRow && !request.argument) throw new Error("A wording draft is always of one argument's row");
   if (forSide && !request.option) throw new Error("An argument draft is always for one option's side");
-  const price = priceOf(kind);
   await sweepJobs(services, { person }, log);
 
   const answer = await db.transaction().execute(async (trx): Promise<StartResult> => {
     const now = clock.now();
+    // The kind's price, read once here (M4j-5): the latest price row in effect, or the floor. The job keeps it, its cap,
+    // and its version, whatever a later reprice writes, and its refund gives back what its own spend took.
+    const price = await currentPrice(trx, kind, now);
     // 1. The person, held so their own switch and their deletion wait for this start.
     const account = await trx.selectFrom("account").select("id").where("id", "=", person).where("deleted_at", "is", null).where("suspended_at", "is", null).forShare().executeTakeFirst();
     if (!account) return { status: "refused", reason: "not_allowed", because: "account" };
@@ -401,6 +415,11 @@ export async function startJob(
       const offBy = ai.offBy === "space" && (await spaceShownTo(trx, board, person)) === null ? "steelman" : ai.offBy;
       return { status: "refused", reason: "ai_off", offBy };
     }
+    // A kind that loses money is switched off until the builder turns it back on (M4j-8). Nothing is spent or queued.
+    if (price.paused) return { status: "refused", reason: "kind_paused" };
+    // The price the button showed, when the start names it (M4j-5): a reprice may have moved the price since the job
+    // list was read, and the person agreed to the price they saw. Nothing is spent, and the answer gives the price now.
+    if (request.credits !== undefined && request.credits !== price.credits) return { status: "refused", reason: "price_changed", price: price.credits };
     if (kind === "check") {
       // 3a. The wording, held for the rest of this start.
       const refused = await checkRefusal(trx, board, revision!);
@@ -470,7 +489,7 @@ export async function startJob(
         focus: request.focus?.trim() || null,
         asked_by: person,
         price: price.credits,
-        price_version: PRICE_LIST.version,
+        price_version: price.version,
         cost_cap_usd: String(price.costCapUsd),
         prompt_version: request.promptVersion ?? null,
         state: "queued" satisfies JobState,
@@ -519,6 +538,23 @@ export async function finishJobIn(trx: Trx, job: string, done: { costUsd: number
   if (row?.state !== "running") return "not_running";
   await trx.updateTable("ai_job").set({ state: "done" satisfies JobState, cost_usd: String(done.costUsd), model: done.model, ended_at: at }).where("id", "=", job).execute();
   return "done";
+}
+
+/**
+ * Records what a job's model calls used (M4j-4), once its run has ended, whatever ended it: done, failed, or stopped
+ * or swept while a call was out. Counts are set once (migration 0032), so a job that already has them keeps them, and
+ * null counts leave the job's empty.
+ */
+export async function recordCounts({ db }: Services, job: string, counts: CallCounts | null): Promise<void> {
+  if (!counts) return;
+  await db
+    .updateTable("ai_job")
+    .set({ input_tokens: counts.inputTokens, output_tokens: counts.outputTokens, searches: counts.searches })
+    .where("id", "=", job)
+    .where("input_tokens", "is", null)
+    .where("output_tokens", "is", null)
+    .where("searches", "is", null)
+    .execute();
 }
 
 /** A queued or running job failed, inside the caller's transaction: as failJob, so a check's result and its refund commit together. */

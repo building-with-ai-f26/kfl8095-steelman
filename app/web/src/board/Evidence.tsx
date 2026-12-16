@@ -65,7 +65,7 @@ export interface EvidenceBoard {
   /** Whether AI evidence checks are on for the reader here (M4e-8): the board's answer's `ai.checks`. */
   checks: boolean;
   /** Asks AI to check the wording's revision as the reader sees it (M4e-8). */
-  startCheck(version: VersionRow): Promise<CheckStartAnswer | "not_found" | "invalid" | "unreachable">;
+  startCheck(version: VersionRow, credits?: number): Promise<CheckStartAnswer | "not_found" | "invalid" | "unreachable">;
   /** Reads a wording's newest check in full, for its panel, or null. */
   readCheck(versionId: string): Promise<CheckDetails | null>;
   /** Asks the service for the board's changes now, once the reader's own check has ended. */

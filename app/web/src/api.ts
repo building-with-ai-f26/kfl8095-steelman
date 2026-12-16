@@ -482,9 +482,9 @@ export async function startTestJob(board: string): Promise<TestJobAnswer | "unre
  * "not_found" when the service has no such wording or no queue, "invalid" when it couldn't read the request, and
  * "unreachable" when it couldn't be reached.
  */
-export async function startCheck(board: string, version: string, rev: number): Promise<CheckStartAnswer | "not_found" | "invalid" | "unreachable"> {
+export async function startCheck(board: string, version: string, rev: number, credits?: number): Promise<CheckStartAnswer | "not_found" | "invalid" | "unreachable"> {
   try {
-    const response = await call("POST", `boards/${board}/versions/${encodeURIComponent(version)}/checks`, { rev });
+    const response = await call("POST", `boards/${board}/versions/${encodeURIComponent(version)}/checks`, { rev, credits });
     if (response.status === 404) return "not_found";
     if (response.status === 400) return "invalid";
     // An answer that isn't the service's JSON gets the honest default: the check didn't start.
@@ -497,11 +497,12 @@ export async function startCheck(board: string, version: string, rev: number): P
 /**
  * Asks AI for a clearer wording of a row (K-03, M4f-4), with the person's optional note. The job, or the refusal the
  * service gave; "not_found" when the service has no such argument or offers no drafts, "invalid" when it couldn't read
- * the request, and "unreachable" when it couldn't be reached.
+ * the request, and "unreachable" when it couldn't be reached. `credits` is the price Start showed, so a price moved since
+ * is refused with price_changed and nothing spent (M4j-5).
  */
-export async function startWordingDraft(board: string, argument: string, focus: string, research = true): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable"> {
+export async function startWordingDraft(board: string, argument: string, focus: string, research = true, credits?: number): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable"> {
   try {
-    const response = await call("POST", `boards/${board}/arguments/${encodeURIComponent(argument)}/drafts`, { focus, research });
+    const response = await call("POST", `boards/${board}/arguments/${encodeURIComponent(argument)}/drafts`, { focus, research, credits });
     if (response.status === 404) return "not_found";
     if (response.status === 400) return "invalid";
     return ((await response.json().catch(() => null)) as DraftStartAnswer | null) ?? "invalid";
@@ -510,10 +511,10 @@ export async function startWordingDraft(board: string, argument: string, focus: 
   }
 }
 
-/** Starts a side's argument draft (M4g-5). */
-export async function startSideDraft(board: string, option: string, focus: string, research = true): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable"> {
+/** Starts a side's argument draft (M4g-5). `credits`, as for a row's draft, is the price Start showed (M4j-5). */
+export async function startSideDraft(board: string, option: string, focus: string, research = true, credits?: number): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable"> {
   try {
-    const response = await call("POST", `boards/${board}/options/${encodeURIComponent(option)}/drafts`, { focus, research });
+    const response = await call("POST", `boards/${board}/options/${encodeURIComponent(option)}/drafts`, { focus, research, credits });
     if (response.status === 404) return "not_found";
     if (response.status === 400) return "invalid";
     return ((await response.json().catch(() => null)) as SideDraftStartAnswer | null) ?? "invalid";

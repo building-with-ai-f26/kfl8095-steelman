@@ -712,6 +712,21 @@ export interface AccountJobs {
   draftPrices?: { wording_draft: number; argument_draft: number };
   /** The prices of the drafts without sources where drafts are offered (M4g-8), which the forms start when Search is off. */
   sketchPrices?: { wording_sketch: number; argument_sketch: number };
+  /**
+   * Each raise of a price this list carries that is waiting to take effect (M4j-7): its kind, its new credits, and when
+   * it takes effect. Left out with none waiting.
+   */
+  priceChanges?: PriceChange[];
+  /** The kinds switched off because they lose money (M4j-8), whose buttons aren't drawn. Left out with none. */
+  paused?: string[];
+}
+
+/** A raise of a kind's price that takes effect later (M4j-7). Until then the old price holds. */
+export interface PriceChange {
+  kind: string;
+  credits: number;
+  /** When the new price takes effect, as an ISO time. */
+  from: string;
 }
 
 /** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */
@@ -723,12 +738,22 @@ export type TestJobAnswer =
   | { status: "refused"; reason: "daily_ceiling" }
   /** A new buyer has spent the most bought credits a day allows in their first week (M4e-6). */
   | { status: "refused"; reason: "new_buyer_limit"; limit: number }
+  /** The kind is switched off because it loses money, and nothing was spent (M4j-8). */
+  | { status: "refused"; reason: "kind_paused" }
+  /** The price the start named isn't the price now (M4j-5): nothing was spent, and `price` is the price now. */
+  | { status: "refused"; reason: "price_changed"; price: number }
   | { status: "refused"; reason: Refusal }
   /** The job started and the queue refused it, so it failed and its credit came back. */
   | { status: "queue_refused"; job: string };
 
-/** Asking AI to check a wording (K-02, M4e-6): the revision the reader saw. */
-export const checkInput = z.strictObject({ rev: z.number().int().min(1) });
+/**
+ * The price a start's button showed (M4j-5), optional: when it is given and isn't the price now, the start is refused
+ * with price_changed and nothing is spent. Left out, the start charges the price now.
+ */
+const shownPrice = z.number().int().min(0).optional();
+
+/** Asking AI to check a wording (K-02, M4e-6): the revision the reader saw, and the price its button showed. */
+export const checkInput = z.strictObject({ rev: z.number().int().min(1), credits: shownPrice });
 
 /**
  * The answer to asking for a check (POST /api/boards/:board/versions/:version/checks): the job, or a refusal with its
@@ -747,6 +772,7 @@ export const DRAFT_FOCUS_MAX = 200;
 /**
  * Asking AI for a draft (K-03, M4f-1): the asker's note, its ends trimmed, at most 200 characters, possibly empty or
  * left out. `research: false` asks for the draft without sources (M4g-7); left out or true, the researched draft.
+ * `credits` is the price its button showed (M4j-5).
  */
 export const draftInput = z.strictObject({
   focus: z
@@ -755,6 +781,7 @@ export const draftInput = z.strictObject({
     .pipe(z.string().max(DRAFT_FOCUS_MAX))
     .default(""),
   research: z.boolean().default(true),
+  credits: shownPrice,
 });
 
 /**

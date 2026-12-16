@@ -12,8 +12,10 @@
 // A decision is needed when an action's price is at its ceiling and brings in
 // under 3 times its loaded cost, when the price check says anything, or when
 // an action's mean loaded cost passes what its credits bring in. Each action's
-// band (its floor, ceiling, and step) arrives with M4j-5. Until then a price
-// can't move without the builder, so every price is its own ceiling.
+// band (its floor, ceiling, and step) arrived with M4j-5: the email that goes
+// out takes each kind's ceiling from it, and marginEmail's own default, for a
+// report put together by hand, still treats every price as its own ceiling.
+// With the week's reprice (M4j-6), it also says each price that moved.
 //
 // The daily job sends it on Mondays (UTC), and the operator's
 // `margin-report --email` sends it at once. With MARGIN_REPORT_TO, the Resend
@@ -25,7 +27,10 @@ import type { Db } from "../db/database.ts";
 import { resendEmail } from "../email.ts";
 import type { MarginReportSender } from "../email.ts";
 import { CHECK } from "../runner/check-model.ts";
-import { PRICE_LIST } from "../runner/prices.ts";
+import { PRICE_BANDS, PRICE_LIST } from "../runner/prices.ts";
+import type { BandedKind } from "../runner/prices.ts";
+import { repriceText } from "./reprice.ts";
+import type { RepriceResult } from "./reprice.ts";
 import { PACK_LIST } from "./packs.ts";
 import { MULTIPLIER, cheapestCreditNetValueUsd } from "./pricing.ts";
 import { kindName, marginReport, reportText } from "./margin.ts";
@@ -65,12 +70,42 @@ function priceToday(kind: string): number {
 const cents = (usd: number, places: number) => `${(Math.round(usd * 100 * 10 ** places) / 10 ** places).toFixed(places)}¢`;
 const dayOf = (at: Date) => at.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 
-/** Puts the email together from a worked report and the price check's sentences. */
-export function marginEmail(report: WorkedMarginReport, priceSentences: readonly string[], { ceilingOf = priceToday }: { ceilingOf?: (kind: string) => number } = {}): MarginEmail {
+/** Each kind's ceiling in its band (M4j-5), which the weekly email uses. A kind with no band can't move, so its ceiling is its price. */
+export function bandCeiling(kind: string): number {
+  return Object.hasOwn(PRICE_BANDS, kind) ? PRICE_BANDS[kind as BandedKind].ceiling : priceToday(kind);
+}
+
+/**
+ * Puts the email together from a worked report and the price check's sentences. With the week's reprice (M4j-6), the
+ * sentences for each price it moved, and for a list it couldn't read, come after the decisions.
+ */
+export function marginEmail(
+  report: WorkedMarginReport,
+  priceSentences: readonly string[],
+  { ceilingOf = priceToday, reprice }: { ceilingOf?: (kind: string) => number; reprice?: RepriceResult } = {},
+): MarginEmail {
   const netUsd = cheapestCreditNetValueUsd(PACK_LIST.packs);
   const decisions: string[] = [];
+  // The kinds the reprice switched off (M4j-8): this week's pause says what it cost, and a pause that holds says it is
+  // still off. Either takes the place of the report's own sentence about that kind.
+  const off = new Set<string>();
+  for (const line of reprice?.lines ?? []) {
+    if (!line.paused) continue;
+    off.add(line.kind);
+    const one = kindName(line.kind);
+    if (line.reason === "pause" && line.written && line.loadedUsd !== null) {
+      const bringsInUsd = line.from * netUsd;
+      const its = line.from === 1 ? "its credit brings" : `its ${line.from} credits bring`;
+      decisions.push(`The ${one}'s mean loaded cost of ${cents(line.loadedUsd, 1)} is more than the ${cents(bringsInUsd, 2)} ${its} in, so Steelman turned the ${one} off.`);
+    } else if (line.reason === "pause" && line.written && line.meanUsd !== undefined) {
+      // Every job gave its credits back, so there is no loaded cost to name (M4j-8).
+      decisions.push(`The ${one} gave back the credits of all ${line.jobs} of its jobs, which cost ${cents(line.meanUsd, 1)} each on average, so Steelman turned the ${one} off.`);
+    } else {
+      decisions.push(`The ${one} is still turned off until the builder runs resume ${line.kind}.`);
+    }
+  }
   for (const line of report.needs) {
-    if (line.loadedCostUsd === null || line.multiple === null) continue;
+    if (line.loadedCostUsd === null || line.multiple === null || off.has(line.kind)) continue;
     const one = kindName(line.kind);
     const bringsInUsd = line.credits * netUsd;
     if (line.loadedCostUsd > bringsInUsd) {
@@ -84,14 +119,15 @@ export function marginEmail(report: WorkedMarginReport, priceSentences: readonly
   decisions.push(...priceSentences);
 
   const subject = decisions.length > 0 ? "Steelman's margin report needs a decision." : `Steelman's margin report for the week to ${dayOf(report.now)}.`;
-  const lines = [...(decisions.length > 0 ? decisions : [NO_DECISION]), ...(priceSentences.length > 0 ? [] : [PRICES_HELD]), ...reportText(report)];
+  const lines = [...(decisions.length > 0 ? decisions : [NO_DECISION]), ...(reprice ? repriceText(reprice) : []), ...(priceSentences.length > 0 ? [] : [PRICES_HELD]), ...reportText(report)];
   return { subject, lines, decisions };
 }
 
 /** Works the report out and checks the list prices, then puts the email together. */
-export async function buildMarginEmail({ db, now, fetch, named = NAMED_MODELS }: { db: Db; now: Date; fetch: Fetch; named?: readonly string[] }): Promise<MarginEmail> {
+export async function buildMarginEmail({ db, now, fetch, named = NAMED_MODELS, reprice }: { db: Db; now: Date; fetch: Fetch; named?: readonly string[]; reprice?: RepriceResult }): Promise<MarginEmail> {
   const [report, priceSentences] = await Promise.all([marginReport(db, { now }), watchPrices({ fetch, named })]);
-  return marginEmail(report, priceSentences);
+  // Each kind's ceiling is its band's (M4j-5), so a draft below its ceiling asks for no decision: the reprice raises it.
+  return marginEmail(report, priceSentences, { ceilingOf: bandCeiling, ...(reprice ? { reprice } : {}) });
 }
 
 /**

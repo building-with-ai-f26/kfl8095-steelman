@@ -85,7 +85,7 @@ import { CHECK } from "./runner/check-model.ts";
 import { draftPromptVersion } from "./runner/draft-model.ts";
 import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
-import { priceOf } from "./runner/prices.ts";
+import { currentPrices, waitingRaises } from "./payments/current-price.ts";
 import { packsOnSale, purchasesOf, startPurchase } from "./payments/purchases.ts";
 import { finishUnansweredRefunds, refundPurchase } from "./payments/refunds.ts";
 import type { PaymentsDependencies } from "./payments/purchases.ts";
@@ -450,8 +450,39 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const person = request.person;
     if (person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const list = jobs ? await jobsOf(services, person) : { running: [], ended: [] };
-    // Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more.
-    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString(), canBuy: payments !== undefined, checkPrice: priceOf("check").credits, ...(jobs && jobs.environment !== "production" ? { draftPrices: { wording_draft: priceOf("wording_draft").credits, argument_draft: priceOf("argument_draft").credits }, sketchPrices: { wording_sketch: priceOf("wording_sketch").credits, argument_sketch: priceOf("argument_sketch").credits } } : {}) } satisfies AccountJobs;
+    // Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more. Each price is the
+    // kind's price now in the price table (M4j-5), so a button's face and the lock's sentence say what a start charges.
+    const now = clock.now();
+    const prices = await currentPrices(db, now);
+    const drafts = jobs !== undefined && jobs.environment !== "production";
+    // The raises waiting to take effect (M4j-7), for the kinds whose price this list carries, so a hint can say each one.
+    const offered = (kind: string) => kind === "check" || (drafts && kind !== "test");
+    const paused = Object.values(prices)
+      .filter((price) => price.paused)
+      .map((price) => price.kind);
+    // A kind that is switched off announces no rise (the second reader's finding), nor does a raise the band holds at
+    // the price now.
+    const priceChanges = (await waitingRaises(db, now))
+      .filter((raise) => offered(raise.kind) && !prices[raise.kind].paused && raise.credits > prices[raise.kind].credits)
+      .map((raise) => ({ kind: raise.kind, credits: raise.credits, from: raise.from.toISOString() }));
+    return {
+      ...list,
+      canTest,
+      testPrice: prices.test.credits,
+      balance: await balanceOf(db, person),
+      now: now.toISOString(),
+      canBuy: payments !== undefined,
+      checkPrice: prices.check.credits,
+      ...(drafts
+        ? {
+            draftPrices: { wording_draft: prices.wording_draft.credits, argument_draft: prices.argument_draft.credits },
+            sketchPrices: { wording_sketch: prices.wording_sketch.credits, argument_sketch: prices.argument_sketch.credits },
+          }
+        : {}),
+      ...(priceChanges.length > 0 ? { priceChanges } : {}),
+      // The kinds switched off because they lose money (M4j-8), whose buttons aren't drawn. Left out with none.
+      ...(paused.length > 0 ? { paused } : {}),
+    } satisfies AccountJobs;
   });
 
   // Stop (K-02, M4c-5): one of your own jobs. Another person's job, or one that doesn't exist, isn't there.
@@ -481,7 +512,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const body = checkInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     // The job records the version of the check's prompt and model it was started for, which the gateway checks (M4e-4).
-    return jobStartReply(reply, await jobs.startAndQueue({ kind: "check", board, person: request.person, revision: { version, rev: body.data.rev }, promptVersion: CHECK.promptVersion }));
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "check", board, person: request.person, revision: { version, rev: body.data.rev }, promptVersion: CHECK.promptVersion, credits: body.data.credits }));
   });
 
   // Asking AI for a clearer wording of a row (K-03, K-04, M4f-1): by whoever may add a wording, with an optional note
@@ -497,7 +528,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     // The job records its kind's prompt version, which the drafts' OpenRouter gateway checks (M4f-3). Research false
     // asks for the 1-credit draft without sources (M4g-7).
     const kind = body.data.research ? "wording_draft" : "wording_sketch";
-    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, argument, focus: body.data.focus, promptVersion: draftPromptVersion(kind) }));
+    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, argument, focus: body.data.focus, promptVersion: draftPromptVersion(kind), credits: body.data.credits }));
   });
 
   // Asking AI for a new argument at the bottom of a side (K-03, K-04, M4g-1): as a row's draft, by whoever may add, with
@@ -511,7 +542,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const body = draftInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     const kind = body.data.research ? "argument_draft" : "argument_sketch";
-    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, option, focus: body.data.focus, promptVersion: draftPromptVersion(kind) }));
+    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, option, focus: body.data.focus, promptVersion: draftPromptVersion(kind), credits: body.data.credits }));
   });
 
   // Your purchases of credits (K-04, M4d-3): whether buying is on here, the packs, and your own purchases, newest first.
@@ -1244,5 +1275,9 @@ function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): Fastif
       return reply.code(429).send({ status: "refused", reason: "draft_hourly_limit", limit: result.limit } satisfies DraftStartAnswer);
     case "option_deleted":
       return reply.code(409).send({ status: "refused", reason: result.reason } satisfies SideDraftStartAnswer);
+    case "kind_paused":
+      return reply.code(409).send({ status: "refused", reason: "kind_paused" } satisfies TestJobAnswer);
+    case "price_changed":
+      return reply.code(409).send({ status: "refused", reason: "price_changed", price: result.price } satisfies TestJobAnswer);
   }
 }

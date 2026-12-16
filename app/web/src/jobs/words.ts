@@ -167,6 +167,35 @@ export function outcomeSentence(job: JobView): string {
   return `${name.charAt(0).toUpperCase() + name.slice(1)} failed, and your credit came back.`;
 }
 
+/**
+ * On a phone, two or more ended jobs' notes collapse into one card (K-02, M-15), as Android groups notifications
+ * ("2 new messages") and Google Drive groups uploads ("2 uploads complete"): its heading counts them, "2 AI notes".
+ * It names what's counted, not how they ended, since one may have finished and another failed.
+ */
+export function notesHeading(count: number): string {
+  return `${count} AI notes`;
+}
+
+/** The collapsed card's chevron, closed: "Show the 2 notes". */
+export function showNotesLabel(count: number): string {
+  return `Show the ${count} notes`;
+}
+
+/** The collapsed card's chevron, open: "Hide the 2 notes". */
+export function hideNotesLabel(count: number): string {
+  return `Hide the ${count} notes`;
+}
+
+/** The collapsed card's X, which closes every note on it: "Close both notes" for two, "Close all 3 notes" for more. */
+export function closeAllNotesLabel(count: number): string {
+  return count === 2 ? "Close both notes" : `Close all ${count} notes`;
+}
+
+/** Said when a start is refused because the price moved since its button was drawn (M4j-5). Nothing was spent. */
+export function priceChangedSentence(price: number): string {
+  return `The price is now ${price} ${price === 1 ? "credit" : "credits"}, so Steelman spent nothing.`;
+}
+
 /** The button's face, which always shows the price: "Start · 1 credit". */
 export function startFace(price: number): string {
   return `Start · ${credits(price)}`;
@@ -244,11 +273,30 @@ const DRAFT_NOTES: Record<string, string> = {
 };
 
 /**
+ * Why a side's draft gave its credits back, with or without sources (M4g-8, M4j-8), where the reason word alone would
+ * say it of a check.
+ */
+const SIDE_NOTES: Record<string, string> = {
+  stopped_by_person: "You stopped the AI draft.",
+  draft_unusable: "AI couldn’t write an argument.",
+  refused: "AI couldn’t write an argument.",
+  failed: "AI couldn’t write an argument.",
+  over_cap: "AI couldn’t write an argument.",
+  error: "AI couldn’t write an argument.",
+  not_new: "AI’s argument matched one already on this side, so it wasn’t posted.",
+  option_gone: "The option was deleted, so AI’s argument wasn’t posted.",
+  no_longer_allowed: "You could no longer add to this steelman, so AI’s argument wasn’t posted.",
+  ai_turned_off: "AI was turned off, so AI’s argument wasn’t posted.",
+};
+
+/**
  * A refund's note on the usage list: the reason word as a sentence, said of the job's kind when the row names it. A
  * note already written as a sentence stays.
  */
 export function refundNote(note: string, kind?: string): string {
-  if (kind === "wording_draft" && Object.hasOwn(DRAFT_NOTES, note)) return DRAFT_NOTES[note]!;
+  // A wording draft without sources ends for the same reasons as the researched one (M4g-8).
+  if ((kind === "wording_draft" || kind === "wording_sketch") && Object.hasOwn(DRAFT_NOTES, note)) return DRAFT_NOTES[note]!;
+  if ((kind === "argument_draft" || kind === "argument_sketch") && Object.hasOwn(SIDE_NOTES, note)) return SIDE_NOTES[note]!;
   if (Object.hasOwn(NOTES, note)) return NOTES[note]!;
   return /^[a-z0-9_]+$/.test(note) ? "The AI job ended early." : note;
 }
