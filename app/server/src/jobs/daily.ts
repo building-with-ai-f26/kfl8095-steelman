@@ -6,6 +6,7 @@ import { SIGN_IN_EMAILS_KEPT_HOURS, SOURCE_TEXT_KEPT_DAYS } from "@steelman/shar
 import type { Clock } from "@steelman/shared";
 import { releaseHeldUsernames } from "../account.ts";
 import type { Db } from "../db/database.ts";
+import { deleteOldInvites } from "../invites.ts";
 import { expireCredits } from "../payments/expiry.ts";
 import { buildMarginEmail, deliverMarginEmail, isReportDay } from "../payments/report-email.ts";
 import type { MarginDelivery, MarginEmailOutcome } from "../payments/report-email.ts";
@@ -79,6 +80,7 @@ export async function dailyRun(
 ): Promise<
   Awaited<ReturnType<typeof dailyCleanUp>> & {
     aiJobsFailed: number;
+    invitesExpired: number;
     creditsExpired: number;
     sourceTextsCleared: number;
     repriced: number | "not_today" | "not_set_up" | "failed";
@@ -87,6 +89,8 @@ export async function dailyRun(
 > {
   const cleaned = await dailyCleanUp(db, clock);
   const aiJobsFailed = await sweepJobs({ db, clock }, {}, log);
+  // Invitations by email 7 days old, in a function of their own so dailyCleanUp's answer stays as it was (M3e-2).
+  const invitesExpired = await deleteOldInvites(db, clock);
   // Purchases whose credits expired, each given one expiry row for what was left (K-04, M4d-5).
   const creditsExpired = await expireCredits({ db, clock });
   const sourceTextsCleared = await clearOldSourceText(db, clock);
@@ -96,6 +100,7 @@ export async function dailyRun(
   return {
     ...cleaned,
     aiJobsFailed,
+    invitesExpired,
     creditsExpired,
     sourceTextsCleared,
     repriced: result ? result.lines.filter((line) => line.written).length : (repriced as "not_today" | "not_set_up" | "failed"),

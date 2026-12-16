@@ -13,11 +13,14 @@
 // because the log can't be scrubbed later (invariant 7). A changed role and a
 // cancelled invitation write no change row, as a vote writes none.
 
-import { MEMBER_ROLES } from "@steelman/shared";
-import type { IdSource, PendingInvite, Role } from "@steelman/shared";
+import { sql } from "kysely";
+import { INVITE_LASTS_DAYS, MEMBER_ROLES, ROLES } from "@steelman/shared";
+import type { Clock, IdSource, PendingInvite, Role } from "@steelman/shared";
 import type { Db } from "./db/database.ts";
 import { writeToBoard } from "./write-path.ts";
-import type { Services, WriteResult } from "./write-path.ts";
+import type { Services, Trx, WriteResult } from "./write-path.ts";
+
+const DAY = 86_400_000;
 
 type MemberRole = Exclude<Role, "owner">;
 
@@ -89,4 +92,48 @@ export async function listInvites(db: Db, boardId: string): Promise<PendingInvit
 export async function exportInvitations(db: Db, person: string): Promise<{ board: string; email: string; role: string; invitedAt: string }[]> {
   const rows = await db.selectFrom("invite").select(["board_id", "email", "role", "invited_at"]).where("invited_by", "=", person).orderBy("invited_at").orderBy("email").execute();
   return rows.map((row) => ({ board: row.board_id, email: row.email, role: row.role, invitedAt: row.invited_at.toISOString() }));
+}
+
+/**
+ * Takes up this person's pending invitation to the board, if they have one (M3e-2, H-01): when their confirmed email is
+ * the invited address and the invitation is under INVITE_LASTS_DAYS old, it becomes a member row joined by invitation,
+ * and the invitation is deleted, in one statement. No token and no Accept step, as Google Docs, Notion, and Figma let
+ * the invited address in once it signs in. Called only when they open the board (app.ts's letIn), never when they read
+ * their list, so the Owner learns which username an address has only once its holder opens the board.
+ *
+ * It never lowers a role and never touches the Owner's row: someone already on the board keeps the higher of their role
+ * and the invited one, and now counts as invited, so turning the link off leaves them their role. Two requests at once
+ * make one member row: the second finds the invitation gone, or meets the first's row on conflict.
+ */
+export async function takeUpInvite(db: Db | Trx, clock: Pick<Clock, "now">, boardId: string, person: string): Promise<void> {
+  const now = clock.now();
+  const oldest = new Date(now.getTime() - INVITE_LASTS_DAYS * DAY);
+  await sql`
+    with taken as (
+      delete from invite i
+      using account a
+      where i.board_id = ${boardId} and a.id = ${person}
+        and a.email_verified and a.deleted_at is null and a.suspended_at is null
+        and i.email = lower(normalize(a.email, NFKC))
+        and i.invited_at > ${oldest}
+      returning i.board_id, i.role
+    )
+    insert into board_member (board_id, account_id, role, joined_via, joined_at)
+    select board_id, ${person}, role, 'invite', ${now} from taken
+    where role = any(${[...MEMBER_ROLES]})
+    on conflict (board_id, account_id) do update
+      set role = case when array_position(${[...ROLES]}::text[], excluded.role) > array_position(${[...ROLES]}::text[], board_member.role) then excluded.role else board_member.role end,
+          joined_via = 'invite'
+      where board_member.role <> 'owner'`.execute(db);
+}
+
+/**
+ * Deletes pending invitations INVITE_LASTS_DAYS old or more (M3e-2; architecture §7, Retention), for the daily run.
+ *
+ * @returns How many were deleted.
+ */
+export async function deleteOldInvites(db: Db, clock: Pick<Clock, "now">): Promise<number> {
+  const oldest = new Date(clock.now().getTime() - INVITE_LASTS_DAYS * DAY);
+  const deleted = await db.deleteFrom("invite").where("invited_at", "<=", oldest).executeTakeFirst();
+  return Number(deleted.numDeletedRows);
 }

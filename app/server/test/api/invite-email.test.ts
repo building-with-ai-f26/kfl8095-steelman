@@ -58,7 +58,8 @@ describe("inviting an email address", () => {
       { email: "someone.new@example.test", role: "voter", invited_by: b.ana },
     ]);
     expect(await members(b.board)).toBe(before);
-    expect((await api.get(`/api/boards/${b.board}`, { as: lin })).status).toBe(403);
+    // Their list doesn't show it: an invitation is taken up only when they open the board (M3e-2).
+    expect(((await api.get("/api/boards", { as: lin })).body.boards as { id: string }[]).map((board) => board.id)).not.toContain(b.board);
   });
 
   test("H-01: the same address twice is one invitation, whatever its capitals, and a new role replaces the old", async () => {

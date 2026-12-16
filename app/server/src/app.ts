@@ -67,7 +67,7 @@ import { PROFILE_NAME, readProfile } from "./profiles.ts";
 import { readChanges, readSnapshot } from "./read.ts";
 import { readCheckDetails } from "./check-results.ts";
 import { inviteByUsername, listPeople, removeMember, setAccess, setBoardSpace, setRole } from "./sharing.ts";
-import { cancelInvite, inviteByEmail, listInvites, setInviteRole } from "./invites.ts";
+import { cancelInvite, inviteByEmail, listInvites, setInviteRole, takeUpInvite } from "./invites.ts";
 import { createSpace, findSpaces, inviteToSpace, joinSpace, listSpacePeople, listSpaces, readMakePublicCounts, readSpace, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpaceSettings } from "./spaces.ts";
 import type { SpaceWriteResult } from "./spaces.ts";
 import { setReport, withdrawReport } from "./reports.ts";
@@ -827,6 +827,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
       void reply.code(404).send({ reason: "not_found" });
       return null;
     }
+    // An invitation by email to this person's confirmed address becomes their membership as they open the board (M3e-2).
+    if (person !== null) await takeUpInvite(db, clock, boardId, person);
     const entry = await entryTo(db, boardId, person);
     // Someone coming by the link is recorded as they open it, which checks the link again (joinByLink).
     const role = entry.joiningByLink ? await joinByLink(db, clock, boardId, person!) : entry.role;
