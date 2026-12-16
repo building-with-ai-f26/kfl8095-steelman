@@ -33,7 +33,7 @@ import { WHY } from "./display.ts";
 import type { EvidenceBoard } from "./Evidence.tsx";
 import { CHECKING, CHECK_NOT_ALLOWED, HIDDEN_TEXT, JUDGES_ONLY, STALE, askerSentence, checkFace, checkRefusal, checkShown, firstSourcesSentence, modelSentence, sourceSentence, verdictSentence } from "./check-words.ts";
 import type { CheckShown } from "./check-words.ts";
-import { noticeFor } from "../priceNotice.ts";
+import { isPaused, noticeFor } from "../priceNotice.ts";
 import { shortSentence } from "../jobs/words.ts";
 
 /** The verdict's dot, as the prototype's aiDot draws it: 9 px, filled by how far the sources support the wording. */
@@ -209,7 +209,8 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   if (!board.checks) return <>{heading}</>;
 
   const cited = version.sourceIds.map((id) => board.sources[id]).filter((source) => source !== undefined);
-  const offered = jobs !== null && !busy && hasReadableSource(cited) && checkMayBeAsked(version.check);
+  // A check switched off because it loses money isn't offered (M4j-8).
+  const offered = jobs !== null && !busy && !isPaused(jobs, "check") && hasReadableSource(cited) && checkMayBeAsked(version.check);
   const price = jobs?.checkPrice ?? 1;
   const refusal = can(reader, board.role, "check", { closed: board.closed });
   const blocked = refusal === "not_allowed" ? CHECK_NOT_ALLOWED : refusal === "board_closed" ? WHY.closed.why : null;

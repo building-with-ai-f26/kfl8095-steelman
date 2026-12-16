@@ -31,3 +31,8 @@ export function noticeFor(changes: readonly PriceChange[] | undefined, kind: str
   const change = changes?.find((one) => one.kind === kind);
   return change ? priceChangeSentence(change) : null;
 }
+
+/** Whether the job list names the kind as switched off because it loses money (M4j-8), so its button isn't drawn. */
+export function isPaused(jobs: { paused?: readonly string[] } | null | undefined, kind: string): boolean {
+  return jobs?.paused?.includes(kind) ?? false;
+}

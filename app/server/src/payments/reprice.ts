@@ -18,6 +18,11 @@
 //     waiting is never raised again, and a hold keeps the price in effect.
 //     With fewer than 20 jobs, or none charged, the row holds with an empty
 //     multiple.
+//   * a kind whose loaded cost passes what its credits bring in, with at least
+//     20 jobs, gets a `pause` row instead (M4j-8): its starts are refused until
+//     the builder's `resume`, and the alert line ai_kind_paused is printed.
+//     While it is paused each run holds it paused, and after a resume a run
+//     judges only the jobs started since, so it can't flap on old jobs.
 //
 // A list that can't be read leaves the measured cost alone, and the email
 // says so (LIST_NOT_USED). The whole run takes one advisory lock in one
@@ -36,6 +41,8 @@ import { kindName } from "./margin.ts";
 import { PACK_LIST } from "./packs.ts";
 import { readList } from "./price-watch.ts";
 import { MULTIPLIER, cheapestCreditNetValueUsd, loadedCostUsd } from "./pricing.ts";
+import { printAlert } from "../runner/jobs.ts";
+import type { AlertLog } from "../runner/jobs.ts";
 
 /** The days of jobs a run judges. */
 export const REPRICE_DAYS = 30;
@@ -71,6 +78,10 @@ export interface RepriceLine {
   effectiveAt: Date;
   /** Whether the price is at its band's ceiling. */
   atCeiling: boolean;
+  /** The loaded cost the multiple was worked out from, or null with too few jobs. */
+  loadedUsd: number | null;
+  /** Whether the kind is switched off after this run (M4j-8). */
+  paused: boolean;
   /** False when a row was already written today, so this run wrote none. */
   written: boolean;
 }
@@ -103,7 +114,7 @@ function listPrices(data: readonly unknown[]): Map<string, ListPrice> {
 const startOfDay = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
 /** Reprices every kind with a band, as of `now`. It never throws for a list that can't be read. */
-export async function reprice(db: Db, { now, fetch }: { now: Date; fetch: Fetch }): Promise<RepriceResult> {
+export async function reprice(db: Db, { now, fetch, log = printAlert }: { now: Date; fetch: Fetch; log?: AlertLog }): Promise<RepriceResult> {
   // The list is read before the transaction, so no lock is held while the network answers.
   const list = await readList(fetch);
   const prices = list ? listPrices(list.data) : null;
@@ -117,11 +128,15 @@ export async function reprice(db: Db, { now, fetch }: { now: Date; fetch: Fetch 
       const band = PRICE_BANDS[kind];
       const floor = PRICE_LIST.kinds[kind].credits;
       const today = await currentPrice(trx, kind, now);
+      // After the builder turns a kind back on (M4j-8), only the jobs started since are judged, so the jobs that switched
+      // it off can't switch it off again at once.
+      const resumed = await trx.selectFrom("ai_price").select("created_at").where("kind", "=", kind).where("reason", "=", "resume").orderBy("id", "desc").executeTakeFirst();
+      const from = resumed && resumed.created_at > since ? resumed.created_at : since;
       const jobs = await trx
         .selectFrom("ai_job")
         .select(["spend_entry", "cost_usd", "model", "input_tokens", "output_tokens", "searches"])
         .where("kind", "=", kind)
-        .where("created_at", ">", since)
+        .where("created_at", ">", from)
         .where("created_at", "<=", now)
         .where("state", "not in", ["queued", "running"])
         .execute();
@@ -132,6 +147,7 @@ export async function reprice(db: Db, { now, fetch }: { now: Date; fetch: Fetch 
       const charged = jobs.filter((job) => job.spend_entry !== null && !refunded.has(String(job.spend_entry))).length;
 
       let multiple: number | null = null;
+      let loadedUsd: number | null = null;
       // The measured mean, and the counts priced at the day's list, of jobs that ended: a queued or running job has no cost yet.
       if (jobs.length >= REPRICE_ENOUGH_JOBS && charged > 0) {
         const measured = jobs.reduce((sum, job) => sum + Number(job.cost_usd ?? 0), 0) / jobs.length;
@@ -143,16 +159,24 @@ export async function reprice(db: Db, { now, fetch }: { now: Date; fetch: Fetch 
             }, 0) / jobs.length
           : measured;
         const loaded = loadedCostUsd({ meanUsd: Math.max(measured, listed), notChargedShare: 1 - charged / jobs.length });
+        loadedUsd = loaded;
         multiple = loaded > 0 ? (today.credits * netUsd) / loaded : null;
       }
 
-      const last = await trx.selectFrom("ai_price").select(["credits", "effective_at", "multiple", "reason", "created_at"]).where("kind", "=", kind).orderBy("id", "desc").executeTakeFirst();
+      // The kind's last row a reprice wrote: a resume is the builder's, not a run's.
+      const last = await trx
+        .selectFrom("ai_price")
+        .select(["credits", "effective_at", "multiple", "reason", "paused", "created_at"])
+        .where("kind", "=", kind)
+        .where("reason", "!=", "resume")
+        .orderBy("id", "desc")
+        .executeTakeFirst();
       if (last && last.created_at >= startOfDay(now)) {
         // A row was already written today, so the run is the one that wrote it, and writes nothing.
         const was = last.reason as PriceReason;
-        const from = was === "lower" ? last.credits + band.step : today.credits;
+        const before = was === "lower" ? last.credits + band.step : today.credits;
         const multipleThen = last.multiple === null ? null : Number(last.multiple);
-        done.push({ kind, jobs: jobs.length, charged, multiple: multipleThen, from, to: last.credits, reason: was, effectiveAt: last.effective_at, atCeiling: from >= band.ceiling, written: false });
+        done.push({ kind, jobs: jobs.length, charged, multiple: multipleThen, loadedUsd, from: before, to: last.credits, reason: was, effectiveAt: last.effective_at, atCeiling: before >= band.ceiling, paused: today.paused, written: false });
         continue;
       }
       const waitingRaise = await trx.selectFrom("ai_price").select("id").where("kind", "=", kind).where("reason", "=", "raise").where("effective_at", ">", now).executeTakeFirst();
@@ -160,7 +184,12 @@ export async function reprice(db: Db, { now, fetch }: { now: Date; fetch: Fetch 
       let reason: PriceReason = "hold";
       let to = today.credits;
       let effectiveAt = now;
-      if (multiple !== null && !waitingRaise) {
+      let paused = today.paused;
+      if (!paused && loadedUsd !== null && loadedUsd > today.credits * netUsd) {
+        // It loses money on each job: it switches itself off until the builder turns it back on (M4j-8).
+        reason = "pause";
+        paused = true;
+      } else if (!paused && multiple !== null && !waitingRaise) {
         if (multiple < MULTIPLIER && today.credits + band.step <= band.ceiling) {
           reason = "raise";
           to = today.credits + band.step;
@@ -170,15 +199,17 @@ export async function reprice(db: Db, { now, fetch }: { now: Date; fetch: Fetch 
           to = today.credits - band.step;
         }
       }
-      const line: RepriceLine = { kind, jobs: jobs.length, charged, multiple, from: today.credits, to, reason, effectiveAt, atCeiling: today.credits >= band.ceiling, written: true };
+      const line: RepriceLine = { kind, jobs: jobs.length, charged, multiple, loadedUsd, from: today.credits, to, reason, effectiveAt, atCeiling: today.credits >= band.ceiling, paused, written: true };
       await trx
         .insertInto("ai_price")
-        .values({ kind, credits: to, cost_cap_usd: String(to === today.credits ? today.costCapUsd : capFor(kind, to)), effective_at: effectiveAt, multiple: multiple === null ? null : String(multiple), reason, paused: today.paused, created_at: now })
+        .values({ kind, credits: to, cost_cap_usd: String(to === today.credits ? today.costCapUsd : capFor(kind, to)), effective_at: effectiveAt, multiple: multiple === null ? null : String(multiple), reason, paused, created_at: now })
         .execute();
       done.push(line);
     }
     return done;
   });
+  // Each pause's alert line, once its row is committed.
+  for (const line of lines) if (line.reason === "pause" && line.written) log({ event: "ai_kind_paused", kind: line.kind });
   return { now, listRead: list !== null, lines };
 }
 

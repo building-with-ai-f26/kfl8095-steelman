@@ -148,6 +148,9 @@ export function checkRefusal(answer: Exclude<CheckStartAnswer, { status: "starte
     case "new_buyer_limit":
       // server/src/runner/jobs.ts: NEW_BUYER_DAYS (7) after the first paid purchase, bought credits only, by the UTC day.
       return `In the week after your first purchase, you can spend up to ${answer.limit} bought credits a day. Try again tomorrow.`;
+    case "kind_paused":
+      // The weekly reprice switched the check off because it loses money (M4j-8); the job list then leaves its button out.
+      return "Steelman has turned the evidence check off for now, and your credits are untouched.";
     case "signed_out":
     case "ai_off":
     case "hourly_limit":

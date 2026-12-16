@@ -457,6 +457,9 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const drafts = jobs !== undefined && jobs.environment !== "production";
     // The raises waiting to take effect (M4j-7), for the kinds whose price this list carries, so a hint can say each one.
     const offered = (kind: string) => kind === "check" || (drafts && kind !== "test");
+    const paused = Object.values(prices)
+      .filter((price) => price.paused)
+      .map((price) => price.kind);
     const priceChanges = (await waitingRaises(db, now)).filter((raise) => offered(raise.kind)).map((raise) => ({ kind: raise.kind, credits: raise.credits, from: raise.from.toISOString() }));
     return {
       ...list,
@@ -473,6 +476,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
           }
         : {}),
       ...(priceChanges.length > 0 ? { priceChanges } : {}),
+      // The kinds switched off because they lose money (M4j-8), whose buttons aren't drawn. Left out with none.
+      ...(paused.length > 0 ? { paused } : {}),
     } satisfies AccountJobs;
   });
 
@@ -1266,5 +1271,7 @@ function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): Fastif
       return reply.code(429).send({ status: "refused", reason: "draft_hourly_limit", limit: result.limit } satisfies DraftStartAnswer);
     case "option_deleted":
       return reply.code(409).send({ status: "refused", reason: result.reason } satisfies SideDraftStartAnswer);
+    case "kind_paused":
+      return reply.code(409).send({ status: "refused", reason: "kind_paused" } satisfies TestJobAnswer);
   }
 }

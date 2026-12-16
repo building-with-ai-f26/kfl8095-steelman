@@ -89,6 +89,9 @@ export function draftRefusal(answer: Exclude<DraftStartAnswer, { status: "starte
       return shortSentence(answer.price, answer.balance, canBuy);
     case "new_buyer_limit":
       return `In the week after your first purchase, you can spend up to ${answer.limit} bought credits a day. Try again tomorrow.`;
+    case "kind_paused":
+      // The weekly reprice switched this kind off because it loses money (M4j-8); the job list then leaves its button out.
+      return "Steelman has turned this AI draft off for now, and your credits are untouched.";
     case "signed_out":
     case "ai_off":
     case "hourly_limit":

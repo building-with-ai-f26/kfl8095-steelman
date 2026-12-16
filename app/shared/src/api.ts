@@ -717,6 +717,8 @@ export interface AccountJobs {
    * it takes effect. Left out with none waiting.
    */
   priceChanges?: PriceChange[];
+  /** The kinds switched off because they lose money (M4j-8), whose buttons aren't drawn. Left out with none. */
+  paused?: string[];
 }
 
 /** A raise of a kind's price that takes effect later (M4j-7). Until then the old price holds. */
@@ -736,6 +738,8 @@ export type TestJobAnswer =
   | { status: "refused"; reason: "daily_ceiling" }
   /** A new buyer has spent the most bought credits a day allows in their first week (M4e-6). */
   | { status: "refused"; reason: "new_buyer_limit"; limit: number }
+  /** The kind is switched off because it loses money, and nothing was spent (M4j-8). */
+  | { status: "refused"; reason: "kind_paused" }
   | { status: "refused"; reason: Refusal }
   /** The job started and the queue refused it, so it failed and its credit came back. */
   | { status: "queue_refused"; job: string };

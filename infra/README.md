@@ -484,6 +484,13 @@ that matches nothing prints a sentence and fails the run.
   ```sh
   gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=reprice --wait
   ```
+- `resume <kind>` turns an AI action back on after the reprice switched it off because it lost money (K-04,
+  M4j-8). The email says which kind was switched off and names it, such as `check`. Raise its ceiling in
+  `prices.ts` or change its model first; the next reprice then judges only the jobs started since:
+
+  ```sh
+  gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=resume,check --wait
+  ```
 - `check-report` prints the evidence check's report for the last 7 days (K-02, M4e-7), several lines of plain
   sentences. It gives the checks people asked for by state, the verdicts of those that saved a result, the
   share of sources read in all and by kind of page (a web page, a PDF, another kind, or not fetched), the

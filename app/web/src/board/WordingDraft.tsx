@@ -30,7 +30,7 @@ import { Icon } from "../icons.tsx";
 import { JobSteps } from "../jobs/JobCard.tsx";
 import { jobStore, runningJobs, showStepsInRow, useJobs } from "../jobs/store.ts";
 import { shortSentence, stopFailedSentence } from "../jobs/words.ts";
-import { noticeFor } from "../priceNotice.ts";
+import { isPaused, noticeFor } from "../priceNotice.ts";
 import { ArgumentSlot, DraftCard, WORDING_CARD } from "./Forms.tsx";
 import type { DraftText } from "./Forms.tsx";
 import { DRAFT_LANDED, ROW_DRAFT_WORDS, SEARCH_ABOUT, SIDE_DRAFT_WORDS, SIDE_LANDED, YOUR_NOTE, draftChoice, draftRunningTitle } from "./draft-words.ts";
@@ -315,6 +315,17 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
  * What a slot's AI form offers from the service's prices (M4g-8): both kinds, with the draft without sources first and
  * the globe for the researched one; only one of them; or nothing, and then no robot.
  */
+export function draftOfferFor(
+  jobs: { draftPrices?: Partial<Record<string, number>>; sketchPrices?: Partial<Record<string, number>>; paused?: readonly string[] } | null | undefined,
+  sketchKind: "wording_sketch" | "argument_sketch",
+  researchedKind: "wording_draft" | "argument_draft",
+): { price: number; searchPrice?: number; sources?: boolean } | undefined {
+  // A kind switched off because it loses money is offered as if the service didn't offer it (M4j-8).
+  const sketch = isPaused(jobs, sketchKind) ? undefined : jobs?.sketchPrices?.[sketchKind];
+  const researched = isPaused(jobs, researchedKind) ? undefined : jobs?.draftPrices?.[researchedKind];
+  return draftOffer(sketch, researched);
+}
+
 function draftOffer(sketch: number | undefined, researched: number | undefined): { price: number; searchPrice?: number; sources?: boolean } | undefined {
   if (sketch !== undefined) return researched !== undefined ? { price: sketch, searchPrice: researched } : { price: sketch, sources: false };
   return researched !== undefined ? { price: researched } : undefined;
@@ -342,7 +353,7 @@ export function RowDraftSlot({ argumentId, drafts, open, draft, onOpen, onChange
   /** The job whose last Stop the service didn't take, as the progress card keeps it. */
   const [stopFailed, setStopFailed] = useState<string | null>(null);
   const plus = useRef<HTMLButtonElement>(null);
-  const offer = draftOffer(jobs?.sketchPrices?.wording_sketch, jobs?.draftPrices?.wording_draft);
+  const offer = draftOfferFor(jobs, "wording_sketch", "wording_draft");
   const price = offer?.price;
   // The draft's argument may have been combined into this row since it started.
   const running = runningJobs(jobs).find((job) => (job.kind === "wording_draft" || job.kind === "wording_sketch") && job.board === drafts.board && job.argument !== undefined && drafts.rowOf(job.argument) === argumentId);
@@ -486,7 +497,7 @@ export function SideDraftSlot({ optionId, optionName, drafts, open, draft, onOpe
   const [note, setNote] = useState("");
   const [stopping, setStopping] = useState(false);
   const [stopFailed, setStopFailed] = useState<string | null>(null);
-  const offer = blocked ? undefined : draftOffer(jobs?.sketchPrices?.argument_sketch, jobs?.draftPrices?.argument_draft);
+  const offer = blocked ? undefined : draftOfferFor(jobs, "argument_sketch", "argument_draft");
   const price = offer?.price;
   const running = runningJobs(jobs).find((job) => (job.kind === "argument_draft" || job.kind === "argument_sketch") && job.board === drafts.board && job.option === optionId);
   const name = useMyName(running !== undefined);

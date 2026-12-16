@@ -86,8 +86,23 @@ export function marginEmail(
 ): MarginEmail {
   const netUsd = cheapestCreditNetValueUsd(PACK_LIST.packs);
   const decisions: string[] = [];
+  // The kinds the reprice switched off (M4j-8): this week's pause says what it cost, and a pause that holds says it is
+  // still off. Either takes the place of the report's own sentence about that kind.
+  const off = new Set<string>();
+  for (const line of reprice?.lines ?? []) {
+    if (!line.paused) continue;
+    off.add(line.kind);
+    const one = kindName(line.kind);
+    if (line.reason === "pause" && line.written && line.loadedUsd !== null) {
+      const bringsInUsd = line.from * netUsd;
+      const its = line.from === 1 ? "its credit brings" : `its ${line.from} credits bring`;
+      decisions.push(`The ${one}'s mean loaded cost of ${cents(line.loadedUsd, 1)} is more than the ${cents(bringsInUsd, 2)} ${its} in, so Steelman turned the ${one} off.`);
+    } else {
+      decisions.push(`The ${one} is still turned off until the builder runs resume ${line.kind}.`);
+    }
+  }
   for (const line of report.needs) {
-    if (line.loadedCostUsd === null || line.multiple === null) continue;
+    if (line.loadedCostUsd === null || line.multiple === null || off.has(line.kind)) continue;
     const one = kindName(line.kind);
     const bringsInUsd = line.credits * netUsd;
     if (line.loadedCostUsd > bringsInUsd) {

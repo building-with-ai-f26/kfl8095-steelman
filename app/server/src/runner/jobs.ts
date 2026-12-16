@@ -183,7 +183,9 @@ export type StartRefusal =
   | { reason: CheckRefusal }
   /** A draft's own refusals (M4f-1): the row's state, and the person's other drafts. */
   | { reason: DraftRefusal }
-  | { reason: "draft_hourly_limit"; limit: number };
+  | { reason: "draft_hourly_limit"; limit: number }
+  /** The kind is switched off because it loses money, until the builder turns it back on (M4j-8). */
+  | { reason: "kind_paused" };
 
 /** Why a check of a wording can't start, besides what any job is refused for. */
 export type CheckRefusal = "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked";
@@ -196,12 +198,17 @@ export type ClaimResult = "claimed" | "not_queued";
 export type EndResult<Ended extends string> = { status: Ended } | { status: "already_ended" } | { status: "not_found" };
 
 /** The two lines the alerts match. */
-export type AlertLine = { event: "ai_job_failed_by_sweep"; job: string; kind: string; was: "queued" | "running" } | { event: "ai_daily_ceiling_reached"; kind: string };
+export type AlertLine =
+  | { event: "ai_job_failed_by_sweep"; job: string; kind: string; was: "queued" | "running" }
+  | { event: "ai_daily_ceiling_reached"; kind: string }
+  /** The weekly reprice switched a kind off because it loses money (M4j-8). */
+  | { event: "ai_kind_paused"; kind: string };
 export type AlertLog = (line: AlertLine) => void;
 
 const ALERT_MESSAGES: Record<AlertLine["event"], string> = {
   ai_job_failed_by_sweep: "The sweep failed an AI job and gave its credits back.",
   ai_daily_ceiling_reached: "An AI job was refused because the daily ceiling is reached.",
+  ai_kind_paused: "The weekly reprice turned an AI action off because it loses money.",
 };
 
 /** Prints one alert as one JSON line, which names a job and its kind and no person. */
@@ -405,6 +412,8 @@ export async function startJob(
       const offBy = ai.offBy === "space" && (await spaceShownTo(trx, board, person)) === null ? "steelman" : ai.offBy;
       return { status: "refused", reason: "ai_off", offBy };
     }
+    // A kind that loses money is switched off until the builder turns it back on (M4j-8). Nothing is spent or queued.
+    if (price.paused) return { status: "refused", reason: "kind_paused" };
     if (kind === "check") {
       // 3a. The wording, held for the rest of this start.
       const refused = await checkRefusal(trx, board, revision!);
