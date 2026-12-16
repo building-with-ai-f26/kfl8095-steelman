@@ -24,7 +24,7 @@
 
 import { sql } from "kysely";
 import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
-import type { Clock } from "@steelman/shared";
+import type { Clock, EmailNotifications } from "@steelman/shared";
 import { exportCredits, writeOffCredits } from "./credits.ts";
 import { exportInvitations } from "./invites.ts";
 import type { Db } from "./db/database.ts";
@@ -85,6 +85,29 @@ export async function markTourSeen(db: Db, clock: Clock, person: string): Promis
  * nothing anyone else wrote: the question and the options appear only on a
  * board they asked.
  */
+/** A person's two email choices (L-07, M3e-5), or null for an account that's gone. */
+export async function emailNotifications(db: Db, person: string): Promise<EmailNotifications | null> {
+  const row = await db.selectFrom("account").select(["email_replies", "email_closing"]).where("id", "=", person).where("deleted_at", "is", null).executeTakeFirst();
+  return row ? { replies: row.email_replies, closing: row.email_closing } : null;
+}
+
+/** Changes the choices named, leaving the other as it is, and answers both as they now are. */
+export async function setEmailNotifications(db: Db, person: string, choice: Partial<EmailNotifications>): Promise<EmailNotifications | null> {
+  const set = { ...(choice.replies !== undefined ? { email_replies: choice.replies } : {}), ...(choice.closing !== undefined ? { email_closing: choice.closing } : {}) };
+  await db.updateTable("account").set(set).where("id", "=", person).where("deleted_at", "is", null).execute();
+  return emailNotifications(db, person);
+}
+
+/** Turns one email off from its unsubscribe link (M3e-5). A deleted account's link does nothing. */
+export async function stopEmails(db: Db, person: string, kind: "replies" | "closing"): Promise<void> {
+  await db
+    .updateTable("account")
+    .set(kind === "replies" ? { email_replies: false } : { email_closing: false })
+    .where("id", "=", person)
+    .where("deleted_at", "is", null)
+    .execute();
+}
+
 export async function exportData(db: Db, clock: Clock, person: string) {
   const summary = await accountSummary(db, person);
   if (!summary) return null;
@@ -348,6 +371,8 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     removedFrom: removedFrom.map((block) => ({ space: block.space_id, at: block.at.toISOString() })),
     // The invitations by email they sent and nobody has taken up yet (M3e-1): which steelman, the address, the role, and when.
     invitations: await exportInvitations(db, person),
+    // Their two email choices (L-07, M3e-5).
+    emailNotifications: await emailNotifications(db, person),
     votes: {
       importance: importance.map((v) => ({ board: v.board_id, argument: v.argument_id, value: v.value, at: v.voted_at.toISOString() })),
       articulation: articulation.map((v) => ({ board: v.board_id, version: v.version_id, value: v.value, at: v.voted_at.toISOString() })),

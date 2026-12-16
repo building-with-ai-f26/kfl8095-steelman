@@ -26,6 +26,7 @@ import {
   inviteInput,
   emailInviteInput,
   inviteRoleInput,
+  emailNotificationsInput,
   closedSince,
   newBoardInput,
   newSourceInput,
@@ -51,7 +52,8 @@ import type { EmailInviteDone, AccountJobs, AccountPurchases, RefundPurchaseAnsw
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
-import { accountSummary, deleteAccount, exportData, markTourSeen, tourSeen } from "./account.ts";
+import { accountSummary, deleteAccount, emailNotifications, exportData, markTourSeen, setEmailNotifications, stopEmails, tourSeen } from "./account.ts";
+import { openUnsubscribe } from "./unsubscribe.ts";
 import { changeUsername } from "./username.ts";
 import { serveWebApp } from "./web.ts";
 import { NoSpace, SpaceAdminsPost, createBoard } from "./boards.ts";
@@ -226,6 +228,10 @@ const STATUS_FOR: Record<RefusalReason, number> = {
   too_many_public_spaces: 409,
 };
 
+/** The unsubscribe link's routes (M3e-5): the one-click POST, and the page's question about what a link is for. */
+const UNSUBSCRIBE_PATH = "/api/unsubscribe";
+const UNSUBSCRIBE_CHECK_PATH = "/api/unsubscribe/check";
+
 /** The most bytes a request to sign-in's routes may send. */
 const SIGN_IN_BODY_MOST = 16 * 1024;
 
@@ -308,6 +314,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (request.url.startsWith("/api/auth/")) return;
     // Stripe's webhook names no person: it carries no session, and its signature, not its origin, says who sent it.
     if (request.routeOptions.url === STRIPE_WEBHOOK_PATH) return;
+    // Nor does unsubscribing (M3e-5): a mail provider sends no cookie and no Origin, and the link says who.
+    if (request.routeOptions.url === UNSUBSCRIBE_PATH || request.routeOptions.url === UNSUBSCRIBE_CHECK_PATH) return;
     const named = request.headers[TEST_USER_HEADER];
     if (named !== undefined) {
       if (!testUsersOn) return reply.code(403).send({ status: "refused", reason: "test_users_off" });
@@ -397,6 +405,43 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const summary = request.person === null ? null : await accountSummary(db, request.person);
     return summary ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
   });
+
+  // Email notification choices (L-07, M3e-5), apart from GET /api/account, whose answer stays as it is. Not counted, as Share's settings aren't.
+  app.get("/api/account/notifications", async (request, reply) => {
+    const choice = request.person === null ? null : await emailNotifications(db, request.person);
+    return choice ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
+  });
+  app.put("/api/account/notifications", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const body = emailNotificationsInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid" });
+    const choice = await setEmailNotifications(db, request.person, body.data);
+    return choice ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
+  });
+
+  // The unsubscribe link (M3e-5): only with sign-in's settings, whose secret seals it. Elsewhere both routes are 404.
+  if (signInDependencies) {
+    const secret = signInDependencies.secret;
+    void app.register(async (scope) => {
+      // The one-click form body mail providers send (RFC 8058), read by Fastify's own parser on these routes alone.
+      scope.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string", bodyLimit: 4096 }, (_request, body, done) => {
+        done(null, Object.fromEntries(new URLSearchParams(String(body))));
+      });
+      // What the page shows before anything changes: what the link is for, or null. Mail scanners open links, so reading changes nothing.
+      scope.post(UNSUBSCRIBE_CHECK_PATH, async (request) => {
+        const opened = openUnsubscribe(secret, (request.body as { token?: unknown } | undefined)?.token);
+        const live = opened && (await emailNotifications(db, opened.account));
+        return { kind: live ? opened.kind : null };
+      });
+      // Turns that one email off. The link comes in the address from a mail provider, or in the body from the page. A
+      // good link and a bad one get the same blank answer, so the route says nothing about either.
+      scope.post<{ Querystring: { token?: string } }>(UNSUBSCRIBE_PATH, async (request, reply) => {
+        const opened = openUnsubscribe(secret, request.query.token ?? (request.body as { token?: unknown } | undefined)?.token);
+        if (opened) await stopEmails(db, opened.account, opened.kind);
+        return reply.code(200).send("");
+      });
+    });
+  }
 
   app.get("/api/account/data", async (request, reply) => {
     const data = request.person === null ? null : await exportData(db, clock, request.person);

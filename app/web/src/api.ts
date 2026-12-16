@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { EmailInviteDone, PendingInvite, AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { EmailNotifications, EmailInviteDone, PendingInvite, AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -383,6 +383,50 @@ export async function readMyAccount(): Promise<MyAccount | "signed_out"> {
   if (response.status === 401) return "signed_out";
   if (!response.ok) throw new Error(`Reading your account failed: ${response.status}`);
   return (await response.json()) as MyAccount;
+}
+
+/** Your two email choices (L-07, M3e-5), or null when they can't be read now. */
+export async function readEmailNotifications(): Promise<EmailNotifications | null> {
+  try {
+    const response = await call("GET", "account/notifications");
+    return response.ok ? ((await response.json()) as EmailNotifications) : null;
+  } catch (error) {
+    if (error instanceof Unreachable) return null;
+    throw error;
+  }
+}
+
+/** Changes one email choice (M3e-5). Answers both as they now are, or null when it wasn't saved. */
+export async function setEmailNotifications(choice: Partial<EmailNotifications>): Promise<EmailNotifications | null> {
+  try {
+    const response = await call("PUT", "account/notifications", choice);
+    return response.ok ? ((await response.json()) as EmailNotifications) : null;
+  } catch (error) {
+    if (error instanceof Unreachable) return null;
+    throw error;
+  }
+}
+
+/** What an unsubscribe link is for (M3e-5), sent in the body so it reaches no address the service logs; null for a link that doesn't work. "unreachable" when Steelman can't be reached. */
+export async function checkUnsubscribe(token: string): Promise<"replies" | "closing" | null | "unreachable"> {
+  try {
+    const response = await call("POST", "unsubscribe/check", { token });
+    if (!response.ok) return "unreachable";
+    return ((await response.json()) as { kind: "replies" | "closing" | null }).kind;
+  } catch (error) {
+    if (error instanceof Unreachable) return "unreachable";
+    throw error;
+  }
+}
+
+/** Turns off the email an unsubscribe link is for (M3e-5). Answers whether the service answered. */
+export async function unsubscribe(token: string): Promise<boolean> {
+  try {
+    return (await call("POST", "unsubscribe", { token })).ok;
+  } catch (error) {
+    if (error instanceof Unreachable) return false;
+    throw error;
+  }
 }
 
 /** Your statistics (L-09): counts of what you wrote, worked out by the service for you alone. "failed" when they can't be read. */

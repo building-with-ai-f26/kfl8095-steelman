@@ -333,6 +333,17 @@ export type SpaceWriteAnswer = { status: "done" } | { status: "already_done" } |
 /** Delete account (M-07): the username they typed to confirm. */
 export const deleteAccountInput = z.strictObject({ username: z.string().max(100) });
 
+/** A person's two email choices (L-07, M3e-5): once a day about replies to their comments, and about steelmen closing soon. */
+export interface EmailNotifications {
+  replies: boolean;
+  closing: boolean;
+}
+
+/** Changing one or both email choices (M3e-5). Something must be named. */
+export const emailNotificationsInput = z
+  .strictObject({ replies: z.boolean().optional(), closing: z.boolean().optional() })
+  .refine((choice) => choice.replies !== undefined || choice.closing !== undefined);
+
 /** Changing your username (L-04): the new name. Its shape and whether it's reserved are judged by isAllowedUsername, as at first sign-in. */
 export const usernameChangeInput = z.strictObject({ username: z.string().max(100) });
 

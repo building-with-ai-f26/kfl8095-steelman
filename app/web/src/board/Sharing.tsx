@@ -591,8 +591,10 @@ function InviteRow({
           ))}
         </select>
       </div>
-      <button type="button" className="sm-button sm-solid cursor-interaction" disabled={busy} {...locked} onClick={() => void send()}>
-        Invite
+      {/* On a phone the button shows only its icon, so Add people has room for "Username or email" (M3e-5). */}
+      <button type="button" className="sm-button sm-solid sm-invite-button cursor-interaction" disabled={busy} {...locked} onClick={() => void send()}>
+        <Icon name="user-plus" size={16} />
+        <span>Invite</span>
       </button>
       {problem ? (
         <p key={attempt} className="sm-field-error" id="sm-invite-error" role="alert">

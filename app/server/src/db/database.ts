@@ -29,6 +29,9 @@ export interface Database {
     suspended_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** The person's own AI switch (K-04, M4b-1; migration 0022): on unless they turned it off. */
     ai_on: Generated<boolean>;
+    /** Whether Steelman emails them once a day about replies, and about steelmen closing soon (L-07, M3e-5; migration 0034): on unless they turned it off. */
+    email_replies: Generated<boolean>;
+    email_closing: Generated<boolean>;
   };
   /** A changed username's old name, kept from others until ends_at (L-04; migration 0015). */
   username_hold: { old_name: string; account_id: string; ends_at: Date };

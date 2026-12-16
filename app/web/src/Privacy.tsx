@@ -73,6 +73,8 @@ export function Privacy() {
         <li>We keep the comments you write on steelmen, until you delete them.</li>
         <li>We keep the steelmen you are on, your role on each, and whether you were invited or came by the steelman’s link.</li>
         <li>We keep the spaces you make, the spaces you join and leave, and when.</li>
+        {/* M3e-5: the two email choices. */}
+        <li>We keep your two email choices, Replies and Closing soon. Both are on until you turn them off.</li>
         {/* M3e-1: invitations by email. */}
         <li>When an owner invites an email address to a steelman, we keep that address, the role it gives, who sent the invitation, and when.</li>
         <li>When an admin removes you from a space, we keep a record of who removed you and when, and you can’t rejoin that space by yourself until an admin invites you back.</li>
@@ -240,6 +242,11 @@ export function Privacy() {
           longest-standing admin, or else to the longest-standing member the space invited. A space with no one left to take it is deleted.
         </li>
         <li>You can turn analytics off or on in Cookies and analytics above.</li>
+        {/* M3e-5: the two email choices. Invitations and sign-in codes have no switch. */}
+        <li>
+          <b>Email notifications</b> are in <a href="/account">Your account</a>. Replies emails you once a day when someone replies to your comment, and Closing soon emails you the day before a
+          steelman you took part in closes. Each of these emails has a link that turns its kind off without signing in.
+        </li>
       </ul>
 
       <h2>Children</h2>

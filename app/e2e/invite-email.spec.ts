@@ -237,3 +237,19 @@ for (const size of [
     });
   });
 }
+
+boardTest("H-01, M-03: at 375 px Add people's placeholder fits in its field", async ({ board }) => {
+  const owner = await board.open("maya.chen", { width: 375 });
+  await owner.locator(".sm-head .sm-meta-vis .sm-meta-pill").click();
+  await owner.clock.runFor(500);
+  const input = share(owner).getByRole("textbox", { name: "Add people" });
+  await boardExpect(input).toHaveAttribute("placeholder", "Username or email");
+  const room = await input.evaluate((element: HTMLInputElement) => {
+    const style = getComputedStyle(element, "::placeholder");
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const own = getComputedStyle(element);
+    return { text: context.measureText(element.placeholder).width, space: element.clientWidth - parseFloat(own.paddingLeft) - parseFloat(own.paddingRight) };
+  });
+  boardExpect(room.text).toBeLessThanOrEqual(room.space);
+});
