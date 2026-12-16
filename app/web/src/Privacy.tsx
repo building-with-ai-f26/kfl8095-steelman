@@ -144,8 +144,8 @@ export function Privacy() {
         </li>
         {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
         <li>
-          When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman’s question, the option’s name, the row’s visible wordings and their context, your note if you wrote one, and the text of up to 10
-          sources that the top three wordings cite. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.
+          When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman’s question, the option’s name, the row’s visible wordings and their context, your note if you wrote one, the text of up to 10
+          sources that the top three wordings cite, and the text of up to 3 web pages the search finds. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.
           {/* M4f-10's sentence: privacy sentences publish with the merge (the builder, December 13). It describes the row draft's search, which M4f-8 builds, so it ships with M4f-8. */} When you ask AI for a clearer wording, the model also searches the web with queries made from the steelman’s question,
           the option’s name, the first line of the row’s first wording, and your note, so the search provider receives those queries.
         </li>

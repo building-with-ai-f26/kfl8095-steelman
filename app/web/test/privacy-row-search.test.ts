@@ -14,7 +14,7 @@ import { Privacy } from "../src/Privacy.tsx";
 const SENTENCE =
   "When you ask AI for a clearer wording, the model also searches the web with queries made from the steelman's question, the option's name, the first line of the row's first wording, and your note, so the search provider receives those queries.";
 /** The sentence it follows, M4f-5's on what a clearer wording sends. */
-const BEFORE = "the text of up to 10 sources that the top three wordings cite. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.";
+const BEFORE = "the text of up to 10 sources that the top three wordings cite, and the text of up to 3 web pages the search finds. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.";
 
 /** The page's text, as a reader sees it, with curly apostrophes made straight. */
 const plain = (html: string) =>
