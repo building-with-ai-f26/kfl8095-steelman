@@ -16,6 +16,13 @@
 // Then the week's purchases, refunds by who started them, disputes, expired
 // credits, and granted credits.
 //
+// Then, for each kind on the price list but the test job, the credits it
+// needs (M4j-1; plans/build-plan.md, M4j): over the last 30 days, its jobs,
+// the jobs charged, its mean cost, its loaded cost (loadedCostUsd in
+// pricing.ts), the credits the multiplier of 3 needs at the cheapest credit's
+// net value, rounded up, its price today, and the multiple that price brings
+// in. A kind with fewer than 20 jobs in the 30 days is too few to judge.
+//
 // A job is counted in the period it was started. Stripe's fee is estimated
 // from its published rate, not read from Stripe, and the 2% allowance for
 // refunds and disputes is left out of what credits brought in, because the
@@ -26,11 +33,35 @@ import type { Kysely } from "kysely";
 import type { Database } from "../db/database.ts";
 import { creditLots } from "./lots.ts";
 import type { LedgerRow, SpendSource } from "./lots.ts";
-import { STRIPE_FIXED_CENTS, STRIPE_SHARE, purchaseNetCentsPerCredit, stripeFeeCents } from "./pricing.ts";
+import { PACK_LIST } from "./packs.ts";
+import { MULTIPLIER, STRIPE_FIXED_CENTS, STRIPE_SHARE, UNMEASURED_KIND, cheapestCreditNetValueUsd, loadedCostUsd, purchaseNetCentsPerCredit, stripeFeeCents } from "./pricing.ts";
+import { PRICE_LIST } from "../runner/prices.ts";
 
 /** How many days the report's week is. */
 export const REPORT_DAYS = 7;
 const DAY = 24 * 60 * 60_000;
+/** How many days the credits each action needs are worked out over (M4j-1). */
+export const NEEDS_DAYS = 30;
+/** The fewest jobs of a kind in those days that its line judges. */
+export const ENOUGH_JOBS = 20;
+
+/** What a kind's credits need to be, over the last 30 days (M4j-1). The numbers that need enough jobs are null without them. */
+export interface KindNeed {
+  kind: string;
+  /** Every job of the kind started in the 30 days, and those whose spend wasn't refunded. */
+  jobs: number;
+  charged: number;
+  /** The mean provider cost over every job, charged or not, in dollars, or null with no jobs. */
+  meanCostUsd: number | null;
+  /** The loaded cost (pricing.ts), or null with fewer than 20 jobs or none charged. */
+  loadedCostUsd: number | null;
+  /** The whole credits the multiplier of 3 needs at the cheapest credit's net value, rounded up. */
+  creditsNeeded: number | null;
+  /** The kind's price today, in credits. */
+  credits: number;
+  /** What the price today brings in at the cheapest credit's net value, as a multiple of the loaded cost. */
+  multiple: number | null;
+}
 
 /** One kind of job over one period. */
 export interface KindMargin {
@@ -65,6 +96,12 @@ export interface MarginReport {
   /** Each kind's line for the last 7 days, and for all time, in the kinds' order. */
   week: KindMargin[];
   allTime: KindMargin[];
+  /**
+   * The days the credits each action needs are worked out over, and each kind's line (M4j-1). marginReport always gives
+   * both; a report put together by hand may leave them out, and then it prints no such line.
+   */
+  needsDays?: number;
+  needs?: KindNeed[];
   /** The week's paid purchases, what they paid, and Stripe's estimated fee on them. */
   purchases: { count: number; cents: number; feeCents: number };
   /** The week's refunds that didn't fail, by who started them. `deletion` is a payment that came after its account was deleted. */
@@ -76,6 +113,9 @@ export interface MarginReport {
   grantedCredits: number;
 }
 
+/** The report as marginReport works it out, with the credits each action needs always given. */
+export type WorkedMarginReport = MarginReport & Required<Pick<MarginReport, "needs" | "needsDays">>;
+
 interface Job {
   kind: string;
   createdAt: Date;
@@ -85,8 +125,9 @@ interface Job {
 }
 
 /** Works the report out from the database, as of `now`. It reads and locks nothing else. */
-export async function marginReport(db: Kysely<Database>, { now }: { now: Date }): Promise<MarginReport> {
+export async function marginReport(db: Kysely<Database>, { now }: { now: Date }): Promise<WorkedMarginReport> {
   const weekStart = new Date(now.getTime() - REPORT_DAYS * DAY);
+  const needsStart = new Date(now.getTime() - NEEDS_DAYS * DAY);
   const inWeek = (at: Date | null) => at !== null && at > weekStart && at <= now;
 
   const [ledger, purchases, jobRows, refundRows] = await Promise.all([
@@ -128,6 +169,8 @@ export async function marginReport(db: Kysely<Database>, { now }: { now: Date })
     days: REPORT_DAYS,
     week: lines(jobs.filter((job) => inWeek(job.createdAt))),
     allTime: lines(jobs),
+    needsDays: NEEDS_DAYS,
+    needs: kindNeeds(jobs.filter((job) => job.createdAt > needsStart)),
     purchases: {
       count: paid.length,
       cents: paid.reduce((sum, purchase) => sum + purchase.cents, 0),
@@ -176,7 +219,56 @@ function kindLines(jobs: readonly Job[], netCents: ReadonlyMap<string, number>):
   });
 }
 
+/** Each priced kind's credits needed over these jobs, in the price list's order, the test job left out (M4j-1). */
+function kindNeeds(jobs: readonly Job[]): KindNeed[] {
+  const netUsd = cheapestCreditNetValueUsd(PACK_LIST.packs);
+  const kinds = Object.keys(PRICE_LIST.kinds).filter((kind) => kind !== UNMEASURED_KIND) as (keyof typeof PRICE_LIST.kinds)[];
+  return kinds.map((kind) => {
+    const ofKind = jobs.filter((job) => job.kind === kind);
+    const charged = ofKind.filter((job) => job.paid !== null).length;
+    const credits = PRICE_LIST.kinds[kind].credits;
+    const meanCostUsd = ofKind.length === 0 ? null : ofKind.reduce((sum, job) => sum + job.costUsd, 0) / ofKind.length;
+    if (ofKind.length < ENOUGH_JOBS || charged === 0 || meanCostUsd === null) {
+      return { kind, jobs: ofKind.length, charged, meanCostUsd, loadedCostUsd: null, creditsNeeded: null, credits, multiple: null };
+    }
+    const loaded = loadedCostUsd({ meanUsd: meanCostUsd, notChargedShare: 1 - charged / ofKind.length });
+    // A hair under a whole number is that number: sums of cents in floating point mustn't add a credit.
+    const creditsNeeded = Math.max(0, Math.ceil((MULTIPLIER * loaded) / netUsd - 1e-9));
+    return { kind, jobs: ofKind.length, charged, meanCostUsd, loadedCostUsd: loaded, creditsNeeded, credits, multiple: loaded > 0 ? (credits * netUsd) / loaded : null };
+  });
+}
+
 // The words.
+
+/** What a person calls each kind, one and many, for the report's sentences. An unlisted kind reads as its words and "job". */
+const KIND_NAMES: Readonly<Record<string, { one: string; many: string }>> = {
+  check: { one: "evidence check", many: "evidence checks" },
+  wording_draft: { one: "wording draft", many: "wording drafts" },
+  argument_draft: { one: "argument draft", many: "argument drafts" },
+  wording_sketch: { one: "wording draft without sources", many: "wording drafts without sources" },
+  argument_sketch: { one: "argument draft without sources", many: "argument drafts without sources" },
+};
+
+/** A kind's name for a person, as one of it or as many. */
+export function kindName(kind: string, count: "one" | "many" = "one"): string {
+  const named = KIND_NAMES[kind];
+  if (named) return named[count];
+  const words = kind.replaceAll("_", " ");
+  return count === "one" ? `${words} job` : `${words} jobs`;
+}
+
+/** A kind's credits-needed line, as one sentence that starts with `when`, such as "In the 30 days to December 21" (M4j-1). */
+export function needText(when: string, line: KindNeed): string {
+  const many = kindName(line.kind, "many");
+  if (line.jobs < ENOUGH_JOBS) {
+    const there = line.jobs === 0 ? `there were no ${many}` : line.jobs === 1 ? `there was 1 ${kindName(line.kind)}` : `there were ${line.jobs} ${many}`;
+    return `${when}, ${there}, which is too few to judge.`;
+  }
+  if (line.loadedCostUsd === null || line.creditsNeeded === null) return `${when}, there were ${line.jobs} ${many}, and none was charged for, so their loaded cost can't be worked out.`;
+  if (line.multiple === null) return `${when}, ${line.jobs} ${many} had no provider cost, so the rule needs no credits, and they cost ${line.credits}.`;
+  const loaded = `${(Math.round(line.loadedCostUsd * 1000) / 10).toFixed(1)}¢`;
+  return `${when}, ${line.jobs} ${many} had a loaded cost of ${loaded}, so the rule needs ${plural(line.creditsNeeded, "credit")}, and they cost ${line.credits}, which is ${line.multiple.toFixed(1)} times the loaded cost.`;
+}
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const dollars = (usd: number) => `$${Math.abs(Math.round(usd * 100) / 100).toFixed(2)}`;
@@ -210,6 +302,7 @@ export function reportText(report: MarginReport): string[] {
   const day = dayOf(report.now);
   const week = `In the ${report.days} days to ${day}`;
   const lines = [`This is Steelman's margin report for the ${report.days} days to ${day}, ${report.now.getUTCFullYear()}.`];
+  for (const line of report.needs ?? []) lines.push(needText(`In the ${report.needsDays ?? NEEDS_DAYS} days to ${day}`, line));
 
   const { purchases, refunds, disputes } = report;
   const quiet =
