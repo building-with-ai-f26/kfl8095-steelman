@@ -362,6 +362,8 @@ test.describe("with buying on", () => {
     await expectCleanScan(page);
     await historyButton(page).click();
     await expect(historyButton(page)).toHaveAttribute("aria-expanded", "true");
+    // The chevron turns over 0.12 s, and mid-turn its box is up to 3 px wider, so the row is measured once it has turned.
+    await expect(historyButton(page).locator(".sm-history-chevron")).toHaveCSS("transform", "matrix(-1, 0, 0, -1, 0, 0)");
     await expectOneLine(historyButton(page));
     await expectCleanScan(page);
   });
