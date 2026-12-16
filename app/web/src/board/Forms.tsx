@@ -150,7 +150,8 @@ export function WordingSlot({ open, draft, onOpen, onChange, onClose, onAdd }: S
 
 /** The last row of a column: a new argument for this option. */
 /** @param dropLabel While a wording is dragged that may become its own argument here (M3a-7), what a drop does. */
-export function ArgumentSlot({ optionName, open, draft, onOpen, onChange, onClose, onAdd, blocked, dropLabel }: SlotProps & { optionName: string; blocked: Blocked | null; dropLabel?: string }) {
+/** @param top What sits above the fields: the toggle to an AI draft, where drafts are on (M4g-5). */
+export function ArgumentSlot({ optionName, open, draft, onOpen, onChange, onClose, onAdd, blocked, dropLabel, top }: SlotProps & { optionName: string; blocked: Blocked | null; dropLabel?: string; top?: ReactNode }) {
   return (
     <div className={`sm-new-idea${dropLabel ? " sm-drop-target sm-drop-split" : ""}`} data-drop-label={dropLabel}>
       <span aria-hidden="true" />
@@ -164,6 +165,7 @@ export function ArgumentSlot({ optionName, open, draft, onOpen, onChange, onClos
           closeLabel="Close draft"
           addLabel="Add your argument"
           note={AFTER_SAVE}
+          top={top}
           draft={draft}
           onChange={onChange}
           onClose={onClose}

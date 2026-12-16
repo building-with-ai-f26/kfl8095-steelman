@@ -12,8 +12,8 @@ import { PRICE_LIST, type Price } from "../server/src/runner/prices.ts";
 const withKind = (kind: string, price: Price): PriceListToCheck => ({ ...PRICE_LIST, kinds: { ...PRICE_LIST.kinds, [kind]: price } });
 
 describe("the wording draft's price", () => {
-  test("M4f-1, K-04: the price list holds the wording draft at 3 credits, a 25¢ cap, and 10 minutes, as an estimate, under a new version", () => {
-    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 3, costCapUsd: 0.25, timeCapMinutes: 10, measured: { estimate: true } });
+  test("M4f-1, K-04: the price list holds the wording draft at 10 credits, a 75¢ cap, and 20 minutes, as an estimate, under a new version", () => {
+    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20, measured: { estimate: true } });
     expect(PRICE_LIST.version).not.toBe("2026-12-11-check-estimate");
   });
 
@@ -25,8 +25,8 @@ describe("the wording draft's price", () => {
     expect(Math.round(3 * cheapestCreditNetValueUsd(PACK_LIST.packs) * 1000) / 10).toBe(28.6);
   });
 
-  test("M4f-1, K-04: a wording draft with a cap above 28.6¢ fails the guard", () => {
-    const problems = checkPriceList(PACK_LIST.packs, withKind("wording_draft", { ...PRICE_LIST.kinds.wording_draft, costCapUsd: 0.29 }));
+  test("M4f-1, K-04: a wording draft with a cap above 95.5¢ fails the guard", () => {
+    const problems = checkPriceList(PACK_LIST.packs, withKind("wording_draft", { ...PRICE_LIST.kinds.wording_draft, costCapUsd: 0.96 }));
     expect(problems).toEqual([expect.stringMatching(/^The kind wording_draft .*cap/)]);
   });
 });
@@ -38,7 +38,7 @@ describe("the wording draft's price", () => {
 
 describe("the argument draft's price", () => {
   test("M4g-1, K-04: the price list holds the argument draft at 10 credits, a 75¢ cap, and 20 minutes, as an estimate, under a new version", () => {
-    expect(PRICE_LIST.kinds.argument_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20, measured: { meanUsd: 0.06, p95Usd: 0.1, notChargedShare: 0.3, estimate: true } });
+    expect(PRICE_LIST.kinds.argument_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20, measured: { meanUsd: 0.14, p95Usd: 0.356, notChargedShare: 0.3, estimate: true } });
     expect(PRICE_LIST.version).not.toBe("2026-12-11-wording-draft-estimate");
   });
 
@@ -54,4 +54,23 @@ describe("the argument draft's price", () => {
     const problems = checkPriceList(PACK_LIST.packs, withKind("argument_draft", { ...PRICE_LIST.kinds.argument_draft, costCapUsd: 0.96 }));
     expect(problems).toEqual([expect.stringMatching(/^The kind argument_draft .*cap/)]);
   });
+});
+
+// The draft without sources (K-04, M4g-7): each of its two kinds costs 1
+// credit with a cost cap of 9¢ and a time cap of 5 minutes, its cost an
+// estimate until the evaluation. 1 credit of the cheapest credit sold brings
+// in about 9.55¢, so the guard accepts 9¢ and refuses a cap above 9.55¢.
+
+describe("the draft without sources' price", () => {
+  for (const kind of ["wording_sketch", "argument_sketch"] as const) {
+    test(`M4g-7, K-04: the price list holds ${kind} at 1 credit, a 9¢ cap, and 5 minutes, as an estimate, and the guard accepts it`, () => {
+      expect(PRICE_LIST.kinds[kind]).toMatchObject({ credits: 1, costCapUsd: 0.09, timeCapMinutes: 5, measured: { estimate: true } });
+      expect(checkPriceList(PACK_LIST.packs, PRICE_LIST)).toEqual([]);
+    });
+
+    test(`M4g-7, K-04: ${kind} with a cap above 9.55¢ fails the guard`, () => {
+      const problems = checkPriceList(PACK_LIST.packs, withKind(kind, { ...PRICE_LIST.kinds[kind], costCapUsd: 0.096 }));
+      expect(problems).toEqual([expect.stringMatching(new RegExp(`^The kind ${kind} .*cap`))]);
+    });
+  }
 });

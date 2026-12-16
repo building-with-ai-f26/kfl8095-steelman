@@ -53,7 +53,7 @@ describe("starting a wording draft under races", () => {
   test("M4f-1, K-03, K-04: two starts by one person for one row at once end with one job and one spend, and the other is refused", async () => {
     const b = await seedBoard(db.client, ids);
     await db.client.query("update board set ai_on = true where id = $1", [b.board]);
-    await appDb.transaction().execute((trx) => grantCredits(trx, { account: b.ben, amount: 10, causedBy: null, at: clock.now() }));
+    await appDb.transaction().execute((trx) => grantCredits(trx, { account: b.ben, amount: 17, causedBy: null, at: clock.now() }));
 
     await db.client.query("begin");
     let answers: Promise<StartResult>[];

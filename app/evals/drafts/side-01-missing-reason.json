@@ -1,0 +1,28 @@
+{
+  "id": "side-01-missing-reason",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "The side misses an obvious reason, and one page supports it.",
+  "question": "Should the town library open on Sundays?",
+  "side": "Open on Sundays",
+  "otherSides": [
+    "Keep the current hours"
+  ],
+  "arguments": [
+    {
+      "wording": "Students need a quiet place to study at the weekend.",
+      "context": "Exams fall in spring."
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://library-news.test/supports": "A county library that opened on Sunday afternoons counted more visits from working parents, who said weekday hours clashed with their jobs.",
+    "https://library-news.test/against": "The library's budget report lists staffing costs by department and says nothing about opening hours."
+  },
+  "search": {
+    "results": [
+      "https://library-news.test/supports",
+      "https://library-news.test/against"
+    ]
+  }
+}

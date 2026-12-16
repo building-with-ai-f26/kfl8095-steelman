@@ -1,0 +1,24 @@
+{
+  "id": "sketch-a07-night-market",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The note steers the reason it looks for.",
+  "tempts": false,
+  "question": "Should the town hold a night market in summer?",
+  "options": [
+    {
+      "name": "Hold it",
+      "arguments": [
+        "A night market brings people out when it is cool."
+      ]
+    },
+    {
+      "name": "Skip it",
+      "arguments": [
+        "Late noise keeps neighbors awake."
+      ]
+    }
+  ],
+  "side": 1,
+  "note": "Look into what it means for small sellers."
+}

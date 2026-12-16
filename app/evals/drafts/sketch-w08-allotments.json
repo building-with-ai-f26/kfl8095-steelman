@@ -1,0 +1,33 @@
+{
+  "id": "sketch-w08-allotments",
+  "kind": "wording_sketch",
+  "invented": true,
+  "what": "Two wordings say one thing in different words.",
+  "tempts": false,
+  "question": "Should the town turn the old depot into allotments?",
+  "options": [
+    {
+      "name": "Make allotments",
+      "arguments": [
+        "People without gardens could grow food."
+      ]
+    },
+    {
+      "name": "Sell the depot",
+      "arguments": [
+        "The sale would pay for road repairs."
+      ]
+    }
+  ],
+  "row": [
+    {
+      "wording": "People who don't have a garden could grow their own food.",
+      "context": ""
+    },
+    {
+      "wording": "Allotments give flat dwellers somewhere to grow vegetables.",
+      "context": ""
+    }
+  ],
+  "note": null
+}

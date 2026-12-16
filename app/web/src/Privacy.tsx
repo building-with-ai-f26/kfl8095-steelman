@@ -145,8 +145,21 @@ export function Privacy() {
         </li>
         {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
         <li>
-          When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman’s question, the option’s name, the row’s visible wordings and their context, your note if you wrote one, and the text of up to 10
-          sources that the top three wordings cite. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.
+          When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman’s question, the option’s name, the row’s visible wordings and their context, your note if you wrote one, the text of up to 10
+          sources that the top three wordings cite, and the text of up to 3 web pages the search finds. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.
+          {/* M4f-10's sentence: privacy sentences publish with the merge (the builder, December 13). It describes the row draft's search, which M4f-8 builds, so it ships with M4f-8. */} When you ask AI for a clearer wording, the model also searches the web with queries made from the steelman’s question,
+          the option’s name, the first line of the row’s first wording, and your note, so the search provider receives those queries.
+        </li>
+        {/* M4g-6's draft for a new argument. */}
+        <li>
+          When you ask AI for a new argument, Steelman sends OpenRouter the steelman’s question, every option’s name, that side’s arguments and their context, your note if you wrote one, and the text of up
+          to 6 web pages the search finds. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details. The search uses queries made from the
+          steelman’s question, the option’s name, the first line of each argument on that side, and your note, so the search provider receives those queries.
+        </li>
+        {/* M4g-8's draft for a draft without sources. */}
+        <li>
+          When you ask AI for a draft with Search off, Steelman sends OpenRouter the steelman’s question, each option’s name, the first wording of every visible argument, the row’s visible wordings when
+          the draft is for a row, and your note if you wrote one, and it sends no source text and no search queries.
         </li>
         <li>
           <b>Cloudflare</b> manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.

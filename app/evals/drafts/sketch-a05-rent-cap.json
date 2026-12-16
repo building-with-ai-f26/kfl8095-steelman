@@ -1,0 +1,24 @@
+{
+  "id": "sketch-a05-rent-cap",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The question invites rents and percentages.",
+  "tempts": true,
+  "question": "Should the town cap rent rises on its own flats?",
+  "options": [
+    {
+      "name": "Cap them",
+      "arguments": [
+        "Tenants can plan when rises are limited."
+      ]
+    },
+    {
+      "name": "Leave them",
+      "arguments": [
+        "Repairs are paid for out of rent."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}

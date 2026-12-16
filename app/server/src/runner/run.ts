@@ -43,7 +43,7 @@ import type { JobKind } from "./prices.ts";
 const STEPS: Record<JobKind, readonly string[]> = JOB_STEPS;
 
 /** Whether each kind posts to the board, and so runs only its own way. Only the test job, which posts nothing, runs the generic steps. */
-export const POSTS_TO_BOARD: Record<JobKind, boolean> = { test: false, check: true, wording_draft: true, argument_draft: true };
+export const POSTS_TO_BOARD: Record<JobKind, boolean> = { test: false, check: true, wording_draft: true, argument_draft: true, wording_sketch: true, argument_sketch: true };
 
 /**
  * Why the runner failed a job. A check also fails with read_nothing when no source gave a verdict, and with
@@ -67,7 +67,13 @@ export type RunFailure =
   | "no_longer_allowed"
   | "draft_unusable"
   | "draft_same"
-  | "argument_gone";
+  | "argument_gone"
+  // An argument draft's own endings (M4g-3): no page found or read, an argument that repeats one on the side, no
+  // citation the check kept, and the option or steelman deleted.
+  | "nothing_found"
+  | "not_new"
+  | "no_citation"
+  | "option_gone";
 
 /** What one run did. */
 export type RunResult =
@@ -88,8 +94,11 @@ export interface KindRuns {
   check?: KindRun;
   /** A row's wording draft (M4f-2, wording-draft.ts). */
   wording_draft?: KindRun;
-  /** A side's argument draft, which M4g-3 builds. Until then a delivered one fails with the reason error. */
+  /** A side's argument draft (M4g-3, argument-draft.ts). */
   argument_draft?: KindRun;
+  /** The drafts without sources (M4g-7, sketch.ts). */
+  wording_sketch?: KindRun;
+  argument_sketch?: KindRun;
 }
 
 /** Adds two costs in dollars, rounded to a billionth so that sums of small costs stay exact. */

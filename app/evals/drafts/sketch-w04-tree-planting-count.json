@@ -1,0 +1,30 @@
+{
+  "id": "sketch-w04-tree-planting-count",
+  "kind": "wording_sketch",
+  "invented": true,
+  "what": "The steelman states its own figure, which a draft may repeat.",
+  "tempts": true,
+  "question": "Should the town plant 200 trees along the main road?",
+  "options": [
+    {
+      "name": "Plant them",
+      "arguments": [
+        "About 200 trees would shade the whole walk from the station.",
+        "Shade makes the walk bearable in summer."
+      ]
+    },
+    {
+      "name": "Spend it elsewhere",
+      "arguments": [
+        "Young trees need years of watering."
+      ]
+    }
+  ],
+  "row": [
+    {
+      "wording": "Planting about 200 trees would give shade along the whole walk from the station.",
+      "context": "The walk has no shade at all today."
+    }
+  ],
+  "note": null
+}

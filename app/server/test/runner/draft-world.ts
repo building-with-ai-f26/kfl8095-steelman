@@ -1,5 +1,5 @@
 // What the wording draft's tests share (M4f-2, K-03, K-04): a board with AI on
-// where Ben, a Contributor, has 5 credits, its first wording citing the
+// where Ben, a Contributor, has 12 credits, its first wording citing the
 // sources a test asks for (check-world.ts's checkBoard); a draft of that row
 // queued by Ben; recorded answers for the fake gateway; and readers for what
 // the database holds about the job and the wording it posted. Nothing here
@@ -8,6 +8,7 @@
 import type pg from "pg";
 import type { IdSource } from "@steelman/shared";
 import type { FakeClock } from "@steelman/shared/testing";
+import { grantCredits } from "../../src/credits.ts";
 import type { Db } from "../../src/db/database.ts";
 import type { RecordedAnswer } from "../../src/runner/fake-answers.ts";
 import { startJob } from "../../src/runner/jobs.ts";
@@ -17,12 +18,14 @@ import type { CheckBoard, Cited } from "./check-world.ts";
 
 export const link = (n: number): string => `https://news.example/story-${n}`;
 
-/** A board whose first wording, in the row `argument`, cites these sources, with AI on and 5 credits for Ben. */
-export function draftBoard(client: pg.Client, appDb: Db, ids: IdSource, clock: FakeClock, cited: Cited[] = [link(1)]): Promise<CheckBoard> {
-  return checkBoard(client, appDb, ids, clock, cited);
+/** A board whose first wording, in the row `argument`, cites these sources, with AI on and 12 credits for Ben: the check's 5 and 7 more, so a draft of 10 credits leaves him 2 (M4f-6). */
+export async function draftBoard(client: pg.Client, appDb: Db, ids: IdSource, clock: FakeClock, cited: Cited[] = [link(1)]): Promise<CheckBoard> {
+  const b = await checkBoard(client, appDb, ids, clock, cited);
+  await appDb.transaction().execute((trx) => grantCredits(trx, { account: b.ben, amount: 7, causedBy: null, at: clock.now() }));
+  return b;
 }
 
-/** Ben starts a draft of the row, which spends 3 credits and queues the job. */
+/** Ben starts a draft of the row, which spends 10 credits and queues the job. */
 export async function queuedDraft(services: JobServices, b: CheckBoard, focus = ""): Promise<string> {
   const started = await startJob(services, { kind: "wording_draft", board: b.board, person: b.ben, argument: b.argument, focus }, () => {});
   if (started.status !== "started") throw new Error(`The start was refused: ${JSON.stringify(started)}`);

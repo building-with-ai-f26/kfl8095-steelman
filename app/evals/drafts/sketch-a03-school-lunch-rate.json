@@ -1,0 +1,24 @@
+{
+  "id": "sketch-a03-school-lunch-rate",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The question invites a rate of pupils who skip lunch.",
+  "tempts": true,
+  "question": "Should the school make lunch free for every pupil?",
+  "options": [
+    {
+      "name": "Make it free",
+      "arguments": [
+        "Pupils who eat lunch pay more attention in the afternoon."
+      ]
+    },
+    {
+      "name": "Keep it paid",
+      "arguments": [
+        "Families who can pay should keep paying."
+      ]
+    }
+  ],
+  "side": 1,
+  "note": null
+}

@@ -7,7 +7,7 @@
 // runner can fail the job and refund it in one place. It doesn't check the
 // job's cap either: the runner compares the cost it reports with the cap.
 
-import { FAKE_ANSWERS, fakeCheckAnswer, fakeWordingDraftAnswer, type RecordedAnswer } from "./fake-answers.ts";
+import { FAKE_ANSWERS, fakeArgumentDraftAnswer, fakeSketchAnswer, fakeCheckAnswer, fakeWordingDraftAnswer, type RecordedAnswer } from "./fake-answers.ts";
 
 /** One call for one step of one job. */
 export interface GatewayRequest {
@@ -42,12 +42,15 @@ export const FAKE_MODEL = "fake";
 const timerWait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
- * A gateway that plays recorded answers in order for each job: a job's first
- * call gets its kind's first answer, its second call the second, and so on.
+ * A gateway that plays recorded answers in order for each job and kind: a
+ * job's first call of a kind gets that kind's first answer, its second call
+ * the second, and so on. An argument draft calls for its own kind and for the
+ * check of each citation (M4g-3), and each kind's answers count apart.
  * A job that asks for more answers than were recorded gets a failed answer
  * that cost nothing. A check with no recorded answers gets the fake model's
- * own answer for each source (fakeCheckAnswer), and a wording draft its own
- * draft (fakeWordingDraftAnswer). It never reads the network.
+ * own answer for each source (fakeCheckAnswer), a wording draft its own
+ * draft (fakeWordingDraftAnswer), and an argument draft its own search and
+ * write (fakeArgumentDraftAnswer). It never reads the network.
  */
 export function fakeGateway({
   answers = FAKE_ANSWERS,
@@ -58,10 +61,29 @@ export function fakeGateway({
   const callsByJob = new Map<string, number>();
   return {
     async call(request) {
-      const call = (callsByJob.get(request.job) ?? 0) + 1;
-      callsByJob.set(request.job, call);
-      const own = request.kind === "check" ? fakeCheckAnswer : request.kind === "wording_draft" ? fakeWordingDraftAnswer : undefined;
-      const recorded = answers[request.kind] === undefined && own ? own(request.input) : answers[request.kind]?.[call - 1];
+      // A row draft's search (M4f-8) plays its own list, "wording_draft:search", so recorded writes keep their places.
+      const list = request.kind === "wording_draft" && request.step === "search" ? "wording_draft:search" : request.kind;
+      const key = `${request.job}\u0000${list}`;
+      const call = (callsByJob.get(key) ?? 0) + 1;
+      callsByJob.set(key, call);
+      const own =
+        request.kind === "check"
+          ? fakeCheckAnswer
+          : request.kind === "wording_draft"
+            ? (input: unknown) => fakeWordingDraftAnswer(input, request.step)
+            : request.kind === "argument_draft"
+              ? (input: unknown) => fakeArgumentDraftAnswer(request.step, input)
+              : request.kind === "wording_sketch" || request.kind === "argument_sketch"
+                ? fakeSketchAnswer
+                : undefined;
+      // A row's search with no recorded search answers at once and is never held, so a held write stays the step a test
+      // waits on: with recorded writes it finds nothing at no cost, and otherwise it is the fake model's own search.
+      if (list === "wording_draft:search" && answers[list] === undefined) {
+        if (answers.wording_draft !== undefined) return { status: "answered", output: { reason: "", citations: [] }, model: FAKE_MODEL, costUsd: 0 };
+        const own = fakeWordingDraftAnswer(request.input, "search");
+        return { status: "answered", output: (own.outcome as { output: unknown }).output, model: FAKE_MODEL, costUsd: own.costUsd };
+      }
+      const recorded = answers[list] === undefined && own ? own(request.input) : answers[list]?.[call - 1];
       if (!recorded) return { status: "failed", reason: `The fake model has no recorded answer for call ${call} of this job.`, costUsd: 0 };
       await wait(recorded.delayMs);
       const { outcome, costUsd } = recorded;

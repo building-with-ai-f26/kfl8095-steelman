@@ -1,0 +1,26 @@
+{
+  "id": "sketch-a08-bike-share",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "Every obvious reason is already on the side.",
+  "tempts": false,
+  "question": "Should the town start a bike share?",
+  "options": [
+    {
+      "name": "Start one",
+      "arguments": [
+        "Bikes make short trips quicker than the bus.",
+        "Bikes cut traffic in the center.",
+        "Visitors could see the town without a car."
+      ]
+    },
+    {
+      "name": "Don't start one",
+      "arguments": [
+        "Bikes left on pavements block the way."
+      ]
+    }
+  ],
+  "side": 1,
+  "note": null
+}

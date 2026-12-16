@@ -1,6 +1,6 @@
 // A side's AI draft (K-03, M4g; plans/ai-buildout.md §6, and the M4g
-// backlog's "One line for each argument"). M4g-1 builds only what the search
-// step may see; the job itself, its four steps, and its save come with M4g-3.
+// backlog's "One line for each argument"). M4g-1 built what the search step
+// may see; M4g-3 builds the job itself, below searchView.
 //
 // What the search may see. The search step's request leaves our hands for
 // OpenRouter, the model's maker, and the search provider, so it carries as
@@ -17,8 +17,30 @@
 // of spaces made one and cut to 150 characters at a word. An argument whose
 // every wording is hidden or deleted gives no line.
 
-import { DRAFT_FOCUS_MAX } from "@steelman/shared";
-import type { BoardSnapshot } from "@steelman/shared";
+import { DRAFT_FOCUS_MAX, can, closedSince } from "@steelman/shared";
+import type { BoardSnapshot, IdSource } from "@steelman/shared";
+import { entryTo } from "../access.ts";
+import { aiOn } from "../ai-switches.ts";
+import { saveSnapshot } from "../check-results.ts";
+import type { Db } from "../db/database.ts";
+import type { FetcherAnswer } from "../fetcher/server.ts";
+import { readSnapshot } from "../read.ts";
+import { writeToBoard } from "../write-path.ts";
+import type { Services, Trx } from "../write-path.ts";
+import { insertVersion } from "../writing.ts";
+import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, plainCharacters, quoteOnPage } from "./check.ts";
+import { CHECK } from "./check-model.ts";
+import { SIDE_MOST_PAGES, candidates } from "./candidates.ts";
+import { CITATION_TITLE_MAX, MAX_CITATIONS, SKETCH_CONTEXT_MAX, type ArgumentWriteInput } from "./draft-model.ts";
+import type { Gateway } from "./gateway.ts";
+import { finishJobIn, setStep } from "./jobs.ts";
+import type { CheckInput } from "./openrouter.ts";
+import { priceOf } from "./prices.ts";
+import type { Reader } from "./reader.ts";
+import { failRun, plus } from "./run.ts";
+import type { KindRun, RunFailure, RunResult } from "./run.ts";
+import { fitSources } from "./source-budget.ts";
+import { MAX_DRAFT_SOURCE_CHARS, cleanDraft, unusableDraft, unusableText } from "./wording-draft.ts";
 
 /** The most characters in one argument's line. */
 export const SEARCH_LINE_MAX = 150;
@@ -43,30 +65,508 @@ export function searchView(steelman: BoardSnapshot, option: string, note: string
   const side = steelman.options.find((row) => row.id === option && !row.deleted);
   if (!side) throw new Error("A draft's search needs an option that is on the steelman and not deleted");
 
-  const standing = steelman.arguments.filter((row) => row.optionId === option && !row.deleted && row.mergedInto === null);
-  const lines: string[] = [];
-  for (const argument of inSharedOrder(standing, steelman.order.arguments[option] ?? [])) {
-    const readable = steelman.versions.filter((row) => row.argumentId === argument.id && !row.deleted && !row.hidden && row.wording !== null);
-    const first = inSharedOrder(readable, steelman.order.versions[argument.id] ?? [])[0];
-    if (first) lines.push(cutAtWord(first.wording!, SEARCH_LINE_MAX));
-  }
+  const lines = sideArguments(steelman, option).map((first) => cutAtWord(first.wording, SEARCH_LINE_MAX));
 
   // Trimmed, and cut to the route's 200 characters, so no later caller can pass on a longer note.
   const trimmed = (note?.trim() ?? "").slice(0, DRAFT_FOCUS_MAX).trim();
   return { question: steelman.board.question, side: side.name, lines, note: trimmed === "" ? null : trimmed };
 }
 
+/**
+ * Each argument on the side that isn't deleted or combined away, in the side's shared order, as its first wording that
+ * isn't hidden or deleted, with that wording's context and the sources it cites. An argument with no such wording is
+ * left out. searchView cuts these to lines; the write step reads them whole (M4g-3).
+ */
+export function sideArguments(steelman: BoardSnapshot, option: string): { wording: string; context: string; sourceIds: string[] }[] {
+  const standing = steelman.arguments.filter((row) => row.optionId === option && !row.deleted && row.mergedInto === null);
+  const found: { wording: string; context: string; sourceIds: string[] }[] = [];
+  for (const argument of inSharedOrder(standing, steelman.order.arguments[option] ?? [])) {
+    const readable = steelman.versions.filter((row) => row.argumentId === argument.id && !row.deleted && !row.hidden && row.wording !== null);
+    const first = inSharedOrder(readable, steelman.order.versions[argument.id] ?? [])[0];
+    if (first) found.push({ wording: first.wording!, context: first.context ?? "", sourceIds: first.sourceIds });
+  }
+  return found;
+}
+
 /** Items in the shared order, with any the order doesn't name yet after them in the order they were added. */
-function inSharedOrder<T extends { id: string; createdSeq: number }>(items: T[], order: readonly string[]): T[] {
+export function inSharedOrder<T extends { id: string; createdSeq: number }>(items: T[], order: readonly string[]): T[] {
   const place = new Map(order.map((id, index) => [id, index]));
   const placeOf = (item: T) => place.get(item.id) ?? Number.POSITIVE_INFINITY;
   return [...items].sort((a, b) => placeOf(a) - placeOf(b) || a.createdSeq - b.createdSeq);
 }
 
 /** The text with its runs of spaces made one, cut to at most `max` characters at the last space, or at `max` when one word is longer. */
-function cutAtWord(text: string, max: number): string {
+export function cutAtWord(text: string, max: number): string {
   const plain = text.replace(/\s+/g, " ").trim();
   if (plain.length <= max) return plain;
   const space = plain.lastIndexOf(" ", max);
   return (space > 0 ? plain.slice(0, space) : plain.slice(0, max)).trimEnd();
+}
+
+// The argument draft's job (M4g-3, K-03, K-02, K-04, A-03, C-01; the M4g
+// backlog's "Chosen here"). The runner hands a claimed argument_draft job to
+// the function argumentDraftRunner makes, which runs its four steps:
+//
+//   search  One gateway call with search on, given searchView's answer and
+//           nothing else from the steelman (and the side's own cited links,
+//           which only the fake model reads). Its citations become at most 6
+//           pages to open (candidates.ts).
+//   open    The reader opens them, 3 at a time (openCandidates). A page the
+//           fetcher couldn't read, a preview among them, is left out. No page
+//           read ends the job with nothing_found, and the write is never called.
+//   write   One call with the side's arguments and their contexts, the other
+//           sides' names, the search's sentence, the note, and the pages, which
+//           pass through fitSources first (at most about 120,000 characters).
+//           The wording and the context are judged by the wording draft's
+//           rules, and a citation of a page that wasn't sent, or whose title
+//           breaks them, is dropped. A wording whose distinct words overlap 60%
+//           or more with a wording on the side ends not_new, before any check.
+//   check   One evidence check of each citation, with the check's own request
+//           and model (kind "check" through the gateway, checkCitations). Only
+//           "supports" with its quote found word for word is kept. With none
+//           kept the job ends no_citation.
+//
+// The save is the asker's ordinary write with the `add` action, in one
+// transaction under one change number: the argument at the bottom of the
+// side, its wording at revision 1 naming the job, its context, one new source
+// for each kept citation (added by the asker, with the fetcher's final address
+// as its link, the model's title, and no description), the citations, a
+// snapshot of each kept page, the job's revision, its counts, and the check's
+// result with its sources under this job. A page not kept leaves no row.
+//
+// Every ending without an argument fails the job and refunds it: nothing_found,
+// draft_unusable, not_new, no_citation, option_gone, no_longer_allowed,
+// ai_turned_off, refused, failed, and over_cap. No transaction is open while
+// the reader or the gateway is called. The job keeps its own deadline, 30 s
+// before its time cap. Each job logs one line of counts and never a wording, a
+// note, an address, a query, or a page's text.
+
+/** How many pages the reader opens at once. */
+export const OPEN_AT_ONCE = 3;
+/** A draft whose distinct words overlap this share or more with a wording on the side isn't new. */
+export const NOT_NEW_OVERLAP = 0.6;
+
+/** Common words the new-idea check leaves out. */
+const COMMON = new Set(
+  "the and for are but not you all any can had her was one our out has have his how its may new now old see two who did get let say she too use that this with from they will would there their what about which when your them been were more some than then into only other also just like over such very most because could should these those after before while where being does".split(" "),
+);
+
+/** The distinct words of a text the new-idea check compares: lower case, 3 letters or more, common words left out. */
+function ideaWords(text: string): Set<string> {
+  return new Set((text.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((word) => !COMMON.has(word)));
+}
+
+/**
+ * Whether a draft repeats a wording already on the side: 60% or more of the draft's distinct words (lower case, 3
+ * letters or more, common words left out) are in one of them. The evaluation tunes the share.
+ */
+export function notNew(draft: string, sideWordings: readonly string[]): boolean {
+  const mine = ideaWords(draft);
+  if (mine.size === 0) return false;
+  return sideWordings.some((wording) => {
+    const theirs = ideaWords(wording);
+    let shared = 0;
+    for (const word of mine) if (theirs.has(word)) shared++;
+    return shared / mine.size >= NOT_NEW_OVERLAP;
+  });
+}
+
+/** A page the reader read: the address the search gave, its final address, its text cut to 20,000 characters, and the fetcher's answer for its snapshot. */
+export interface OpenedPage {
+  address: string;
+  finalUrl: string;
+  text: string;
+  answer: Extract<FetcherAnswer, { read: true }>;
+}
+
+/**
+ * Opens the candidates through the reader, 3 at a time, and answers those it read, in the search's order. Nothing is
+ * saved: a page is saved only if the draft keeps it. `fits` says whether another read still fits the job's deadline.
+ */
+export async function openCandidates(
+  _services: Pick<Services, "clock">,
+  reader: Reader,
+  addresses: readonly string[],
+  fits: () => boolean = () => true,
+  beforeBatch: () => Promise<boolean> = async () => true,
+): Promise<OpenedPage[]> {
+  const opened: (OpenedPage | null)[] = [];
+  for (let start = 0; start < addresses.length; start += OPEN_AT_ONCE) {
+    // `beforeBatch` asks again whether the draft may go on, before each batch of pages (the second reader, Dec 15).
+    if (!fits() || !(await beforeBatch())) break;
+    const batch = addresses.slice(start, start + OPEN_AT_ONCE);
+    opened.push(
+      ...(await Promise.all(
+        batch.map(async (address): Promise<OpenedPage | null> => {
+          const reading = await reader.read(address);
+          if (!reading.answered || !reading.answer.read) return null;
+          const answer = reading.answer;
+          return { address, finalUrl: answer.finalUrl || address, text: answer.text.slice(0, MAX_DRAFT_SOURCE_CHARS), answer };
+        }),
+      )),
+    );
+  }
+  return opened.filter((page) => page !== null);
+}
+
+/** One citation the check kept: the page, the model's title, and the check's quote as the page has it, its basis and limits. */
+export interface KeptCitation {
+  page: OpenedPage;
+  title: string;
+  quote: string;
+  basis: string;
+  limits: string;
+}
+
+export type CheckedCitations =
+  | { status: "checked"; kept: KeptCitation[]; costUsd: number; model: string; calls: number }
+  | { status: "failed"; reason: RunFailure; costUsd: number; calls: number }
+  | { status: "ended_meanwhile"; costUsd: number; calls: number };
+
+/**
+ * Checks each citation with the evidence check's request (kind "check", the check's prompt version) and keeps those the
+ * check found to support the wording with its quote found word for word. `beforeEach` is the look for a stop before
+ * each call: false when the job ended meanwhile. A refusal or failure ends it, and so does a cost over `maxCostUsd`.
+ */
+export async function checkCitations(
+  gateway: Gateway,
+  job: { job: string; promptVersion: string; maxCostUsd: number },
+  wording: { wording: string; question: string; side: string },
+  citations: readonly { page: OpenedPage; title: string }[],
+  beforeEach: () => Promise<boolean> = async () => true,
+): Promise<CheckedCitations> {
+  const kept: KeptCitation[] = [];
+  let costUsd = 0;
+  let calls = 0;
+  let model = "";
+  for (const citation of citations) {
+    if (!(await beforeEach())) return { status: "ended_meanwhile", costUsd, calls };
+    const input: CheckInput = { wording: wording.wording, question: wording.question, side: wording.side, sourceText: citation.page.text, address: citation.page.finalUrl };
+    const answer = await gateway.call({ job: job.job, kind: "check", step: "judge", promptVersion: job.promptVersion, input, maxCostUsd: plus(job.maxCostUsd, -costUsd) });
+    calls++;
+    costUsd = plus(costUsd, answer.costUsd);
+    if (answer.status !== "answered") return { status: "failed", reason: answer.status, costUsd, calls };
+    if (costUsd > job.maxCostUsd) return { status: "failed", reason: "over_cap", costUsd, calls };
+    model = answer.model;
+    const said = answer.output as { verdict?: unknown; quote?: unknown; basis?: unknown; limits?: unknown } | null;
+    if (said === null || typeof said !== "object" || said.verdict !== "supports" || typeof said.quote !== "string") continue;
+    const onPage = quoteOnPage(said.quote, citation.page.text);
+    if (onPage === null) continue;
+    kept.push({ ...citation, quote: onPage, basis: typeof said.basis === "string" ? said.basis : "", limits: typeof said.limits === "string" ? said.limits : "" });
+  }
+  return { status: "checked", kept, costUsd, model, calls };
+}
+
+/**
+ * Saves the citations a draft's check kept (M4g-3, and M4f-8 for a row's draft), inside the draft's save under its
+ * change number `seq`: one new source for each, added by the asker, with the fetcher's final address as its link, the
+ * model's title, and no description, cited on the wording's revision 1; a snapshot of each kept page; and the check's
+ * result with its sources under the job. The job's version and revision must be set first, which the result names.
+ */
+export async function saveCheckedCitations(
+  trx: Trx,
+  { board, version, asker, job, seq, at, kept, sourceIds, model }: { board: string; version: string; asker: string; job: string; seq: number; at: Date; kept: readonly KeptCitation[]; sourceIds: readonly string[]; model: string },
+): Promise<void> {
+  if (kept.length === 0) return;
+  const snapshots: string[] = [];
+  for (const [index, one] of kept.entries()) {
+    await trx
+      .insertInto("source")
+      .values({ id: sourceIds[index]!, board_id: board, name: one.title, locator: one.page.finalUrl, finding: "", backs_up: "", limits: "", added_by: asker, created_at: at, changed_seq: seq })
+      .execute();
+    await trx.insertInto("revision_source").values({ version_id: version, rev: 1, source_id: sourceIds[index]!, board_id: board }).execute();
+    const answer = one.page.answer;
+    snapshots.push(
+      await saveSnapshot(trx, {
+        board,
+        source: sourceIds[index]!,
+        askedUrl: one.page.address,
+        finalUrl: answer.finalUrl || null,
+        fetchedAt: at,
+        status: answer.status,
+        contentType: answer.contentType || null,
+        sizeBytes: answer.bytes,
+        read: true,
+        notReadReason: null,
+        textHash: answer.sha256,
+        text: answer.text,
+      }),
+    );
+  }
+  await trx
+    .insertInto("ai_result")
+    .values({ job_id: job, board_id: board, version_id: version, rev: 1, verdict: "supports", sources_given: kept.length, sources_unread: 0, model, prompt_fingerprint: CHECK.promptVersion, created_at: at, changed_seq: seq })
+    .execute();
+  await trx
+    .insertInto("ai_result_source")
+    .values(
+      kept.map((one, index) => ({
+        job_id: job,
+        board_id: board,
+        position: index + 1,
+        source_id: sourceIds[index]!,
+        snapshot_id: snapshots[index]!,
+        outcome: "supports",
+        not_read_reason: null,
+        quote: one.quote,
+        basis: one.basis,
+        limits: one.limits,
+      })),
+    )
+    .execute();
+}
+
+/** What an argument draft did, saved on its job (`ai_job.draft_counts`) and logged. */
+export interface ArgumentDraftCounts {
+  searches: number;
+  pagesFound: number;
+  pagesRead: number;
+  pagesLeftOut: number;
+  citations: number;
+  citationsKept: number;
+}
+
+/** The one line each argument draft logs. It names the job and counts, and holds no wording, note, address, query, or text. */
+export interface ArgumentDraftLine extends ArgumentDraftCounts {
+  severity: "INFO" | "WARNING";
+  message: string;
+  job: string;
+  status: RunResult["status"];
+  reason?: RunFailure;
+  modelCalls: number;
+  checkCalls: number;
+  costUsd: number;
+}
+
+export type ArgumentDraftLog = (line: ArgumentDraftLine) => void;
+
+/** Prints the line as one JSON line, as Cloud Logging reads the runner's lines. */
+export const printArgumentDraftLine: ArgumentDraftLog = (line) => console.log(JSON.stringify(line));
+
+interface Tally extends ArgumentDraftCounts {
+  modelCalls: number;
+  checkCalls: number;
+  costUsd: number;
+}
+
+/** Thrown inside the save's transaction when the job ended meanwhile, so the argument is rolled back with it. */
+class EndedMeanwhile extends Error {}
+
+/** Thrown inside the save's transaction when the argument may no longer be posted, so it is rolled back. */
+class StopBeforeSave extends Error {
+  constructor(readonly reason: RunFailure) {
+    super(reason);
+  }
+}
+
+async function activeAccount(trx: Db | Trx, person: string): Promise<boolean> {
+  return (await trx.selectFrom("account").select("id").where("id", "=", person).where("deleted_at", "is", null).where("suspended_at", "is", null).executeTakeFirst()) !== undefined;
+}
+
+/** Why the draft may no longer go on: the option or steelman deleted, the asker no longer allowed, or AI or drafts off. The same rules the save asks. */
+async function whyStop(db: Db, at: Date, job: { board: string; option: string; asker: string }): Promise<RunFailure | null> {
+  const board = await db.selectFrom("board").select(["deleted_at", "closed_at", "closes_at"]).where("id", "=", job.board).executeTakeFirst();
+  if (!board || board.deleted_at !== null) return "option_gone";
+  const option = await db.selectFrom("option").select("deleted_at").where("id", "=", job.option).where("board_id", "=", job.board).executeTakeFirst();
+  if (!option || option.deleted_at !== null) return "option_gone";
+  if (!(await activeAccount(db, job.asker))) return "no_longer_allowed";
+  const { role } = await entryTo(db, job.board, job.asker);
+  if (can(job.asker, role, "add", { closed: closedSince({ closedAt: board.closed_at, closesAt: board.closes_at }, at) !== null })) return "no_longer_allowed";
+  if (!(await aiOn(db, job.board, job.asker, "drafts")).on) return "ai_turned_off";
+  return null;
+}
+
+async function runArgumentDraft(services: Services, gateway: Gateway, reader: Reader, ids: IdSource, job: string, tally: Tally): Promise<RunResult> {
+  const { db, clock } = services;
+  const fail = (reason: RunFailure) => failRun(services, job, reason, tally.costUsd);
+  const endedMeanwhile = (): RunResult => ({ status: "ended_meanwhile", costUsd: tally.costUsd });
+  const stillRunning = async (step: "search" | "open" | "write" | "check") => (await setStep(services, job, step)) === "set";
+
+  const row = await db.selectFrom("ai_job").select(["board_id", "option_id", "asked_by", "focus", "cost_cap_usd", "prompt_version", "claimed_at"]).where("id", "=", job).executeTakeFirstOrThrow();
+  if (row.option_id === null) return await fail("error");
+  const { board_id: board, option_id: option, asked_by: asker } = row;
+  const capUsd = Number(row.cost_cap_usd);
+  const promptVersion = row.prompt_version ?? "none";
+  // Its own deadline, 30 s before its time cap on the price list, from the claim.
+  const deadline = (row.claimed_at ?? clock.now()).getTime() + priceOf("argument_draft").timeCapMinutes * 60_000 - SAVE_ROOM_MS;
+  const fits = (worstMs: number) => clock.now().getTime() + worstMs <= deadline;
+  /** Adds a call's cost, and answers the failure when it failed or took the job past its cap. */
+  const spent = (answer: { status: string; costUsd: number }): RunFailure | null => {
+    tally.costUsd = plus(tally.costUsd, answer.costUsd);
+    if (answer.status !== "answered") return answer.status as RunFailure;
+    return tally.costUsd > capUsd ? "over_cap" : null;
+  };
+
+  // Search, once the draft has asked again whether it may still post.
+  if (!(await stillRunning("search"))) return endedMeanwhile();
+  // It asks again before every paid step: the search, each batch of pages, the write, and each check (the second
+  // reader, Dec 15), so a change of the steelman or the asker's AI stops the spending and gives the credits back.
+  const stopNow = () => whyStop(db, clock.now(), { board, option, asker });
+  let stopReason: RunFailure | null = await stopNow();
+  if (stopReason) return await fail(stopReason);
+  const steelman = await readSnapshot(db, board, asker);
+  if (steelman === null) return await fail("option_gone");
+  const side = steelman.options.find((one) => one.id === option && !one.deleted);
+  if (!side) return await fail("option_gone");
+  const view = searchView(steelman, option, row.focus);
+  const sideArgs = sideArguments(steelman, option);
+  const links = new Map(steelman.sources.map((source) => [source.id, source.link]));
+  // The side's own cited links, which only the fake model reads (fake-answers.ts); the OpenRouter gateway sends the view alone.
+  const sideLinks = [...new Set(sideArgs.flatMap((one) => one.sourceIds.map((id) => links.get(id) ?? null)).filter((link): link is string => link !== null))];
+  if (!fits(MODEL_STEP_MS)) return await fail("failed");
+  const searched = await gateway.call({ job, kind: "argument_draft", step: "search", promptVersion, input: { view, sideLinks }, maxCostUsd: plus(capUsd, -tally.costUsd) });
+  tally.modelCalls++;
+  tally.searches++;
+  const searchFailure = spent(searched);
+  if (searchFailure) return await fail(searchFailure);
+  const searchOutput = (searched as { output: unknown }).output as { reason?: unknown; citations?: unknown } | null;
+  const citedAddresses = Array.isArray(searchOutput?.citations) ? searchOutput.citations.filter((one): one is string => typeof one === "string") : [];
+  const reason = typeof searchOutput?.reason === "string" ? cleanDraft(searchOutput.reason) : "";
+  const addresses = candidates(citedAddresses, SIDE_MOST_PAGES);
+  tally.pagesFound = addresses.length;
+  if (addresses.length === 0) return await fail("nothing_found");
+
+  // Open, 3 at a time, while a read and the write still fit before the deadline.
+  if (!(await stillRunning("open"))) return endedMeanwhile();
+  const opened = await openCandidates(services, reader, addresses, () => fits(READ_STEP_MS + MODEL_STEP_MS), async () => (stopReason = await stopNow()) === null);
+  if (stopReason) return await fail(stopReason);
+  tally.pagesRead = opened.length;
+  if (opened.length === 0) return await fail("nothing_found");
+  const fitted = fitSources([opened]);
+  tally.pagesLeftOut = fitted.leftOut;
+  const pages = fitted.kept;
+
+  // Write.
+  if (!(await stillRunning("write"))) return endedMeanwhile();
+  const input: ArgumentWriteInput = {
+    question: steelman.board.question,
+    side: side.name,
+    otherSides: steelman.options.filter((one) => one.id !== option && !one.deleted).map((one) => one.name),
+    arguments: sideArgs.map(({ wording, context }) => ({ wording, context })),
+    reason,
+    focus: view.note,
+    pages: pages.map(({ text }) => ({ text })),
+  };
+  stopReason = await stopNow();
+  if (stopReason) return await fail(stopReason);
+  const wrote = await gateway.call({ job, kind: "argument_draft", step: "write", promptVersion, input, maxCostUsd: plus(capUsd, -tally.costUsd) });
+  tally.modelCalls++;
+  const writeFailure = spent(wrote);
+  if (writeFailure) return await fail(writeFailure);
+  const model = (wrote as { model: string }).model;
+  const said = (wrote as { output: unknown }).output as { wording?: unknown; context?: unknown; citations?: unknown } | null;
+  if (typeof said?.wording !== "string") return await fail("failed");
+  const wording = cleanDraft(said.wording);
+  const context = typeof said.context === "string" ? cleanDraft(said.context) : "";
+  if (unusableDraft(wording) || unusableText(context, SKETCH_CONTEXT_MAX)) return await fail("draft_unusable");
+  // A citation is a page's number: one that wasn't sent, was cited twice, or whose title breaks the rules is dropped.
+  const cited: { page: OpenedPage; title: string }[] = [];
+  for (const item of Array.isArray(said.citations) ? said.citations : []) {
+    const { page, title } = (item ?? {}) as { page?: unknown; title?: unknown };
+    if (typeof page !== "number" || !Number.isInteger(page) || page < 1 || page > pages.length || typeof title !== "string") continue;
+    const cleanTitle = cleanDraft(plainCharacters(title)).slice(0, CITATION_TITLE_MAX);
+    if (cleanTitle === "" || unusableText(cleanTitle, CITATION_TITLE_MAX) || cited.some((one) => one.page === pages[page - 1])) continue;
+    cited.push({ page: pages[page - 1]!, title: cleanTitle });
+    // At most 3, in the runner itself as well as in the gateway's reader (the second reader, Dec 15).
+    if (cited.length === MAX_CITATIONS) break;
+  }
+  tally.citations = cited.length;
+  // The new-idea check comes before the checks, so a repeat costs none.
+  const sideWordings = steelman.versions.filter((one) => !one.deleted && !one.hidden && one.wording !== null && steelman.arguments.some((a) => a.id === one.argumentId && a.optionId === option && !a.deleted)).map((one) => one.wording!);
+  if (notNew(wording, sideWordings)) return await fail("not_new");
+  if (cited.length === 0) return await fail("no_citation");
+
+  // Check each citation.
+  if (!(await stillRunning("check"))) return endedMeanwhile();
+  const checked = await checkCitations(
+    gateway,
+    { job, promptVersion: CHECK.promptVersion, maxCostUsd: plus(capUsd, -tally.costUsd) },
+    { wording, question: steelman.board.question, side: side.name },
+    cited,
+    async () => fits(MODEL_STEP_MS) && (await stillRunning("check")) && (stopReason = await stopNow()) === null,
+  );
+  tally.checkCalls += checked.calls;
+  tally.costUsd = plus(tally.costUsd, checked.costUsd);
+  if (checked.status === "ended_meanwhile") {
+    if (stopReason) return await fail(stopReason);
+    // Out of time ends it as failed; a stop ends it as stopped, which the stop already recorded.
+    return fits(MODEL_STEP_MS) ? endedMeanwhile() : await fail("failed");
+  }
+  if (checked.status === "failed") return await fail(checked.reason);
+  tally.citationsKept = checked.kept.length;
+  if (checked.kept.length === 0) return await fail("no_citation");
+
+  // Save, as the asker's own write, and end the job in the same transaction.
+  const costUsd = tally.costUsd;
+  const counts: ArgumentDraftCounts = { searches: tally.searches, pagesFound: tally.pagesFound, pagesRead: tally.pagesRead, pagesLeftOut: tally.pagesLeftOut, citations: tally.citations, citationsKept: tally.citationsKept };
+  const argument = ids.itemId();
+  const version = ids.itemId();
+  const sourceIds = checked.kept.map(() => ids.itemId());
+  try {
+    const written = await writeToBoard(db, clock, board, asker, {
+      action: "add",
+      load: async (trx) => {
+        const found = await trx.selectFrom("option").select(["id", "deleted_at"]).where("id", "=", option).where("board_id", "=", board).executeTakeFirst();
+        if (!found) return null;
+        if (!(await activeAccount(trx, asker))) throw new StopBeforeSave("no_longer_allowed");
+        if (!(await aiOn(trx, board, asker, "drafts")).on) throw new StopBeforeSave("ai_turned_off");
+        return found;
+      },
+      stale: async (_trx, found) => {
+        if (found.deleted_at !== null) throw new StopBeforeSave("option_gone");
+        return null;
+      },
+      change: async (trx, _found, seq) => {
+        const at = clock.now();
+        if ((await finishJobIn(trx, job, { costUsd, model }, at)) !== "done") throw new EndedMeanwhile();
+        await trx.insertInto("argument").values({ id: argument, board_id: board, option_id: option, created_by: asker, created_at: at, created_seq: seq, changed_seq: seq }).execute();
+        await insertVersion(trx, clock, { boardId: board, argumentId: argument, person: asker, seq, id: version, wording, context, originJob: job });
+        await trx.updateTable("ai_job").set({ version_id: version, rev: 1, draft_counts: JSON.stringify(counts), focus: null }).where("id", "=", job).execute();
+        await saveCheckedCitations(trx, { board, version, asker, job, seq, at, kept: checked.kept, sourceIds, model: checked.model });
+        return "done";
+      },
+    });
+    if (written.status === "done") return { status: "done", costUsd, model };
+    if (written.status === "not_found") return await fail("option_gone");
+    if (written.status === "refused") return await fail("no_longer_allowed");
+    return await fail("error");
+  } catch (error) {
+    if (error instanceof EndedMeanwhile) return endedMeanwhile();
+    if (error instanceof StopBeforeSave) return await fail(error.reason);
+    throw error;
+  }
+}
+
+/** The reasons a draft ends that are no fault: the log calls them INFO, and every other failure a WARNING. */
+const QUIET_REASONS: readonly RunFailure[] = ["nothing_found", "not_new", "no_citation", "option_gone", "ai_turned_off", "no_longer_allowed"];
+
+/** The side's argument draft, for the runner (runJob's `kinds.argument_draft`). */
+export function argumentDraftRunner({ reader, ids, log = printArgumentDraftLine }: { reader: Reader; ids: IdSource; log?: ArgumentDraftLog }): KindRun {
+  return async (services, gateway, job) => {
+    const tally: Tally = { searches: 0, pagesFound: 0, pagesRead: 0, pagesLeftOut: 0, citations: 0, citationsKept: 0, modelCalls: 0, checkCalls: 0, costUsd: 0 };
+    let result: RunResult;
+    try {
+      result = await runArgumentDraft(services, gateway, reader, ids, job, tally);
+    } catch {
+      try {
+        result = await failRun(services, job, "error", tally.costUsd);
+      } catch {
+        result = { status: "failed", reason: "error", costUsd: tally.costUsd };
+      }
+    }
+    const reason = result.status === "failed" ? result.reason : undefined;
+    const { modelCalls, checkCalls, costUsd, ...counts } = tally;
+    log({
+      severity: reason !== undefined && !QUIET_REASONS.includes(reason) ? "WARNING" : "INFO",
+      message: "The runner finished an argument draft.",
+      job,
+      status: result.status,
+      ...(reason === undefined ? {} : { reason }),
+      ...counts,
+      modelCalls,
+      checkCalls,
+      costUsd,
+    });
+    return result;
+  };
 }

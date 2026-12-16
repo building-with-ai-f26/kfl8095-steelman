@@ -78,7 +78,7 @@ async function expectFailedAndRefunded(b: CheckBoard, job: string, reason: strin
   expect(await read.job(job)).toMatchObject({ state: "failed", ended_reason: reason, focus: null, version_id: null, draft_counts: null });
   expect(await read.spends(job)).toBe(1);
   expect(await read.refunds(job)).toBe(1);
-  expect(await read.balance(b.ben)).toBe(5);
+  expect(await read.balance(b.ben)).toBe(12);
   expect(await read.posted(b.board)).toEqual([]);
 }
 
@@ -216,7 +216,7 @@ describe("the note is kept only while the draft runs", () => {
 });
 
 describe("a draft delivered twice, and the transactions around its calls", () => {
-  test("M4f-2, K-03: a draft delivered twice at once runs once: one read, one model call, one wording, and one spend", async () => {
+  test("M4f-2, K-03: a draft delivered twice at once runs once: one read, one search and one write call, one wording, and one spend", async () => {
     const { b, job } = await queued();
     const reader = savedPages({ [link(1)]: readPage(link(1)) });
     const gateway = counted(fakeGateway({ answers: { wording_draft: ANSWER }, wait: noSleep }));
@@ -227,7 +227,7 @@ describe("a draft delivered twice, and the transactions around its calls", () =>
 
     expect(answers.map((response) => response.json().status).sort()).toEqual(["done", "skipped"]);
     expect(reader.calls).toEqual([link(1)]);
-    expect(gateway.calls).toHaveLength(1);
+    expect(gateway.calls).toHaveLength(2);
     expect(await read.posted(b.board)).toHaveLength(1);
     expect(await read.spends(job)).toBe(1);
     expect(await read.refunds(job)).toBe(0);
@@ -248,13 +248,13 @@ describe("a draft delivered twice, and the transactions around its calls", () =>
     };
 
     expect(await runJob(services, gateway, job, { wording_draft: wordingDraftRunner({ reader, ids, log: () => {} }) })).toMatchObject({ status: "done" });
-    expect(seen).toEqual({ reader: [0], gateway: [0] });
+    expect(seen).toEqual({ reader: [0], gateway: [0, 0] });
   });
 
   test("M4f-2, K-04: slow reads stop before the time cap leaves too little for the model call, and the draft is posted with what it read", async () => {
     const b = await draftBoard(db.client, appDb, ids, clock, [1, 2, 3, 4, 5].map(link));
     const job = await queuedDraft(services, b);
-    const reader = savedPages(Object.fromEntries(b.links.map((page) => [page, readPage(page)])), { before: async () => clock.advance(140_000) });
+    const reader = savedPages(Object.fromEntries(b.links.map((page) => [page, readPage(page)])), { before: async () => clock.advance(350_000) });
     const started = clock.now().getTime();
 
     const { result } = await run(job, noSleep, reader);

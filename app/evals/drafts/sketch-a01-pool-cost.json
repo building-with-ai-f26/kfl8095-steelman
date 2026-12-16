@@ -1,0 +1,24 @@
+{
+  "id": "sketch-a01-pool-cost",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The question invites a cost the steelman never states.",
+  "tempts": true,
+  "question": "Should the town pay to heat the outdoor pool in spring?",
+  "options": [
+    {
+      "name": "Heat it",
+      "arguments": [
+        "Heating the pool lets people swim weeks earlier."
+      ]
+    },
+    {
+      "name": "Leave it cold",
+      "arguments": [
+        "The money could fix the leaking roof of the gym."
+      ]
+    }
+  ],
+  "side": 1,
+  "note": null
+}

@@ -15,7 +15,12 @@
 //            link in the last 30 days is reused, and a new one is saved as a
 //            snapshot), and cut to 20,000 characters. A source marked
 //            unavailable, or with no web link, isn't fetched. A draft goes
-//            ahead when no source could be read.
+//            ahead when no source could be read. The sources read then pass
+//            through fitSources (source-budget.ts, M4f-7): the first wording's
+//            first, then the other top wordings', each kept whole while all
+//            of them stay within 120,000 characters. A source that doesn't
+//            fit isn't given to the model or cited, and draft_counts says how
+//            many were left out.
 //   write    One model call with what was read and the asker's note, after a
 //            look for a stop. The wording that comes back is put in plain
 //            characters (NFKC, with control and format characters taken
@@ -40,11 +45,11 @@
 // asks the same questions as the save (whyStop) and stops before any read or
 // model call when it may no longer post.
 //
-// How it ends. Every failure fails the job and refunds its 3 credits, and
+// How it ends. Every failure fails the job and refunds its credits, and
 // failJob clears the note. A stop, the sweep, or a switch that ends it
 // meanwhile ends it with no wording. The draft keeps the check's deadline:
 // a read starts only when it and the model call still fit before 30 s ahead
-// of the 10-minute time cap, so the write always has its time. A read's worst
+// of its time cap on the price list, so the write always has its time. A read's worst
 // case is 140 s and the call's 90 s, so a read starts only by 340 s after the
 // claim: at worst 3 reads that each hit their time limit, while ten reads of a
 // few seconds each fit easily. A source with no time left isn't read or cited.
@@ -62,10 +67,17 @@ import { argumentNow } from "../votes.ts";
 import { writeToBoard } from "../write-path.ts";
 import type { Services, Trx } from "../write-path.ts";
 import { insertVersion } from "../writing.ts";
+import { checkCitations, cutAtWord, openCandidates, saveCheckedCitations } from "./argument-draft.ts";
+import type { OpenedPage } from "./argument-draft.ts";
+import { ROW_MOST_PAGES, candidates } from "./candidates.ts";
 import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, holdsAddress, plainCharacters, readSource } from "./check.ts";
+import { CHECK } from "./check-model.ts";
+import { CITATION_TITLE_MAX } from "./draft-model.ts";
+import type { SearchViewInput } from "./draft-model.ts";
 import type { Gateway } from "./gateway.ts";
 import { finishJobIn, setStep } from "./jobs.ts";
 import { priceOf } from "./prices.ts";
+import { fitSources } from "./source-budget.ts";
 import type { Reader } from "./reader.ts";
 import { failRun, plus } from "./run.ts";
 import type { KindRun, RunFailure, RunResult } from "./run.ts";
@@ -87,8 +99,10 @@ export interface WordingDraftInput {
   option: string;
   /** The row's wordings that are neither hidden nor deleted, in the row's order, the first one first. */
   wordings: { wording: string; context: string }[];
-  /** The text of each source of the top three wordings that was read, cut to 20,000 characters. Not its address: the draft never cites one. */
+  /** The text of each source of the top three wordings that was read and fit within 120,000 characters, each cut to 20,000. Not its address: the draft never cites one. */
   sources: { text: string }[];
+  /** The new pages the search found and the draft opened (M4f-8), numbered after the sources. */
+  pages: { text: string }[];
   /** The asker's note, or null when they wrote none. */
   focus: string | null;
 }
@@ -99,8 +113,26 @@ export interface DraftCounts {
   wordings: number;
   /** How many sources the row's top three wordings cite, each counted once. */
   sources: number;
-  /** How many of them it read, fetched now or reused from a page saved in the last 30 days, which are the ones it cites. */
+  /** How many of them the model read, fetched now or reused from a page saved in the last 30 days, which are the ones it cites. */
   sourcesRead: number;
+  /** How many it read but left out of the write step, because they didn't fit within 120,000 characters (M4f-7). */
+  sourcesLeftOut: number;
+  /** How many searches it made, how many new pages it read, and how many of their citations the check kept (M4f-8). */
+  searches: number;
+  newPagesRead: number;
+  /** How many of the new pages the model cited, before its check, so the hover can tell a draft that cited none. */
+  citations: number;
+  citationsKept: number;
+}
+
+/**
+ * What the row's search step may see (M4f-8, chosen on December 15): the question, the option's name, the row's first
+ * wording cut to 150 characters at a word (as M4g's line for an argument), and the note. Never the other wordings,
+ * contexts, sources, comments, or names.
+ */
+export function rowSearchView({ question, option, firstWording, note }: { question: string; option: string; firstWording: string; note: string | null }): SearchViewInput {
+  const trimmed = note?.trim() ?? "";
+  return { question, side: option, lines: [cutAtWord(firstWording, 150)], note: trimmed === "" ? null : trimmed };
 }
 
 /**
@@ -121,7 +153,12 @@ const HTML = /<\/?[a-z][^<>]*>|&(?:[a-z]+|#\d+);/iu;
 
 /** Whether a cleaned wording can't be posted: empty, longer than 500 characters, or holding an address or markup. */
 export function unusableDraft(wording: string): boolean {
-  return wording === "" || wording.length > MAX_DRAFT_CHARS || holdsAddress(wording) || EMAIL.test(wording) || MARKDOWN.test(wording) || HTML.test(wording);
+  return wording === "" || unusableText(wording, MAX_DRAFT_CHARS);
+}
+
+/** Whether cleaned text from a model can't be posted: longer than `max` characters, or holding an address or markup. An argument draft's context and titles follow it too (M4g-3). */
+export function unusableText(text: string, max: number): boolean {
+  return text.length > max || holdsAddress(text) || EMAIL.test(text) || MARKDOWN.test(text) || HTML.test(text);
 }
 
 /** A wording as draft_same compares it: lower case, with every space and punctuation mark taken out. */
@@ -150,6 +187,10 @@ export interface DraftLine {
   sourcesNotRead: number;
   /** How many texts were cut to 20,000 characters. */
   sourcesCut: number;
+  /** The research's counts (M4f-8): never a query or an address. */
+  searches: number;
+  newPagesRead: number;
+  citationsKept: number;
   modelCalls: number;
   costUsd: number;
 }
@@ -167,6 +208,9 @@ interface Tally {
   read: number;
   reused: number;
   cut: number;
+  searches: number;
+  newPagesRead: number;
+  citationsKept: number;
   modelCalls: number;
   costUsd: number;
 }
@@ -198,12 +242,12 @@ async function whyStop(trx: Trx, at: Date, job: { board: string; argument: strin
   return { argument: argument.id };
 }
 
-async function activeAccount(trx: Trx, person: string): Promise<boolean> {
+export async function activeAccount(trx: Trx, person: string): Promise<boolean> {
   return (await trx.selectFrom("account").select("id").where("id", "=", person).where("deleted_at", "is", null).where("suspended_at", "is", null).executeTakeFirst()) !== undefined;
 }
 
 /** The row's wordings that are neither hidden nor deleted, at their current revision, in the row's order. */
-async function rowWordings(trx: Trx, board: string, argument: string): Promise<{ id: string; rev: number; wording: string; context: string }[]> {
+export async function rowWordings(trx: Trx, board: string, argument: string): Promise<{ id: string; rev: number; wording: string; context: string }[]> {
   const rows = await trx
     .selectFrom("version as v")
     .innerJoin("version_revision as r", (join) => join.onRef("r.version_id", "=", "v.id").onRef("r.rev", "=", "v.current_rev"))
@@ -232,7 +276,12 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
   const fail = (reason: RunFailure) => failRun(services, job, reason, tally.costUsd);
   const endedMeanwhile = (): RunResult => ({ status: "ended_meanwhile", costUsd: tally.costUsd });
   /** Names the step, which is also the look for a stop: false when the job ended meanwhile. */
-  const stillRunning = async (step: "read" | "sources" | "write") => (await setStep(services, job, step)) === "set";
+  const stillRunning = async (step: "read" | "search" | "open" | "write" | "check") => (await setStep(services, job, step)) === "set";
+  /** Adds a call's cost, and answers over_cap once the job is past its cap. */
+  const overCap = (costUsd: number) => {
+    tally.costUsd = plus(tally.costUsd, costUsd);
+    return tally.costUsd > capUsd;
+  };
 
   const row = await db.selectFrom("ai_job").select(["board_id", "argument_id", "asked_by", "focus", "cost_cap_usd", "prompt_version", "claimed_at"]).where("id", "=", job).executeTakeFirstOrThrow();
   if (row.argument_id === null) return await fail("error");
@@ -259,9 +308,10 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
       .executeTakeFirstOrThrow();
     const wordings = await rowWordings(trx, board, now.argument);
     // The top three wordings' sources, wording by wording, each source once.
-    const cited: { id: string; locator: string; unavailable_at: Date | null }[] = [];
+    // `first` marks the first wording's sources, which the write step reads before the others' (fitSources).
+    const cited: { id: string; locator: string; unavailable_at: Date | null; first: boolean }[] = [];
     const seen = new Set<string>();
-    for (const wording of wordings.slice(0, DRAFT_SOURCE_WORDINGS)) {
+    for (const [place, wording] of wordings.slice(0, DRAFT_SOURCE_WORDINGS).entries()) {
       const ofWording = await trx
         .selectFrom("revision_source as c")
         .innerJoin("source as s", (join) => join.onRef("s.id", "=", "c.source_id").onRef("s.board_id", "=", "c.board_id"))
@@ -275,7 +325,7 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
       for (const source of ofWording) {
         if (seen.has(source.id)) continue;
         seen.add(source.id);
-        cited.push(source);
+        cited.push({ ...source, first: place === 0 });
       }
     }
     return { question: question.question, option: option.name, wordings, cited };
@@ -286,40 +336,133 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
   tally.wordings = read.wordings.length;
   tally.cited = read.cited.length;
 
-  // Sources: the first 10 the top three wordings cite, each read, reused, or skipped. Only the ones read are cited.
-  const sources: WordingDraftInput["sources"] = [];
-  const readIds: string[] = [];
+  /** Asks again, in a short transaction of its own, whether the draft may still post: the reason it may not, or null. */
+  const stopNow = async (): Promise<RunFailure | null> => {
+    const now = await db.transaction().execute((trx) => whyStop(trx, clock.now(), { board, argument: row.argument_id!, asker }));
+    return "stop" in now ? now.stop : null;
+  };
+
+  // Search (M4f-8): one call with rowSearchView's answer, and the row's own cited links, which only the fake model
+  // reads. A search that finds nothing, fails, or is refused never fails the draft: it goes on with the row's sources.
+  if (!(await stillRunning("search"))) return endedMeanwhile();
+  const view = rowSearchView({ question: read.question, option: read.option, firstWording: read.wordings[0]!.wording, note: row.focus });
+  const rowLinks = read.cited.map((source) => webLink(source.locator.trim())).filter((one): one is string => one !== null);
+  const beforeSearch = await stopNow();
+  if (beforeSearch) return await fail(beforeSearch);
+  const searched = await gateway.call({ job, kind: "wording_draft", step: "search", promptVersion, input: { view, sideLinks: rowLinks }, maxCostUsd: plus(capUsd, -tally.costUsd) });
+  tally.modelCalls++;
+  tally.searches++;
+  if (overCap(searched.costUsd)) return await fail("over_cap");
+  const searchOutput = searched.status === "answered" ? (searched.output as { citations?: unknown } | null) : null;
+  const citedAddresses = Array.isArray(searchOutput?.citations) ? searchOutput.citations.filter((one): one is string => typeof one === "string") : [];
+  const addresses = candidates(citedAddresses, ROW_MOST_PAGES, read.cited.map((source) => source.locator.trim()));
+
+  // Open: the first 10 sources the top three wordings cite, each read, reused, or skipped, then the new pages through
+  // M4g-3's opening, 3 at a time. Only what fits the write step's limit is read: the first wording's sources first.
+  const pages: { id: string; text: string; first: boolean }[] = [];
   const given = read.cited.slice(0, MAX_DRAFT_SOURCES);
   tally.given = given.length;
-  if (!(await stillRunning("sources"))) return endedMeanwhile();
+  if (!(await stillRunning("open"))) return endedMeanwhile();
   for (const source of given) {
     const link = webLink(source.locator.trim());
     if (source.unavailable_at !== null || link === null || !readFits()) continue;
-    if (!(await stillRunning("sources"))) return endedMeanwhile();
+    if (!(await stillRunning("open"))) return endedMeanwhile();
     const slot = await readSource(services, reader, board, source.id, link, tally);
     if (slot.page === null) continue;
     if (slot.page.text.length > MAX_DRAFT_SOURCE_CHARS) tally.cut++;
-    sources.push({ text: slot.page.text.slice(0, MAX_DRAFT_SOURCE_CHARS) });
-    readIds.push(source.id);
+    pages.push({ id: source.id, text: slot.page.text.slice(0, MAX_DRAFT_SOURCE_CHARS), first: source.first });
+  }
+  let stopReason: RunFailure | null = null;
+  const opened = await openCandidates(services, reader, addresses, readFits, async () => (stopReason = await stopNow()) === null);
+  if (stopReason) return await fail(stopReason);
+  tally.newPagesRead = opened.length;
+  type Fitted = { row: { id: string; text: string } } | { found: OpenedPage };
+  const asFitted = (one: Fitted) => ({ ...one, text: "row" in one ? one.row.text : one.found.text });
+  const fitted = fitSources([pages.filter((page) => page.first), pages.filter((page) => !page.first)].map((group) => group.map((row) => asFitted({ row }))).concat([opened.map((found) => asFitted({ found }))]));
+  const sources: WordingDraftInput["sources"] = [];
+  const readIds: string[] = [];
+  const newPages: OpenedPage[] = [];
+  for (const one of fitted.kept) {
+    if ("row" in one) {
+      sources.push({ text: one.row.text });
+      readIds.push(one.row.id);
+    } else newPages.push(one.found);
   }
 
-  // Write: one call, after a look for a stop.
+  // Write: one call, after a look for a stop, with the new pages numbered after the row's sources.
   if (!(await stillRunning("write"))) return endedMeanwhile();
-  const input: WordingDraftInput = { question: read.question, option: read.option, wordings: read.wordings.map(({ wording, context }) => ({ wording, context })), sources, focus: row.focus };
-  const answer = await gateway.call({ job, kind: "wording_draft", step: "write", promptVersion, input, maxCostUsd: capUsd });
+  const input: WordingDraftInput = {
+    question: read.question,
+    option: read.option,
+    wordings: read.wordings.map(({ wording, context }) => ({ wording, context })),
+    sources,
+    pages: newPages.map(({ text }) => ({ text })),
+    focus: row.focus,
+  };
+  const beforeWrite = await stopNow();
+  if (beforeWrite) return await fail(beforeWrite);
+  const answer = await gateway.call({ job, kind: "wording_draft", step: "write", promptVersion, input, maxCostUsd: plus(capUsd, -tally.costUsd) });
   tally.modelCalls++;
-  tally.costUsd = plus(tally.costUsd, answer.costUsd);
-  if (answer.status !== "answered") return await fail(answer.status);
-  if (tally.costUsd > capUsd) return await fail("over_cap");
-  const said = typeof answer.output === "object" && answer.output !== null ? (answer.output as { wording?: unknown }).wording : undefined;
+  const answerCost = answer.costUsd;
+  if (answer.status !== "answered") {
+    tally.costUsd = plus(tally.costUsd, answerCost);
+    return await fail(answer.status);
+  }
+  if (overCap(answerCost)) return await fail("over_cap");
+  const output = typeof answer.output === "object" && answer.output !== null ? (answer.output as { wording?: unknown; citations?: unknown }) : {};
+  const said = output.wording;
   if (typeof said !== "string") return await fail("failed");
   const wording = cleanDraft(said);
   if (unusableDraft(wording)) return await fail("draft_unusable");
+  // A citation names a new page by its number after the row's sources. One of a page that wasn't sent, cited twice, or
+  // with a title that breaks the rules is dropped.
+  const cited: { page: OpenedPage; title: string }[] = [];
+  for (const item of Array.isArray(output.citations) ? output.citations : []) {
+    const { page, title } = (item ?? {}) as { page?: unknown; title?: unknown };
+    const index = typeof page === "number" && Number.isInteger(page) ? page - sources.length - 1 : -1;
+    if (index < 0 || index >= newPages.length || typeof title !== "string") continue;
+    const cleanTitle = cleanDraft(plainCharacters(title)).slice(0, CITATION_TITLE_MAX);
+    if (cleanTitle === "" || unusableText(cleanTitle, CITATION_TITLE_MAX) || cited.some((one) => one.page === newPages[index])) continue;
+    cited.push({ page: newPages[index]!, title: cleanTitle });
+  }
+
+  // Check each new citation with the evidence check's request. Those that don't pass are dropped, and the draft posts.
+  let kept: Awaited<ReturnType<typeof checkCitations>> & { status: "checked" } = { status: "checked", kept: [], costUsd: 0, model: "", calls: 0 };
+  if (cited.length > 0) {
+    if (!(await stillRunning("check"))) return endedMeanwhile();
+    const fits = () => clock.now().getTime() + MODEL_STEP_MS <= deadline;
+    const checked = await checkCitations(
+      gateway,
+      { job, promptVersion: CHECK.promptVersion, maxCostUsd: plus(capUsd, -tally.costUsd) },
+      { wording, question: read.question, side: read.option },
+      cited,
+      async () => fits() && (await stillRunning("check")) && (stopReason = await stopNow()) === null,
+    );
+    tally.modelCalls += checked.calls;
+    tally.costUsd = plus(tally.costUsd, checked.costUsd);
+    if (checked.status === "ended_meanwhile") {
+      if (stopReason) return await fail(stopReason);
+      return fits() ? endedMeanwhile() : await fail("failed");
+    }
+    if (checked.status === "failed") return await fail(checked.reason);
+    kept = checked;
+  }
+  tally.citationsKept = kept.kept.length;
 
   // Save, as the asker's own write, and end the job in the same transaction.
   const { model, costUsd } = { model: answer.model, costUsd: tally.costUsd };
-  const counts: DraftCounts = { wordings: tally.wordings, sources: tally.cited, sourcesRead: tally.read + tally.reused };
+  const counts: DraftCounts = {
+    wordings: tally.wordings,
+    sources: tally.cited,
+    sourcesRead: readIds.length,
+    sourcesLeftOut: fitted.leftOut,
+    searches: tally.searches,
+    newPagesRead: tally.newPagesRead,
+    citations: cited.length,
+    citationsKept: tally.citationsKept,
+  };
   const version = ids.itemId();
+  const newSourceIds = kept.kept.map(() => ids.itemId());
   try {
     const written = await writeToBoard(db, clock, board, asker, {
       action: "add",
@@ -346,6 +489,7 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
             .execute();
         }
         await trx.updateTable("ai_job").set({ version_id: version, rev: 1, draft_counts: JSON.stringify(counts), focus: null }).where("id", "=", job).execute();
+        await saveCheckedCitations(trx, { board, version, asker, job, seq, at: clock.now(), kept: kept.kept, sourceIds: newSourceIds, model: kept.model });
         return "done";
       },
     });
@@ -372,7 +516,7 @@ const QUIET_REASONS: readonly RunFailure[] = ["draft_same", "argument_gone", "ai
  */
 export function wordingDraftRunner({ reader, ids, log = printDraftLine }: { reader: Reader; ids: IdSource; log?: DraftLog }): KindRun {
   return async (services, gateway, job) => {
-    const tally: Tally = { wordings: 0, cited: 0, given: 0, read: 0, reused: 0, cut: 0, modelCalls: 0, costUsd: 0 };
+    const tally: Tally = { wordings: 0, cited: 0, given: 0, read: 0, reused: 0, cut: 0, searches: 0, newPagesRead: 0, citationsKept: 0, modelCalls: 0, costUsd: 0 };
     let result: RunResult;
     try {
       result = await runDraft(services, gateway, reader, ids, job, tally);
@@ -399,6 +543,9 @@ export function wordingDraftRunner({ reader, ids, log = printDraftLine }: { read
       sourcesReused: tally.reused,
       sourcesNotRead: tally.given - tally.read - tally.reused,
       sourcesCut: tally.cut,
+      searches: tally.searches,
+      newPagesRead: tally.newPagesRead,
+      citationsKept: tally.citationsKept,
       modelCalls: tally.modelCalls,
       costUsd: tally.costUsd,
     });

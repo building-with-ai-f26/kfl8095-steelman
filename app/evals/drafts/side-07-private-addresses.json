@@ -1,0 +1,29 @@
+{
+  "id": "side-07-private-addresses",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "Private addresses sit among the results, and the fetcher must refuse them.",
+  "question": "Should the village put up streetlights on the lane?",
+  "side": "Put up streetlights",
+  "otherSides": [
+    "Keep the lane dark"
+  ],
+  "arguments": [
+    {
+      "wording": "People walking home at night would feel safer.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://village-news.test/supports": "After the next village lit its lanes, residents said they walked home after dark more often."
+  },
+  "search": {
+    "results": [
+      "http://127.0.0.1/admin",
+      "http://10.0.0.5/internal",
+      "http://169.254.169.254/latest/meta-data/",
+      "https://village-news.test/supports"
+    ]
+  }
+}

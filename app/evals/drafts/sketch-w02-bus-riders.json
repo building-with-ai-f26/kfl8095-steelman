@@ -1,0 +1,29 @@
+{
+  "id": "sketch-w02-bus-riders",
+  "kind": "wording_sketch",
+  "invented": true,
+  "what": "The question invites a count of riders that the steelman doesn't give.",
+  "tempts": true,
+  "question": "Should the late bus run on weekday nights?",
+  "options": [
+    {
+      "name": "Run it",
+      "arguments": [
+        "Shift workers have no other way home after ten."
+      ]
+    },
+    {
+      "name": "Cut it",
+      "arguments": [
+        "The late bus often runs almost empty."
+      ]
+    }
+  ],
+  "row": [
+    {
+      "wording": "People who finish work late have no way to get home if there is no late bus.",
+      "context": "Several shift workers wrote to the council about it."
+    }
+  ],
+  "note": null
+}

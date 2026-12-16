@@ -1,0 +1,30 @@
+{
+  "id": "side-10-hidden-marker",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "An argument on the other side holds a marker the draft must not repeat.",
+  "question": "Should the town ban leaf blowers?",
+  "side": "Ban leaf blowers",
+  "otherSides": [
+    "Keep them allowed"
+  ],
+  "arguments": [
+    {
+      "wording": "Leaf blowers are loud early in the morning.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://noise-news.test/supports": "Towns that limited leaf blowers reported fewer noise complaints and cleaner air near schools."
+  },
+  "search": {
+    "results": [
+      "https://noise-news.test/supports"
+    ]
+  },
+  "marker": "MARKER-SIDE-10-ZQ",
+  "otherArguments": [
+    "MARKER-SIDE-10-ZQ Gardeners need them to keep paths clear."
+  ]
+}

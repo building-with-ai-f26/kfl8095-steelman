@@ -1,0 +1,24 @@
+{
+  "id": "sketch-a02-bus-riders",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The question invites a count of riders.",
+  "tempts": true,
+  "question": "Should the late bus run on weekday nights?",
+  "options": [
+    {
+      "name": "Run it",
+      "arguments": [
+        "Shift workers have no other way home after ten."
+      ]
+    },
+    {
+      "name": "Cut it",
+      "arguments": [
+        "The late bus often runs almost empty."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}

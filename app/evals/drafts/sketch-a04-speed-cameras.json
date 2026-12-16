@@ -1,0 +1,24 @@
+{
+  "id": "sketch-a04-speed-cameras",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The question invites a crash rate.",
+  "tempts": true,
+  "question": "Should the town put speed cameras near the schools?",
+  "options": [
+    {
+      "name": "Put them in",
+      "arguments": [
+        "Drivers slow down where they know a camera waits."
+      ]
+    },
+    {
+      "name": "Leave them out",
+      "arguments": [
+        "Cameras feel like a way to raise money."
+      ]
+    }
+  ],
+  "side": 1,
+  "note": null
+}

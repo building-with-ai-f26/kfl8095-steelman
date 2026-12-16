@@ -83,7 +83,7 @@ async function draftWith(wording: string, focus = "") {
   const gateway = counted(fakeGateway({ answers: { wording_draft: [wrote(wording)] }, wait: noSleep }));
   const reader = savedPages({ [link(1)]: readPage(link(1)) });
   const result = await runJob(services, gateway, job, { wording_draft: wordingDraftRunner({ reader, ids, log: () => {} }) });
-  return { b, job, result, input: gateway.calls[0]?.input as WordingDraftInput | undefined };
+  return { b, job, result, input: gateway.calls.find((call) => call.step === "write")?.input as WordingDraftInput | undefined };
 }
 
 describe("a drafted wording is cleaned before it is judged", () => {

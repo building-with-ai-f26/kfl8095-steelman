@@ -131,7 +131,7 @@ export function withoutAddresses(text: string): string {
 }
 
 /** The quote as it stands on the page, when the model's quote is there word for word: the page's own characters, never the model's. */
-function quoteOnPage(quote: string, text: string): string | null {
+export function quoteOnPage(quote: string, text: string): string | null {
   if (checkQuote(quote, text) !== "found") return null;
   const span = quoteSpans(quote, text).find(([start, end]) => (text.slice(start, end).match(/\S+/gu)?.length ?? 0) >= MIN_QUOTE_WORDS);
   return span ? text.slice(span[0], span[1]) : null;

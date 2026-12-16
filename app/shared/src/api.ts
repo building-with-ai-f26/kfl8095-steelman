@@ -112,6 +112,12 @@ export interface DraftCounts {
   wordings: number;
   sources: number;
   sourcesRead: number;
+  /** A draft that searched (M4f-8, M4f-9): its searches, the new pages it read, and the citations its check kept. Left out before. */
+  searches?: number;
+  newPagesRead?: number;
+  /** How many of the new pages the model cited, before its check (M4f-9). Left out by a job from before this count. */
+  citations?: number;
+  citationsKept?: number;
 }
 
 /**
@@ -704,6 +710,8 @@ export interface AccountJobs {
    * a draft's model. The form's toggle is drawn only for a kind listed here, and Start's face carries its price.
    */
   draftPrices?: { wording_draft: number; argument_draft: number };
+  /** The prices of the drafts without sources where drafts are offered (M4g-8), which the forms start when Search is off. */
+  sketchPrices?: { wording_sketch: number; argument_sketch: number };
 }
 
 /** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */
@@ -736,13 +744,17 @@ export type CheckStartAnswer =
 /** The most characters in the note a person gives AI with a draft (M4f-1). */
 export const DRAFT_FOCUS_MAX = 200;
 
-/** Asking AI for a draft (K-03, M4f-1): the asker's note, its ends trimmed, at most 200 characters, possibly empty or left out. */
+/**
+ * Asking AI for a draft (K-03, M4f-1): the asker's note, its ends trimmed, at most 200 characters, possibly empty or
+ * left out. `research: false` asks for the draft without sources (M4g-7); left out or true, the researched draft.
+ */
 export const draftInput = z.strictObject({
   focus: z
     .string()
     .transform((text) => text.trim())
     .pipe(z.string().max(DRAFT_FOCUS_MAX))
     .default(""),
+  research: z.boolean().default(true),
 });
 
 /**

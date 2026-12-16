@@ -57,11 +57,49 @@ const FAKE_DRAFT_CHARS = 300;
  * The fake model's answer for a wording draft (M4f-2), when no answers were recorded for the kind: FAKE_DRAFT_OPENING
  * and the first 300 characters of the first wording it was given. It takes about 3 seconds and costs $0.002.
  */
-export function fakeWordingDraftAnswer(input: unknown): RecordedAnswer {
+export function fakeWordingDraftAnswer(input: unknown, step = "write"): RecordedAnswer {
+  // The search (M4f-8) "finds" the row's own cited links, as the side's fake does; the runner leaves out any address
+  // the row already cites, so the fake draft opens no new page.
+  if (step === "search") return fakeArgumentDraftAnswer("search", input);
   const wordings = typeof input === "object" && input !== null ? (input as { wordings?: unknown }).wordings : undefined;
   const first = Array.isArray(wordings) ? (wordings[0] as { wording?: unknown } | undefined)?.wording : undefined;
   const text = typeof first === "string" ? first : "";
-  return { delayMs: 3000, costUsd: 0.002, outcome: { kind: "answer", output: { wording: FAKE_DRAFT_OPENING + text.slice(0, FAKE_DRAFT_CHARS) } } };
+  // It cites the first new page, when there is one.
+  const sources = typeof input === "object" && input !== null ? (input as { sources?: unknown; pages?: unknown }) : {};
+  const newPage = Array.isArray(sources.pages) && sources.pages.length > 0 ? (Array.isArray(sources.sources) ? sources.sources.length : 0) + 1 : null;
+  const citations = newPage === null ? [] : [{ page: newPage, title: "The first page the fake search found" }];
+  return { delayMs: 3000, costUsd: 0.002, outcome: { kind: "answer", output: { wording: FAKE_DRAFT_OPENING + text.slice(0, FAKE_DRAFT_CHARS), citations } } };
+}
+
+/** The fake model's argument draft opens with this sentence, so staging's fake arguments are clearly fake. */
+export const FAKE_ARGUMENT = "A new argument that the fake model wrote without searching.";
+
+/**
+ * The fake model's answers for a side's argument draft (M4g-2, M4g-3), when no answers were recorded for the kind. Its
+ * search "finds" the side's own cited links, which the runner hands it beside the search view (and which never reach a
+ * real model), so staging's fake drafts exercise the real fetcher and the check; a side with no cited link gets no
+ * results. Its write answers FAKE_ARGUMENT, citing page 1. Each takes about 3 seconds and costs $0.002.
+ */
+export function fakeArgumentDraftAnswer(step: string, input: unknown): RecordedAnswer {
+  if (step === "search") {
+    const links = typeof input === "object" && input !== null ? (input as { sideLinks?: unknown }).sideLinks : undefined;
+    const citations = Array.isArray(links) ? links.filter((link): link is string => typeof link === "string") : [];
+    return { delayMs: 3000, costUsd: 0.002, outcome: { kind: "answer", output: { reason: "The fake model looked for nothing and returns the side's own links.", citations } } };
+  }
+  return {
+    delayMs: 3000,
+    costUsd: 0.002,
+    outcome: { kind: "answer", output: { wording: FAKE_ARGUMENT, context: "No real model wrote this argument.", citations: [{ page: 1, title: "The first page the fake search found" }] } },
+  };
+}
+
+/** The fake model's draft without sources (M4g-7): a fixed wording that says no model wrote it, about 2 seconds, $0.001. */
+export function fakeSketchAnswer(): RecordedAnswer {
+  return {
+    delayMs: 2000,
+    costUsd: 0.001,
+    outcome: { kind: "answer", output: { wording: "A short draft that the fake model wrote without any sources.", context: "No real model wrote this draft." } },
+  };
 }
 
 /**

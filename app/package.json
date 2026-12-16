@@ -22,7 +22,8 @@
     "test:browser": "playwright test",
     "test:soak": "tsx server/test/soak/run.ts",
     "test:mutation": "tsx scripts/mutation/run.ts",
-    "ai:slice": "tsx --env-file-if-exists=.env scripts/ai-slice.ts"
+    "ai:slice": "tsx --env-file-if-exists=.env scripts/ai-slice.ts",
+    "ai:drafts": "tsx --env-file-if-exists=.env scripts/ai-drafts.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

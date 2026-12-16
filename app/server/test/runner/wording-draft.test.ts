@@ -31,7 +31,7 @@ import { draftBoard, draftReaders, link, queuedDraft, wrote } from "./draft-worl
 // wording, and posts it as the asker's ordinary write: at the end of the row,
 // at revision 1 naming the job as its origin, citing the sources it read, in
 // one change. Every way it ends without a posted
-// wording gives the 3 credits back, and the note is cleared whenever it ends.
+// wording gives the 10 credits back, and the note is cleared whenever it ends.
 //
 // Every page comes from a fake reader of saved pages and every answer from the
 // fake gateway's recorded answers, on connections that are the app's own role.
@@ -69,33 +69,33 @@ async function run(job: string, reader: Reader, answers?: RecordedAnswer[], wait
   const lines: DraftLine[] = [];
   const gateway = counted(fakeGateway({ ...(answers ? { answers: { wording_draft: answers } } : {}), wait }));
   const result = await runJob(services, gateway, job, { wording_draft: wordingDraftRunner({ reader, ids, log: (line) => lines.push(line) }) });
-  return { result, calls: gateway.calls, lines, input: gateway.calls[0]?.input as WordingDraftInput | undefined };
+  return { result, calls: gateway.calls, lines, input: gateway.calls.find((call) => call.step === "write")?.input as WordingDraftInput | undefined };
 }
 
-/** A failed draft: its reason, one spend, one refund, Ben's 5 credits back, no note, and nothing posted. */
+/** A failed draft: its reason, one spend, one refund, Ben's 12 credits back, no note, and nothing posted. */
 async function expectFailedAndRefunded(b: CheckBoard, job: string, reason: string): Promise<void> {
   expect(await read.job(job)).toMatchObject({ state: "failed", ended_reason: reason, focus: null, version_id: null, rev: null, draft_counts: null });
   expect(await read.spends(job)).toBe(1);
   expect(await read.refunds(job)).toBe(1);
-  expect(await read.balance(b.ben)).toBe(5);
+  expect(await read.balance(b.ben)).toBe(12);
   expect(await read.posted(b.board)).toEqual([]);
 }
 
 describe("the parts of a draft", () => {
-  test("M4f-2, K-03, K-04: a draft's steps are read, sources, and write, and it reads at most 10 sources of 20,000 characters and posts at most 500", () => {
-    expect(JOB_STEPS.wording_draft).toEqual(["read", "sources", "write"]);
-    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 3, costCapUsd: 0.25, timeCapMinutes: 10 });
+  test("M4f-2, K-03, K-04: a draft's steps are read, search, open, write, and check, and it reads at most 10 sources of 20,000 characters and posts at most 500", () => {
+    expect(JOB_STEPS.wording_draft).toEqual(["read", "search", "open", "write", "check"]);
+    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20 });
     expect([MAX_DRAFT_SOURCES, MAX_DRAFT_SOURCE_CHARS, MAX_DRAFT_CHARS]).toEqual([10, 20_000, 500]);
   });
 
-  test("M4f-2, K-03: without the draft's runner, a draft job fails with the reason error, gives its 3 credits back, and clears the note", async () => {
+  test("M4f-2, K-03: without the draft's runner, a draft job fails with the reason error, gives its 10 credits back, and clears the note", async () => {
     const { b, job } = await queued([link(1)], "Make it shorter.");
     const gateway = counted(fakeGateway({ wait: noSleep }));
 
     expect(await runJob(services, gateway, job)).toEqual({ status: "failed", reason: "error", costUsd: 0 });
     expect(gateway.calls).toEqual([]);
     expect(await read.job(job)).toMatchObject({ state: "failed", ended_reason: "error", focus: null });
-    expect(await read.balance(b.ben)).toBe(5);
+    expect(await read.balance(b.ben)).toBe(12);
   });
 
   test("M4f-2, K-03: the fake gateway's own answer opens with a sentence that says it is fake, then the first 300 characters of the first wording", async () => {
@@ -119,7 +119,7 @@ describe("a posted draft", () => {
     const { result, calls } = await run(job, allPages(b), [wrote("  Many people   can only visit on Sunday.  ")]);
 
     expect(result).toEqual({ status: "done", costUsd: 0.002, model: "fake" });
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
     const posted = await read.posted(b.board);
     expect(posted).toHaveLength(1);
     const draft = posted[0]!;
@@ -203,7 +203,7 @@ describe("what the model reads", () => {
 
     const { input } = await run(job, savedPages({ [link(1)]: readPage(link(1), page) }), [wrote("Many people can only visit on Sunday.")]);
 
-    expect(Object.keys(input!).sort()).toEqual(["focus", "option", "question", "sources", "wordings"]);
+    expect(Object.keys(input!).sort()).toEqual(["focus", "option", "pages", "question", "sources", "wordings"]);
     expect(input).toMatchObject({ question: "Should our library open on Sundays?", option: "Yes", focus: "NOTE-MARKER: make it shorter." });
     expect(input!.wordings).toEqual([
       { wording: FIRST, context: "FIRST-CONTEXT-MARKER" },
@@ -420,12 +420,12 @@ describe("how a draft ends without a posted wording", () => {
     await expectFailedAndRefunded(b, job, "failed");
   });
 
-  test("M4f-2, K-04: a call that costs more than the 25¢ cap fails it with over_cap, refunded, with its cost recorded", async () => {
+  test("M4f-2, K-04: a call that costs more than the 75¢ cap fails it with over_cap, refunded, with its cost recorded", async () => {
     const { b, job } = await queued([link(1)]);
-    const { result } = await run(job, allPages(b), [wrote("Many people can only visit on Sunday.", 0.3)]);
-    expect(result).toEqual({ status: "failed", reason: "over_cap", costUsd: 0.3 });
+    const { result } = await run(job, allPages(b), [wrote("Many people can only visit on Sunday.", 0.8)]);
+    expect(result).toEqual({ status: "failed", reason: "over_cap", costUsd: 0.8 });
     await expectFailedAndRefunded(b, job, "over_cap");
-    expect((await read.job(job)).cost_usd).toBe("0.3");
+    expect((await read.job(job)).cost_usd).toBe("0.8");
   });
 
   test("M4f-2, K-04: an answer without a wording fails it with failed, refunded", async () => {
@@ -471,7 +471,7 @@ describe("how a draft ends without a posted wording", () => {
     await expectFailedAndRefunded(b, job, "draft_same");
   });
 
-  test("M4f-2, K-03, K-04: a stop before the write ends it stopped and refunded, with no model call and nothing posted", async () => {
+  test("M4f-2, K-03, K-04: a stop after the search ends it stopped and refunded, with no write call and nothing posted", async () => {
     const { b, job } = await queued([link(1)], "Make it shorter.");
     const { stopJob } = await import("../../src/runner/jobs.ts");
     const reader = savedPages({ [link(1)]: readPage(link(1)) }, { before: async () => void (await stopJob(services, job, b.ben)) });
@@ -479,10 +479,33 @@ describe("how a draft ends without a posted wording", () => {
     const { result, calls } = await run(job, reader, [wrote("Many people can only visit on Sunday.")]);
 
     expect(result).toEqual({ status: "ended_meanwhile", costUsd: 0 });
-    expect(calls).toEqual([]);
+    expect(calls.filter((call) => call.step === "write")).toEqual([]);
     expect(await read.job(job)).toMatchObject({ state: "stopped", ended_reason: "stopped_by_person", focus: null });
     expect(await read.refunds(job)).toBe(1);
-    expect(await read.balance(b.ben)).toBe(5);
+    expect(await read.balance(b.ben)).toBe(12);
+    expect(await read.posted(b.board)).toEqual([]);
+  });
+
+  test("M4f-8, K-03, K-04: a stop before the search ends it stopped and refunded, with no gateway call of any step, no page read, and nothing posted", async () => {
+    const { b, job } = await queued([link(1)], "Make it shorter.");
+    const { stopJob } = await import("../../src/runner/jobs.ts");
+    const reader = savedPages({ [link(1)]: readPage(link(1)) });
+    const gateway = counted(fakeGateway({ answers: { wording_draft: [wrote("Many people can only visit on Sunday.")] }, wait: noSleep }));
+    const runner = wordingDraftRunner({ reader, ids, log: () => {} });
+    // The person presses Stop once the runner has claimed the draft, before it reads the row or searches.
+    const stoppedFirst: typeof runner = async (given, through, id) => {
+      await stopJob(services, id, b.ben);
+      return runner(given, through, id);
+    };
+
+    const result = await runJob(services, gateway, job, { wording_draft: stoppedFirst });
+
+    expect(result).toEqual({ status: "ended_meanwhile", costUsd: 0 });
+    expect(gateway.calls).toEqual([]);
+    expect(reader.calls).toEqual([]);
+    expect(await read.job(job)).toMatchObject({ state: "stopped", ended_reason: "stopped_by_person", focus: null });
+    expect(await read.refunds(job)).toBe(1);
+    expect(await read.balance(b.ben)).toBe(12);
     expect(await read.posted(b.board)).toEqual([]);
   });
 });
@@ -510,7 +533,10 @@ describe("the draft's log line", () => {
         sourcesReused: 0,
         sourcesNotRead: 0,
         sourcesCut: 0,
-        modelCalls: 1,
+        searches: 1,
+        newPagesRead: 0,
+        citationsKept: 0,
+        modelCalls: 2,
         costUsd: 0.002,
       },
     ]);

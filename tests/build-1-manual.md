@@ -4667,6 +4667,195 @@ Step 1 of M4j, built by an Opus agent with one commit for each item, and read by
 | Checked by machine | On Node 22: the four new files with the margin, operator, and model tests and the guards, 22 files and 160 tests, pass. Typecheck, eslint on the changed files, `terraform fmt -check` on the module, and `git diff --check` are clean. |
 | Not checked | No real email was sent and OpenRouter's real list was not fetched. Whether the jobs' network reaches api.resend.com and openrouter.ai is not known until the first run. No `terraform plan` or apply ran. Rule 12: the subject that says whether action is needed follows Google Cloud's budget alerts and Stripe's notices from memory, and neither was opened. |
 
+## December 15 — Staging: the margin report's 30-day lines, the list-price check, and the email printed (M4j-1, M4j-2, M4j-3; K-04)
+
+Pull request 223 merged with the builder's label (merge commit b5ea472), and the deploy to staging succeeded. The coordinating agent then ran the operator job on staging with `margin-report --email` (rule 14). No Terraform apply has run since the merge, so the job has no address and no Resend key, and it printed the email instead of sending it.
+
+| Check | Observed result |
+|---|---|
+| The deploy | Revision `steelman-00264-yup` serves 100% of staging's traffic. The daily job ran after the deploy and exited with 0; the day was a Wednesday (UTC), so it had no email to send. |
+| The command | `gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=margin-report,--email --wait` exited with 0. |
+| The email, printed | The subject is "Steelman's margin report for the week to December 16." The first line is "Nothing in this week's report needs a decision." The log ends with "MARGIN_REPORT_TO, RESEND_API_KEY, or EMAIL_FROM isn't set, so Steelman printed this report here and didn't email it." |
+| M4j-2 on staging | The email says "No watched model's list price on OpenRouter moved by more than 10%." and not the sentence for a list that can't be read, so the job's network reaches OpenRouter's public list. |
+| M4j-1 on staging | The report holds one line for each kind over 30 days: "In the 30 days to December 16, there was 1 wording draft, which is too few to judge.", and the same form for argument drafts and evidence checks with none. The 7-day lines and the totals are as before. |
+| Not checked | No email was sent, so Resend's side and the sender are unproven until the builder applies Terraform and runs the command again. A Monday's daily run in production is not checked. |
+
+## December 15 — Both drafts cost 10 credits, with a 75¢ cap and 20 minutes (M4f-6; K-04)
+
+The wording draft now costs 10 credits with a 75¢ cost cap and a 20-minute time cap, the same as the argument draft, as the builder decided on December 15. The price list carries the analysis's estimates on Gemini 4 Hydrogen, and the daily ceiling stays at $5. A new test proves that six drafts waiting at 75¢ are accepted and that a seventh is refused. The third reader found that the slow-reads test no longer proved anything at 20 minutes, so its reads now take 350 seconds each and it again expects 3 of 5 reads.
+
+| Check | Observed result |
+|---|---|
+| What changed | `server/src/runner/prices.ts`: wording_draft costs 10 credits, 75¢, and 20 minutes, measured 0.104, 0.331, and 0.15; argument_draft is measured 0.14, 0.356, and 0.3; the version is `2026-12-15-wording-draft-ten-credits-and-drafts-without-sources`. The comments in `wording-draft.ts` follow. |
+| Tests first | `test/draft-price-dec15.test.ts` and `server/test/api/draft-price-dec15.test.ts` failed 4 tests first, and all pass. |
+| Existing tests changed | `test/draft-price-guard.test.ts`: wording 3 / 0.25 / 10 → 10 / 0.75 / 20; 0.29 → 0.96; "28.6¢" → "95.5¢"; the argument's estimates 0.06 / 0.1 → 0.14 / 0.356. `server/test/api/draft-start.test.ts`: prices and balances, and an `afterEach(stopActive)` in one describe block, because drafts left queued reach the ceiling at 75¢. `server/test/api/draft-start-matrix.test.ts`: 3 → 10; 5 → 12 twice; one line grants each persona 7 credits. `server/test/runner/draft-world.ts`: Ben gets 7 more credits (12). `server/test/runner/wording-draft.test.ts`: balances 5 → 12; the price pin 3 / 0.25 / 10 → 10 / 0.75 / 20; the over-cap cost 0.3 → 0.8. `server/test/simulation/wording-draft-races.test.ts`: the balance 5 → 12; the slow-reads test's read time 140,000 → 350,000 ms, with its expectations as on main. `server/test/simulation/draft-save-races.test.ts`: 5 → 12 twice. `server/test/api/draft-fixes.test.ts`: 10 → 17 and 10 → 20. `server/test/simulation/draft-start-races.test.ts`: 10 → 17. `e2e/wording-draft.spec.ts`: 3 → 10 credits and the balances. |
+| Checked by machine | With the cut-off in `wording-draft.ts` replaced by `() => true`, the slow-reads test fails because it reads 5 sources instead of 3. With the code restored, it passes. On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | The estimates come from the analysis, not from real jobs. No draft ran on staging. |
+
+## December 15 — The privacy page says a row draft's search queries reach the search provider (M4f-10; M-07, K-03)
+
+Since December 15 a wording draft searches the web, so the app's privacy page and the Product Page's each gain one sentence after the sentence on what a clearer wording sends. The builder decided on December 13 that privacy sentences publish with the merge. The second reader's finding changed "queries it writes from" to "queries made from".
+
+The sentence reads: "When you ask AI for a clearer wording, the model also searches the web with queries made from the steelman’s question, the option’s name, the first line of the row’s first wording, and your note, so the search provider receives those queries."
+
+| Check | Observed result |
+|---|---|
+| What changed | `web/src/Privacy.tsx` and `docs/privacy.html`. |
+| Tests first | `web/test/privacy-row-search.test.ts` failed 2 tests first, and all 3 pass. |
+| Existing tests changed | None. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | Whether OpenRouter's search provider keeps the queries is not known. No real search ran. |
+
+## December 15 — A draft's write step reads at most 120,000 characters of source text (M4f-7; K-03, K-04)
+
+A pure function, `fitSources`, keeps sources whole, group by group, while their total stays within 120,000 characters, and it counts those left out. The wording draft fills it with the first wording's sources first and then the other top wordings' sources. A source that doesn't fit is neither given to the model nor cited. This keeps a draft's worst case under its cost cap.
+
+| Check | Observed result |
+|---|---|
+| What changed | New `server/src/runner/source-budget.ts`. `server/src/runner/wording-draft.ts` calls it, `draft_counts` gains `sourcesLeftOut`, and `sourcesRead` counts the sources the model read. The log line is unchanged. |
+| Tests first | `server/test/runner/source-budget.test.ts` (7 tests) and `server/test/runner/wording-draft-budget.test.ts` (2 tests) failed first, and all 9 pass. |
+| Existing tests changed | None in this item. M4f-8 later changed `calls[0]` → the write call in `wording-draft-budget.test.ts`. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | Characters stand in for tokens, so the real token count of 120,000 characters is not measured. No real model read the cut text. |
+
+## December 15 — The row draft's request to OpenRouter, its guard, and the evaluation's harness (M4f-3; K-03)
+
+The row draft now has its own request to OpenRouter: a prompt, a fixed answer schema, an effort, a 4,000-token cap, and a model that stays empty until record 007 names one. A drafts' gateway sends it with every text inside random tags. It sends nothing for a kind with no model, a price that is an estimate, or a worst case over what the job may spend. The guard asks for a result file once a draft names a model, and a harness runs 12 invented cases with saved search answers.
+
+| Check | Observed result |
+|---|---|
+| What changed | `server/src/runner/draft-model.ts` (the prompt, schema, cap, and fingerprint) and `server/src/runner/openrouter-drafts.ts` (the drafts' gateway, `routedGateway`, and `draftRoutes`). `server/src/app.ts` records each job's prompt version, and `runner-main.ts` and `main.ts` run wording drafts. The harness is `scripts/ai-drafts.ts` and `scripts/ai-drafts-lib.ts`, with the `ai:drafts` script, 12 cases in `evals/drafts/`, and `evals/private/` in `.gitignore`. M4e's gateway in `openrouter.ts` is unchanged. |
+| Tests first | `server/test/runner/openrouter-drafts.test.ts` (25 tests) and `server/test/api/draft-start-prompt.test.ts` (1 test) failed first. `test/draft-eval-fingerprint.test.ts` (7 tests) and `test/ai-drafts-harness.test.ts` (13 tests) were written after the code and were never seen failing. |
+| Existing tests changed | None. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | No real model was called, and no evaluation run was made. The harness uses the price table and doesn't read OpenRouter's list of prices. The request's shape follows OpenRouter's documentation as read on December 15, and it has not met a real answer. |
+
+## December 15 — The prompts for a draft without sources, their cases, and a counter of invented facts (M4g-9; K-03)
+
+Each prompt for a draft without sources tells the model to argue from reasoning and from what the steelman says. It must state no figure, date, study, quotation, or named finding that it wasn't given, and it must say plainly where a claim would need a source. The evaluation gains 10 invented cases for each kind, half of them tempting a figure, and the harness reports the share of drafts with no invented fact. The second reader's findings made the counter read an argument's context and the options' places.
+
+| Check | Observed result |
+|---|---|
+| What changed | `server/src/runner/draft-model.ts` (two prompts and schemas with a 1,500-token cap), `openrouter-drafts.ts`, 20 cases in `evals/drafts/sketch-*.json`, `scripts/ai-drafts.ts` and `ai-drafts-lib.ts` (`--kind`), and new `scripts/ai-sketch-facts.ts`, whose header lists its blind spots. The counter isn't in `app/eval/`, because `hard-pairs.test.ts` pins what that folder holds. |
+| Tests first | `test/sketch-prompts.test.ts` (13 tests) and `test/sketch-facts-review.test.ts` (2 tests) failed first. |
+| Existing tests changed | None. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | No model wrote a draft. The counter doesn't count numbers written in words, and its check for a real name only rejects two capitalised words in a row. |
+
+## December 15 — The side draft's search step through the gateway, with recorded search results (M4g-2; K-03)
+
+The argument draft gains a search request and a write request, and its fingerprint covers both. The drafts' gateway sends them, reads the pages to open only from `url_citation` annotations, and counts a missing cost at its worst case with the search included. A small module keeps the first distinct http and https addresses, 6 for a side and 3 for a row. OpenRouter's documentation, read on December 15, confirms the request's `plugins: [{ id: "web", max_results }]` and the answer's `url_citation` annotations. It now calls the plugin deprecated in favour of the `openrouter:web_search` server tool, which is in beta.
+
+| Check | Observed result |
+|---|---|
+| What changed | `server/src/runner/draft-model.ts`, `openrouter-drafts.ts`, new `candidates.ts`, `fake-answers.ts`, and `gateway.ts`, where recorded answers now count apart for each kind of a job. The second reader's C sets the search's worst case to the request's worst case with 5 × 4,000 extra prompt tokens, plus the 5¢ fee. Its F adds a header comment on the documentation and record 007. |
+| Tests first | `server/test/runner/draft-search.test.ts` failed 17 tests first. The tests for the second reader's fixes were run red first. |
+| Existing tests changed | None. This branch's own worst-case test was updated for C. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | No real search ran. The documentation doesn't say whether `usage.cost` includes the search's charge, so that stays unverified until a paid run. The server tool reports no query text, and the choice between it and the plugin is the builder's in record 007. |
+
+## December 15 — The argument draft in the runner: search, open, write, check, and save (M4g-3; K-03, K-02, K-04, A-03, C-01)
+
+The side's draft searches with the search view alone, opens at most 6 cited pages 3 at a time, and writes from the pages that fit `fitSources`. It fails a repeat of the side's wordings before any check. It checks at most 3 citations with the evidence check's own request and keeps only "supports" with its quote found on the page. It saves the argument, its sources, their snapshots, and the check's result under one change number as the asker's add. It asks again before the search, each batch of pages, the write, and each check, and every ending without a post refunds it.
+
+| Check | Observed result |
+|---|---|
+| What changed | New `server/src/runner/argument-draft.ts`, with `check.ts`, `run.ts`, `wording-draft.ts`, `main.ts`, and `runner-main.ts`. The new failure reasons are `nothing_found`, `not_new`, `no_citation`, and `option_gone`. There is no migration. |
+| Tests first | `server/test/runner/argument-draft.test.ts` (27 tests) was written before the code but was not run red first. The tests for the second reader's B and D were run red first. |
+| Existing tests changed | None. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | No real model, search, or page was used. The 60% overlap that marks a repeat is a starting value for the evaluation to tune. |
+
+## December 15 — The draft without sources: its two kinds, its price, and its run (M4g-7; K-03, K-04, A-03, A-05)
+
+The builder decided on December 15 to offer a 1-credit draft without sources. `wording_sketch` and `argument_sketch` each cost 1 credit, with a 9¢ cap and 5 minutes, and their costs are estimates. The two draft routes start them with `research: false`, and the limits count them with the researched drafts. The runner reads the steelman's first wordings through a pure view, makes one model call, and posts with no sources. Following the second reader's B, it asks again before its model call.
+
+| Check | Observed result |
+|---|---|
+| What changed | `server/src/runner/prices.ts`, `jobs.ts`, `run.ts`, `gateway.ts`, `fake-answers.ts`, `openrouter-drafts.ts` (it still sends nothing for these kinds while their price is an estimate), new `sketch.ts`, `server/src/app.ts`, `shared/src/api.ts`, and `shared/src/jobs.ts`. |
+| Tests first | `server/test/runner/sketch-view.test.ts`, `sketch.test.ts`, and the tests appended to two existing files (21 in all) failed first. |
+| Existing tests changed | `server/test/api/draft-start-matrix.test.ts` and `test/draft-price-guard.test.ts` gain appended tests, and the matrix file gains an import of `priceOf`. No assertion was changed. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | No real model wrote a draft without sources. The names of the kinds and the 9¢ cap wait for the builder. |
+
+## December 15 — The side draft's injection, leak, and cost cases, with recorded answers (M4g-4; K-03, K-04)
+
+One suite plays the plan's threats through the whole argument draft. The search and the write go through the real drafts' gateway with a fake fetch, so the test reads the request OpenRouter would receive. Markers from a context, a source, and the other side never reach the search request, and a page that asks to open a leak address is never followed. An injected citation is still checked and dropped, a planted supporting sentence is kept and named as the limit the evaluation measures, and the cost and time caps hold. No code changed, because every case passed.
+
+| Check | Observed result |
+|---|---|
+| What changed | New `server/test/runner/argument-draft-threats.test.ts` (14 tests). |
+| Tests first | Every case passed when it was first run against M4g-3's code, so none was seen failing. |
+| Existing tests changed | None. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | A planted sentence that supports the argument passes the check by design. No real model was tried against these cases. |
+
+## December 15 — The side draft's evaluation set, its guard, and the privacy page's sentence (M4g-6; K-03, K-02, M-07)
+
+Ten invented sides with saved search answers and pages cover a missing reason, a side that already makes every reason, a search injection, a planted sentence, a preview, no support, and private addresses. The harness runs them with recorded or live search, writes a sheet for the builder's ratings, and summarises with counts only. The second reader's findings made the privacy sentences say everything the draft sends and stopped the harness from reading query text.
+
+The sentences read: "When you ask AI for a new argument, Steelman sends OpenRouter the steelman’s question, every option’s name, that side’s arguments and their context, your note if you wrote one, and the text of up to 6 web pages the search finds. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details. The search uses queries made from the steelman’s question, the option’s name, the first line of each argument on that side, and your note, so the search provider receives those queries."
+
+| Check | Observed result |
+|---|---|
+| What changed | `evals/drafts/side-01` to `side-10`, new `scripts/ai-side-drafts-lib.ts`, `scripts/ai-drafts.ts` (`--kind argument_draft` and `--search recorded` or `live`), `web/src/Privacy.tsx`, and `docs/privacy.html`. |
+| Tests first | `test/ai-side-drafts-harness.test.ts` (12 tests) and `web/test/privacy-side-search.test.ts` (3 tests) were added; their first failing counts weren't recorded. The tests for the second reader's A, E, and F were run red first. |
+| Existing tests changed | None. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | No live run and no rating were made. A live run reads page text from search snippets, and its summary says so. |
+
+## December 15 — The wording draft searches, opens new pages, and checks what it cites (M4f-8; K-03, K-02, K-04, A-05, C-01, M-07)
+
+A row's draft now searches the web with the question, the option's name, the first wording cut to 150 characters, and the note. It opens at most 3 new pages that the row doesn't already cite, numbers them after the row's sources, and checks each new citation with the evidence check. Each citation the check kept is saved as a new source with its snapshot and result, in the same change as the wording. A search that finds nothing, fails, or is refused never fails the draft. The draft asks again before every paid step, and a stop before the search makes no call at all.
+
+The privacy sentence on a clearer wording now reads: "When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman’s question, the option’s name, the row’s visible wordings and their context, your note if you wrote one, the text of up to 10 sources that the top three wordings cite, and the text of up to 3 web pages the search finds. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details."
+
+| Check | Observed result |
+|---|---|
+| What changed | `server/src/runner/wording-draft.ts` has the steps read, search, open, write, and check, and `draft_counts` gains `searches`, `newPagesRead`, `citations`, and `citationsKept`. `argument-draft.ts` shares `openCandidates`, `checkCitations`, and `saveCheckedCitations`. Also `draft-model.ts`, `openrouter-drafts.ts`, `fake-answers.ts`, `gateway.ts`, `shared/src/jobs.ts`, `web/src/jobs/words.ts`, `web/src/Privacy.tsx`, and `docs/privacy.html`. |
+| Tests first | `server/test/runner/wording-draft-research.test.ts` failed 12 of 17 tests first. Then the three ask-again tests failed 3 of 3, and the steps test failed 1 of 1. The new stop-before-the-search test in `wording-draft.test.ts` passed when it was first run, so it was never seen failing. |
+| Existing tests changed | `server/test/runner/wording-draft.test.ts`: the steps → five (and the title); calls 1 → 2; the input's keys gain `pages`; the log line gains 3 counts, and modelCalls 1 → 2; the helper reads the write call; the old stop test checks for no write call and its title says "a stop after the search…, with no write call". `server/test/runner/draft-fixes.test.ts` and `wording-draft-budget.test.ts`: `calls[0]` → the write call. `server/test/simulation/wording-draft-races.test.ts`: calls 1 → 2; [0] → [0, 0]; the title's "one model call" → "one search and one write call". `web/test/wording-draft-words.test.ts`, `wording-draft-board.test.tsx`, and `e2e/wording-draft.spec.ts:139`: the step words. `web/test/privacy-ai-drafts.test.ts:14` and `privacy-row-search.test.ts:17`: the sentence's text. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | No real search or model call was made. On staging the fake search returns only the row's own links, so a fake draft never opens a new page. |
+
+## December 15 — The row draft's words say that it searches (M4f-9; K-03, K-01)
+
+The robot's hint on a row's form says what the draft does and leaves the price to Start's face. Since M4g-8 it also leaves sources and search to the globe, so it reads "AI reads this row and writes a clearer wording of the same idea." The AI mark's hover gains one sentence on the search, after the sentence on what the draft read. The third reader found that a draft whose model cited none of its pages ran no check, so that case now says so.
+
+| Check | Observed result |
+|---|---|
+| What changed | `web/src/board/draft-words.ts`, `web/src/board/WordingDraft.tsx`, `web/src/board/ai-words.ts`, `server/src/ai-mark.ts`, and `shared/src/api.ts`. The mark carries the search counts only when the job has them, and `citations` only when the job counted it. The hover's sentences are "It searched the web, read N pages, and added the K that its evidence check found to support this wording.", "It searched the web and read N pages, but cited none of them.", "It searched the web and read N pages, but its evidence check found none that supports this wording.", and "It searched the web and found no page it could read." |
+| Tests first | `web/test/wording-draft-research-words.test.ts` failed 2 of 3 tests first, and `server/test/ai-mark-search-counts.test.ts` failed 1 of 2 first. For the third reader's finding, `web/test/draft-words-third-reader.test.ts`, the new mark test, and the runner's counts test failed first. |
+| Existing tests changed | `web/test/wording-draft-board.test.tsx` lines 100, 101, 110, and 111: `draftAbout(3)` and `draftAbout(1)` → `draftAbout()`, and the hint's text, which changed for M4f-9 and again for M4g-8; the title at line 105, "does and costs" → "does". `e2e/wording-draft.spec.ts`: the hint's text at lines 121 or 122, 511, and 512. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | Rule 12: the comparison with ChatGPT search and Perplexity for this hover is from memory. No screen reader was used. |
+
+## December 15 — The side's AI draft on the board (M4g-5; K-03, K-04, A-03)
+
+The plus at the bottom of a side gains the pen and the robot when AI drafts are on. The AI form has one field, labelled "What should it look into? (optional)", and Start carries the price. While the draft runs, a card above the plus shows the asker's byline, the four steps, the note, and Stop. When the draft lands, the argument rises in at the bottom of the side and opens for the asker, and the board says "The new argument starts with no votes." The third reader found that a second name hid the field's visible label, so the label now names the field (WCAG 2.5.3).
+
+| Check | Observed result |
+|---|---|
+| What changed | `web/src/board/WordingDraft.tsx` gains `SideDraftSlot`, and its toggle, form, and card take the kind's words. Also `draft-words.ts`, `ai-words.ts`, `jobs/words.ts` (the argument's endings), `Forms.tsx`, `Board.tsx`, `web/src/api.ts`, `server/src/ai-mark.ts` (an argument draft's `pagesRead`), and `e2e/support/board.ts`, whose new `argumentDraft` option also runs the drafts without sources. |
+| Tests first | `web/test/side-draft-words.test.tsx` and `server/test/ai-mark-argument-counts.test.ts` failed 8 of 8 tests first. `e2e/side-draft.spec.ts` (7 tests at 1280 and 375 px) was written after the code. |
+| Existing tests changed | None. This branch's own new tests changed for later findings. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | No screen reader was used. The ending says "the side" because the progress card has no option names. Rule 12: the help pages for ChatGPT's deep research, Claude's Research, and Google's AI Overviews were opened on December 15. The deep research page describes live progress and a list of sources. Claude's page says Research is turned on from "+" and shows a blue mark, and Google's page doesn't describe how its links look. |
+
+## December 15 — The two drafts in the form, with one button for web search (M4g-8; K-03, K-01, K-04)
+
+In AI mode, the row's and the side's forms gain a globe named "Search", not pressed at first, so the 1-credit draft without sources is the default. Start's face follows it, as "Start · 1 credit" or "Start · 10 credits". The globe sits at the right of the form's top line, because beside Start the buttons spilled out of a row's narrow card. A draft with Search off shows one step, "Writing", and its byline's hover says "It read this steelman and no sources. AI can be wrong, so check it before you vote." The third reader's findings gave the side's globe its own hover and made the globe 24 px tall with a mouse.
+
+The privacy pages gain this sentence: "When you ask AI for a draft with Search off, Steelman sends OpenRouter the steelman’s question, each option’s name, the first wording of every visible argument, the row’s visible wordings when the draft is for a row, and your note if you wrote one, and it sends no source text and no search queries."
+
+| Check | Observed result |
+|---|---|
+| What changed | `web/src/board/WordingDraft.tsx` (`SearchToggle`); `draft-words.ts`, with the row's hover "AI also reads the sources, searches the web for more, and checks each one it cites.", the side's hover "AI also searches the web and checks each source it cites.", and the hints without sources or search; `jobs/words.ts`, `ai-words.ts`, `app.css`, and `web/src/api.ts`; `shared/src/api.ts` and `server/src/app.ts` (`sketchPrices`); `web/src/Privacy.tsx` and `docs/privacy.html`. |
+| Tests first | `web/test/draft-search-toggle.test.tsx` and `web/test/privacy-draft-without-search.test.ts` failed 9 of 10 tests first. `server/test/api/sketch-prices.test.ts` failed with the server change set aside. `e2e/draft-search.spec.ts` (11 tests) was written after the code. |
+| Existing tests changed | `e2e/wording-draft.spec.ts` lines 90, 305, and 341 each gain one line that presses the globe before a Start that expects the researched draft. `web/test/wording-draft-board.test.tsx` lines 101, 110, and 111 and `e2e/wording-draft.spec.ts` lines 122, 511, and 512 change the hint's text. |
+| Checked by machine | On the batch's final commit (00951eb), with Node 22, the whole vitest suite passes 370 files and 3,603 tests. The 17 related browser specs pass 178 of 179 tests. The one failure is a step of the keyboard-ring test in `board-polish.spec.ts`, which also failed 1 of 8 runs on main, so it is an existing flaky test. Typecheck, eslint on `app/`, and `git diff --check` are clean. |
+| Not checked | Rule 12: ChatGPT's search help page was opened, and it shows search chosen from "+" in the message box. Perplexity's help pages were opened but don't describe the control, so its globe comes from memory. No screen reader was used. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

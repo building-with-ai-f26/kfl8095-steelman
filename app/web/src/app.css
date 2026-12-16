@@ -822,6 +822,16 @@ body { margin:0; }
 #steelman-study .sm-ai-start > span { display:inline-flex; align-items:center; gap:5px; }
 #steelman-study .sm-ai-start svg { width:13px; height:13px; color:var(--sm-ai); }
 #steelman-study .sm-ai-start:not([aria-disabled]):hover { background:var(--sm-ai-hover); }
+/* The globe (M4g-8): a pill at the right of the AI form's top line, across from the pen and the robot, that fills with
+   ink when pressed, as the board's other pressed buttons do, and keeps the shared focus ring 3 px away. */
+#steelman-study .sm-ai-top { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+#steelman-study .sm-ai-top .sm-ai-search { margin:8px 10px 0 0; }
+#steelman-study .sm-ai-top > :is(.sm-mode-toggle, .sm-ai-search) { flex:none; }
+#steelman-study .sm-ai-search { display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 9px; border:1px solid var(--sm-line); border-radius:999px; background:var(--sm-card); color:var(--sm-ink); font:600 11px/1 var(--sm-sans); white-space:nowrap; }
+#steelman-study .sm-ai-search svg { width:13px; height:13px; }
+#steelman-study .sm-ai-search:hover { background:var(--sm-soft); }
+#steelman-study .sm-ai-search[aria-pressed="true"], #steelman-study .sm-ai-search[aria-pressed="true"]:hover { background:var(--sm-ink); border-color:var(--sm-ink); color:var(--sm-card); }
+@media (max-width:860px) { #steelman-study .sm-ai-search, #steelman-study .sm-ai-start { min-height:44px; } }
 /* The refused start's line stays in the page while empty, with no height, so a screen reader announces what's written
    into it; display:none would take the live region away. */
 #steelman-study .sm-compose-card .sm-draft-said { margin:0; padding:0 18px; font-size:12px; line-height:1.45; color:var(--sm-ink); }
@@ -840,7 +850,7 @@ body { margin:0; }
 /* On a touch screen the toggle's two icons, Start, Close, and Stop are a fingertip tall and wide (44 px). */
 @media(pointer:coarse) {
   #steelman-study .sm-sort.sm-mode-toggle button { width:44px; height:44px; }
-  #steelman-study .sm-ai-start { min-height:44px; }
+  #steelman-study .sm-ai-start, #steelman-study .sm-ai-search { min-height:44px; }
   #steelman-study .sm-compose-card.sm-ai .sm-icon-button { min-width:44px; min-height:44px; }
   #steelman-study .sm-research .sm-link-button { min-width:44px; min-height:44px; }
 }

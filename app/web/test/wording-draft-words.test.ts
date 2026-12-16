@@ -21,16 +21,18 @@ const job = (state: JobView["state"], step: string | null = null): JobView => ({
   endedAt: null,
 });
 
-test("M4f-1, K-03: the wording draft's steps are read, sources, and write", () => {
-  expect(JOB_STEPS.wording_draft).toEqual(["read", "sources", "write"]);
+test("M4f-1, K-03: the wording draft's steps are read, search, open, write, and check", () => {
+  expect(JOB_STEPS.wording_draft).toEqual(["read", "search", "open", "write", "check"]);
 });
 
 test("M4f-1, K-03: the job is named AI wording, and each step is a short label (the builder's decision of Dec 12)", () => {
   expect(jobName("wording_draft")).toBe("AI wording");
   expect(JOB_STEPS.wording_draft.map((step) => stepWords("wording_draft", step))).toEqual([
-    "Reading the row",
-    "Reading the sources",
+    "Reading the wordings in this row",
+    "Searching the web for sources on this idea",
+    "Reading the sources and what it found",
     "Writing a clearer wording",
+    "Checking each new source against the wording",
   ]);
 });
 
@@ -43,7 +45,7 @@ test("M4f-1, K-03: the name and each step are whole labels", () => {
 });
 
 test("M4f-1, K-03: a screen reader hears the AI wording's step as a sentence, with AI kept in capitals", () => {
-  expect(cardLabel(job("running", "sources"))).toBe("The AI wording is reading the sources.");
+  expect(cardLabel(job("running", "open"))).toBe("The AI wording is reading the sources and what it found.");
   expect(cardLabel(job("queued"))).toBe("The AI wording is waiting to start.");
   expect(waitingSentence("wording_draft")).toBe("The AI wording is waiting to start.");
 });

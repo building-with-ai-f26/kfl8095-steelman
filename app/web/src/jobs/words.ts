@@ -8,13 +8,19 @@
 import type { JobView, TestJobAnswer } from "@steelman/shared";
 import { WHY } from "../board/display.ts";
 
-const NAMES: Record<string, string> = { test: "Test job", check: "Evidence check", wording_draft: "AI wording", argument_draft: "AI argument" };
+const NAMES: Record<string, string> = { test: "Test job", check: "Evidence check", wording_draft: "AI wording", argument_draft: "AI argument", wording_sketch: "AI wording", argument_sketch: "AI argument" };
 const STEPS: Record<string, Record<string, string>> = {
   test: { first: "First step", second: "Second step", third: "Third step" },
   // The evidence check (M4e-8): its steps are things it does, so the card says "is reading the sources".
   check: { read: "Reading the sources", judge: "Checking each source", save: "Saving the result" },
-  // A row's wording draft (M4f-1), in short labels (the builder's decision of Dec 12); the AI mark's hover says what it read.
-  wording_draft: { read: "Reading the row", sources: "Reading the sources", write: "Writing a clearer wording" },
+  // A row's wording draft, with research since M4f-8 (the M4f backlog's steps of December 15); the AI mark's hover says what it read.
+  wording_draft: {
+    read: "Reading the wordings in this row",
+    search: "Searching the web for sources on this idea",
+    open: "Reading the sources and what it found",
+    write: "Writing a clearer wording",
+    check: "Checking each new source against the wording",
+  },
   // A side's argument draft (M4g-1), with the M4g backlog's steps.
   argument_draft: {
     search: "Searching the web for a reason none of these arguments makes",
@@ -22,6 +28,9 @@ const STEPS: Record<string, Record<string, string>> = {
     write: "Writing the argument",
     check: "Checking each source against the wording",
   },
+  // A draft without sources (M4g-7, M4g-8): one step.
+  wording_sketch: { write: "Writing" },
+  argument_sketch: { write: "Writing" },
 };
 
 /** What a queued job shows in place of its steps. */
@@ -66,6 +75,8 @@ export function stopFailedSentence(kind: string): string {
 /** The card's name for a screen reader while the job runs: "The test job is on the second step.", "The evidence check is reading the sources." */
 export function cardLabel(job: JobView): string {
   if (job.state === "queued" || job.step === null) return waitingSentence(job.kind);
+  // A draft without sources has one step, so the card says what is happening to the draft.
+  if (job.kind === "wording_sketch" || job.kind === "argument_sketch") return `${opening(job.kind)} is being written.`;
   const step = stepWords(job.kind, job.step).toLowerCase();
   // The check's and the drafts' steps say what they are doing, so the card says "is reading the sources".
   return job.kind === "check" || job.kind === "wording_draft" || job.kind === "argument_draft" ? `${opening(job.kind)} is ${step}.` : `${opening(job.kind)} is on the ${step}.`;
@@ -112,9 +123,41 @@ function draftOutcome(job: JobView): string {
   }
 }
 
+/** How a side's argument draft ended (M4g-5), with the price it was started with: every ending but done gives it back. */
+function argumentOutcome(job: JobView): string {
+  const back = `your ${credits(job.price)} came back`;
+  const notPosted = (why: string) => `${why}, so AI’s argument wasn’t posted, and ${back}.`;
+  if (job.state === "done") return "AI added an argument at the bottom of the side.";
+  if (job.state === "cancelled") return job.endedReason === "ai_off_reader" ? `You turned your AI off before the draft started, and ${back}.` : `AI was turned off before the draft started, and ${back}.`;
+  if (job.state === "stopped") return `You stopped the AI draft, and ${back}.`;
+  switch (job.endedReason) {
+    case "nothing_found":
+      return `AI’s search found no page it could read, so it wrote no argument, and ${back}.`;
+    case "no_citation":
+      return `AI found no source that supports a new argument, so it wrote none, and ${back}.`;
+    case "not_new":
+      return `AI’s argument repeats one already on this side, so it wasn’t posted, and ${back}.`;
+    case "option_gone":
+      return notPosted("The option was deleted");
+    case "no_longer_allowed":
+      return notPosted("You can no longer add to this steelman");
+    case "ai_turned_off":
+      return notPosted("AI was turned off here");
+    case "ran_too_long":
+      return `AI took too long to write an argument, and ${back}.`;
+    case "queued_too_long":
+      return `The AI draft waited too long to start, and ${back}.`;
+    case "queue":
+      return `Steelman couldn’t start the AI draft, and ${back}.`;
+    default:
+      return `AI couldn’t write an argument, and ${back}.`;
+  }
+}
+
 /** How a job ended, in one sentence. */
 export function outcomeSentence(job: JobView): string {
-  if (job.kind === "wording_draft") return draftOutcome(job);
+  if (job.kind === "wording_draft" || job.kind === "wording_sketch") return draftOutcome(job);
+  if (job.kind === "argument_draft" || job.kind === "argument_sketch") return argumentOutcome(job);
   const name = jobNamed(job.kind);
   if (job.kind === "check" && job.state === "failed") return (job.endedReason !== null && Object.hasOwn(CHECK_FAILED, job.endedReason) ? CHECK_FAILED[job.endedReason] : undefined) ?? "AI couldn’t check this wording, and your credit came back.";
   if (job.state === "done") return `${name.charAt(0).toUpperCase() + name.slice(1)} finished.`;

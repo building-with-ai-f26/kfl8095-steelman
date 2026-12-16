@@ -82,6 +82,7 @@ import { setAgreement, setArticulation, setAssessment, setImportance, setStronge
 import { addArgument, addWording, deleteWording, editWording } from "./writing.ts";
 import type { WriteResult } from "./write-path.ts";
 import { CHECK } from "./runner/check-model.ts";
+import { draftPromptVersion } from "./runner/draft-model.ts";
 import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
 import { priceOf } from "./runner/prices.ts";
@@ -450,7 +451,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const list = jobs ? await jobsOf(services, person) : { running: [], ended: [] };
     // Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more.
-    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString(), canBuy: payments !== undefined, checkPrice: priceOf("check").credits, ...(jobs && jobs.environment !== "production" ? { draftPrices: { wording_draft: priceOf("wording_draft").credits, argument_draft: priceOf("argument_draft").credits } } : {}) } satisfies AccountJobs;
+    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString(), canBuy: payments !== undefined, checkPrice: priceOf("check").credits, ...(jobs && jobs.environment !== "production" ? { draftPrices: { wording_draft: priceOf("wording_draft").credits, argument_draft: priceOf("argument_draft").credits }, sketchPrices: { wording_sketch: priceOf("wording_sketch").credits, argument_sketch: priceOf("argument_sketch").credits } } : {}) } satisfies AccountJobs;
   });
 
   // Stop (K-02, M4c-5): one of your own jobs. Another person's job, or one that doesn't exist, isn't there.
@@ -493,7 +494,10 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(argument).success) return reply.code(404).send({ reason: "not_found" });
     const body = draftInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
-    return jobStartReply(reply, await jobs.startAndQueue({ kind: "wording_draft", board, person: request.person, argument, focus: body.data.focus }));
+    // The job records its kind's prompt version, which the drafts' OpenRouter gateway checks (M4f-3). Research false
+    // asks for the 1-credit draft without sources (M4g-7).
+    const kind = body.data.research ? "wording_draft" : "wording_sketch";
+    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, argument, focus: body.data.focus, promptVersion: draftPromptVersion(kind) }));
   });
 
   // Asking AI for a new argument at the bottom of a side (K-03, K-04, M4g-1): as a row's draft, by whoever may add, with
@@ -506,7 +510,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(option).success) return reply.code(404).send({ reason: "not_found" });
     const body = draftInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
-    return jobStartReply(reply, await jobs.startAndQueue({ kind: "argument_draft", board, person: request.person, option, focus: body.data.focus }));
+    const kind = body.data.research ? "argument_draft" : "argument_sketch";
+    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, option, focus: body.data.focus, promptVersion: draftPromptVersion(kind) }));
   });
 
   // Your purchases of credits (K-04, M4d-3): whether buying is on here, the packs, and your own purchases, newest first.

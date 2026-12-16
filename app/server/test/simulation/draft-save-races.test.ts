@@ -87,7 +87,7 @@ async function cleosDraft(): Promise<{ b: CheckBoard; cleo: string; username: st
   await addSpaceMember(db.client, space, cleo, "member");
   await db.client.query("update space set ai_on = true, ai_drafts = true where id = $1", [space]);
   await db.client.query("update board set space_id = $2, general_access = 'space', link_role = 'contributor' where id = $1", [b.board, space]);
-  await appDb.transaction().execute((trx) => grantCredits(trx, { account: cleo, amount: 5, causedBy: null, at: clock.now() }));
+  await appDb.transaction().execute((trx) => grantCredits(trx, { account: cleo, amount: 12, causedBy: null, at: clock.now() }));
   const started = await startJob(services, { kind: "wording_draft", board: b.board, person: cleo, argument: b.argument, focus: "" }, () => {});
   if (started.status !== "started") throw new Error(`The start was refused: ${JSON.stringify(started)}`);
   const username = (await db.client.query("select username from account where id = $1", [cleo])).rows[0].username as string;
@@ -170,7 +170,7 @@ describe("a Stop while the draft is saved", () => {
     expect(await read.job(job)).toMatchObject({ state: "stopped", ended_reason: "stopped_by_person", focus: null, version_id: null, draft_counts: null });
     expect(await read.spends(job)).toBe(1);
     expect(await read.refunds(job)).toBe(1);
-    expect(await read.balance(b.ben)).toBe(5);
+    expect(await read.balance(b.ben)).toBe(12);
     expect(await read.posted(b.board)).toEqual([]);
   });
 

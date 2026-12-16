@@ -11,6 +11,9 @@ import { localReader } from "./runner/reader.ts";
 import { runJob } from "./runner/run.ts";
 import { readEnvironment, readQueueSettings } from "./runner/settings.ts";
 import { jobsWith } from "./runner/start.ts";
+import { argumentDraftRunner } from "./runner/argument-draft.ts";
+import { sketchRunner } from "./runner/sketch.ts";
+import { wordingDraftRunner } from "./runner/wording-draft.ts";
 import { systemClock, systemIds, throwawaySecret } from "./system.ts";
 
 // PORT is set by `npm run dev` locally and by the host when deployed.
@@ -115,7 +118,13 @@ function jobsFor(): AppDependencies["jobs"] {
     const gateway = fakeGateway();
     // The evidence check reads its sources through the dev fetcher on this machine (scripts/dev.mjs), with no token.
     const check = checkRunner({ reader: localReader() });
-    const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job, { check })));
+    // A row's wording draft reads the sources its row cites through the same dev fetcher (M4f-3).
+    const wording_draft = wordingDraftRunner({ reader: localReader(), ids: systemIds });
+    // A side's argument draft opens the pages its search found through the same dev fetcher (M4g-3).
+    const argument_draft = argumentDraftRunner({ reader: localReader(), ids: systemIds });
+    // The drafts without sources read nothing (M4g-7).
+    const sketch = sketchRunner({ ids: systemIds });
+    const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job, { check, wording_draft, argument_draft, wording_sketch: sketch, argument_sketch: sketch })));
     return jobsWith(services, queue, environmentName ?? "local");
   }
   if (queueSetUp && environmentName) return jobsWith(services, cloudTasksQueue(queueSetUp), environmentName);
