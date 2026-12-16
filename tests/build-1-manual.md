@@ -4633,6 +4633,8 @@ The second reader's findings were fixed in commit 5fc8da3. A refund's History li
 
 CI then failed one existing test, `e2e/board-polish.spec.ts` (M-15, M-04), in both browser runs: the info button, a real button since commit 5fc8da3, drew its keyboard ring 1 px from its edge where every other control in Settings draws it 3 px away. The button's ring is now 3 px away, and the test is unchanged. That test, `info-hints.spec.ts`, and `switch-rows.spec.ts` pass locally with 22 browser tests on Node 22.
 
+A third reader then read commits 5fc8da3 and ea3f4a4 and found nothing that blocks the merge, and two points on the info button that commits 31da19e and 1dcf114 fix. The button is now described by the hint, so a screen reader hears it on focus, and a press puts it in the bubble's status region, which stays in the accessibility tree while it is empty. The pointer can move from the button onto the bubble without closing it (WCAG 1.4.13), and Escape closes the bubble before a drawer around it hears the key. The bridge between the button and the bubble is only as wide as the button, after a new test showed that a wider one took a click meant for the switch when the bubble was opened by keyboard. `info-hints.spec.ts` has 16 tests, and with `switch-rows.spec.ts`, `credits-card.spec.ts`, `account-card.spec.ts`, `ai-switches.spec.ts`, and the ring test in `board-polish.spec.ts`, 65 browser tests pass on Node 22, with typecheck, eslint, and `git diff --check` clean. One point stays as it is: a dispute that takes credits back shows as a "Refund" entry beside the purchase's "Disputed" tag. No real screen reader was tried.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
