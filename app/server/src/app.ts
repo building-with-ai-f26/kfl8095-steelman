@@ -85,7 +85,7 @@ import { CHECK } from "./runner/check-model.ts";
 import { draftPromptVersion } from "./runner/draft-model.ts";
 import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
-import { priceOf } from "./runner/prices.ts";
+import { currentPrices } from "./payments/current-price.ts";
 import { packsOnSale, purchasesOf, startPurchase } from "./payments/purchases.ts";
 import { finishUnansweredRefunds, refundPurchase } from "./payments/refunds.ts";
 import type { PaymentsDependencies } from "./payments/purchases.ts";
@@ -450,8 +450,11 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const person = request.person;
     if (person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const list = jobs ? await jobsOf(services, person) : { running: [], ended: [] };
-    // Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more.
-    return { ...list, canTest, testPrice: priceOf("test").credits, balance: await balanceOf(db, person), now: clock.now().toISOString(), canBuy: payments !== undefined, checkPrice: priceOf("check").credits, ...(jobs && jobs.environment !== "production" ? { draftPrices: { wording_draft: priceOf("wording_draft").credits, argument_draft: priceOf("argument_draft").credits }, sketchPrices: { wording_sketch: priceOf("wording_sketch").credits, argument_sketch: priceOf("argument_sketch").credits } } : {}) } satisfies AccountJobs;
+    // Whether credits can be bought here (M4d-7), so a short-credits hint can say where to buy more. Each price is the
+    // kind's price now in the price table (M4j-5), so a button's face and the lock's sentence say what a start charges.
+    const now = clock.now();
+    const prices = await currentPrices(db, now);
+    return { ...list, canTest, testPrice: prices.test.credits, balance: await balanceOf(db, person), now: now.toISOString(), canBuy: payments !== undefined, checkPrice: prices.check.credits, ...(jobs && jobs.environment !== "production" ? { draftPrices: { wording_draft: prices.wording_draft.credits, argument_draft: prices.argument_draft.credits }, sketchPrices: { wording_sketch: prices.wording_sketch.credits, argument_sketch: prices.argument_sketch.credits } } : {}) } satisfies AccountJobs;
   });
 
   // Stop (K-02, M4c-5): one of your own jobs. Another person's job, or one that doesn't exist, isn't there.

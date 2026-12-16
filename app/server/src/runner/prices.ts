@@ -113,6 +113,36 @@ export const PRICE_LIST = {
 
 export type JobKind = keyof typeof PRICE_LIST.kinds;
 
+/**
+ * Each kind's band (K-04, M4j-5; plans/build-plan.md, M4j, "The bands"): its floor is its price on the list above, and
+ * the weekly reprice (payments/reprice.ts) moves it by one step at a time, never under the floor or over the ceiling.
+ * Both researched drafts run from 10 to 20 credits by 2. The evidence check's ceiling is its floor, because 1 credit is
+ * one check of up to 10 sources (ai-buildout.md §13, answers 5 and 27), so its price never moves. The drafts without
+ * sources run from 1 to 2 credits by 1 (M4g-7). The test job has no band. The price guard checks each band
+ * (current-price.ts, checkPriceBands).
+ */
+export interface PriceBand {
+  /** The most credits the kind may cost. */
+  ceiling: number;
+  /** How many credits one reprice moves the price by. */
+  step: number;
+}
+
+export type BandedKind = Exclude<JobKind, "test">;
+
+export const PRICE_BANDS: Readonly<Record<BandedKind, PriceBand>> = {
+  check: { ceiling: 1, step: 1 },
+  wording_draft: { ceiling: 20, step: 2 },
+  argument_draft: { ceiling: 20, step: 2 },
+  wording_sketch: { ceiling: 2, step: 1 },
+  argument_sketch: { ceiling: 2, step: 1 },
+};
+
+/** Whether a kind has a band, which every kind but the test job has. */
+export function hasBand(kind: JobKind): kind is BandedKind {
+  return Object.hasOwn(PRICE_BANDS, kind);
+}
+
 /** Whether a stored word names a kind on the list. */
 export function isJobKind(kind: string): kind is JobKind {
   return Object.hasOwn(PRICE_LIST.kinds, kind);

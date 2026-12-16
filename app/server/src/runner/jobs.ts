@@ -93,7 +93,8 @@ import { creditLots } from "../payments/lots.ts";
 import { argumentNow } from "../votes.ts";
 import type { Services, Trx } from "../write-path.ts";
 import type { CallCounts } from "./counts.ts";
-import { PRICE_LIST, isJobKind, priceOf } from "./prices.ts";
+import { currentPrice } from "../payments/current-price.ts";
+import { isJobKind, priceOf } from "./prices.ts";
 import type { JobKind } from "./prices.ts";
 
 /** How many jobs one person may start in an hour, whatever became of them. */
@@ -371,11 +372,13 @@ export async function startJob(
   const forSide = kind === "argument_draft" || kind === "argument_sketch";
   if (forRow && !request.argument) throw new Error("A wording draft is always of one argument's row");
   if (forSide && !request.option) throw new Error("An argument draft is always for one option's side");
-  const price = priceOf(kind);
   await sweepJobs(services, { person }, log);
 
   const answer = await db.transaction().execute(async (trx): Promise<StartResult> => {
     const now = clock.now();
+    // The kind's price, read once here (M4j-5): the latest price row in effect, or the floor. The job keeps it, its cap,
+    // and its version, whatever a later reprice writes, and its refund gives back what its own spend took.
+    const price = await currentPrice(trx, kind, now);
     // 1. The person, held so their own switch and their deletion wait for this start.
     const account = await trx.selectFrom("account").select("id").where("id", "=", person).where("deleted_at", "is", null).where("suspended_at", "is", null).forShare().executeTakeFirst();
     if (!account) return { status: "refused", reason: "not_allowed", because: "account" };
@@ -471,7 +474,7 @@ export async function startJob(
         focus: request.focus?.trim() || null,
         asked_by: person,
         price: price.credits,
-        price_version: PRICE_LIST.version,
+        price_version: price.version,
         cost_cap_usd: String(price.costCapUsd),
         prompt_version: request.promptVersion ?? null,
         state: "queued" satisfies JobState,
