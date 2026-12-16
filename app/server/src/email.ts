@@ -23,6 +23,15 @@ export interface EmailSender {
   sendEmailChanged(to: string, newEmail: string): Promise<void>;
   /** An invitation by email to a steelman (M3e-3, H-01): who invited them, the question, the role, and the link. */
   sendInvite(to: string, invite: InviteEmail): Promise<void>;
+  /** The daily email of replies and closing soon (M3e-6, L-07), with List-Unsubscribe headers that call `unsubscribe`. */
+  sendDigest(to: string, digest: DigestEmail): Promise<void>;
+}
+
+/** The daily email (M3e-6): its text, and the one-click address its List-Unsubscribe header names (RFC 8058). */
+export interface DigestEmail {
+  subject: string;
+  text: string;
+  unsubscribe: string;
 }
 
 /** What an invitation email carries (M3e-3), as Google's sharing email does: no message of the inviter's own. */
@@ -85,6 +94,9 @@ export const terminalEmail: EmailSender = {
     const { subject, text } = inviteEmail(invite);
     console.log(`\n  To ${to}: ${subject}\n\n${text}\n  (printed, not emailed: this is npm run dev)\n`);
   },
+  async sendDigest(to, { subject, text }) {
+    console.log(`\n  To ${to}: ${subject}\n\n${text}\n  (printed, not emailed: this is npm run dev)\n`);
+  },
 };
 
 /** How long a code works, as the email says: the same constant sign-in.ts and the privacy page use (M3d-37). */
@@ -95,13 +107,13 @@ const CODE_LASTS = `${CODE_LASTS_MINUTES} minutes`;
  * A refusal is an error that names neither the address nor the code, since errors reach the logs.
  */
 export function resendEmail({ apiKey, from, fetch: send = fetch }: { apiKey: string; from: string; fetch?: typeof fetch }): EmailSender & MarginReportSender {
-  async function email(to: string, subject: string, text: string, refused: string): Promise<void> {
+  async function email(to: string, subject: string, text: string, refused: string, headers?: Record<string, string>): Promise<void> {
     const response = await send("https://api.resend.com/emails", {
       method: "POST",
       // A Resend that doesn't answer mustn't hold the person's sign-in for minutes.
       signal: AbortSignal.timeout(10_000),
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify({ from, to: [to], subject, text }),
+      body: JSON.stringify({ from, to: [to], subject, text, ...(headers ? { headers } : {}) }),
     });
     if (!response.ok) throw new Error(`${refused}: ${response.status}`);
   }
@@ -133,6 +145,9 @@ export function resendEmail({ apiKey, from, fetch: send = fetch }: { apiKey: str
       const { subject, text } = inviteEmail(invite);
       return email(to, subject, text, "Resend refused the invitation email");
     },
+    // One-click unsubscribe (RFC 8058), as Resend's guide and Gmail's sender guidelines ask of a regular email.
+    sendDigest: (to, { subject, text, unsubscribe }) =>
+      email(to, subject, text, "Resend refused the daily email", { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }),
     sendMarginReport: (to, subject, lines) => email(to, subject, `${lines.join("\n\n")}\n`, "Resend refused the margin report's email"),
   };
 }

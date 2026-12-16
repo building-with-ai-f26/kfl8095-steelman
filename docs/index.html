@@ -216,7 +216,7 @@
                   <tr><th scope="row">Sign-in</th><td>People sign in with Google or a 6-digit code by email. There are no passwords. The tests never send a real email, so after each deploy I check that a code arrives.</td></tr>
                   <tr><th scope="row">Access</th><td>The browser never reaches the database. The service checks every request against one table of roles and actions, and a test covers every role and action on each pull request.</td></tr>
                   <tr><th scope="row">Secrets</th><td>Secrets live in Google Secret Manager. GitHub deploys without a stored key, and a scan checks every pull request for committed secrets.</td></tr>
-                  <tr><th scope="row">Limits</th><td>Writes, sign-in emails, and invitation emails are rate limited. Each environment runs at most three servers and has a budget alert.</td></tr>
+                  <tr><th scope="row">Limits</th><td>Writes, sign-in emails, invitation emails, and the daily email are rate limited. Each environment runs at most three servers and has a budget alert.</td></tr>
                   <tr><th scope="row">Logs</th><td>Build logs are in GitHub Actions. Runtime logs are in Google Cloud Logging, with one line for each request and no email addresses, wordings, or sign-in codes.</td></tr>
                   <tr><th scope="row">Audit</th><td>The Build 3 security audit is in <a href="https://github.com/building-with-ai-f26/kfl8095-steelman/blob/main/SECURITY.md">SECURITY.md</a>.</td></tr>
                 </tbody>
@@ -267,7 +267,7 @@
                   <tr><th scope="row">App server</th><td>$0–5</td><td>Cloud Run; free each month: 2 million requests, 180,000 vCPU-seconds</td></tr>
                   <tr><th scope="row">Secrets, images, scheduler</th><td>~$0</td><td>Inside Google Cloud’s free allowances</td></tr>
                   <tr><th scope="row">Domain</th><td>~$0.83</td><td>$10 a year</td></tr>
-                  <tr><th scope="row">Email</th><td>$0</td><td>Resend free plan: 3,000 a month, 100 a day. Invitations use at most 60 of the 100 a day, which leaves the rest for sign-in codes</td></tr>
+                  <tr><th scope="row">Email</th><td>$0</td><td>Resend free plan: 3,000 a month, 100 a day. Invitations and the daily email together use at most 60 of the 100 a day, which leaves the rest for sign-in codes</td></tr>
                   <tr><th scope="row">Analytics</th><td>$0</td><td>PostHog free tier; extra data is dropped, not billed</td></tr>
                   <tr><th scope="row">Tests and deploys</th><td>$0</td><td>GitHub Actions is free for a public repository</td></tr>
                   <tr class="total"><th scope="row">Total</th><td>~$12–18</td><td>About $0.50 per active person</td></tr>

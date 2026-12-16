@@ -19,3 +19,9 @@ test("L-07, M-07: the privacy page says it keeps the two email choices and where
     "Email notifications are in Your account . Replies emails you once a day when someone replies to your comment, and Closing soon emails you the day before a steelman you took part in closes. Each of these emails has a link that turns its kind off without signing in.",
   );
 });
+
+test("L-07, M-07: the privacy page says what the daily email holds and what it never does", () => {
+  expect(text()).toContain(
+    "When Replies or Closing soon is on, Resend sends you at most one email a day. It names the person who replied by username, gives the steelman’s question and links, and never quotes a comment.",
+  );
+});

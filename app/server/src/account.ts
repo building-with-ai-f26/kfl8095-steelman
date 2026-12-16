@@ -99,10 +99,10 @@ export async function setEmailNotifications(db: Db, person: string, choice: Part
 }
 
 /** Turns one email off from its unsubscribe link (M3e-5). A deleted account's link does nothing. */
-export async function stopEmails(db: Db, person: string, kind: "replies" | "closing"): Promise<void> {
+export async function stopEmails(db: Db, person: string, kind: "replies" | "closing" | "all"): Promise<void> {
   await db
     .updateTable("account")
-    .set(kind === "replies" ? { email_replies: false } : { email_closing: false })
+    .set(kind === "replies" ? { email_replies: false } : kind === "closing" ? { email_closing: false } : { email_replies: false, email_closing: false })
     .where("id", "=", person)
     .where("deleted_at", "is", null)
     .execute();

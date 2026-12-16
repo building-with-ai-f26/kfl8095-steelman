@@ -476,6 +476,10 @@ that matches nothing prints a sentence and fails the run.
   ```sh
   gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=margin-report,--email --wait
   ```
+
+  The daily email of replies and closing soon (L-07, M3e-6) is the same: production's daily job also gets
+  `APP_ORIGIN` and the sign-in secret and sends it every day, and staging's job gets neither, so it logs a
+  warning that the daily email is skipped and still cleans up. Staging never sends it.
 - `reprice` reprices each AI action within its band at once (K-04, M4j-6), as the daily job does every Monday
   (UTC), and prints each price it raised or lowered. A raise takes effect 30 days later and a fall at once. It
   reads OpenRouter's public list of models, which needs no key. A second run on the same day writes nothing.

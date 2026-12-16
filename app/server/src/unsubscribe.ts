@@ -13,8 +13,11 @@
 
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
-/** The two emails a person can stop: the daily replies, and closing soon. */
-export const EMAIL_KINDS = ["replies", "closing"] as const;
+/**
+ * The emails a person can stop: the daily replies, closing soon, or, from the daily email's own header and footer
+ * (M3e-6), "all", which turns both off, since one-click unsubscribe must stop the email it came in.
+ */
+export const EMAIL_KINDS = ["replies", "closing", "all"] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 
 /** HKDF's label for this use alone. */

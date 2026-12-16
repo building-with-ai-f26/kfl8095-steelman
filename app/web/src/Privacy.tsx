@@ -145,6 +145,7 @@ export function Privacy() {
         <li>
           <b>Resend</b> sends the codes you use to sign in or to change your email. When your email changes, Resend also sends your old address a note that names your new one. If you ask to change to an email that another account already uses, Resend emails that address to say so instead of sending a code.
           {/* M3e-3: the invitation email. */} When an owner invites your email address to a steelman, Resend emails you the owner’s username, the steelman’s question, the role, and the steelman’s link.
+          {/* M3e-6: the daily email. */} When Replies or Closing soon is on, Resend sends you at most one email a day. It names the person who replied by username, gives the steelman’s question and links, and never quotes a comment.
         </li>
         <li>
           <b>PostHog</b> records usage analytics in the US.
