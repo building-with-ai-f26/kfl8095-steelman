@@ -14,7 +14,8 @@
 //      through failJob, recording the cost so far.
 //   4. A job that gets through every step records its cost and model.
 //   5. However the run ended, the job records the token and search counts its
-//      calls reported (M4j-4), once.
+//      calls reported (M4j-4), once. A job someone else ended while it ran
+//      (a stop, a switch, or the sweep) records its cost then too.
 //
 // No database transaction is open while the gateway is called: every move
 // here is its own short statement or transaction that has ended before the
@@ -37,7 +38,7 @@
 import { JOB_STEPS } from "@steelman/shared";
 import type { Services } from "../write-path.ts";
 import type { Gateway } from "./gateway.ts";
-import { claimJob, failJob, finishJob, recordCounts, setStep } from "./jobs.ts";
+import { claimJob, failJob, finishJob, recordCounts, recordLateCost, setStep } from "./jobs.ts";
 import { isJobKind } from "./prices.ts";
 import type { JobKind } from "./prices.ts";
 
@@ -124,6 +125,14 @@ export async function runJob(services: Services, gateway: Gateway, job: string, 
       await recordCounts(services, job, gateway.takeCounts?.(job) ?? null);
     } catch {
       // Nothing to do: the reprice prices a job with no counts from its measured cost alone.
+    }
+    // A job stopped or swept while it ran has no cost yet, and only this run knows it.
+    if (result.status === "ended_meanwhile") {
+      try {
+        await recordLateCost(services, job, result.costUsd);
+      } catch {
+        // The daily ceiling keeps counting the job's whole cap, which is never too little.
+      }
     }
   }
   return result;

@@ -159,6 +159,7 @@ export function checkRefusal(answer: Exclude<CheckStartAnswer, { status: "starte
     case "ai_off":
     case "hourly_limit":
     case "daily_ceiling":
+    case "unpaid_limit":
       return refusalSentence(answer, canBuy);
     default:
       return "Steelman couldn’t start the check. Try again.";

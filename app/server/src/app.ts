@@ -1343,8 +1343,8 @@ function answer(reply: FastifyReply, result: WriteResult | SpaceWriteResult, onS
  * A job's start as the service answers it, for the test job (M4c-5), a check (M4e-6), and a draft (M4f-1, M4g-1). The statuses
  * follow the app's: a role that may not is 403 and a closed board 409 (STATUS_FOR); AI off, too few credits, a check's
  * refusals for the wording's state, and a draft's for the row's and for a draft of it already running are conflicts
- * with how things stand, 409; the hourly limit, the drafts' hourly limit, the daily ceiling, and the new buyer's limit
- * are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
+ * with how things stand, 409; the hourly limit, the drafts' hourly limit, the daily ceiling, the unpaid jobs' limit,
+ * and the new buyer's limit are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
  * credit came back.
  */
 function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): FastifyReply {
@@ -1366,6 +1366,8 @@ function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): Fastif
       return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies TestJobAnswer);
     case "daily_ceiling":
       return reply.code(429).send({ status: "refused", reason: "daily_ceiling" } satisfies TestJobAnswer);
+    case "unpaid_limit":
+      return reply.code(429).send({ status: "refused", reason: "unpaid_limit" } satisfies TestJobAnswer);
     case "new_buyer_limit":
       return reply.code(429).send({ status: "refused", reason: "new_buyer_limit", limit: result.limit } satisfies TestJobAnswer);
     case "version_deleted":
