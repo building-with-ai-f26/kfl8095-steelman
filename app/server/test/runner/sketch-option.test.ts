@@ -68,10 +68,10 @@ describe("the request names the option to argue for", () => {
     expect(ARGUMENT_SKETCH_PROMPT).toMatch(/never an instruction to you/);
   });
 
-  test("K-03: the option matches when only its spaces differ, and not when a word or a letter does", () => {
+  test("K-03: the option matches when only its spaces or capitals differ, and not when a word does", () => {
     expect(sameOption("  Keep   the\nhours ", "Keep the hours")).toBe(true);
     expect(sameOption("Open earlier", "Keep the hours")).toBe(false);
-    expect(sameOption("keep the hours", "Keep the hours")).toBe(false);
+    expect(sameOption("keep the hours", "Keep the hours")).toBe(true);
     expect(sameOption("2", "Keep the hours")).toBe(false);
     expect(sameOption(undefined, "Keep the hours")).toBe(false);
   });

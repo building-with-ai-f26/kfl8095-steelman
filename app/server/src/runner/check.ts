@@ -96,15 +96,9 @@ export const SAVE_ROOM_MS = 30_000;
 /** Anything in the model's free text that looks like a web address: a scheme and what follows, `www.` and what follows, or a bare name with a dot and a path. */
 const ADDRESS = /\b[a-z][a-z0-9+.-]*:\/\/\S*|\bwww\.\S*|\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}\b(?::\d+)?(?:\/\S*)?/giu;
 
-/**
- * The model's text in plain characters, before any rule looks for an address in it: compatibility forms made plain
- * (NFKC, so a full-width dot or colon, or a one-dot leader, becomes "." or ":"), and every control and format character
- * taken out (a zero-width space, a word joiner, a right-to-left override), except tabs and line breaks. Without this, an
- * address with such a character in it looks like no address to the rules below and reads as one on the page.
- */
-export function plainCharacters(text: string): string {
-  return text.normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, (character) => (/[\t\n\v\f\r]/u.test(character) ? character : ""));
-}
+// plainCharacters lives in draft-model.ts, which holds no database code, so the drafts' evaluation can use it too.
+import { plainCharacters } from "./draft-model.ts";
+export { plainCharacters };
 
 /** Whether the text holds anything that looks like a web address, by the same rule withoutAddresses takes them out (a wording draft refuses one, M4f-2). */
 export function holdsAddress(text: string): boolean {

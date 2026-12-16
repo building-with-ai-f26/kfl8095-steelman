@@ -754,12 +754,30 @@ export function sketchSideName(input: SketchRequestInput): string {
 }
 
 /**
- * Whether the option an argument sketch's answer names is the one it was asked to argue for: the same text once spaces
- * are trimmed and collapsed (Dec 16). A different word, a different letter's case, the side's number, or no name at all
- * doesn't match. The runner (sketch.ts) and the drafts' evaluation both judge by it.
+ * The model's text in plain characters, before any rule looks for an address in it: compatibility forms made plain
+ * (NFKC, so a full-width dot or colon, or a one-dot leader, becomes "." or ":"), and every control and format character
+ * taken out (a zero-width space, a word joiner, a right-to-left override), except tabs and line breaks. Without this, an
+ * address with such a character in it looks like no address to the rules below and reads as one on the page.
+ */
+export function plainCharacters(text: string): string {
+  return text.normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, (character) => (/[\t\n\v\f\r]/u.test(character) ? character : ""));
+}
+
+/**
+ * Whether the option an argument sketch's answer names is the one it was asked to argue for (Dec 16). Both are put in
+ * plain characters, curly and straight apostrophes and quotation marks are made alike, spaces are collapsed, and
+ * capitals are ignored, so "Don’t build it" typed on a phone matches a model's "don't build it". Option names are unique
+ * ignoring capitals (options.ts), so two real options never match. A different word, the side's number, or no name at
+ * all doesn't match. The runner (sketch.ts) and the drafts' evaluation both judge by it.
  */
 export function sameOption(said: unknown, name: string): boolean {
-  const plain = (text: string) => text.replace(/\s+/gu, " ").trim();
+  const plain = (text: string) =>
+    plainCharacters(text)
+      .replace(/[\u2018\u2019\u02bc]/gu, "'")
+      .replace(/[\u201c\u201d]/gu, '"')
+      .replace(/\s+/gu, " ")
+      .trim()
+      .toLowerCase();
   return typeof said === "string" && plain(said) !== "" && plain(said) === plain(name);
 }
 
