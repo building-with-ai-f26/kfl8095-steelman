@@ -5264,7 +5264,7 @@ The saved-document check raised the host page's storage limit in a test copy, be
 
 - No participant comprehension study or retention evidence.
 - No claim of full screen-reader, cross-browser, or device coverage.
-- Standalone state persists in browser local storage when available; it does not sync with other users or devices. Fonts and icons need internet access.
+- The standalone prototype's state doesn't sync with other users or devices. Fonts and icons need internet access.
 - Found December 16: the prototype's saved state is about 60 KB, and the page that hosts it keeps at most 16 KB, so the standalone prototype keeps no edits after a reload.
 - Material revision history and shared collaboration are not implemented. Presence, other viewers, spaces, and invitations are simulated.
 - Live changes from other people are simulated (Simulate others); they don't validate an aggregation algorithm or a realtime backend.
