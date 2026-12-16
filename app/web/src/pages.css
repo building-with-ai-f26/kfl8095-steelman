@@ -102,7 +102,7 @@
 #steelman-study .sm-info-bubble:empty { display:none; }
 #steelman-study .sm-info svg { width:16px; height:16px; }
 #steelman-study .sm-info:hover { color:var(--sm-ink); }
-#steelman-study .sm-info:focus-visible { outline:2px solid var(--sm-ink); outline-offset:1px; }
+#steelman-study .sm-info:focus-visible { outline:2px solid var(--sm-ink); outline-offset:3px; }
 #steelman-study .sm-ai-head > .sm-switch { margin-left:auto; }
 #steelman-study .sm-rrow-label.sm-rrow-label-info { display:flex; flex-direction:row; align-items:center; gap:6px; }
 /* The prototype's light grey off track is 1.5:1 against the card, so off it is --sm-wire, 4.5:1 with the white knob on
