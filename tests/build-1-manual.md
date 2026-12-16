@@ -5227,6 +5227,37 @@ Checked by the agent in the built-in browser, signed in as the builder, on revis
 
 **Not checked:** the email in a real inbox, taking up an invitation on staging (the browser tests do it with two people), and the daily email, which staging doesn't send (the builder agreed on December 16).
 
+## December 16 — The nightly parts, split by last night's static breaks (M3f-2)
+
+The first trial of the six-part nightly run (run 49914160612, on `65b0197`) passed, with a score of 90.4% and 210 missed breaks (issue 232). Its parts were uneven, so the split changes.
+
+| Check | Observed result |
+|---|---|
+| The trial's parts | Parts 1 to 6 took 50, 27, 54, 22, 17, and 36 minutes. Part 3 finished six minutes short of the 60-minute limit. |
+| What predicts a part's time | Each part's log gives its breaks and its static breaks: 427 and 171, 370 and 67, 378 and 214, 325 and 52, 327 and 77, and 351 and 135. A part's time follows its static breaks, at about a quarter of a minute each; the other breaks add little. |
+| What the old estimate missed | It counted only code that runs as a module loads. A local Stryker plan of today's code (2,208 breaks, 732 static) puts 484 of the static breaks in functions that the tests' setup calls, such as `setAssessment` (76), `setImportance` (57), `boardCounts` (47), and `writeToBoard` (36). Nothing in the source marks those out. |
+| The change | The report job counts, for each top-level statement, the static breaks in the run's reports, and keeps that record in the Actions cache. Each part restores the newest record and deals the statements that held static breaks evenly, then the rest by size. A statement is found by its name, so the record still works after lines move. With no record, the old estimate stays. |
+| Predicted times | Applied to the local plan, each part gets 122 static breaks and about 35 to 36 minutes. The old split of the same code gives 119, 199, 117, 70, 101, and 126 static breaks, so up to about 51 minutes. Six parts stay enough. |
+| Every break once | Stryker's instrumenter makes 2,208 breaks across the new six parts, none twice, the same as one run. |
+| Checked by machine | Three new tests cover the record, statement names, and the new split. The tooling tests, typecheck, lint, and `actionlint` pass. |
+
+**Not checked:** a run with a record. The record is written only when all six parts finish, so the next trial writes it, and the run after that is the first to use it.
+
+## December 16 — The builder's four decisions on pull request 231 (M3f-1, M3f-4, M3f-5; M-13, I-07)
+
+The builder said yes to all four choices on pull request 231.
+
+| Decision | What follows |
+|---|---|
+| The `builder-approved` label | The builder approves the change to `.github/workflows/nightly.yml`, a protected file. |
+| The way-back test edit | "a reload of Your account keeps where it leads back to" in `e2e/way-back.spec.ts` now waits for the Your account heading before it reloads. Nothing else in the file changes. It passed 30 of 30 times in each of CI's two Linux setups: with the database in Docker, and with the embedded database and no network. |
+| Deleting the five branches | The builder approved deleting `class-resubmit`, `m1-11-strongest-case`, `m3d-39-deleted-space-members`, `product-page-calm`, and `space-canvas-polish`, which lose nothing. The coordinator deletes them. |
+| The prototype's simulated features | Who's weighed in (I-07) is gone from the prototype's Settings, with its function and styles. The voted list stays, because the list's filter for boards you took part in reads it. The other simulated features keep their tags. I-07 is now Planned only. |
+| The prototype in a browser | `python3 scripts/sync-prototype.py` runs clean. At 1280 px and at 375 px, Settings goes from Timing to Sharing and access, the page doesn't scroll sideways, and the console shows no errors. A document saved by the previous version opens in the new one, with its edited question. |
+| Checked by machine | The workbook rebuilds with 99 features: 49 Built, 25 Partly built, 16 Simulated, 7 Planned only, and 2 Prototype tool. |
+
+**A limit found:** the prototype's whole saved state is about 60 KB, and the page that hosts it keeps at most 16 KB in the browser, so edits on the standalone prototype aren't kept across reloads. That was so before this change. The saved-document check above raised the limit in a test copy to load the old document.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
