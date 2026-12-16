@@ -146,6 +146,8 @@ export function Privacy() {
         <li>
           When you ask AI for a clearer wording, Steelman sends OpenRouter the steelman’s question, the option’s name, the row’s visible wordings and their context, your note if you wrote one, and the text of up to 10
           sources that the top three wordings cite. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details.
+          {/* M4f-10's draft, for the builder to approve before it reaches production. */} When you ask AI for a clearer wording, the model also searches the web with queries it writes from the steelman’s question,
+          the option’s name, the first line of the row’s first wording, and your note, so the search provider receives those queries.
         </li>
         <li>
           <b>Cloudflare</b> manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.
