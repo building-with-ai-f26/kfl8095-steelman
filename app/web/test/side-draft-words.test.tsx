@@ -30,7 +30,7 @@ const job = (state: JobView["state"], endedReason: string | null = null, price =
 });
 
 test("M4g-5, K-03: the robot's hint on the side's form is one whole sentence that says what AI does", () => {
-  expect(SIDE_DRAFT_WORDS.about).toBe("AI reads the arguments on this side, looks for a reason none of them makes, and writes it with sources it could open and check.");
+  expect(SIDE_DRAFT_WORDS.about).toBe("AI reads the arguments on this side, looks for a reason none of them makes, and writes it.");
   expect(SIDE_DRAFT_WORDS.about).toMatch(WHOLE);
 });
 

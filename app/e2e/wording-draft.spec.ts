@@ -119,7 +119,7 @@ test.describe("with the fake model's answer held", () => {
       // The toggle, with writing pressed.
       await expect(writeForm(page).getByRole("group", { name: "How to add the wording" })).toBeVisible();
       await expect(writeForm(page).getByRole("button", { name: "Write it yourself" })).toHaveAttribute("aria-pressed", "true");
-      await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.");
+      await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI reads this row and writes a clearer wording of the same idea.");
       await toAi(page);
       await expect(aiForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("aria-pressed", "true");
       await expect(note(page)).not.toHaveAttribute("placeholder");
@@ -508,8 +508,8 @@ test.describe("the words of a draft that searches", () => {
       const page = await board.open("jordan_w", { width });
       await openPlus(page, width);
       const robotToggle = writeForm(page).getByRole("button", { name: "AI draft", exact: true });
-      await expect(robotToggle).toHaveAttribute("data-tooltip", "AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.");
-      await expect(robotToggle).toHaveAccessibleDescription("AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.");
+      await expect(robotToggle).toHaveAttribute("data-tooltip", "AI reads this row and writes a clearer wording of the same idea.");
+      await expect(robotToggle).toHaveAccessibleDescription("AI reads this row and writes a clearer wording of the same idea.");
       await cleanScan(page);
       await toAi(page);
       await start(page).click();

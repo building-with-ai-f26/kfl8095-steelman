@@ -12,7 +12,7 @@ const WHOLE = /^[A-Z][^.?!]*[a-z]\.$/;
 const ai = (counts: VersionAi["counts"]): VersionAi => ({ kind: "wording_draft", model: "Gemini 4 Hydrogen", at: "2026-12-15T12:00:00.000Z", counts });
 
 test("M4f-9, K-03: the hint is one whole sentence with no price in it", () => {
-  expect(draftAbout()).toBe("AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.");
+  expect(draftAbout()).toBe("AI reads this row and writes a clearer wording of the same idea.");
   expect(draftAbout()).toMatch(WHOLE);
   expect(draftAbout()).not.toMatch(/credit|\d/);
 });

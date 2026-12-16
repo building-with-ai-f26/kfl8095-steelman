@@ -94,7 +94,7 @@ test.describe("with the fake model's answers held", () => {
       const other = await board.open("tess.b", { width });
       await openPlus(page, width);
       await expect(writeForm(page).getByRole("group", { name: "How to add the argument" })).toBeVisible();
-      await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI reads the arguments on this side, looks for a reason none of them makes, and writes it with sources it could open and check.");
+      await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI reads the arguments on this side, looks for a reason none of them makes, and writes it.");
       await toAi(page);
       await expect(aiForm(page).getByText("What should it look into? (optional)")).toBeVisible();
       await expect(note(page)).toHaveAttribute("maxlength", "200");

@@ -19,10 +19,11 @@ const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 
 /**
  * What an AI draft does: the robot's hover, and its description for a screen reader. Its name says "AI draft", and
- * Start's face says the price, so the price isn't said here (M4f-9, the builder's rule of Dec 12).
+ * Start's face says the price, so the price isn't said here (M4f-9, the builder's rule of Dec 12). The globe's hover
+ * says what Search adds, so this says nothing of sources or search (M4g-8).
  */
 export function draftAbout(): string {
-  return "AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.";
+  return "AI reads this row and writes a clearer wording of the same idea.";
 }
 
 /** The globe's hover and description: what a draft with Search on does besides (M4g-8). */
@@ -145,7 +146,7 @@ export function sideDraftRefusal(answer: DraftRefused, price: number, canBuy = f
 export const SIDE_DRAFT_WORDS: DraftWords = {
   formLabel: "AI draft of a new argument",
   groupLabel: "How to add the argument",
-  about: "AI reads the arguments on this side, looks for a reason none of them makes, and writes it with sources it could open and check.",
+  about: "AI reads the arguments on this side, looks for a reason none of them makes, and writes it.",
   fieldLabel: "What should it look into? (optional)",
   fieldName: "What AI should look into (optional)",
   runningLabel: (name) => `${whose(name)} is drafting a new argument.`,

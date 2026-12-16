@@ -54,6 +54,13 @@ test("M4g-8, K-03: the globe's hover is one whole sentence", () => {
   expect(SEARCH_ABOUT).toMatch(WHOLE);
 });
 
+test("M4g-8, K-03: the robots' hints leave sources and search to the globe", () => {
+  for (const about of [ROW_DRAFT_WORDS.about, SIDE_DRAFT_WORDS.about]) {
+    expect(about).toMatch(WHOLE);
+    expect(about).not.toMatch(/source|search/);
+  }
+});
+
 const sketch = (kind: "wording_sketch" | "argument_sketch", state: JobView["state"], endedReason: string | null = null): JobView => ({
   job: "j1",
   kind,

@@ -98,7 +98,7 @@ test("M4f-4, K-03: the toggle's buttons have their names and hints, and the pres
   expect(toggle).toMatch(/aria-pressed="true"[^>]*aria-label="AI draft"/);
   // The robot's name already says "AI draft", so its hover doesn't start with it again (the builder's decision of Dec 12).
   expect(toggle).toContain(`data-tooltip="${draftAbout()}"`);
-  expect(draftAbout()).toBe("AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.");
+  expect(draftAbout()).toBe("AI reads this row and writes a clearer wording of the same idea.");
   expect(toggle).not.toContain("AI draft:");
 });
 
@@ -107,8 +107,8 @@ test("M4f-4, K-03: a screen reader hears what an AI draft does from the robot's 
   const described = /aria-label="AI draft"[^>]*aria-describedby="([^"]+)"|aria-describedby="([^"]+)"[^>]*aria-label="AI draft"/.exec(toggle);
   expect(described).not.toBeNull();
   const id = described![1] ?? described![2]!;
-  expect(toggle).toContain(`<span id="${id}" class="sm-sr">AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.</span>`);
-  expect(draftAbout()).toBe("AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.");
+  expect(toggle).toContain(`<span id="${id}" class="sm-sr">AI reads this row and writes a clearer wording of the same idea.</span>`);
+  expect(draftAbout()).toBe("AI reads this row and writes a clearer wording of the same idea.");
 });
 
 test("M4f-4, K-03: the note has a short visible label above it, which is its name, and the status line is always drawn", () => {
