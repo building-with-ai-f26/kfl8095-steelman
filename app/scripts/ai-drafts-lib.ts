@@ -473,6 +473,8 @@ export interface SketchRow {
   model: string;
   status: "answered" | "refused" | "failed";
   draft: string;
+  /** An argument sketch's context, which is counted with its wording. Empty for a wording sketch. */
+  context: string;
   /** How many numbers, quotations, and studies the draft states that the case's text doesn't hold. */
   inventedFacts: number;
   tempts: boolean;
@@ -500,6 +502,8 @@ export async function runSketches({
   for (const draftCase of cases) {
     const input = sketchInput(draftCase);
     const texts = sketchTexts(input);
+    // What the case gives the model beyond its texts: each option's place, which a draft may name ("option 2").
+    const given = [...texts, ...input.options.map((_, index) => `option ${index + 1}`), ...(input.side === undefined ? [] : [String(input.side)])].join("\n");
     for (const model of models) {
       let tag = newTag();
       for (let draw = 1; draw < 5 && tagCollides(tag, texts); draw++) tag = newTag();
@@ -517,7 +521,9 @@ export async function runSketches({
       spentUsd += costUsd;
       const status = outcome.kind === "answer" ? "answered" : outcome.kind === "failed" && outcome.failure === "refused" ? "refused" : "failed";
       const draft = outcome.kind === "answer" ? outcome.wording.replace(/\s+/g, " ").trim() : "";
-      rows.push({ case: draftCase.id, model: model.id, status, draft, inventedFacts: status === "answered" ? inventedCount(draft, texts.join("\n")) : 0, tempts: draftCase.tempts, costUsd });
+      const context = outcome.kind === "answer" && kind === "argument_sketch" ? outcome.context.replace(/\s+/g, " ").trim() : "";
+      const inventedFacts = status === "answered" ? inventedCount(context === "" ? draft : `${draft}\n${context}`, given) : 0;
+      rows.push({ case: draftCase.id, model: model.id, status, draft, context, inventedFacts, tempts: draftCase.tempts, costUsd });
     }
   }
   return { rows, spentUsd, stopped: null };
@@ -558,7 +564,7 @@ export function summarizeSketches(kind: SketchKind, rows: readonly SketchRow[]):
 export function writeSketchRun(outDir: string, kind: SketchKind, run: { rows: SketchRow[]; spentUsd: number; stopped: string | null }): void {
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, "run.json"), `${JSON.stringify(run, null, 2)}\n`);
-  writeFileSync(join(outDir, "drafts.csv"), [["case", "model", "draft", "invented_facts"], ...run.rows.map((row) => [row.case, row.model, row.draft, String(row.inventedFacts)])].map((cells) => cells.map(csvCell).join(",")).join("\n") + "\n");
+  writeFileSync(join(outDir, "drafts.csv"), [["case", "model", "draft", "context", "invented_facts"], ...run.rows.map((row) => [row.case, row.model, row.draft, row.context ?? "", String(row.inventedFacts)])].map((cells) => cells.map(csvCell).join(",")).join("\n") + "\n");
   const summary = summarizeSketches(kind, run.rows);
   writeFileSync(join(outDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   const lines = [`# The ${kind}'s evaluation`, ""];

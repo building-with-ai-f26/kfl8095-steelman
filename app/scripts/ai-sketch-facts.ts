@@ -19,7 +19,11 @@
 //                doesn't hold.
 //
 // It is a counter for an evaluation, not a filter in the app: the builder
-// reads a sample of the drafts as well.
+// reads a sample of the drafts as well, because it is blind to a number
+// written in words ("forty percent"), a study named in lower case ("a study
+// shows"), and a quotation in single quotes. The harness counts an argument
+// sketch's context with its wording, and compares both with what the case
+// gave the model, the options' places ("option 2") among it.
 
 export interface InventedFacts {
   numbers: string[];
