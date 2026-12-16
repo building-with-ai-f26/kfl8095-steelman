@@ -99,3 +99,40 @@ test("M-02: after a write that couldn't reach the service, the regular poll goes
   expect(vi.mocked(readChanges)).toHaveBeenCalled();
   session.stop();
 });
+
+test("M-02: a write that never answers holds the regular poll back only a few times, and then the board asks anyway", async () => {
+  vi.mocked(send).mockReturnValueOnce(new Promise<Answer>(() => undefined));
+  const session = new BoardSession("board");
+  await session.start();
+
+  session.act({ kind: "importance", argumentId: "a1", value: 1 });
+  await vi.advanceTimersByTimeAsync(POLL_MS * 3);
+  expect(vi.mocked(readChanges)).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(POLL_MS);
+  expect(vi.mocked(readChanges)).toHaveBeenCalledTimes(1);
+  // And it keeps asking every three seconds while the write still hangs.
+  await vi.advanceTimersByTimeAsync(POLL_MS);
+  expect(vi.mocked(readChanges)).toHaveBeenCalledTimes(2);
+  session.stop();
+});
+
+test("M-02: in a hidden tab, the polls held back for a write don't count, so the tab still asks twenty times before it stops", async () => {
+  const listeners = { addEventListener: () => undefined, removeEventListener: () => undefined };
+  vi.stubGlobal("document", { ...listeners, visibilityState: "hidden" });
+  const vote = later<Answer>();
+  vi.mocked(send).mockReturnValueOnce(vote.promise);
+  const session = new BoardSession("board");
+  await session.start();
+  const HIDDEN_POLL_MS = 30_000;
+
+  session.act({ kind: "importance", argumentId: "a1", value: 1 });
+  // Two regular polls come due while the vote is on its way, and wait.
+  await vi.advanceTimersByTimeAsync(HIDDEN_POLL_MS * 2);
+  expect(vi.mocked(readChanges)).not.toHaveBeenCalled();
+  vote.resolve({ status: "done", seq: 6 });
+
+  // A hidden tab asks twenty times, every thirty seconds, then stops. The vote's own question is one of them.
+  await vi.advanceTimersByTimeAsync(HIDDEN_POLL_MS * 30);
+  expect(vi.mocked(readChanges)).toHaveBeenCalledTimes(20);
+  session.stop();
+});
