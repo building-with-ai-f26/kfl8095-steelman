@@ -2587,6 +2587,11 @@ html&gt;body{padding:0}&lt;/style&gt;
   #steelman-study .sm-search input { flex:1; min-width:0; border:0; outline:0; background:transparent; font:400 13px var(--sm-sans); color:var(--sm-ink); }
   /* &quot;Preview as&quot;: a prototype tool, so it gets a dashed outline rather than the product&#x27;s own control style. */
   #steelman-study .sm-persona { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 4px 0 10px; border:1px dashed var(--sm-wire); border-radius:6px; color:var(--sm-muted); font:600 10px/1 var(--sm-sans); letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
+  /* A feature the prototype only pretends to do (M3f-5): a dashed tag, as on the prototype&#x27;s own tools, that says &quot;Simulated&quot;. */
+  #steelman-study .sm-simulated { display:inline-flex; align-items:center; height:16px; padding:0 5px; border:1px dashed currentColor; border-radius:4px; color:inherit; opacity:.75; font:600 9px/1 var(--sm-sans); font-style:normal; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; vertical-align:middle; }
+  #steelman-study .sm-meta-access .sm-simulated, #steelman-study .sm-post-foot .sm-simulated { margin-left:6px; }
+  #steelman-study .sm-rgroup h3 .sm-simulated { margin:0 auto 0 8px; letter-spacing:.08em; }
+  #steelman-study .sm-site-faces + .sm-simulated { color:var(--sm-muted); }
   #steelman-study .sm-persona select { border:0; background:transparent; color:var(--sm-ink); font:500 13px var(--sm-sans); letter-spacing:0; text-transform:none; cursor:pointer; }
   #steelman-study .sm-meta-access .sm-link-button { color:#fff; font-size:inherit; text-decoration:underline; text-underline-offset:2px; }
   /* Controls your role can&#x27;t use: arrows and buttons fade; prompts to write in a row or add an option disappear. */
@@ -2728,7 +2733,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   @media(max-width:640px) {
     #steelman-study .sm-share { right:8px; left:8px; width:auto; max-width:none; }
     #steelman-study .sm-share-button span { display:none; }
-    #steelman-study .sm-site-faces { display:none; }
+    #steelman-study .sm-site-faces, #steelman-study .sm-site-faces + .sm-simulated { display:none; }
     #steelman-study .sm-persona { padding-left:6px; }
     #steelman-study .sm-site { padding-left:12px; padding-right:12px; }
     #steelman-study .sm-site-tools { gap:6px; }
@@ -4307,7 +4312,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     const role=myRole();
     if(role===&#x27;out&#x27;) return ` &lt;button type=&quot;button&quot; class=&quot;sm-link-button cursor-interaction&quot; data-action=&quot;sign-in&quot; data-key=&quot;access-sign-in&quot;&gt;Sign in&lt;/button&gt;`;
     if(RANK[role]&gt;=RANK.contribute) return &#x27;&#x27;;
-    return state.requested[state.boardId]?&#x27; &lt;span&gt;· Access requested.&lt;/span&gt;&#x27;:` &lt;button type=&quot;button&quot; class=&quot;sm-link-button cursor-interaction&quot; data-action=&quot;request-access&quot; data-key=&quot;request-access&quot;&gt;Request access&lt;/button&gt;`;
+    return (state.requested[state.boardId]?&#x27; &lt;span&gt;· Access requested.&lt;/span&gt;&#x27;:` &lt;button type=&quot;button&quot; class=&quot;sm-link-button cursor-interaction&quot; data-action=&quot;request-access&quot; data-key=&quot;request-access&quot;&gt;Request access&lt;/button&gt;`)+&#x27;&lt;em class=&quot;sm-simulated&quot;&gt;Simulated&lt;/em&gt;&#x27;;
   }
   // &quot;How it runs&quot;: the same controls when creating a board and in its Settings.
   // Groups under small tracked headings, rows split by hairlines, the control on the right of each row.
@@ -4346,7 +4351,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     const people=[...new Set([q.author,...q.people.map(p=&gt;p.user),...(PEOPLE[q.org]||[]),ME])].filter(u=&gt;!u.includes(&#x27;@&#x27;));
     const status=u=&gt;authors.has(u)?&#x27;Wrote&#x27;:(q.voted||[]).includes(u)||(u===ME&amp;&amp;votedYou)?&#x27;Voted&#x27;:&#x27;&#x27;;
     const n=people.filter(status).length;
-    return `&lt;section class=&quot;sm-drawer-section sm-rgroup&quot; aria-label=&quot;Who’s weighed in&quot;&gt;&lt;h3&gt;Who’s weighed in&lt;span&gt;${n} of ${people.length}&lt;/span&gt;&lt;/h3&gt;${people.map(u=&gt;`&lt;div class=&quot;sm-rrow&quot;&gt;&lt;span class=&quot;sm-rrow-label sm-weighed&quot;&gt;&lt;span class=&quot;sm-avatar&quot; aria-hidden=&quot;true&quot;&gt;${escape(userInitials(u))}&lt;/span&gt;${escape(u)}${u===ME?&#x27; &lt;small&gt;(you)&lt;/small&gt;&#x27;:&#x27;&#x27;}&lt;/span&gt;&lt;span class=&quot;sm-rrow-control ${status(u)?&#x27;&#x27;:&#x27;sm-not-yet&#x27;}&quot;&gt;${status(u)||&#x27;Not yet&#x27;}&lt;/span&gt;&lt;/div&gt;`).join(&#x27;&#x27;)}&lt;/section&gt;`;
+    return `&lt;section class=&quot;sm-drawer-section sm-rgroup&quot; aria-label=&quot;Who’s weighed in&quot;&gt;&lt;h3&gt;Who’s weighed in&lt;em class=&quot;sm-simulated&quot;&gt;Simulated&lt;/em&gt;&lt;span&gt;${n} of ${people.length}&lt;/span&gt;&lt;/h3&gt;${people.map(u=&gt;`&lt;div class=&quot;sm-rrow&quot;&gt;&lt;span class=&quot;sm-rrow-label sm-weighed&quot;&gt;&lt;span class=&quot;sm-avatar&quot; aria-hidden=&quot;true&quot;&gt;${escape(userInitials(u))}&lt;/span&gt;${escape(u)}${u===ME?&#x27; &lt;small&gt;(you)&lt;/small&gt;&#x27;:&#x27;&#x27;}&lt;/span&gt;&lt;span class=&quot;sm-rrow-control ${status(u)?&#x27;&#x27;:&#x27;sm-not-yet&#x27;}&quot;&gt;${status(u)||&#x27;Not yet&#x27;}&lt;/span&gt;&lt;/div&gt;`).join(&#x27;&#x27;)}&lt;/section&gt;`;
   }
   // Which rules the board applies, in one place: what&#x27;s hidden, and the target the controls change.
   function rulesTarget() { return state.view===&#x27;home&#x27;&amp;&amp;state.creating?{r:state.createDraft.rules,space:state.createDraft.space,create:true}:{r:doc.question.rules,space:doc.question.org,create:false}; }
@@ -4842,7 +4847,7 @@ html&gt;body{padding:0}&lt;/style&gt;
       :`&lt;span class=&quot;sm-post-activity&quot; role=&quot;img&quot; aria-label=&quot;${why}&quot; title=&quot;${why}&quot;&gt;${icon(&#x27;activity&#x27;)}&lt;span class=&quot;sm-post-score&quot;&gt;${b.score&gt;=1000?(b.score/1000).toFixed(1).replace(/\.0$/,&#x27;&#x27;)+&#x27;k&#x27;:b.score}&lt;/span&gt;&lt;/span&gt;`;
     const options=b.options.map(o=&gt;`&lt;li class=&quot;${o.n&lt;2?&#x27;sm-thin&#x27;:&#x27;&#x27;}&quot;&gt;${escape(o.name)}&lt;b title=&quot;${o.n} ${o.n===1?&#x27;argument&#x27;:&#x27;arguments&#x27;}&quot;&gt;${o.n}&lt;/b&gt;&lt;/li&gt;`).join(&#x27;&#x27;);
     const here=b.f.here.length+(b.f.more||0);
-    const faces=here?`&lt;span&gt;&lt;span class=&quot;sm-faces&quot;&gt;${b.f.here.slice(0,3).map(u=&gt;`&lt;span title=&quot;${escape(u)}&quot;&gt;${escape(userInitials(u))}&lt;/span&gt;`).join(&#x27;&#x27;)}&lt;/span&gt;${here} here now&lt;/span&gt;`:&#x27;&#x27;;
+    const faces=here?`&lt;span&gt;&lt;span class=&quot;sm-faces&quot;&gt;${b.f.here.slice(0,3).map(u=&gt;`&lt;span title=&quot;${escape(u)}&quot;&gt;${escape(userInitials(u))}&lt;/span&gt;`).join(&#x27;&#x27;)}&lt;/span&gt;${here} here now&lt;em class=&quot;sm-simulated&quot;&gt;Simulated&lt;/em&gt;&lt;/span&gt;`:&#x27;&#x27;;
     return `&lt;li class=&quot;sm-post&quot; data-board=&quot;${b.id}&quot;&gt;&lt;div class=&quot;sm-post-vote&quot;&gt;${vote}&lt;/div&gt;&lt;div class=&quot;sm-post-body&quot;&gt;`
       +`&lt;div class=&quot;sm-post-meta&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;sm-tag cursor-interaction&quot; data-action=&quot;space&quot; data-id=&quot;${b.space.id}&quot; data-key=&quot;post-space-${b.id}&quot;&gt;${escape(b.space.name)}&lt;/button&gt;&lt;span&gt;${userLink(q.author,escape(q.author))}&lt;/span&gt;&lt;span class=&quot;sm-dot&quot;&gt;&lt;/span&gt;&lt;time datetime=&quot;${q.posted}&quot; title=&quot;${fullDate(q.posted+&#x27;T12:00:00Z&#x27;)}&quot;&gt;${ago(q.posted+&#x27;T09:00:00Z&#x27;)}&lt;/time&gt;${closedOf(b.d)?`&lt;span class=&quot;sm-post-closed&quot;&gt;${icon(&#x27;lock&#x27;)}${q.closed?.decision?&#x27;Decided: &#x27;+escape(b.d.options.find(o=&gt;o.id===q.closed.decision.option)?.name||&#x27;&#x27;):&#x27;Closed&#x27;}&lt;/span&gt;`:&#x27;&#x27;}&lt;/div&gt;`
       +`&lt;h2&gt;&lt;button type=&quot;button&quot; class=&quot;cursor-interaction&quot; data-action=&quot;open-board&quot; data-id=&quot;${b.id}&quot; data-key=&quot;open-${b.id}&quot;&gt;${escape(q.text)}&lt;/button&gt;&lt;/h2&gt;`
@@ -5542,7 +5547,7 @@ html&gt;body{padding:0}&lt;/style&gt;
       const viewBtn=(level,glyph,label)=&gt;`&lt;button type=&quot;button&quot; class=&quot;cursor-interaction&quot; data-action=&quot;zoom&quot; data-id=&quot;${level}&quot; data-key=&quot;zoom-${level}&quot; aria-pressed=&quot;${state.zoom===level}&quot; aria-label=&quot;${label}&quot; data-tooltip=&quot;${label}&quot;&gt;${icon(glyph)}&lt;span&gt;${label}&lt;/span&gt;&lt;/button&gt;`;
       tools=`&lt;div class=&quot;sm-zoom&quot; role=&quot;group&quot; aria-label=&quot;View&quot;&gt;${viewBtn(&#x27;read&#x27;,&#x27;layout-grid&#x27;,&#x27;Board&#x27;)}${viewBtn(&#x27;case&#x27;,&#x27;award&#x27;,&#x27;Strongest case&#x27;)}&lt;/div&gt;`
         // Who else has this board open: faces only. They don&#x27;t appear on cards.
-        +(f.here.length?`&lt;span class=&quot;sm-site-faces&quot; role=&quot;img&quot; aria-label=&quot;Also here: ${escape(f.here.join(&#x27;, &#x27;))}${f.more?` and ${f.more} more`:&#x27;&#x27;}&quot;&gt;${f.here.map(u=&gt;`&lt;span title=&quot;${escape(u)} is here&quot;&gt;${escape(userInitials(u))}&lt;/span&gt;`).join(&#x27;&#x27;)}${f.more?`&lt;span title=&quot;${f.more} more&quot;&gt;+${f.more}&lt;/span&gt;`:&#x27;&#x27;}&lt;/span&gt;`:&#x27;&#x27;)
+        +(f.here.length?`&lt;span class=&quot;sm-site-faces&quot; role=&quot;img&quot; aria-label=&quot;Also here: ${escape(f.here.join(&#x27;, &#x27;))}${f.more?` and ${f.more} more`:&#x27;&#x27;}&quot;&gt;${f.here.map(u=&gt;`&lt;span title=&quot;${escape(u)} is here&quot;&gt;${escape(userInitials(u))}&lt;/span&gt;`).join(&#x27;&#x27;)}${f.more?`&lt;span title=&quot;${f.more} more&quot;&gt;+${f.more}&lt;/span&gt;`:&#x27;&#x27;}&lt;/span&gt;&lt;em class=&quot;sm-simulated&quot;&gt;Simulated&lt;/em&gt;`:&#x27;&#x27;)
         +(can(&#x27;edit&#x27;)&amp;&amp;reviewCount()?`&lt;button type=&quot;button&quot; class=&quot;sm-review-button cursor-interaction&quot; data-action=&quot;review-next&quot; data-key=&quot;review-next&quot; data-tooltip=&quot;Next to review&quot;&gt;${icon(&#x27;inbox&#x27;)}&lt;b&gt;${reviewCount()}&lt;/b&gt;&lt;span&gt;to review&lt;/span&gt;&lt;/button&gt;`:&#x27;&#x27;)
         +`&lt;button type=&quot;button&quot; class=&quot;sm-share-button cursor-interaction&quot; data-action=&quot;share&quot; data-key=&quot;share&quot; aria-label=&quot;Share&quot; aria-expanded=&quot;${state.share}&quot; aria-controls=&quot;sm-share-title&quot;&gt;${icon(pub?&#x27;globe&#x27;:&#x27;lock&#x27;)}&lt;span&gt;Share&lt;/span&gt;&lt;/button&gt;`;
       middle=`&lt;nav class=&quot;sm-crumbs&quot; aria-label=&quot;Breadcrumb&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;/&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;sm-tag cursor-interaction&quot; data-action=&quot;space&quot; data-id=&quot;${s.id}&quot; data-key=&quot;crumb-space&quot;&gt;${escape(s.name)}&lt;/button&gt;&lt;/nav&gt;`;
