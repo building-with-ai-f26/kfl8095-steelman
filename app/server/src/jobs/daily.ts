@@ -74,7 +74,7 @@ export function dailySeverity(result: { repriced: unknown; marginEmail: unknown;
  * email to the builder (M4j-3), when `options.marginEmail` is given, which says what the reprice did. An email
  * that fails is said in the result and never fails the job, because the job's retry would run everything again.
  *
- * After the clean-up, the daily email of replies and closing soon (L-07, M3e-6). Without its settings (`digest: null`)
+ * Last of all, the daily email of replies and closing soon (L-07, M3e-6), within its own time limit. Without its settings (`digest: null`)
  * it is skipped with one warning line, and the clean-up still runs; an error in it is "failed", never thrown.
  */
 export async function dailyRun(
@@ -100,7 +100,6 @@ export async function dailyRun(
   // Purchases whose credits expired, each given one expiry row for what was left (K-04, M4d-5).
   const creditsExpired = await expireCredits({ db, clock });
   const sourceTextsCleared = await clearOldSourceText(db, clock);
-  const digest = await dailyDigest(db, clock, options);
   // The reprice comes before the email, which says what it did (M4j-6).
   const repriced = await weeklyReprice(db, clock.now(), options.reprice);
   const result = typeof repriced === "object" ? repriced : undefined;
@@ -112,7 +111,8 @@ export async function dailyRun(
     sourceTextsCleared,
     repriced: result ? result.lines.filter((line) => line.written).length : (repriced as "not_today" | "not_set_up" | "failed"),
     marginEmail: await weeklyMarginEmail(db, clock.now(), options.marginEmail, result),
-    digest,
+    // Last, so the Monday work never waits behind it, and within its own time limit (M3e-6).
+    digest: await dailyDigest(db, clock, options),
   };
 }
 

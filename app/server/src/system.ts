@@ -15,3 +15,9 @@ export const systemIds: IdSource = idSourceFrom((count) => crypto.getRandomValue
 export function throwawaySecret(): string {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
 }
+
+/** How long since it was made, in milliseconds, for a step with a time limit (the daily email, M3e-6). */
+export function stopwatch(): () => number {
+  const started = performance.now();
+  return () => performance.now() - started;
+}

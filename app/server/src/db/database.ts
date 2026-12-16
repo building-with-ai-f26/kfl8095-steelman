@@ -32,8 +32,10 @@ export interface Database {
     /** Whether Steelman emails them once a day about replies, and about steelmen closing soon (L-07, M3e-5; migration 0034): on unless they turned it off. */
     email_replies: Generated<boolean>;
     email_closing: Generated<boolean>;
-    /** How far the daily email has covered their replies (L-07, M3e-6; migration 0035). Null until a daily run first sees them. */
-    digest_through: ColumnType<Date | null, Date | null | undefined, Date | null>;
+    /** Replies after this time are still to be emailed (L-07, M3e-6; migration 0035). Null until a daily run first sees them. */
+    replies_through: ColumnType<Date | null, Date | null | undefined, Date | null>;
+    /** When a daily run claimed their last daily email (M3e-6; migration 0035). */
+    digest_sent_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
   };
   /** A changed username's old name, kept from others until ends_at (L-04; migration 0015). */
   username_hold: { old_name: string; account_id: string; ends_at: Date };

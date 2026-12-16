@@ -10,7 +10,7 @@
 
 import { createDatabase } from "../db/database.ts";
 import { marginDelivery } from "../payments/report-email.ts";
-import { systemClock } from "../system.ts";
+import { stopwatch, systemClock } from "../system.ts";
 import { dailyRun, dailySeverity } from "./daily.ts";
 import { digestFromEnv } from "./digest.ts";
 
@@ -24,7 +24,7 @@ try {
   const marginEmail = { fetch: globalThis.fetch, delivery: marginDelivery(process.env), print: (line: string) => console.log(line) };
   // On Mondays it also reprices each AI action within its band (M4j-6), reading OpenRouter's public list of models.
   const found = digestFromEnv(process.env);
-  const digest = "missing" in found ? null : { ...found, log: (line: string) => console.log(line) };
+  const digest = "missing" in found ? null : { ...found, log: (line: string) => console.log(line), elapsedMs: stopwatch() };
   const warn = (line: string) => console.log(JSON.stringify({ severity: "WARNING", message: line, missing: "missing" in found ? found.missing : [] }));
   const result = await dailyRun(db, systemClock, undefined, { marginEmail, reprice: { fetch: globalThis.fetch }, digest, warn });
   console.log(JSON.stringify({ severity: dailySeverity(result), message: "daily clean-up", ...result }));

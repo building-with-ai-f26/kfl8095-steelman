@@ -92,8 +92,13 @@ export async function emailNotifications(db: Db, person: string): Promise<EmailN
 }
 
 /** Changes the choices named, leaving the other as it is, and answers both as they now are. */
-export async function setEmailNotifications(db: Db, person: string, choice: Partial<EmailNotifications>): Promise<EmailNotifications | null> {
-  const set = { ...(choice.replies !== undefined ? { email_replies: choice.replies } : {}), ...(choice.closing !== undefined ? { email_closing: choice.closing } : {}) };
+export async function setEmailNotifications(db: Db, clock: Pick<Clock, "now">, person: string, choice: Partial<EmailNotifications>): Promise<EmailNotifications | null> {
+  const set = {
+    ...(choice.replies !== undefined ? { email_replies: choice.replies } : {}),
+    ...(choice.closing !== undefined ? { email_closing: choice.closing } : {}),
+    // Turning Replies on starts its email from now, so replies made while it was off never arrive (M3e-6).
+    ...(choice.replies === true ? { replies_through: sql<Date>`case when email_replies then replies_through else ${clock.now()}::timestamptz end` } : {}),
+  };
   await db.updateTable("account").set(set).where("id", "=", person).where("deleted_at", "is", null).execute();
   return emailNotifications(db, person);
 }

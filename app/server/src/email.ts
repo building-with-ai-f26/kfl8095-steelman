@@ -50,13 +50,25 @@ const YOU_CAN = { viewer: "view", voter: "vote", contributor: "contribute", edit
 /**
  * Whether a mail app could turn any of an owner's text into a link (the second reader's finding on M3e-3): a scheme,
  * "www.", an email address, or a bare domain such as evil.test. Steelman's own emails then leave the text out, so no
- * one can send a link from Steelman's address. Normalized first, so a full-width dot counts as a dot. It errs toward
- * leaving text out: a question loses nothing but its words in the email. Usernames can't trip it, since they hold
+ * one can send a link from Steelman's address. Letters of any script count, and so does each dot IDNA reads as a dot.
+ * It errs toward leaving text out ("Node.js" and "fine.Really" count): a question loses nothing but its words in the
+ * email. It lets through a Chinese or Japanese name after 。, such as 例子。中国, since that is how a sentence ends there. Usernames can't trip it, since they hold
  * only letters, digits, and underscores (USERNAME).
  */
 export function mayBecomeLink(text: string): boolean {
+  // NFKC makes a full-width dot "." and a half-width "｡" into "。".
   const plain = text.normalize("NFKC");
-  return /\b[a-z][a-z0-9+.-]*:\/\//i.test(plain) || /\b(mailto|tel|sms|javascript|data|file|ftp):/i.test(plain) || /\bwww\./i.test(plain) || /\S@\S/.test(plain) || /\b[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\b/i.test(plain);
+  return (
+    /\b[a-z][a-z0-9+.-]*:\/\//i.test(plain) ||
+    /\b(mailto|tel|sms|javascript|data|file|ftp):/i.test(plain) ||
+    /\bwww[.。]/iu.test(plain) ||
+    /\S@\S/.test(plain) ||
+    // A domain in any script: a letter, digit, or hyphen, a dot, then two letters, as in evil.test, пример.рф, or 例子.中国.
+    /[\p{L}\p{N}-]\.\p{L}{2}/u.test(plain) ||
+    // IDNA's ideographic full stop is a dot too, but in Chinese and Japanese it ends a sentence, so it counts only before
+    // two letters of a script that doesn't use it that way, as in evil。com.
+    /[\p{L}\p{N}-]。(?![\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}])\p{L}{2}/u.test(plain)
+  );
 }
 
 /**

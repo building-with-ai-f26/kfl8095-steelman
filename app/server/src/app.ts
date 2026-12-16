@@ -415,7 +415,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const body = emailNotificationsInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid" });
-    const choice = await setEmailNotifications(db, request.person, body.data);
+    const choice = await setEmailNotifications(db, clock, request.person, body.data);
     return choice ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
   });
 
