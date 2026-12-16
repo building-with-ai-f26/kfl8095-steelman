@@ -654,6 +654,8 @@ export interface CreditRow {
   note?: string;
   /** The kind of AI job a spend or its refund was for, such as "wording_draft" (M4f-4), when it was for one. */
   kind?: string;
+  /** The person's own purchase a purchase, reversal, expiry, or adjustment row moved credits for (M4d-13). Not exported. */
+  purchase?: string;
 }
 
 /** Your credits (K-04, M4b-4): the balance, and your ledger rows newest first, 50 at a time, with whether there are more. */

@@ -54,6 +54,27 @@
 #steelman-study .sm-account .sm-credits > .sm-rrow { min-height:56px; padding:12px 0; border-top:1px solid var(--sm-soft); font-size:14px; }
 #steelman-study .sm-account .sm-credit-list { margin:0; padding:0; list-style:none; }
 #steelman-study .sm-account .sm-credit { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:baseline; gap:4px 14px; padding:12px 0; border-top:1px solid var(--sm-soft); font-size:14px; line-height:1.45; color:var(--sm-ink); }
+/* A history entry (M4d-10) is one line: the date, an icon, its short label, and the amount. Its sentence is its title
+   and what a screen reader hears. */
+#steelman-study .sm-account .sm-credit { align-items:center; }
+#steelman-study .sm-account .sm-credit > .sm-credit-what { display:flex; align-items:center; gap:8px; white-space:nowrap; }
+#steelman-study .sm-account .sm-credit > .sm-credit-what > svg { flex:none; color:var(--sm-muted); }
+#steelman-study .sm-account .sm-credit-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+/* A purchase's line (M4d-13): a small tag for a state no other entry shows, and the amount with Refund at the right. */
+#steelman-study .sm-account .sm-credit-tag { flex:none; padding:1px 6px; border-radius:999px; background:var(--sm-soft); font-size:11px; font-weight:600; color:var(--sm-muted); }
+#steelman-study .sm-account .sm-credit-end { display:flex; align-items:center; justify-content:flex-end; gap:10px; }
+/* On a phone the line keeps the price and the tag whole: the gaps narrow, and the label never gives up its price. */
+@media(max-width:480px) {
+  #steelman-study .sm-account .sm-credit { column-gap:8px; }
+  #steelman-study .sm-account .sm-credit > .sm-credit-what { gap:6px; overflow:hidden; }
+  #steelman-study .sm-account .sm-credit-label { flex:none; }
+  #steelman-study .sm-account .sm-credit-tag { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  #steelman-study .sm-account .sm-credit-end { gap:8px; }
+  #steelman-study .sm-account .sm-credit-end .sm-refund { padding:0 10px; }
+}
+#steelman-study .sm-account .sm-credit-end .sm-refund { min-height:32px; padding:0 12px; font-size:13px; }
+#steelman-study .sm-account .sm-credit[data-purchase]:focus { outline:none; }
+#steelman-study .sm-account .sm-credit[data-purchase]:focus-visible { outline:2px solid var(--sm-ink); outline-offset:2px; }
 #steelman-study .sm-account .sm-credit:focus-visible { outline:2px solid var(--sm-ink); outline-offset:2px; }
 #steelman-study .sm-account .sm-credit > time { font-size:12px; color:var(--sm-muted); white-space:nowrap; }
 #steelman-study .sm-account .sm-credit-what { display:grid; gap:2px; min-width:0; overflow-wrap:break-word; }
@@ -64,35 +85,82 @@
 #steelman-study .sm-account .sm-credit-more .sm-button { min-height:36px; padding:0 14px; font-size:13px; }
 #steelman-study .sm-account .sm-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
-/* Buying credits (K-04, M4d-7), under the balance: the packs as choices that wrap on a phone, then Buy credits, then
-   one quiet line for a refusal or for where a person stands after Stripe's page. Purchases, under the usage list,
-   are ruled as its rows are, with the amount and Refund at the right. The refund question is the combine dialog's
-   card (sm-preview), fixed in the middle of the screen. On a touch screen every control is at least 44 px tall. */
-#steelman-study .sm-account .sm-buy { display:grid; gap:10px; padding:4px 0 12px; }
-#steelman-study .sm-account .sm-packs { display:flex; flex-wrap:wrap; gap:8px; min-width:0; margin:0; padding:0; border:0; }
-#steelman-study .sm-account .sm-pack { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 12px; border:1px solid var(--sm-line); border-radius:8px; background:var(--sm-card); font-size:13px; font-variant-numeric:tabular-nums; color:var(--sm-ink); }
-#steelman-study .sm-account .sm-pack:has(input:checked) { border-color:var(--sm-ink); background:var(--sm-panel); font-weight:600; }
-#steelman-study .sm-account .sm-pack:has(input:focus-visible) { outline:2px solid var(--sm-ink); outline-offset:2px; }
-#steelman-study .sm-account .sm-pack input { margin:0; accent-color:var(--sm-ink); }
-#steelman-study .sm-account .sm-buy-button { justify-self:start; min-height:36px; padding:0 16px; font-size:13px; }
+/* The AI card (K-04, M-07, M4d-10): the heading line holds the robot, "AI" in the card's small capitals, the info icon,
+   and the switch at its right end. The switch keeps the prototype's look (.sm-switch); here it gains the keyboard's
+   ring and the faded look of a control that can't be used now. */
+/* Since M4d-12 a steelman's Settings and a space's settings share the same heading line (AiHeading.tsx), and a row
+   can carry its hint behind the same info icon beside its label. */
+#steelman-study .sm-ai-head { display:flex; align-items:center; gap:8px; min-height:44px; }
+#steelman-study .sm-account .sm-ai-head { min-height:52px; margin-top:4px; }
+#steelman-study .sm-ai-head > :is(h2, h3) { display:inline-flex; align-items:center; gap:8px; margin:0; font:600 11px/1 var(--sm-sans); letter-spacing:.12em; text-transform:uppercase; color:var(--sm-muted); }
+#steelman-study .sm-ai-head > :is(h2, h3) > svg { width:16px; height:16px; color:var(--sm-ai); }
+#steelman-study .sm-info { display:grid; place-items:center; flex:none; width:24px; height:24px; padding:0; border:0; border-radius:50%; background:none; color:var(--sm-muted); cursor:pointer; }
+/* The info button's bubble (the second reader's findings): under its row, across the row's width, so it never runs off
+   a phone's screen, in the dark of the app's tooltip. Empty, it takes no room. */
+#steelman-study .sm-ai-head, #steelman-study .sm-onoff { position:relative; }
+#steelman-study .sm-info-bubble { position:absolute; z-index:20; top:calc(100% - 4px); left:0; right:0; padding:8px 10px; border-radius:6px; background:var(--sm-ink); font:500 12px/1.45 var(--sm-sans); letter-spacing:0; text-transform:none; color:#fff; box-shadow:var(--sm-shadow-sm); }
+/* Empty, the bubble stays in the accessibility tree, so its status region is there before a press fills it, but takes
+   no room and can't be seen or pointed at. The wrapper around the button and the bubble takes no box of its own. A
+   strip under the button bridges the gap to the bubble, so the pointer can move onto it (WCAG 1.4.13). */
+#steelman-study .sm-info-wrap { display:contents; }
+#steelman-study .sm-info-bubble:empty { right:auto; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); box-shadow:none; pointer-events:none; }
+/* The bridge hangs under the open button, only as wide as the button, so it never covers the switch or another
+   control on the row. */
+#steelman-study .sm-info { position:relative; }
+#steelman-study .sm-info[aria-expanded="true"]::after { content:""; position:absolute; left:0; right:0; top:100%; height:24px; }
+#steelman-study .sm-info svg { width:16px; height:16px; }
+#steelman-study .sm-info:hover { color:var(--sm-ink); }
+#steelman-study .sm-info:focus-visible { outline:2px solid var(--sm-ink); outline-offset:3px; }
+#steelman-study .sm-ai-head > .sm-switch { margin-left:auto; }
+#steelman-study .sm-rrow-label.sm-rrow-label-info { display:flex; flex-direction:row; align-items:center; gap:6px; }
+/* The prototype's light grey off track is 1.5:1 against the card, so off it is --sm-wire, 4.5:1 with the white knob on
+   it; on stays the ink. An invisible inset around the 32 x 18 track makes the press area 44 x 44 px (WCAG 2.5.5) without
+   changing the row. */
+#steelman-study .sm-switch { cursor:pointer; background:var(--sm-wire); }
+#steelman-study .sm-switch[aria-checked="true"] { background:var(--sm-ink); }
+#steelman-study .sm-switch::before { content:""; position:absolute; inset:-13px -6px; }
+#steelman-study .sm-switch:focus-visible { outline:2px solid var(--sm-ink); outline-offset:3px; }
+#steelman-study .sm-switch[data-blocked] { opacity:.45; cursor:not-allowed; }
+
+/* Credits, with Buy credits at the row's right; where a person stands after Stripe's page in one quiet line under it.
+   Then History, folded: a row-high button with the history icon and a chevron that turns when it opens, as GOV.UK's
+   details component and Google Account's expanding rows do. */
+#steelman-study .sm-account .sm-buy-button { min-height:36px; padding:0 16px; font-size:13px; }
 #steelman-study .sm-account .sm-buy-said { margin:0; font-size:13px; line-height:1.45; color:var(--sm-ink); }
 #steelman-study .sm-account .sm-buy-said:empty { display:none; }
-/* A plain heading, as the Credits row's label is: the prototype's group h3 is uppercase and spaced, which font: doesn't reset. */
-#steelman-study .sm-account .sm-purchases > h3 { margin:0; padding:14px 0 10px; border-top:1px solid var(--sm-soft); font:500 14px/1.3 var(--sm-sans); letter-spacing:0; text-transform:none; color:var(--sm-ink); }
-#steelman-study .sm-account .sm-purchases > .sm-buy-said { padding:0 0 12px; }
-#steelman-study .sm-account .sm-purchase:focus { outline:none; }
-#steelman-study .sm-account .sm-purchase:focus-visible { outline:2px solid var(--sm-ink); outline-offset:2px; }
-#steelman-study .sm-account .sm-purchase-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; }
-#steelman-study .sm-account .sm-purchase-state { padding:1px 7px; border-radius:999px; background:var(--sm-soft); font-size:11px; font-weight:600; color:var(--sm-muted); }
-#steelman-study .sm-account .sm-purchase-end { display:grid; justify-items:end; gap:6px; }
-#steelman-study .sm-account .sm-purchase-end .sm-refund { min-height:32px; padding:0 12px; font-size:13px; }
+#steelman-study .sm-account .sm-credits > .sm-buy-said { padding:0 0 12px; }
+#steelman-study .sm-account .sm-history-toggle { display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:12px 0; border:0; border-top:1px solid var(--sm-soft); border-radius:0; background:none; font:500 14px/1.3 var(--sm-sans); color:var(--sm-ink); text-align:left; white-space:nowrap; cursor:pointer; }
+#steelman-study .sm-account .sm-history-toggle > svg { flex:none; color:var(--sm-muted); }
+#steelman-study .sm-account .sm-history-toggle .sm-history-chevron { margin-left:auto; transition:transform var(--sm-fast) var(--sm-ease); }
+#steelman-study .sm-account .sm-history-toggle[aria-expanded="true"] .sm-history-chevron { transform:rotate(180deg); }
+#steelman-study .sm-account .sm-history-toggle:hover { color:var(--sm-ink); }
+#steelman-study .sm-account .sm-history-toggle:focus-visible { outline:2px solid var(--sm-ink); outline-offset:2px; }
+#steelman-study .sm-account .sm-history-fold[hidden] { display:none; }
+#steelman-study .sm-account .sm-history-fold { padding-bottom:4px; }
+
+/* The Buy credits dialog (M4d-10), on the combine dialog's card (sm-preview): the title with Close, one sentence, then
+   one bordered list, a row a pack, each on one line: the credits, a badge when the pack gives more for each dollar, and
+   the price as a solid button at the right, as an app store's in-app purchase rows put it. */
+#steelman-study .sm-buy-dialog { width:420px; }
+#steelman-study .sm-buy-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:-6px -8px -6px 0; }
+#steelman-study .sm-buy-dialog-head h2 { margin:0; }
+#steelman-study .sm-buy-dialog > p { margin:0; font-size:14px; line-height:1.5; color:var(--sm-muted); }
+#steelman-study .sm-buy-dialog > .sm-buy-said { color:var(--sm-ink); }
+#steelman-study .sm-buy-dialog > .sm-buy-said:empty { display:none; }
+#steelman-study .sm-pack-list { margin:0; padding:0; list-style:none; border:1px solid var(--sm-line); border-radius:10px; }
+#steelman-study .sm-pack { display:flex; align-items:center; gap:10px; min-height:60px; padding:10px 12px 10px 16px; border-top:1px solid var(--sm-line); white-space:nowrap; }
+#steelman-study .sm-pack:first-child { border-top:0; }
+#steelman-study .sm-pack-credits { font:600 15px/1.3 var(--sm-sans); font-variant-numeric:tabular-nums; color:var(--sm-ink); }
+#steelman-study .sm-pack-badge { padding:2px 8px; border:1px solid var(--sm-line); border-radius:999px; background:var(--sm-panel); font:600 12px/1.3 var(--sm-sans); font-variant-numeric:tabular-nums; color:var(--sm-ink); }
+#steelman-study .sm-pack-buy { margin-left:auto; min-width:76px; min-height:36px; padding:0 14px; justify-content:center; font-size:14px; font-variant-numeric:tabular-nums; }
+#steelman-study .sm-account .sm-history-fold > .sm-buy-said { padding:0 0 12px; }
 #steelman-study .sm-refund-question p { margin:0; font-size:14px; line-height:1.5; color:var(--sm-ink); }
 #steelman-study .sm-refund-question .sm-button { min-height:36px; padding:0 14px; font-size:13px; }
 /* The button that moves money keeps the prototype's sm-danger colour. The prototype's grey hover outranks that class,
    so on hover it turns the alert token's deeper red instead of grey. */
 #steelman-study .sm-refund-question .sm-button.sm-danger:hover { background:var(--sm-alert); border-color:var(--sm-alert); }
 @media(pointer:coarse) {
-  #steelman-study .sm-account .sm-pack, #steelman-study .sm-account .sm-buy-button, #steelman-study .sm-account .sm-purchase-end .sm-refund, #steelman-study .sm-refund-question .sm-button { min-height:44px; }
+  #steelman-study .sm-account .sm-buy-button, #steelman-study .sm-pack-buy, #steelman-study .sm-account .sm-credit-end .sm-refund, #steelman-study .sm-refund-question .sm-button { min-height:44px; }
 }
 
 /* Sign out and Delete account stand under the cards, on the page. Opened, Delete account's question is a card of

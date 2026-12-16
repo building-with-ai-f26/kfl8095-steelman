@@ -25,6 +25,34 @@ export function packFace(pack: PackView): string {
   return `${dollars(pack.cents)} · ${credits(pack.credits)}`;
 }
 
+/**
+ * How many more credits each dollar buys in this pack than in the cheapest pack, in whole percent (M4d-10), or 0 when
+ * it buys no more: the Buy credits dialog's badge.
+ */
+export function packBonus(pack: PackView, packs: PackView[]): number {
+  const cheapest = packs.reduce((low, each) => (each.cents < low.cents ? each : low), packs[0] ?? pack);
+  const more = Math.round(((pack.credits / pack.cents) * 100) / (cheapest.credits / cheapest.cents) - 100);
+  return Math.max(0, more);
+}
+
+/** A badge's accessible name: "This pack gives 5% more credits for each dollar." */
+export function bonusName(percent: number): string {
+  return `This pack gives ${percent}% more credits for each dollar.`;
+}
+
+/** A price button's accessible name: "Buy 90 credits for $10." */
+export function packBuyName(pack: PackView): string {
+  return `Buy ${credits(pack.credits)} for ${dollars(pack.cents)}.`;
+}
+
+/**
+ * Whether the account page's History opens by itself (M4d-10): while a purchase can still be refunded here, or one of
+ * its refunds is waiting on Stripe, or its payment is disputed, so nobody who needs Refund or its state finds it folded.
+ */
+export function historyOpens(list: AccountPurchases | null): boolean {
+  return list !== null && list.purchases.some((p) => (list.canBuy && p.refundable === true) || p.refunded?.unanswered === true || p.disputed === true);
+}
+
 /** The dollars a refund of a purchase's unused credits sends back, as the service works them out. */
 export function refundCentsOf(purchase: PurchaseView): number {
   const unused = purchase.unused ?? 0;
@@ -93,7 +121,7 @@ export function refundOutcome(answer: RefundPurchaseAnswer | "not_found" | "sign
   if (answer === "signed_out") return "You’re signed out. Sign in to try again.";
   if (answer === "unreachable") return "Steelman couldn’t be reached. Try again.";
   // An answer the route never gives: the credits may already be taken, and the page reads the purchases again.
-  if (answer === "failed") return "Steelman doesn’t know whether the refund went through. Your purchases below show where it stands.";
+  if (answer === "failed") return "Steelman doesn’t know whether the refund went through. Your history below shows where it stands.";
   if (answer.status === "refunded") return `Steelman took back ${credits(answer.credits)}, and Stripe is returning ${dollars(answer.cents)} to your card.`;
   if (answer.status === "failed") {
     const one = answer.credits === 1;

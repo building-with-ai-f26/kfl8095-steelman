@@ -53,8 +53,11 @@ test("M4b-4, K-04: with no rows the list says you haven’t used any credits yet
 });
 
 test("M4b-4, K-04: a row shows its date, its sentence, its refund's reason, and its signed amount, and Show more shows only when there are more", () => {
-  const html = renderToString(<CreditList rows={[row("refund", 1, "The check failed.")]} more={true} busy={false} onMore={() => {}} />);
-  expect(html).toContain("Dec 10, 2026");
+  const html = renderToString(<CreditList rows={[row("refund", 1, "The check failed.")]} more={true} busy={false} onMore={() => {}} now={new Date("2026-12-15T12:00:00.000Z")} />);
+  // Since M4d-13 History shows the year only when it isn't this year; the full date stays the date's title.
+  expect(html).toContain(">Dec 10</time>");
+  expect(renderToString(<CreditList rows={[row("grant", 1)]} more={false} busy={false} onMore={() => {}} now={new Date("2027-01-02T12:00:00.000Z")} />)).toContain(">Dec 10, 2026</time>");
+  expect(html).toContain("December 10, 2026");
   expect(html).toContain("Steelman gave 1 credit back.");
   expect(html).toContain("The check failed.");
   expect(html).toContain("+1");

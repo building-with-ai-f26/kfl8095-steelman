@@ -553,7 +553,23 @@ resource "google_cloud_run_v2_job" "migrate" {
   depends_on = [google_secret_manager_secret_iam_member.readers, google_project_iam_member.sql_client, google_secret_manager_secret_version.made]
 }
 
-# The daily job: the retention table's clean-up (app/server/src/jobs/daily.ts), as the service.
+# The weekly margin email's settings for the daily job (M4j-3): the Resend key the service's account already reads,
+# the sender, and the builder's address from alert_email, which lives only in the uncommitted terraform.tfvars. Only
+# where Cloud Scheduler runs the daily job (production). Staging's deploy runs it after every merge, so a Monday with
+# three merges would send three emails; staging leaves these out and its daily job only prints the report, and the
+# builder emails it from the operator job by hand (infra/README.md). The same switch leaves out staging's schedule.
+locals {
+  daily_email_secrets = var.stop_database_nightly ? {} : {
+    RESEND_API_KEY = google_secret_manager_secret.builder["resend-api-key"].secret_id
+  }
+  daily_email_settings = var.stop_database_nightly ? {} : {
+    EMAIL_FROM       = var.email_from
+    MARGIN_REPORT_TO = var.alert_email
+  }
+}
+
+# The daily job: the retention table's clean-up (app/server/src/jobs/daily.ts), as the service. On Mondays (UTC) it
+# also emails the weekly margin report to the builder where it runs on a schedule (M4j-3).
 resource "google_cloud_run_v2_job" "daily" {
   project             = var.project_id
   name                = "${local.name}-daily"
@@ -576,6 +592,26 @@ resource "google_cloud_run_v2_job" "daily" {
               secret  = google_secret_manager_secret.made["database-url"].secret_id
               version = "latest"
             }
+          }
+        }
+        # The weekly margin email to the builder (M4j-3), only where a schedule runs this job (local.daily_email_*).
+        dynamic "env" {
+          for_each = local.daily_email_secrets
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+        dynamic "env" {
+          for_each = local.daily_email_settings
+          content {
+            name  = env.key
+            value = env.value
           }
         }
         volume_mounts {
@@ -626,6 +662,25 @@ resource "google_cloud_run_v2_job" "operator" {
               version = "latest"
             }
           }
+        }
+        # The weekly margin email to the builder (M4j-3): the Resend key the service's account already reads, the
+        # sender, and the builder's address from alert_email, which lives only in the uncommitted terraform.tfvars.
+        env {
+          name = "RESEND_API_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.builder["resend-api-key"].secret_id
+              version = "latest"
+            }
+          }
+        }
+        env {
+          name  = "EMAIL_FROM"
+          value = var.email_from
+        }
+        env {
+          name  = "MARGIN_REPORT_TO"
+          value = var.alert_email
         }
         volume_mounts {
           name       = "cloudsql"

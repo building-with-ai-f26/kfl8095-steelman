@@ -19,8 +19,21 @@ const CHECKOUT = "https://checkout.stripe.test/";
 const aiGroup = (page: Page): Locator => page.getByRole("region", { name: "Your account" }).getByRole("region", { name: "AI", exact: true });
 const balance = (page: Page): Locator => aiGroup(page).locator(".sm-credits > .sm-rrow .sm-rrow-value");
 const buyButton = (page: Page): Locator => aiGroup(page).getByRole("button", { name: "Buy credits" });
-const pack = (page: Page, face: string): Locator => aiGroup(page).getByRole("radio", { name: face });
-const purchases = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Purchases" });
+const dialog = (page: Page): Locator => page.getByRole("dialog", { name: "Buy credits" });
+const pack = (page: Page, name: string): Locator => dialog(page).getByRole("button", { name, exact: true });
+const historyButton = (page: Page): Locator => aiGroup(page).getByRole("button", { name: "History" });
+/** Since M4d-10 the packs are in the Buy credits dialog, and each price button starts its purchase. */
+async function buy(page: Page, name = "Buy 90 credits for $10."): Promise<void> {
+  await buyButton(page).click();
+  await pack(page, name).click();
+}
+/** Since M4d-10 Purchases is in the folded History, which opens by itself only while a purchase can be refunded. */
+async function openHistory(page: Page): Promise<void> {
+  if ((await historyButton(page).getAttribute("aria-expanded")) === "false") await historyButton(page).click();
+}
+/** Since M4d-13 History is one list, and each purchase lives on its own line in it. */
+const purchases = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit usage" });
+const purchaseLines = (page: Page): Locator => purchases(page).locator("li[data-purchase]");
 const refundButton = (page: Page): Locator => purchases(page).getByRole("button", { name: /^Refund/ });
 const question = (page: Page): Locator => page.getByRole("dialog");
 const said = (page: Page, text: string): Locator => aiGroup(page).getByRole("status").filter({ hasText: text });
@@ -45,8 +58,7 @@ async function lastPurchase(board: TestBoard, person: keyof TestBoard["demo"]["p
 /** omar_h buys the $10 pack through the page, and Stripe says it is paid. Answers the purchase. */
 async function boughtTen(board: TestBoard, page: Page): Promise<string> {
   await fakeCheckout(page);
-  await pack(page, "$10 · 90 credits").check();
-  await buyButton(page).click();
+  await buy(page);
   await page.waitForURL(`${CHECKOUT}**`);
   const purchase = await lastPurchase(board, "omar_h");
   await board.payPurchase(purchase);
@@ -67,19 +79,20 @@ test.describe("with buying on", () => {
       const page = await board.open("omar_h", { width, at: "/account" });
       await fakeCheckout(page);
       await expect(balance(page)).toHaveText("0");
-      // The three packs, in the list's order, the first chosen.
-      await expect(aiGroup(page).getByRole("radio")).toHaveCount(3);
-      expect(await aiGroup(page).getByRole("radio").evaluateAll((all) => all.map((radio) => radio.closest("label")?.textContent?.trim()))).toEqual(["$10 · 90 credits", "$25 · 235 credits", "$50 · 495 credits"]);
-      await expect(pack(page, "$10 · 90 credits")).toBeChecked();
-      await expect(aiGroup(page)).toContainText("You haven’t bought any credits yet.");
-      // Purchases is a plain heading, as the Credits row's label is, not the group's uppercase one.
-      const heading = aiGroup(page).getByRole("heading", { name: "Purchases" });
-      await expect(heading).toHaveCSS("text-transform", "none");
-      await expect(heading).toHaveCSS("letter-spacing", "normal");
+      // The three packs, in the list's order, in the Buy credits dialog (M4d-10).
+      await buyButton(page).click();
+      await expect(dialog(page).getByRole("listitem").getByRole("button")).toHaveText(["$10", "$25", "$50"]);
+      // Each pack's credits show beside its price.
+      await expect(dialog(page).getByRole("listitem")).toHaveText([/^90 credits.*\$10$/, /^235 credits.*\$25$/, /^495 credits.*\$50$/]);
+      await expect(pack(page, "Buy 90 credits for $10.")).toBeVisible();
+      await page.keyboard.press("Escape");
+      // Since M4d-13 History is one list, with no Purchases heading, and says so when it is empty.
+      await expect(aiGroup(page)).toContainText("You haven’t used any credits yet.");
+      await openHistory(page);
+      await expect(aiGroup(page).getByRole("heading", { name: "Purchases" })).toHaveCount(0);
       await expectCleanScan(page);
 
-      await pack(page, "$25 · 235 credits").check();
-      await buyButton(page).click();
+      await buy(page, "Buy 235 credits for $25.");
       await page.waitForURL(`${CHECKOUT}**`);
       expect(board.stripe!.requests.map((request) => request.cents)).toEqual([2500]);
       const purchase = await lastPurchase(board, "omar_h");
@@ -89,8 +102,9 @@ test.describe("with buying on", () => {
       await expect(said(page, "Stripe is confirming your payment.")).toBeVisible();
       // The address loses its query, so a reload doesn't say it again.
       await expect(page).toHaveURL(/\/account$/);
-      await expect(purchases(page).getByRole("listitem")).toHaveCount(1);
-      await expect(purchases(page).getByRole("listitem").first()).toContainText("Not finished");
+      await openHistory(page);
+      await expect(purchaseLines(page)).toHaveCount(1);
+      await expect(purchaseLines(page).first()).toContainText("Not finished");
 
       // The page asks again in 3 seconds, and keeps asking while the purchase isn't paid.
       const asked = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/account/purchases");
@@ -101,14 +115,15 @@ test.describe("with buying on", () => {
       await page.clock.runFor(3_000);
       await expect(said(page, "Steelman added 235 credits.")).toBeVisible();
       await expect(balance(page)).toHaveText("235");
-      const row = purchases(page).getByRole("listitem").first();
-      await expect(row).toContainText("Nov 16, 2026");
+      const row = purchaseLines(page).first();
+      // Since M4d-13 the date has no year in the current year, and a paid purchase is its "Bought" line, with no tag.
+      await expect(row.locator("time")).toHaveText("Nov 16");
       await expect(row).toContainText("235 credits");
-      await expect(row).toContainText("$25");
-      await expect(row).toContainText("Paid");
+      await expect(row).toContainText("Bought · $25");
+      await expect(row.locator(".sm-credit-tag")).toHaveCount(0);
       await expect(row).toContainText("235 of these 235 credits are unused.");
       await expect(row).toContainText("They expire on Nov 16, 2027.");
-      await expect(aiGroup(page).getByRole("list", { name: "Credit usage" })).toContainText("You bought 235 credits.");
+      await expect(aiGroup(page).getByRole("list", { name: "Credit usage" })).toContainText("You bought 235 credits for $25.");
       await expectCleanScan(page);
 
       await page.reload();
@@ -120,7 +135,7 @@ test.describe("with buying on", () => {
   test("M4d-7, K-04: a payment Stripe doesn't confirm in 2 minutes says to reload the page later to see the credits", async ({ board }) => {
     const page = await board.open("omar_h", { at: "/account" });
     await fakeCheckout(page);
-    await buyButton(page).click();
+    await buy(page);
     await page.waitForURL(`${CHECKOUT}**`);
     await page.goto(`/account?purchase=${await lastPurchase(board, "omar_h")}`);
     await expect(said(page, "Stripe is confirming your payment.")).toBeVisible();
@@ -132,7 +147,7 @@ test.describe("with buying on", () => {
   test("M4d-7, K-04: leaving Stripe's page comes back to the cancel address, which says nothing was charged", async ({ board }) => {
     const page = await board.open("omar_h", { at: "/account" });
     await fakeCheckout(page);
-    await buyButton(page).click();
+    await buy(page);
     await page.waitForURL(`${CHECKOUT}**`);
 
     await page.goto("/account");
@@ -174,8 +189,9 @@ test.describe("with buying on", () => {
       await question(page).getByRole("button", { name: "Refund $6.66" }).click();
       await expect(said(page, "Steelman took back 60 credits, and Stripe is returning $6.66 to your card.")).toBeVisible();
       await expect(balance(page)).toHaveText("0");
-      const row = purchases(page).getByRole("listitem").first();
-      await expect(row).toContainText("Refunded");
+      const row = purchaseLines(page).first();
+      // Since M4d-13 a finished refund is its own "Refund" entry, with the money.
+      await expect(row.locator(".sm-credit-tag")).toHaveText("Refunded · $6.66");
       await expect(row).toContainText("Stripe is returning $6.66 to your card for 60 credits.");
       await expect(refundButton(page)).toHaveCount(0);
       expect(board.stripe!.refundRequests.map((request) => request.cents)).toEqual([666]);
@@ -227,7 +243,8 @@ test.describe("with buying on", () => {
 
     board.clock.advance(15 * 24 * 60 * 60_000);
     await page.reload();
-    await expect(purchases(page).getByRole("listitem")).toHaveCount(1);
+    await openHistory(page);
+    await expect(purchaseLines(page)).toHaveCount(1);
     await expect(refundButton(page)).toHaveCount(0);
   });
 
@@ -265,16 +282,16 @@ test.describe("with buying on", () => {
   test("M4d-7, K-04: a purchase Stripe can't start, and the hourly limit, each say why in one sentence", async ({ board }) => {
     const page = await board.open("omar_h", { at: "/account" });
     board.stripe!.failWith("api_connection_error");
-    await buyButton(page).click();
+    await buy(page);
     await expect(said(page, "Stripe couldn’t start the payment, so nothing was charged. Try again.")).toBeVisible();
-    await expect(buyButton(page)).toBeEnabled();
+    await expect(pack(page, "Buy 90 credits for $10.")).toBeEnabled();
     await expect(page).toHaveURL(/\/account$/);
     board.stripe!.failWith(null);
 
     await page.route("**/api/account/purchases", (route) =>
       route.request().method() === "POST" ? route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ status: "refused", reason: "hourly_limit", limit: 10 }) }) : route.fallback(),
     );
-    await buyButton(page).click();
+    await pack(page, "Buy 90 credits for $10.").click();
     await expect(said(page, "You’ve started 10 purchases in the last hour. Try again later.")).toBeVisible();
     // The browser logs each refused answer, which the page expects.
     expect(board.errors.splice(0).every((error) => /status of (429|502)/.test(error))).toBe(true);
@@ -283,11 +300,11 @@ test.describe("with buying on", () => {
   test("M4d-7, K-04: with the keyboard alone, a person picks the second pack and buys it, and refunds from the purchase list", async ({ board }) => {
     const page = await board.open("omar_h", { at: "/account" });
     await fakeCheckout(page);
-    await pack(page, "$10 · 90 credits").focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(pack(page, "$25 · 235 credits")).toBeChecked();
+    await buyButton(page).focus();
+    await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
-    await expect(buyButton(page)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(pack(page, "Buy 235 credits for $25.")).toBeFocused();
     await page.keyboard.press("Enter");
     await page.waitForURL(`${CHECKOUT}**`);
     const purchase = await lastPurchase(board, "omar_h");
@@ -314,7 +331,7 @@ test.describe("with buying on", () => {
     await expect(said(page, "Steelman took back 235 credits, and Stripe is returning $25 to your card.")).toBeVisible();
     await expect(balance(page)).toHaveText("0");
     // The keyboard's place is on the purchase, now that its Refund button is gone.
-    await expect(purchases(page).getByRole("listitem").first()).toBeFocused();
+    await expect(purchaseLines(page).first()).toBeFocused();
   });
 
   test("M4d-7, K-04: Buy credits pressed twice sends one request", async ({ board }) => {
@@ -324,7 +341,8 @@ test.describe("with buying on", () => {
     page.on("request", (request) => {
       if (request.method() === "POST" && new URL(request.url()).pathname === "/api/account/purchases") posts += 1;
     });
-    await buyButton(page).dblclick();
+    await buyButton(page).click();
+    await pack(page, "Buy 90 credits for $10.").dblclick();
     await page.waitForURL(`${CHECKOUT}**`);
     expect(posts).toBe(1);
     expect(board.stripe!.requests).toHaveLength(1);
@@ -333,7 +351,7 @@ test.describe("with buying on", () => {
   test("M4d-7, K-04: the browser's Back from Stripe's page shows no message and leaves no stored key", async ({ board }) => {
     const page = await board.open("omar_h", { at: "/account" });
     await fakeCheckout(page);
-    await buyButton(page).click();
+    await buy(page);
     await page.waitForURL(`${CHECKOUT}**`);
 
     await page.goBack();
@@ -381,7 +399,7 @@ test.describe("with buying on", () => {
   test("M4d-7, K-04: signed out while the page is confirming a payment, the page stops asking", async ({ board }) => {
     const page = await board.open("omar_h", { at: "/account" });
     await fakeCheckout(page);
-    await buyButton(page).click();
+    await buy(page);
     await page.waitForURL(`${CHECKOUT}**`);
     await page.goto(`/account?purchase=${await lastPurchase(board, "omar_h")}`);
     await expect(said(page, "Stripe is confirming your payment.")).toBeVisible();
@@ -411,8 +429,7 @@ test.describe("with buying on", () => {
     await expect(refundButton(page)).toBeFocused();
 
     // A second purchase, back from Stripe unpaid, so the page reads the purchases every 3 seconds.
-    await pack(page, "$25 · 235 credits").check();
-    await buyButton(page).click();
+    await buy(page, "Buy 235 credits for $25.");
     await page.waitForURL(`${CHECKOUT}**`);
     await page.goto(`/account?purchase=${await lastPurchase(board, "omar_h")}`);
     await expect(said(page, "Stripe is confirming your payment.")).toBeVisible();
@@ -455,7 +472,7 @@ test.describe("with buying on", () => {
     const reread = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/account/purchases" && response.request().method() === "GET");
     await question(page).getByRole("button", { name: "Refund $10" }).click();
     await reread;
-    await expect(said(page, "Steelman doesn’t know whether the refund went through. Your purchases below show where it stands.")).toBeVisible();
+    await expect(said(page, "Steelman doesn’t know whether the refund went through. Your history below shows where it stands.")).toBeVisible();
     await expect(question(page)).toHaveCount(0);
     // The browser logs the failed answer, which the page expects.
     expect(board.errors.splice(0).every((error) => /status of 500/.test(error))).toBe(true);
@@ -493,7 +510,7 @@ test.describe("with buying off", () => {
     await expect(balance(page)).toHaveText("5");
     await expect(buyButton(page)).toHaveCount(0);
     await expect(aiGroup(page).getByRole("radio")).toHaveCount(0);
-    await expect(purchases(page)).toHaveCount(0);
+    await expect(purchaseLines(page)).toHaveCount(0);
     await expect(aiGroup(page).getByRole("heading", { name: "Purchases" })).toHaveCount(0);
     await expectCleanScan(page);
 
@@ -502,9 +519,10 @@ test.describe("with buying off", () => {
       db.insertInto("credit_purchase").values({ id: "past-purchase", buyer: board.demo.people.omar_h, pack: "pack10", credits: 90, cents: 1000, price_version: "v", state: "expired", created_at: board.clock.now() }).execute(),
     );
     await page.reload();
-    await expect(purchases(page).getByRole("listitem")).toHaveCount(1);
-    await expect(purchases(page)).toContainText("Not paid");
+    await openHistory(page);
+    await expect(purchaseLines(page)).toHaveCount(1);
+    await expect(purchaseLines(page)).toContainText("Not paid");
     await expect(buyButton(page)).toHaveCount(0);
-    await expect(purchases(page).getByRole("button")).toHaveCount(0);
+    await expect(purchaseLines(page).getByRole("button")).toHaveCount(0);
   });
 });

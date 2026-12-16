@@ -9,6 +9,8 @@ import { TEST_POSTHOG, expect, test } from "./support/board.ts";
 
 const analyticsRow = (page: Page) => page.getByRole("region", { name: "Your account" }).locator(".sm-rrow", { hasText: "Usage analytics" });
 const status = (page: Page) => page.locator("#sm-status");
+/** Since M4d-11 the row's control is a switch named "Usage analytics", which says on or off by aria-checked. */
+const analyticsSwitch = (page: Page) => analyticsRow(page).getByRole("switch", { name: "Usage analytics" });
 
 /** Stands in for PostHog's script, so nothing reaches PostHog. */
 const quietPostHog = (context: BrowserContext) => context.route(`${TEST_POSTHOG.host}/**`, (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
@@ -20,20 +22,21 @@ test.describe("with a PostHog key", () => {
     const page = await board.open("maya.chen", { prepare: quietPostHog });
     await page.goto("/account");
 
-    await expect(analyticsRow(page)).toContainText("Steelman sends PostHog the pages you visit, what you click, and replays of your screen. Anything you type is hidden.");
-    await expect(analyticsRow(page)).toContainText("On");
-    await analyticsRow(page).getByRole("button", { name: "Turn off" }).click();
+    // Since M4d-12 the hint is behind the row's info icon.
+    await expect(analyticsRow(page).getByRole("switch", { name: "Usage analytics" })).toHaveAccessibleDescription("Steelman sends PostHog the pages you visit, what you click, and replays of your screen. Anything you type is hidden.");
+    await expect(analyticsSwitch(page)).toHaveAttribute("aria-checked", "true");
+    await analyticsSwitch(page).click();
 
-    await expect(analyticsRow(page)).toContainText("Off");
+    await expect(analyticsSwitch(page)).toHaveAttribute("aria-checked", "false");
     await expect(status(page)).toHaveText("Usage analytics are off. Nothing more is sent from this browser.");
     expect(await page.evaluate(() => localStorage.getItem("steelman-analytics"))).toBe("off");
     // PostHog's own stub keeps the calls until its script runs; the quiet stand-in never runs them.
     expect(await page.evaluate(() => ((window as unknown as { posthog: unknown[][] }).posthog).map((call) => call[0]))).toContain("opt_out_capturing");
     await expect(page.getByRole("region", { name: "Analytics" })).toHaveCount(0);
-    await expect(analyticsRow(page).getByRole("button", { name: "Turn on" })).toBeFocused();
+    await expect(analyticsSwitch(page)).toBeFocused();
 
-    await analyticsRow(page).getByRole("button", { name: "Turn on" }).click();
-    await expect(analyticsRow(page)).toContainText("On");
+    await analyticsSwitch(page).click();
+    await expect(analyticsSwitch(page)).toHaveAttribute("aria-checked", "true");
     await expect(status(page)).toHaveText("Usage analytics are on.");
     expect(await page.evaluate(() => localStorage.getItem("steelman-analytics"))).toBe("on");
   });
@@ -42,7 +45,7 @@ test.describe("with a PostHog key", () => {
     test(`M2-8a, M-04: Your account with the analytics row and Sign out passes an accessibility scan, at ${width} px`, async ({ board }) => {
       const page = await board.open("maya.chen", { width, prepare: quietPostHog });
       await page.goto("/account");
-      await expect(analyticsRow(page).getByRole("button", { name: "Turn off" })).toBeVisible();
+      await expect(analyticsSwitch(page)).toBeVisible();
       await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 
       const results = await new AxeBuilder({ page }).analyze();
@@ -54,19 +57,19 @@ test.describe("with a PostHog key", () => {
   test("M2-8a, L-04, M-08: Turn off on the first-visit notice changes the row too", async ({ board }) => {
     const page = await board.open("maya.chen", { prepare: quietPostHog });
     await page.goto("/account");
-    await expect(analyticsRow(page)).toContainText("On");
+    await expect(analyticsSwitch(page)).toHaveAttribute("aria-checked", "true");
 
     await page.getByRole("region", { name: "Analytics" }).getByRole("button", { name: "Turn off" }).click();
 
-    await expect(analyticsRow(page).getByRole("button", { name: "Turn on usage analytics" })).toBeVisible();
-    await expect(analyticsRow(page)).toContainText("Off");
+    await expect(analyticsSwitch(page)).toBeVisible();
+    await expect(analyticsSwitch(page)).toHaveAttribute("aria-checked", "false");
   });
 
   test("M2-8a, L-04, M-08: the privacy page shows the choice made on Your account", async ({ board }) => {
     const page = await board.open("maya.chen", { prepare: quietPostHog });
     await page.goto("/account");
-    await analyticsRow(page).getByRole("button", { name: "Turn off" }).click();
-    await expect(analyticsRow(page)).toContainText("Off");
+    await analyticsSwitch(page).click();
+    await expect(analyticsSwitch(page)).toHaveAttribute("aria-checked", "false");
 
     await page.goto("/privacy");
     await expect(page.locator("#sm-analytics-state")).toHaveText("Usage analytics are off in this browser.");

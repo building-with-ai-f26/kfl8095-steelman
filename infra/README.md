@@ -463,6 +463,19 @@ that matches nothing prints a sentence and fails the run.
   brought in after Stripe's estimated fee (granted credits bring in nothing), and the dollars the jobs cost,
   charged or not, with the margin with granted credits and without them. Then it gives the week's purchases,
   refunds, disputes, expired credits, and granted credits. It names no person and changes nothing.
+  It begins with the credits each action needs over the last 30 days (M4j-1).
+- `margin-report --email` emails the weekly margin report to the builder at once (K-04, M4j-3), and prints
+  it. The email begins with any decision the builder needs to make, then says whether a watched model's list
+  price on OpenRouter moved by more than 10%, then gives the report. It goes to `alert_email` from
+  `terraform.tfvars`, which the job gets as `MARGIN_REPORT_TO`, through Resend. Without that address or the
+  Resend key, it prints the email and doesn't send it. Production's daily job sends the same email every
+  Monday (UTC). Staging's daily job runs after each deploy instead of on a schedule, so it doesn't get the
+  address or the key. Staging's daily job therefore doesn't email the report, and on a Monday it only
+  prints it in its log. On staging the builder sends the email by hand:
+
+  ```sh
+  gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=margin-report,--email --wait
+  ```
 - `check-report` prints the evidence check's report for the last 7 days (K-02, M4e-7), several lines of plain
   sentences. It gives the checks people asked for by state, the verdicts of those that saved a result, the
   share of sources read in all and by kind of page (a web page, a PDF, another kind, or not fetched), the

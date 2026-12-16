@@ -74,7 +74,8 @@ test.describe("with a PostHog key", () => {
     expect(await voteSays(page, "More important")).toBeUndefined();
 
     await page.goto("/privacy");
-    await page.locator("main").getByRole("button", { name: "Turn on" }).click();
+    // Since M4d-11 the privacy page's control is a switch.
+    await page.locator("main").getByRole("switch", { name: "Usage analytics" }).click();
     await expect(page.locator("#sm-analytics-state")).toHaveText("Usage analytics are on in this browser.");
     const asked = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/config");
     await page.goBack();
