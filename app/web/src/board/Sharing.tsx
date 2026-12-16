@@ -465,8 +465,13 @@ function PendingRow({ invite, locked, lockedBy, onRole, onCancel }: { invite: Pe
       <span className="sm-avatar sm-pending" aria-hidden="true">
         <Icon name="mail" />
       </span>
-      <span>
-        {invite.email} <small>Invited</small>
+      {/* A long address is cut short with "…" on one line, as Google Drive and GitHub cut long names, and is whole in
+          its hover title and in the menu's and the button's names. */}
+      <span className="sm-invite-who">
+        <span className="sm-invite-address" title={invite.email}>
+          {invite.email}
+        </span>{" "}
+        <small>Invited</small>
       </span>
       <select aria-label={`Access level for ${invite.email}`} value={invite.role} {...locked} onChange={(event) => onRole(event.target.value as Exclude<Role, "owner">)}>
         {MEMBER_ROLES.map((each) => (

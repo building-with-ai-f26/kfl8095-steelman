@@ -910,3 +910,12 @@ body { margin:0; }
   #steelman-study .sm-share-field input { padding:0 2px 0 8px; }
   #steelman-study .sm-share-invite .sm-share-field select { margin-right:2px; padding:0; }
 }
+
+/* A pending invitation's address (M3e-4): its own line, cut short with "…" so the row's role menu and × stay inside
+   Share at any width, with Invited after it. The menu and × never shrink. */
+#steelman-study .sm-share .sm-people .sm-person.sm-invited > .sm-invite-who { display:flex; align-items:baseline; gap:4px; flex:1 1 0; min-width:0; }
+#steelman-study .sm-share .sm-people .sm-person.sm-invited .sm-invite-address { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#steelman-study .sm-share .sm-people .sm-person.sm-invited > .sm-invite-who > small { flex:none; }
+#steelman-study .sm-share .sm-people .sm-person > select, #steelman-study .sm-share .sm-people .sm-person > .sm-person-remove { flex:none; }
+/* Share's columns hold their width, so one long line inside is cut short rather than widening the panel. */
+#steelman-study .sm-share .sm-people { grid-template-columns:minmax(0, 1fr); }

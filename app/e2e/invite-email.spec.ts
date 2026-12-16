@@ -253,3 +253,38 @@ boardTest("H-01, M-03: at 375 px Add people's placeholder fits in its field", as
   });
   boardExpect(room.text).toBeLessThanOrEqual(room.space);
 });
+
+/** An address near the longest people really have: a 64-character local part and a long domain, with nothing to break at. */
+const LONG_ADDRESS = `${"w".repeat(64)}@studentservicesdepartmentofeducation.example.test`;
+
+for (const width of [320, 375, 1280]) {
+  boardTest(`H-01, M-03: at ${width} px a long pending address and a long username leave every role menu and × inside Share`, async ({ board }) => {
+    // The widest username there can be: 20 wide letters.
+    await board.inDatabase((db) => db.updateTable("account").set({ username: "w".repeat(20) }).where("id", "=", board.demo.people["tess.b"]).execute());
+    await board.api("maya.chen").post("invites", { email: LONG_ADDRESS, role: "voter" });
+    const owner = await board.open("maya.chen", { width });
+    await owner.locator(".sm-head .sm-meta-vis .sm-meta-pill").click();
+    await owner.clock.runFor(500);
+    await boardExpect(pending(owner)).toHaveCount(1);
+
+    // The test-account switch is only in development and tests, and is wider than a phone by itself, so it is set aside.
+    await owner.locator(".sm-test-user").evaluate((element: HTMLElement) => (element.style.display = "none"));
+    boardExpect(await owner.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const panel = (await share(owner).boundingBox())!;
+    const rows = share(owner).locator(".sm-people > li");
+    for (let i = 0; i < (await rows.count()); i++) {
+      for (const control of await rows.nth(i).locator("select, button").all()) {
+        const box = (await control.boundingBox())!;
+        boardExpect(box.x, `row ${i}`).toBeGreaterThanOrEqual(panel.x);
+        boardExpect(box.x + box.width, `row ${i}`).toBeLessThanOrEqual(panel.x + panel.width);
+        await control.click({ trial: true });
+      }
+    }
+    // The address is cut short on one line with "…", and whole in its hover title and its accessible names.
+    const address = pending(owner).getByText(LONG_ADDRESS);
+    await boardExpect(address).toHaveAttribute("title", LONG_ADDRESS);
+    boardExpect(await address.evaluate((element) => [getComputedStyle(element).textOverflow, getComputedStyle(element).whiteSpace])).toEqual(["ellipsis", "nowrap"]);
+    await boardExpect(share(owner).getByRole("button", { name: `Cancel invitation to ${LONG_ADDRESS}` })).toBeVisible();
+    await boardExpect(share(owner).getByRole("combobox", { name: `Access level for ${LONG_ADDRESS}` })).toBeVisible();
+  });
+}
