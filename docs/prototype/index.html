@@ -2226,9 +2226,6 @@ html&gt;body{padding:0}&lt;/style&gt;
   #steelman-study .sm-decision .sm-solid[aria-disabled=&quot;true&quot;] { opacity:.45; }
   #steelman-study .sm-post-closed { display:inline-flex; align-items:center; gap:4px; margin-left:4px; padding:1px 7px; border:1px solid var(--sm-line); border-radius:999px; font-size:11px; color:var(--sm-ink); }
   #steelman-study .sm-post-closed svg { width:11px; height:11px; }
-  #steelman-study .sm-weighed { flex-direction:row; align-items:center; gap:8px; }
-  #steelman-study .sm-weighed small { display:inline; }
-  #steelman-study .sm-not-yet { color:var(--sm-quiet); }
   #steelman-study .sm-byline { margin:-8px 0 0; padding:0 18px 10px; font:300 11px/1.3 var(--sm-sans); color:var(--sm-quiet); }
   #steelman-study .sm-card-meta { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:4px 9px; border-top:1px solid var(--sm-line); min-height:39px; }
   #steelman-study .sm-card-tools { display:flex; align-items:center; gap:6px; flex:none; }
@@ -2590,7 +2587,6 @@ html&gt;body{padding:0}&lt;/style&gt;
   /* A feature the prototype only pretends to do (M3f-5): a dashed tag, as on the prototype&#x27;s own tools, that says &quot;Simulated&quot;. */
   #steelman-study .sm-simulated { display:inline-flex; align-items:center; height:16px; padding:0 5px; border:1px dashed currentColor; border-radius:4px; color:inherit; opacity:.75; font:600 9px/1 var(--sm-sans); font-style:normal; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; vertical-align:middle; }
   #steelman-study .sm-meta-access .sm-simulated, #steelman-study .sm-post-foot .sm-simulated { margin-left:2px; }
-  #steelman-study .sm-rgroup h3 .sm-simulated { margin:0 auto 0 8px; letter-spacing:.08em; }
   #steelman-study .sm-site-faces + .sm-simulated { color:var(--sm-muted); }
   #steelman-study .sm-persona select { border:0; background:transparent; color:var(--sm-ink); font:500 13px var(--sm-sans); letter-spacing:0; text-transform:none; cursor:pointer; }
   #steelman-study .sm-meta-access .sm-link-button { color:#fff; font-size:inherit; text-decoration:underline; text-underline-offset:2px; }
@@ -4344,15 +4340,6 @@ html&gt;body{padding:0}&lt;/style&gt;
     const ai=Object.keys(AI_FEATURES).filter(f=&gt;r.ai[f]&amp;&amp;aiAllowed(spaceId,f)).map(f=&gt;({draft:&#x27;drafts&#x27;,check:&#x27;checks&#x27;,dupes:&#x27;duplicates&#x27;})[f]);
     return [rulesLabel(r),ai.length?`AI ${ai.join(&#x27;, &#x27;)}`:&#x27;&#x27;,r.closes?`Closes ${shortDate(r.closes)}`:&#x27;&#x27;].filter(Boolean).join(&#x27; · &#x27;);
   }
-  // Who has taken part: wrote (a version), voted, or not yet. Simulated from authors and a sample of voters.
-  function weighedInMarkup() {
-    const q=doc.question,authors=new Set(Object.values(cards).map(c=&gt;c.by===&#x27;you&#x27;?ME:c.by).filter(Boolean));
-    const votedYou=[state.importance,state.preference,state.assessments].some(m=&gt;Object.keys(m).length);
-    const people=[...new Set([q.author,...q.people.map(p=&gt;p.user),...(PEOPLE[q.org]||[]),ME])].filter(u=&gt;!u.includes(&#x27;@&#x27;));
-    const status=u=&gt;authors.has(u)?&#x27;Wrote&#x27;:(q.voted||[]).includes(u)||(u===ME&amp;&amp;votedYou)?&#x27;Voted&#x27;:&#x27;&#x27;;
-    const n=people.filter(status).length;
-    return `&lt;section class=&quot;sm-drawer-section sm-rgroup&quot; aria-label=&quot;Who’s weighed in&quot;&gt;&lt;h3&gt;Who’s weighed in &lt;em class=&quot;sm-simulated&quot;&gt;Simulated&lt;/em&gt;&lt;span&gt;${n} of ${people.length}&lt;/span&gt;&lt;/h3&gt;${people.map(u=&gt;`&lt;div class=&quot;sm-rrow&quot;&gt;&lt;span class=&quot;sm-rrow-label sm-weighed&quot;&gt;&lt;span class=&quot;sm-avatar&quot; aria-hidden=&quot;true&quot;&gt;${escape(userInitials(u))}&lt;/span&gt;${escape(u)}${u===ME?&#x27; &lt;small&gt;(you)&lt;/small&gt;&#x27;:&#x27;&#x27;}&lt;/span&gt;&lt;span class=&quot;sm-rrow-control ${status(u)?&#x27;&#x27;:&#x27;sm-not-yet&#x27;}&quot;&gt;${status(u)||&#x27;Not yet&#x27;}&lt;/span&gt;&lt;/div&gt;`).join(&#x27;&#x27;)}&lt;/section&gt;`;
-  }
   // Which rules the board applies, in one place: what&#x27;s hidden, and the target the controls change.
   function rulesTarget() { return state.view===&#x27;home&#x27;&amp;&amp;state.creating?{r:state.createDraft.rules,space:state.createDraft.space,create:true}:{r:doc.question.rules,space:doc.question.org,create:false}; }
   function applyRule(action,id,value,key) {
@@ -4388,7 +4375,6 @@ html&gt;body{padding:0}&lt;/style&gt;
     return `&lt;div class=&quot;sm-field&quot;&gt;&lt;label for=&quot;sm-question&quot;&gt;Question&lt;/label&gt;&lt;textarea id=&quot;sm-question&quot; data-key=&quot;q-text&quot; maxlength=&quot;200&quot; rows=&quot;2&quot; aria-describedby=&quot;sm-question-hint&quot;&gt;${escape(q.text)}&lt;/textarea&gt;&lt;p class=&quot;sm-field-hint&quot; id=&quot;sm-question-hint&quot;&gt;Ask it neutrally, so each option can make its strongest case.&lt;/p&gt;&lt;/div&gt;`
       +select(&#x27;org&#x27;,orgs(),q.org,&#x27;Space&#x27;)
       +`&lt;section class=&quot;sm-drawer-section&quot; aria-label=&quot;How it runs&quot;&gt;${rulesMarkup(q.rules,q.org,&#x27;board&#x27;)}&lt;/section&gt;`
-      +weighedInMarkup()
       +`&lt;div class=&quot;sm-field&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;sm-text-button cursor-interaction&quot; data-action=&quot;open-share&quot; data-key=&quot;open-share&quot;&gt;${icon(&#x27;user-plus&#x27;)}Sharing and access →&lt;/button&gt;&lt;/div&gt;`
       +`&lt;section class=&quot;sm-drawer-section&quot; aria-labelledby=&quot;sm-reset-title&quot;&gt;&lt;h3 id=&quot;sm-reset-title&quot;&gt;Example board&lt;/h3&gt;&lt;p class=&quot;sm-field-hint&quot;&gt;Saved in this browser only.&lt;/p&gt;&lt;div&gt;${button(&#x27;reset&#x27;,icon(&#x27;rotate-ccw&#x27;)+(state.confirmReset?&#x27; Click again to reset everything&#x27;:&#x27; Reset to the original example&#x27;),`data-key=&quot;reset&quot; ${state.confirmReset?&#x27;data-armed&#x27;:&#x27;&#x27;}`)}&lt;/div&gt;&lt;/section&gt;`;
   }

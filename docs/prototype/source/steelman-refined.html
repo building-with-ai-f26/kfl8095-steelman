@@ -313,9 +313,6 @@
   #steelman-study .sm-decision .sm-solid[aria-disabled="true"] { opacity:.45; }
   #steelman-study .sm-post-closed { display:inline-flex; align-items:center; gap:4px; margin-left:4px; padding:1px 7px; border:1px solid var(--sm-line); border-radius:999px; font-size:11px; color:var(--sm-ink); }
   #steelman-study .sm-post-closed svg { width:11px; height:11px; }
-  #steelman-study .sm-weighed { flex-direction:row; align-items:center; gap:8px; }
-  #steelman-study .sm-weighed small { display:inline; }
-  #steelman-study .sm-not-yet { color:var(--sm-quiet); }
   #steelman-study .sm-byline { margin:-8px 0 0; padding:0 18px 10px; font:300 11px/1.3 var(--sm-sans); color:var(--sm-quiet); }
   #steelman-study .sm-card-meta { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:4px 9px; border-top:1px solid var(--sm-line); min-height:39px; }
   #steelman-study .sm-card-tools { display:flex; align-items:center; gap:6px; flex:none; }
@@ -677,7 +674,6 @@
   /* A feature the prototype only pretends to do (M3f-5): a dashed tag, as on the prototype's own tools, that says "Simulated". */
   #steelman-study .sm-simulated { display:inline-flex; align-items:center; height:16px; padding:0 5px; border:1px dashed currentColor; border-radius:4px; color:inherit; opacity:.75; font:600 9px/1 var(--sm-sans); font-style:normal; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; vertical-align:middle; }
   #steelman-study .sm-meta-access .sm-simulated, #steelman-study .sm-post-foot .sm-simulated { margin-left:2px; }
-  #steelman-study .sm-rgroup h3 .sm-simulated { margin:0 auto 0 8px; letter-spacing:.08em; }
   #steelman-study .sm-site-faces + .sm-simulated { color:var(--sm-muted); }
   #steelman-study .sm-persona select { border:0; background:transparent; color:var(--sm-ink); font:500 13px var(--sm-sans); letter-spacing:0; text-transform:none; cursor:pointer; }
   #steelman-study .sm-meta-access .sm-link-button { color:#fff; font-size:inherit; text-decoration:underline; text-underline-offset:2px; }
@@ -2431,15 +2427,6 @@
     const ai=Object.keys(AI_FEATURES).filter(f=>r.ai[f]&&aiAllowed(spaceId,f)).map(f=>({draft:'drafts',check:'checks',dupes:'duplicates'})[f]);
     return [rulesLabel(r),ai.length?`AI ${ai.join(', ')}`:'',r.closes?`Closes ${shortDate(r.closes)}`:''].filter(Boolean).join(' · ');
   }
-  // Who has taken part: wrote (a version), voted, or not yet. Simulated from authors and a sample of voters.
-  function weighedInMarkup() {
-    const q=doc.question,authors=new Set(Object.values(cards).map(c=>c.by==='you'?ME:c.by).filter(Boolean));
-    const votedYou=[state.importance,state.preference,state.assessments].some(m=>Object.keys(m).length);
-    const people=[...new Set([q.author,...q.people.map(p=>p.user),...(PEOPLE[q.org]||[]),ME])].filter(u=>!u.includes('@'));
-    const status=u=>authors.has(u)?'Wrote':(q.voted||[]).includes(u)||(u===ME&&votedYou)?'Voted':'';
-    const n=people.filter(status).length;
-    return `<section class="sm-drawer-section sm-rgroup" aria-label="Who’s weighed in"><h3>Who’s weighed in <em class="sm-simulated">Simulated</em><span>${n} of ${people.length}</span></h3>${people.map(u=>`<div class="sm-rrow"><span class="sm-rrow-label sm-weighed"><span class="sm-avatar" aria-hidden="true">${escape(userInitials(u))}</span>${escape(u)}${u===ME?' <small>(you)</small>':''}</span><span class="sm-rrow-control ${status(u)?'':'sm-not-yet'}">${status(u)||'Not yet'}</span></div>`).join('')}</section>`;
-  }
   // Which rules the board applies, in one place: what's hidden, and the target the controls change.
   function rulesTarget() { return state.view==='home'&&state.creating?{r:state.createDraft.rules,space:state.createDraft.space,create:true}:{r:doc.question.rules,space:doc.question.org,create:false}; }
   function applyRule(action,id,value,key) {
@@ -2475,7 +2462,6 @@
     return `<div class="sm-field"><label for="sm-question">Question</label><textarea id="sm-question" data-key="q-text" maxlength="200" rows="2" aria-describedby="sm-question-hint">${escape(q.text)}</textarea><p class="sm-field-hint" id="sm-question-hint">Ask it neutrally, so each option can make its strongest case.</p></div>`
       +select('org',orgs(),q.org,'Space')
       +`<section class="sm-drawer-section" aria-label="How it runs">${rulesMarkup(q.rules,q.org,'board')}</section>`
-      +weighedInMarkup()
       +`<div class="sm-field"><button type="button" class="sm-text-button cursor-interaction" data-action="open-share" data-key="open-share">${icon('user-plus')}Sharing and access →</button></div>`
       +`<section class="sm-drawer-section" aria-labelledby="sm-reset-title"><h3 id="sm-reset-title">Example board</h3><p class="sm-field-hint">Saved in this browser only.</p><div>${button('reset',icon('rotate-ccw')+(state.confirmReset?' Click again to reset everything':' Reset to the original example'),`data-key="reset" ${state.confirmReset?'data-armed':''}`)}</div></section>`;
   }
