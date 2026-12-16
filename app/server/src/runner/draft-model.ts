@@ -874,6 +874,26 @@ export function readDraftAnswer(status: number, json: unknown, citable: readonly
   return { kind: "answer", wording: parsed.wording, context: asText(parsed.context), citations, droppedCitations: said.length - citations.length, reportedUsd, responseModel };
 }
 
+/** What a draft without sources answers: its wording, and for an argument the option it names and its context. */
+export type SketchOutcome =
+  | { kind: "answer"; output: { option?: string; wording: string; context?: string }; reportedUsd: number | null; responseModel: string }
+  | { kind: "failed"; failure: DraftFailure; reportedUsd: number | null; responseModel: string }
+  | { kind: "stop" };
+
+/**
+ * Reads OpenRouter's answer to a draft without sources. An answer with no wording can't be read. The option and the
+ * context are passed on as they came, and the runner judges them (sketch.ts): it posts an argument only when its option
+ * is the one it was asked to argue for.
+ */
+export function readSketchAnswer(kind: "wording_sketch" | "argument_sketch", status: number, json: unknown): SketchOutcome {
+  const read = readEnvelope(status, json);
+  if (read.kind !== "message") return read;
+  const { parsed, reportedUsd, responseModel } = read;
+  if (typeof parsed.wording !== "string") return { kind: "failed", failure: "unreadable", reportedUsd, responseModel };
+  const output = kind === "argument_sketch" ? { option: asText(parsed.option), wording: parsed.wording, context: asText(parsed.context) } : { wording: parsed.wording };
+  return { kind: "answer", output, reportedUsd, responseModel };
+}
+
 export type SearchOutcome =
   | { kind: "answer"; reason: string; citations: string[]; reportedUsd: number | null; responseModel: string }
   | { kind: "failed"; failure: DraftFailure; reportedUsd: number | null; responseModel: string }

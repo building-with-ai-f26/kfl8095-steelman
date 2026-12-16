@@ -13,7 +13,8 @@
 // It sends nothing for a kind whose model is empty (record 007 names none
 // yet) or whose price on the list is still an estimate, for a job started for
 // another prompt version, and for a request whose worst case is more than the
-// job may still spend. An answer's cost is its usage.cost, or the request's
+// job may still spend. The drafts without sources (M4g-7) go through the same
+// gates, with one write step each (Dec 16). An answer's cost is its usage.cost, or the request's
 // worst case when that is missing.
 //
 // Reasons are fixed sentences. They never hold the key, the model's words,
@@ -28,6 +29,7 @@ import {
   argumentWriteTexts,
   buildArgumentWriteRequest,
   buildSearchRequest,
+  buildSketchRequest,
   buildWordingDraftRequest,
   citablePages,
   draftFingerprint,
@@ -35,7 +37,9 @@ import {
   isDraftKind,
   readDraftAnswer,
   readSearchAnswer,
+  readSketchAnswer,
   searchTexts,
+  sketchTexts,
   tagCollides,
   wordingDraftTexts,
   type ArgumentWriteInput,
@@ -45,6 +49,7 @@ import {
   type DraftOutcome,
   type DraftRequest,
   type SearchViewInput,
+  type SketchRequestInput,
   type WordingDraftRequestInput,
 } from "./draft-model.ts";
 import { addCounts, callCounts, readCallCounts } from "./counts.ts";
@@ -248,9 +253,30 @@ function prepare(kind: DraftKind, step: string, input: unknown): Prepared | stri
         answered(readDraftAnswer(status, json, input.pages.map((_, index) => index + 1)), (a): ArgumentOutput => ({ wording: a.wording, context: a.context, citations: a.citations })),
     };
   }
-  // A draft without sources (M4g-7) has its prompt (M4g-9). It is sent once its price stops being an estimate and its
-  // evaluation names a model, so until then the gateway sends nothing for it.
-  return "This kind of draft isn't sent through OpenRouter yet, so the gateway sent nothing.";
+  if ((kind === "wording_sketch" || kind === "argument_sketch") && step === "write") {
+    // A draft without sources (M4g-7, Dec 16): one call with the steelman's view and nothing else, behind the same gates
+    // as the researched drafts (call() above): a model named, a price that isn't an estimate, the job's fingerprint, and
+    // its worst case within what the job may still spend.
+    if (!isSketchInput(kind, input)) return "The draft's input isn't a steelman's view for a draft without sources, so the gateway sent nothing.";
+    return {
+      texts: sketchTexts(input),
+      build: (model, tag) => buildSketchRequest(kind, input, { model, effort: DRAFTS[kind].effort, tag }),
+      maxTokens: DRAFTS[kind].maxTokens,
+      search: false,
+      read: (status, json) => answered(readSketchAnswer(kind, status, json), (a) => a.output),
+    };
+  }
+  return "This kind of draft has no such step, so the gateway sent nothing.";
+}
+
+/** Whether a sketch's input is sketchView's shape: an argument's names a side among its options, and a wording's has its row. */
+function isSketchInput(kind: "wording_sketch" | "argument_sketch", input: unknown): input is SketchRequestInput {
+  if (input === null || typeof input !== "object") return false;
+  const { question, options, side, row, focus } = input as Record<string, unknown>;
+  const optionsOk = Array.isArray(options) && options.every((one) => one !== null && typeof one === "object" && isText(one.name) && isTextList(one.arguments));
+  if (!isText(question) || !optionsOk || !(focus === null || isText(focus))) return false;
+  if (kind === "argument_sketch") return typeof side === "number" && Number.isInteger(side) && side >= 1 && side <= (options as unknown[]).length;
+  return Array.isArray(row) && row.every((one) => one !== null && typeof one === "object" && isText(one.wording) && isText(one.context));
 }
 
 const isText = (value: unknown): value is string => typeof value === "string";
