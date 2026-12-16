@@ -20,7 +20,8 @@
 //         wording's sources: it read none of them.
 //
 // M4f-2's duplicate rule (draft_same) and M4g-3's check that the argument is
-// new to the side (not_new) still apply. Every ending without a post fails
+// new to the side (not_new) still apply. An argument sketch's answer names its
+// option first, and one that names another option is unusable (Dec 16). Every ending without a post fails
 // the job and gives the credit back. The log line holds counts only.
 
 import { can, closedSince } from "@steelman/shared";
@@ -33,7 +34,7 @@ import { writeToBoard } from "../write-path.ts";
 import type { Services } from "../write-path.ts";
 import { insertVersion } from "../writing.ts";
 import { inSharedOrder, notNew, sideArguments } from "./argument-draft.ts";
-import { SKETCH_CONTEXT_MAX, type SketchRequestInput } from "./draft-model.ts";
+import { SKETCH_CONTEXT_MAX, sketchSideName, type SketchRequestInput } from "./draft-model.ts";
 import type { Gateway } from "./gateway.ts";
 import { finishJobIn, setStep } from "./jobs.ts";
 import { failRun, plus } from "./run.ts";
@@ -80,6 +81,16 @@ export function sketchView(steelman: BoardSnapshot, target: SketchTarget, note: 
     while (side.length > 0 && sizeOf(view) > SKETCH_VIEW_MAX) side.pop();
   }
   return view;
+}
+
+/**
+ * Whether the option an argument sketch's answer names is the one it was asked to argue for: the same text once spaces
+ * are trimmed and collapsed (Dec 16). A different word, a different letter's case, the side's number, or no name at all
+ * doesn't match.
+ */
+export function sameOption(said: unknown, name: string): boolean {
+  const plain = (text: string) => text.replace(/\s+/gu, " ").trim();
+  return typeof said === "string" && plain(said) !== "" && plain(said) === plain(name);
 }
 
 /** The one line each draft without sources logs: counts only, and never a wording, a note, or the steelman's text. */
@@ -160,11 +171,13 @@ async function runSketch(services: Services, gateway: Gateway, ids: IdSource, jo
   tally.costUsd = plus(tally.costUsd, answer.costUsd);
   if (answer.status !== "answered") return await fail(answer.status);
   if (tally.costUsd > capUsd) return await fail("over_cap");
-  const said = (typeof answer.output === "object" && answer.output !== null ? answer.output : {}) as { wording?: unknown; context?: unknown };
+  const said = (typeof answer.output === "object" && answer.output !== null ? answer.output : {}) as { option?: unknown; wording?: unknown; context?: unknown };
   if (typeof said.wording !== "string") return await fail("failed");
   const wording = cleanDraft(said.wording);
   const context = kind === "argument_sketch" && typeof said.context === "string" ? cleanDraft(said.context) : "";
   if (unusableDraft(wording) || unusableText(context, SKETCH_CONTEXT_MAX)) return await fail("draft_unusable");
+  // An argument for another option, or for no option named, is unusable too: it is never posted, and the credit comes back.
+  if (kind === "argument_sketch" && !sameOption(said.option, sketchSideName(view))) return await fail("draft_unusable");
   if (kind === "argument_sketch") {
     const side = steelman.versions.filter((one) => !one.deleted && !one.hidden && one.wording !== null && steelman.arguments.some((a) => a.id === one.argumentId && a.optionId === row.option_id && !a.deleted));
     if (notNew(wording, side.map((one) => one.wording!))) return await fail("not_new");
