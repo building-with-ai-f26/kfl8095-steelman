@@ -5152,6 +5152,19 @@ Nothing was deleted. `git cherry` lists a branch's commits that have no copy in 
 | Tests first | `app/test/mutation-shards.test.ts` gains three tests (M3f-2): a missing report is named; missed breaks exit 3, while a missing report exits otherwise and names the file; and code that runs at load is spread one statement to each part. All three failed before the change. The tooling tests pass. `actionlint` passes on `nightly.yml`. |
 | Not checked | The load-time balance is by amount of code, not by time measured, and part of the slow code is functions that the tests call as they load, which this can't see. The manual nightly run is still the check. |
 
+## December 16 — Every Built row checked against the app (M3f-3)
+
+F-03, I-02, I-03, and I-04 showed that "Built" sometimes came from the prototype audit, not the app. So every row marked Built was checked against what a person can reach in `app/web` and the service behind it, apart from H-01 and H-05, which other branches are changing. Four read-only reviewers read the rows, and each row changed here was checked again in the code. A row's own description counted, with later decisions in its `design_gaps`: a part the builder decided to leave out isn't missing.
+
+| Check | Observed result |
+|---|---|
+| Now Simulated: only the prototype has them | A-09 (at-scale folding), A-11 (combine suggestions), B-09 (vote switches), E-02 (highlight New and Hot), G-06 (community rules), G-08 (a space's default mode), I-02 (How it runs modes), I-03 (the review queue), I-04 (reorganize permissions), I-06 (the decision record), L-05 (points), and L-06 (notifications). |
+| Now Partly built, with what is missing named | A-12 (no AI actions in the ⋯ menu), C-03 (no note on why the meter reads Unreviewed after a reset), E-04 (no Hot or Top sort), E-07 (Escape doesn't go back to the list), E-08 (Home has no rail), G-04 (no Moderator, email invites, or join requests), G-05 (no rules or moderators on the space card), I-01 (Settings can't choose the board's space), J-01 (a comment can't be reported), L-03 (no spaces on a profile, and not every username is a link), M-03 (switching sides doesn't keep your place), and M-09 (the example boards are only in a developer's local database, with no reset). |
+| Still Built | The other 48 rows that were marked Built. M-14 is read as Built: the bar at the foot of the window is on the board, while other pages say a refusal in place. |
+| Left alone, but they look wrong | H-01 says Built, but inviting by email isn't built; its own gaps move it to M3e. H-05 says Built, but there is no invite landing; `Sharing.tsx` says Preview comes later. |
+| Checked by machine | `python3 scripts/build-feature-audit.py` rebuilds the workbook with 99 features: 50 Built, 23 Partly built, 17 Simulated, 7 Planned only, and 2 Prototype tool. The feature-to-test guard and the other tooling tests pass. |
+| Not checked | No screen was opened for this; the reading is of the code. Tiers and complexities are unchanged. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
