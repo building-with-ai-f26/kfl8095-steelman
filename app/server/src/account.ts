@@ -26,6 +26,7 @@ import { sql } from "kysely";
 import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
 import type { Clock } from "@steelman/shared";
 import { exportCredits, writeOffCredits } from "./credits.ts";
+import { exportInvitations } from "./invites.ts";
 import type { Db } from "./db/database.ts";
 import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
 import type { Trx } from "./write-path.ts";
@@ -345,6 +346,8 @@ export async function exportData(db: Db, clock: Clock, person: string) {
       ...(space.created_by === person ? { name: space.name, about: space.about } : {}),
     })),
     removedFrom: removedFrom.map((block) => ({ space: block.space_id, at: block.at.toISOString() })),
+    // The invitations by email they sent and nobody has taken up yet (M3e-1): which steelman, the address, the role, and when.
+    invitations: await exportInvitations(db, person),
     votes: {
       importance: importance.map((v) => ({ board: v.board_id, argument: v.argument_id, value: v.value, at: v.voted_at.toISOString() })),
       articulation: articulation.map((v) => ({ board: v.board_id, version: v.version_id, value: v.value, at: v.voted_at.toISOString() })),
@@ -445,6 +448,10 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
       } as never)
       .where((eb) => eb.or([eb("actor_id", "=", person), eb(sql`before::text`, "like", `%${quoted}%`), eb(sql`after::text`, "like", `%${quoted}%`)]))
       .execute();
+
+    // Invitations by email (M3e-1): those they sent, and those sent to their address, go with the account.
+    await trx.deleteFrom("invite").where("invited_by", "=", person).execute();
+    if (account.email) await trx.deleteFrom("invite").where("email", "=", emailAddress(account.email)).execute();
 
     // Sign-in: sessions end, ways of signing in go, and so do codes waiting for their address.
     await trx.deleteFrom("sign_in.session").where("account_id", "=", person).execute();
@@ -722,6 +729,8 @@ async function deleteBoard(trx: Trx, boardId: string, now: Date, seq: number): P
   await trx.updateTable("argument").set({ importance: 0, importance_voters: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("version").set({ articulation: 0, articulation_voters: 0, yes: 0, no: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.deleteFrom("board_member").where("board_id", "=", boardId).execute();
+  // Its pending invitations by email (M3e-1), which would otherwise let no one in to a board that's gone.
+  await trx.deleteFrom("invite").where("board_id", "=", boardId).execute();
 }
 
 /**

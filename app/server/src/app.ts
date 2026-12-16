@@ -24,6 +24,8 @@ import {
   renameQuestionInput,
   closingInput,
   inviteInput,
+  emailInviteInput,
+  inviteRoleInput,
   closedSince,
   newBoardInput,
   newSourceInput,
@@ -65,6 +67,7 @@ import { PROFILE_NAME, readProfile } from "./profiles.ts";
 import { readChanges, readSnapshot } from "./read.ts";
 import { readCheckDetails } from "./check-results.ts";
 import { inviteByUsername, listPeople, removeMember, setAccess, setBoardSpace, setRole } from "./sharing.ts";
+import { cancelInvite, inviteByEmail, listInvites, setInviteRole } from "./invites.ts";
 import { createSpace, findSpaces, inviteToSpace, joinSpace, listSpacePeople, listSpaces, readMakePublicCounts, readSpace, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpaceSettings } from "./spaces.ts";
 import type { SpaceWriteResult } from "./spaces.ts";
 import { setReport, withdrawReport } from "./reports.ts";
@@ -959,7 +962,9 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   app.get<{ Params: { board: string } }>("/api/boards/:board/people", async (request, reply) => {
     const role = await letIn(request.params.board, request.person, reply);
     if (!role) return reply;
-    return { people: await listPeople(db, request.params.board, request.person ? { id: request.person, role } : null) };
+    const people = await listPeople(db, request.params.board, request.person ? { id: request.person, role } : null);
+    // Pending invitations by email (M3e-1), by address, to the Owner alone: nobody else is sent an invited address.
+    return role === "owner" ? { people, invites: await listInvites(db, request.params.board) } : { people };
   });
 
   app.put<{ Params: { board: string; account: string } }>("/api/boards/:board/people/:account", async (request, reply) => {
@@ -975,10 +980,28 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const wait = limiter.take("invite", request.person);
     if (wait !== null) return reply.code(429).header("retry-after", String(wait)).send({ status: "refused", reason: "too_many", retryAfter: wait });
+    // An email address (M3e-1) is kept as a pending invitation; a username adds the account at once (M3b-7).
+    if (request.body !== null && typeof request.body === "object" && "email" in request.body) {
+      const byEmail = emailInviteInput.safeParse(request.body);
+      // Never the issues, which would quote what was typed: an answer can reach a log, and an address mustn't (M-07).
+      if (!byEmail.success) return reply.code(400).send({ reason: "invalid" });
+      return answer(reply, await inviteByEmail(services, ids, request.params.board, request.person, byEmail.data.email, byEmail.data.role));
+    }
     const body = inviteInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     return answer(reply, await inviteByUsername(services, request.params.board, request.person, body.data.username, body.data.role));
   });
+
+  // A pending invitation's role, and Cancel (M3e-1): the Owner's, under the same "share" rule. Not counted, as Remove isn't.
+  app.put<{ Params: { board: string; invite: string } }>("/api/boards/:board/invites/:invite", async (request, reply) => {
+    const body = inviteRoleInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setInviteRole(services, request.params.board, request.person, request.params.invite, body.data.role));
+  });
+
+  app.delete<{ Params: { board: string; invite: string } }>("/api/boards/:board/invites/:invite", async (request, reply) =>
+    answer(reply, await cancelInvite(services, request.params.board, request.person, request.params.invite)),
+  );
 
   app.delete<{ Params: { board: string; account: string } }>("/api/boards/:board/people/:account", async (request, reply) =>
     answer(reply, await removeMember(services, request.params.board, request.person, request.params.account)),

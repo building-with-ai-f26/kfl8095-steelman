@@ -25,3 +25,6 @@ export const USERNAME_HOLD_DAYS = 30;
 
 /** How long the text the fetcher saved of a source (source_snapshot) is kept, in days, after which only its hash stays. */
 export const SOURCE_TEXT_KEPT_DAYS = 30;
+
+/** How long a pending invitation by email lasts before the daily run deletes it, in days (H-01, M3e-2), as GitHub's invitations do. */
+export const INVITE_LASTS_DAYS = 7;

@@ -337,6 +337,9 @@ export function said(entry: HistoryEntry, view: ReaderView, boardId: string, onO
     // Inviting by username, and Remove (M3b-7, H-01).
     case "member_added":
       return `added ${entry.detail.accountName ?? "someone"} as ${A_ROLE[entry.detail.role ?? "viewer"]}.`;
+    // An invitation by email (M3e-1): History never names the address.
+    case "invite_sent":
+      return `invited someone by email as ${A_ROLE[entry.detail.role ?? "viewer"]}.`;
     case "member_removed":
       return `removed ${entry.detail.accountName ?? "someone"}.`;
     case "role_changed":

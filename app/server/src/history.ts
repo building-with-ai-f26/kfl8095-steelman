@@ -174,6 +174,9 @@ function detailOf(kind: string, subject: string, after: unknown, names: Map<stri
       const name = names.get(String(field(after, "account")));
       return { ...(name ? { accountName: name } : {}), role: field(after, "role") as Role };
     }
+    case "invite_sent":
+      // An invitation by email (M3e-1): its role, and never the address, which the log doesn't hold.
+      return { role: field(after, "role") as Role };
     case "wording_combined":
       return { from: String(field(after, "from")), into: String(field(after, "into")), ...(field(after, "merged") ? { merged: true as const } : {}) };
     case "wording_separated":

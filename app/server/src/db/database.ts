@@ -32,6 +32,8 @@ export interface Database {
   };
   /** A changed username's old name, kept from others until ends_at (L-04; migration 0015). */
   username_hold: { old_name: string; account_id: string; ends_at: Date };
+  /** An invitation by email nobody has taken up yet (H-01, M3e-1; migration 0033): the address in its one form, and the role it gives. */
+  invite: { id: string; board_id: string; email: string; role: string; invited_by: string; invited_at: Date };
   /** A group of people, such as a class pod (G-03; migration 0016). Set deleted_at when it was deleted with its Owner's account; its text is erased. */
   space: {
     id: string;
