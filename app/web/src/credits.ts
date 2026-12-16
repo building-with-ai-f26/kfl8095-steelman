@@ -11,6 +11,9 @@ import { dollars, purchaseDetail, purchaseState } from "./purchases.ts";
 
 export const NO_CREDITS_YET = "You haven’t used any credits yet.";
 
+/** How many of History's newest lines show while it is collapsed (K-04, the builder's decision of Dec 16). */
+export const HISTORY_FIRST = 5;
+
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 
 /** What happened, as a sentence: "The builder gave you 50 credits.", "You spent 1 credit.", "Steelman gave 1 credit back." */

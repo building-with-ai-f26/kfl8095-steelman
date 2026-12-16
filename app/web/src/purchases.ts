@@ -46,11 +46,12 @@ export function packBuyName(pack: PackView): string {
 }
 
 /**
- * Whether the account page's History opens by itself (M4d-10): while a purchase can still be refunded here, or one of
- * its refunds is waiting on Stripe, or its payment is disputed, so nobody who needs Refund or its state finds it folded.
+ * Whether the account page's History expands by itself (M4d-10): only while Stripe hasn't answered one of a purchase's
+ * refunds and that purchase's line isn't among the lines `shown` collapsed (Dec 16), so the person sees where it
+ * stands. Otherwise History starts collapsed, even with a purchase that can still be refunded.
  */
-export function historyOpens(list: AccountPurchases | null): boolean {
-  return list !== null && list.purchases.some((p) => (list.canBuy && p.refundable === true) || p.refunded?.unanswered === true || p.disputed === true);
+export function historyOpens(list: AccountPurchases | null, shown: ReadonlySet<string> = new Set()): boolean {
+  return list !== null && list.purchases.some((p) => p.refunded?.unanswered === true && !shown.has(p.purchase));
 }
 
 /** The dollars a refund of a purchase's unused credits sends back, as the service works them out. */
@@ -109,6 +110,9 @@ export function purchaseDetail(purchase: PurchaseView): string[] {
   if (unused > 0) {
     lines.push(`${unused} of these ${purchase.credits} credits ${unused === 1 ? "is" : "are"} unused.`);
     if (purchase.creditsExpireAt) lines.push(`They expire on ${shortDate(purchase.creditsExpireAt)}.`);
+  } else if (purchase.takenByDispute) {
+    // A dispute took back what was left, so the person didn't use those credits (K-04, Dec 16).
+    lines.push(`Steelman took back ${credits(purchase.takenByDispute)}.`);
   } else if (!purchase.refunded) {
     lines.push("You used all of these credits.");
   }

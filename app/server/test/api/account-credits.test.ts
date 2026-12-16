@@ -45,7 +45,7 @@ describe("reading your credits", () => {
     expect(await api.get("/api/account/credits")).toEqual({ status: 401, body: { status: "refused", reason: "signed_out" } });
   });
 
-  test("M4b-4, K-04: after a grant, a spend, and a refund, a person reads their balance and the three rows, newest first, and no one else's", async () => {
+  test("M4b-4, K-04: after a grant, a spend, and a refund, a person reads their balance and only the grant's row, since History lists no AI use, and no one else's", async () => {
     const ada = await addAccount(db.client, ids, "ac_three", { confirmed: true });
     const ben = await addAccount(db.client, ids, "ac_other", { confirmed: true });
     await asApp((trx) => grantCredits(trx, { account: ada, amount: 50, causedBy: ben, note: "For the class trial.", at: AT }));
@@ -59,11 +59,7 @@ describe("reading your credits", () => {
     expect(status).toBe(200);
     expect(body).toEqual({
       balance: 50,
-      rows: [
-        { id: expect.any(String), reason: "refund", amount: 1, at: minutesLater(2).toISOString(), note: "The check failed." },
-        { id: expect.any(String), reason: "spend", amount: -1, at: minutesLater(1).toISOString() },
-        { id: expect.any(String), reason: "grant", amount: 50, at: AT.toISOString() },
-      ],
+      rows: [{ id: expect.any(String), reason: "grant", amount: 50, at: AT.toISOString() }],
       more: false,
     });
     // Nothing names who gave the credits, and the grant's own note, which the builder wrote, isn't sent.

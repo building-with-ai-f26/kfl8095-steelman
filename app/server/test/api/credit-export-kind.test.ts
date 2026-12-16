@@ -78,7 +78,7 @@ describe("Download your data names each credit row's AI job kind", () => {
     expect(body.credits.rows[3]).not.toHaveProperty("kind");
   });
 
-  test("M4f-4, K-04, M-07: the export's rows are the usage list's rows, kind and all, and the join adds or drops none", async () => {
+  test("M4f-4, K-04, M-07: the export's rows are History's rows and every AI spend, kind and all, and the join adds or drops none", async () => {
     const b = await seedBoard(db.client, ids);
     const ada = await addAccount(db.client, ids, "export_same", { confirmed: true });
     await asApp((trx) => grantCredits(trx, { account: ada, amount: 100, causedBy: null, at: AT }));
@@ -91,7 +91,7 @@ describe("Download your data names each credit row's AI job kind", () => {
     const listed = (await api.get("/api/account/credits", { as: ada })).body;
 
     expect(exported.rows).toHaveLength(13);
-    expect(exported).toEqual({ balance: listed.balance, rows: listed.rows });
+    expect(listed).toEqual({ balance: exported.balance, rows: exported.rows.filter((row: { reason: string }) => row.reason !== "spend" && row.reason !== "refund"), more: false });
     expect(exported.rows.filter((row: { kind?: string }) => row.kind === "check")).toHaveLength(3);
     expect(exported.rows.filter((row: { kind?: string }) => row.kind === "wording_draft")).toHaveLength(3);
   });

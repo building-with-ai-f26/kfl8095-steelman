@@ -27,9 +27,10 @@ async function buy(page: Page, name = "Buy 90 credits for $10."): Promise<void> 
   await buyButton(page).click();
   await pack(page, name).click();
 }
-/** Since M4d-10 Purchases is in the folded History, which opens by itself only while a purchase can be refunded. */
+/** Since M4d-10 Purchases is in History, which since Dec 16 shows 5 lines and expands only with more. */
 async function openHistory(page: Page): Promise<void> {
-  if ((await historyButton(page).getAttribute("aria-expanded")) === "false") await historyButton(page).click();
+  await expect(aiGroup(page).getByText("History", { exact: true })).toBeVisible();
+  if ((await historyButton(page).count()) > 0 && (await historyButton(page).getAttribute("aria-expanded")) === "false") await historyButton(page).click();
 }
 /** Since M4d-13 History is one list, and each purchase lives on its own line in it. */
 const purchases = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit usage" });

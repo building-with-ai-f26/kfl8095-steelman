@@ -46,7 +46,7 @@ async function paidPurchase(buyer: string, credits: number, reversed = 0): Promi
   return id;
 }
 
-test("M4d-13, K-04: a purchase's row and its reversal's row name the purchase, and a grant and a spend name none", async () => {
+test("M4d-13, K-04: a purchase's row and its reversal's row name the purchase, a grant names none, and a spend isn't listed", async () => {
   const ada = await addAccount(db.client, ids, "history_one", { confirmed: true });
   await asApp((trx) => grantCredits(trx, { account: ada, amount: 5, causedBy: null, at: api.clock.now() }));
   const purchase = await paidPurchase(ada, 90, 30);
@@ -56,7 +56,6 @@ test("M4d-13, K-04: a purchase's row and its reversal's row name the purchase, a
 
   expect(status).toBe(200);
   expect(body.rows.map((row: { reason: string; purchase?: string }) => [row.reason, row.purchase ?? null])).toEqual([
-    ["spend", null],
     ["reversal", purchase],
     ["purchase", purchase],
     ["grant", null],

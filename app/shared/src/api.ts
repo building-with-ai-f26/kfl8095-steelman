@@ -846,6 +846,8 @@ export interface PurchaseView {
   refunded?: { credits: number; cents: number; unanswered?: true };
   /** Only when a dispute was opened on the purchase's payment (M4d-7). */
   disputed?: true;
+  /** The credits its disputes took back and haven't given back, only when there are some (K-04, Dec 16). */
+  takenByDispute?: number;
 }
 
 /** Your purchases (GET /api/account/purchases): whether buying is on here, the packs on sale, and your purchases, newest first. */

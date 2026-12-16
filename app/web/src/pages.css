@@ -138,7 +138,7 @@
 #steelman-study .sm-account .sm-history-toggle[aria-expanded="true"] .sm-history-chevron { transform:rotate(180deg); }
 #steelman-study .sm-account .sm-history-toggle:hover { color:var(--sm-ink); }
 #steelman-study .sm-account .sm-history-toggle:focus-visible { outline:2px solid var(--sm-ink); outline-offset:2px; }
-#steelman-study .sm-account .sm-history-fold[hidden] { display:none; }
+#steelman-study .sm-account .sm-history-toggle.sm-history-still { cursor:default; }
 #steelman-study .sm-account .sm-history-fold { padding-bottom:4px; }
 
 /* The Buy credits dialog (M4d-10), on the combine dialog's card (sm-preview): the title with Close, one sentence, then

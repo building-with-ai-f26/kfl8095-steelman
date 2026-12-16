@@ -62,15 +62,15 @@ test("M4d-10, K-04: History shows each entry's label, and keeps its full sentenc
   expect(html).toMatch(/<time[^>]*title="[^"]*2026[^"]*"/);
 });
 
-test("M4d-10, K-04: History opens by itself while a purchase can be refunded, or a refund or a dispute is under way", () => {
+test("M4d-10, K-04: History opens by itself only while Stripe hasn't answered a refund", () => {
   expect(historyOpens(null)).toBe(false);
   expect(historyOpens(list([]))).toBe(false);
   expect(historyOpens(list([purchase()]))).toBe(false);
-  expect(historyOpens(list([purchase({ refundable: true })]))).toBe(true);
+  expect(historyOpens(list([purchase({ refundable: true })]))).toBe(false);
   // Where buying is off there is no Refund button to show.
   expect(historyOpens(list([purchase({ refundable: true })], false))).toBe(false);
   expect(historyOpens(list([purchase({ refunded: { credits: 90, cents: 1000, unanswered: true } })]))).toBe(true);
-  expect(historyOpens(list([purchase({ disputed: true })]))).toBe(true);
+  expect(historyOpens(list([purchase({ disputed: true })]))).toBe(false);
   expect(historyOpens(list([purchase({ refunded: { credits: 90, cents: 1000 } })]))).toBe(false);
 });
 

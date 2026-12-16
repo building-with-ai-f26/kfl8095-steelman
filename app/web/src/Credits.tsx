@@ -13,7 +13,7 @@
 
 import { useEffect, useRef } from "react";
 import type { AccountPurchases, CreditRow } from "@steelman/shared";
-import { NO_CREDITS_YET, historyEntries, signedAmount, spokenAmount } from "./credits.ts";
+import { HISTORY_FIRST, NO_CREDITS_YET, historyEntries, signedAmount, spokenAmount } from "./credits.ts";
 import { RefundButton, useRefunds } from "./Purchases.tsx";
 import { Icon } from "./icons.tsx";
 import { busyButton } from "./busy.ts";
@@ -33,18 +33,21 @@ interface CreditListProps {
   onChanged?: () => Promise<AccountPurchases | null>;
   /** Today, for whether a date shows its year; the browser's clock unless a test gives one. */
   now?: Date;
+  /** Collapsed, the list shows its newest lines only, and no Show more (Dec 16). */
+  collapsed?: boolean;
 }
 
 const NOTHING_NEW = async () => null;
 
-export function CreditList({ rows, more, busy, onMore, focusId = null, purchases = null, onChanged = NOTHING_NEW, now }: CreditListProps) {
+export function CreditList({ rows, more, busy, onMore, focusId = null, purchases = null, onChanged = NOTHING_NEW, now, collapsed = false }: CreditListProps) {
   const list = useRef<HTMLUListElement>(null);
   const refunds = useRefunds(list, onChanged);
   // Show more is disabled while it waits, and may then be gone, so the keyboard moves to the first row it added.
   useEffect(() => {
     if (focusId !== null) list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(focusId)}"]`)?.focus();
   }, [focusId]);
-  const entries = historyEntries(rows, purchases);
+  const all = historyEntries(rows, purchases);
+  const entries = collapsed ? all.slice(0, HISTORY_FIRST) : all;
   if (entries.length === 0) return <p className="sm-credit-empty">{NO_CREDITS_YET}</p>;
   return (
     <>
@@ -95,7 +98,7 @@ export function CreditList({ rows, more, busy, onMore, focusId = null, purchases
         {refunds.said}
       </p>
       {refunds.question}
-      {more ? (
+      {more && !collapsed ? (
         <div className="sm-credit-more">
           <button type="button" className="sm-button cursor-interaction" {...busyButton(busy)} onClick={onMore}>
             Show more

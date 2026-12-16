@@ -120,6 +120,7 @@ export async function purchasesOf(services: Pick<Services, "db" | "clock">, pers
   const refunded = await refundedOf(services.db, rows.filter((row) => row.state === "paid").map((row) => row.id));
   // Disputed only while a dispute is open (refunds.ts); disputed_at stays as the record of when one opened.
   const disputed = lots === null ? new Set<string>() : await withOpenDisputes(services.db, rows.filter((row) => row.state === "paid").map((row) => row.id));
+  const takenByDispute = await takenByDisputes(services.db, rows.filter((row) => row.state === "paid").map((row) => row.id));
   const now = services.clock.now();
   return rows.map((row) => {
     const view: PurchaseView = {
@@ -142,8 +143,29 @@ export async function purchasesOf(services: Pick<Services, "db" | "clock">, pers
       // What refunds sent back (M4d-7), and an open dispute, only when there is one, so a purchase without keeps its shape.
       ...(back ? { refunded: back } : {}),
       ...(disputed.has(row.id) ? { disputed: true as const } : {}),
+      // What disputes took back, so the page doesn't say the person used those credits (K-04, Dec 16).
+      ...(takenByDispute.has(row.id) ? { takenByDispute: takenByDispute.get(row.id)! } : {}),
     };
   });
+}
+
+/**
+ * The credits that disputes of each purchase took back and haven't given back (a dispute open or lost, not won), as
+ * creditsTakenBack counts a dispute's (webhook.ts). A purchase whose disputes took nothing isn't in the map.
+ */
+async function takenByDisputes(db: Services["db"], purchases: string[]): Promise<Map<string, number>> {
+  const totals = new Map<string, number>();
+  if (purchases.length === 0) return totals;
+  const rows = await db
+    .selectFrom("credit_refund")
+    .select(["purchase_id", "credits"])
+    .where("purchase_id", "in", purchases)
+    .where("stripe_dispute", "is not", null)
+    .where("returned_by", "is", null)
+    .where("credits", ">", 0)
+    .execute();
+  for (const row of rows) totals.set(row.purchase_id, (totals.get(row.purchase_id) ?? 0) + row.credits);
+  return totals;
 }
 
 /**
