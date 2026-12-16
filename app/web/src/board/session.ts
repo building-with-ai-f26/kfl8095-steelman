@@ -1068,7 +1068,9 @@ export class BoardSession {
     if (this.stopped || (this.state.phase !== "ready" && this.state.phase !== "loading")) return;
     const hidden = document.visibilityState === "hidden";
     if (hidden && ++this.hiddenPolls > HIDDEN_POLLS) return;
-    this.pollTimer = window.setTimeout(() => void this.poll(), hidden ? HIDDEN_POLL_MS : POLL_MS);
+    // A write on its way asks its own question as soon as the service takes it (flush), so a regular one that comes
+    // due meanwhile waits rather than going out beside it (M3f-1). One that couldn't be sent leaves the timer going.
+    this.pollTimer = window.setTimeout(() => (this.sending ? this.schedulePoll() : void this.poll()), hidden ? HIDDEN_POLL_MS : POLL_MS);
   }
 
   /** Asks "what has changed since change S?" and merges the answer in. */
