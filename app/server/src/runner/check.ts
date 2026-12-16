@@ -131,6 +131,11 @@ export function withoutAddresses(text: string): string {
     .trim();
 }
 
+/** The model's basis as it may be saved, in a check and in a draft's citation: with no web address, and cut to its length. */
+export const savedBasis = (basis: string): string => withoutAddresses(basis).slice(0, MAX_BASIS_CHARS);
+/** The model's limits as they may be saved, by the same rule. */
+export const savedLimits = (limits: string): string => withoutAddresses(limits).slice(0, MAX_LIMITS_CHARS);
+
 /** The quote as it stands on the page, when the model's quote is there word for word: the page's own characters, never the model's. */
 export function quoteOnPage(quote: string, text: string): string | null {
   if (checkQuote(quote, text) !== "found") return null;
@@ -237,7 +242,7 @@ function checkAnswer(output: unknown): { verdict: Verdict; quote: string; basis:
 function judged(source: string, page: Page, answer: NonNullable<ReturnType<typeof checkAnswer>>): NewCheckSource {
   const onPage = quoteOnPage(answer.quote, page.text);
   const found = onPage !== null;
-  const said = { basis: withoutAddresses(answer.basis).slice(0, MAX_BASIS_CHARS), limits: withoutAddresses(answer.limits).slice(0, MAX_LIMITS_CHARS) };
+  const said = { basis: savedBasis(answer.basis), limits: savedLimits(answer.limits) };
   const quote = found ? onPage.slice(0, MAX_QUOTE_CHARS) : null;
   const base = { source, snapshot: page.snapshot };
   if (answer.verdict === "supports" || answer.verdict === "partly") return found ? { ...base, outcome: answer.verdict, quote, ...said } : { ...base, outcome: "quote_dropped" };

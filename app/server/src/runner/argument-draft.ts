@@ -28,7 +28,7 @@ import { readSnapshot } from "../read.ts";
 import { writeToBoard } from "../write-path.ts";
 import type { Services, Trx } from "../write-path.ts";
 import { insertVersion } from "../writing.ts";
-import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, plainCharacters, quoteOnPage } from "./check.ts";
+import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, plainCharacters, quoteOnPage, savedBasis, savedLimits } from "./check.ts";
 import { CHECK } from "./check-model.ts";
 import { SIDE_MOST_PAGES, candidates } from "./candidates.ts";
 import { CITATION_TITLE_MAX, MAX_CITATIONS, SKETCH_CONTEXT_MAX, type ArgumentWriteInput } from "./draft-model.ts";
@@ -256,7 +256,7 @@ export async function checkCitations(
     if (said === null || typeof said !== "object" || said.verdict !== "supports" || typeof said.quote !== "string") continue;
     const onPage = quoteOnPage(said.quote, citation.page.text);
     if (onPage === null) continue;
-    kept.push({ ...citation, quote: onPage, basis: typeof said.basis === "string" ? said.basis : "", limits: typeof said.limits === "string" ? said.limits : "" });
+    kept.push({ ...citation, quote: onPage, basis: typeof said.basis === "string" ? savedBasis(said.basis) : "", limits: typeof said.limits === "string" ? savedLimits(said.limits) : "" });
   }
   return { status: "checked", kept, costUsd, model, calls };
 }
