@@ -29,9 +29,18 @@ export interface Database {
     suspended_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** The person's own AI switch (K-04, M4b-1; migration 0022): on unless they turned it off. */
     ai_on: Generated<boolean>;
+    /** Whether Steelman emails them once a day about replies, and about steelmen closing soon (L-07, M3e-5; migration 0034): on unless they turned it off. */
+    email_replies: Generated<boolean>;
+    email_closing: Generated<boolean>;
+    /** Replies after this time are still to be emailed (L-07, M3e-6; migration 0035). Null until a daily run first sees them. */
+    replies_through: ColumnType<Date | null, Date | null | undefined, Date | null>;
+    /** When a daily run claimed their last daily email (M3e-6; migration 0035). */
+    digest_sent_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
   };
   /** A changed username's old name, kept from others until ends_at (L-04; migration 0015). */
   username_hold: { old_name: string; account_id: string; ends_at: Date };
+  /** An invitation by email nobody has taken up yet (H-01, M3e-1; migration 0033): the address in its one form, and the role it gives. */
+  invite: { id: string; board_id: string; email: string; role: string; invited_by: string; invited_at: Date };
   /** A group of people, such as a class pod (G-03; migration 0016). Set deleted_at when it was deleted with its Owner's account; its text is erased. */
   space: {
     id: string;

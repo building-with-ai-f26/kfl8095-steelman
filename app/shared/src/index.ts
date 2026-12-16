@@ -34,7 +34,7 @@ export {
   wordingInput,
 } from "./inputs.ts";
 export type { SourceInput } from "./inputs.ts";
-export { CODE_LASTS_MINUTES, SESSION_LASTS_DAYS, SIGN_IN_CODES_COUNTED_HOURS, SIGN_IN_EMAILS_KEPT_HOURS, SOURCE_TEXT_KEPT_DAYS, USERNAME_HELD_DAYS, USERNAME_HOLD_DAYS } from "./periods.ts";
+export { CODE_LASTS_MINUTES, INVITE_LASTS_DAYS, SESSION_LASTS_DAYS, SIGN_IN_CODES_COUNTED_HOURS, SIGN_IN_EMAILS_KEPT_HOURS, SOURCE_TEXT_KEPT_DAYS, USERNAME_HELD_DAYS, USERNAME_HOLD_DAYS } from "./periods.ts";
 export { LINK_ROLES, POLICY, ROLES, can } from "./policy.ts";
 export type { Action, Refusal, Role } from "./policy.ts";
 export { SPACE_POLICY, SPACE_ROLES, canInSpace } from "./policy.ts";
@@ -42,7 +42,7 @@ export type { SpaceAction, SpaceRole } from "./policy.ts";
 export { GRADIENT_CANVASES, NEW_SPACE_VISIBILITIES, PALE_CANVASES, PUBLIC_SPACES, SPACE_CANVASES, SPACE_MEMBER_ROLES, SPACE_VISIBILITIES, newSpaceInput, spaceInviteInput, spaceRoleInput, spaceSettingsInput, spaceVisibilityInput } from "./api.ts";
 export type { BoardSpace, FoundSpace, FoundSpaces, MakePublicCounts, PaleCanvas, SpaceCanvas, SpaceList, SpaceMember, SpaceSummary, SpaceVisibility, SpaceWriteAnswer } from "./api.ts";
 export { PUBLIC_SPACES_MOST, SPACE_ADMINS_POST, peopleIn, postingIn, posthogAssetsHost, tooManyMessage } from "./api.ts";
-export { MEMBER_ROLES, REPORT_REASONS, accessInput, agreementInput, assessmentInput, strongestInput, boardSpaceInput, changesQuery, deleteAccountInput, usernameChangeInput, editInput, hideInput, memberRoleInput, newArgumentInput, newBoardInput, newCommentInput, newOptionInput, newSourceInput, newWordingInput, renameOptionInput, renameQuestionInput, closingInput, inviteInput, reportInput, voteInput, combineInput, separateInput, checkInput, draftInput, DRAFT_FOCUS_MAX } from "./api.ts";
+export { MEMBER_ROLES, REPORT_REASONS, accessInput, agreementInput, assessmentInput, strongestInput, boardSpaceInput, changesQuery, deleteAccountInput, usernameChangeInput, editInput, hideInput, memberRoleInput, newArgumentInput, newBoardInput, newCommentInput, newOptionInput, newSourceInput, newWordingInput, renameOptionInput, renameQuestionInput, closingInput, inviteInput, emailInviteInput, inviteRoleInput, emailNotificationsInput, isEmailAddress, EMAIL_MAX, reportInput, voteInput, combineInput, separateInput, checkInput, draftInput, DRAFT_FOCUS_MAX } from "./api.ts";
 // The AI mark (M4f-5).
 export { HIDE_REASONS, hideWordingInput } from "./api.ts";
 export type { DraftCounts, HideReason, VersionAi } from "./api.ts";
@@ -81,6 +81,9 @@ export type {
   NewBoard,
   OptionRow,
   Person,
+  PendingInvite,
+  EmailNotifications,
+  EmailInviteDone,
   PublicConfig,
   RefusalReason,
   ReportReason,

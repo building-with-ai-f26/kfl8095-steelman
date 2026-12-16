@@ -73,6 +73,10 @@ export function Privacy() {
         <li>We keep the comments you write on steelmen, until you delete them.</li>
         <li>We keep the steelmen you are on, your role on each, and whether you were invited or came by the steelman’s link.</li>
         <li>We keep the spaces you make, the spaces you join and leave, and when.</li>
+        {/* M3e-5: the two email choices. */}
+        <li>We keep your two email choices, Replies and Closing soon. Both are on until you turn them off.</li>
+        {/* M3e-1: invitations by email. */}
+        <li>When an owner invites an email address to a steelman, we keep that address, the role it gives, who sent the invitation, and when.</li>
         <li>When an admin removes you from a space, we keep a record of who removed you and when, and you can’t rejoin that space by yourself until an admin invites you back.</li>
         <li>
           If we suspend your account, you are signed out everywhere and can’t sign in again until we lift the suspension. What you wrote stays on its steelmen. We keep when we suspended your
@@ -81,6 +85,11 @@ export function Privacy() {
         <li>
           Each time Steelman emails a code, or tells an address that another account already uses it, it records a hash of that email address and the time, so that it can limit how many emails
           one address gets.
+        </li>
+        {/* M3e-3: the invitation email's limits. */}
+        <li>
+          Each time Steelman emails an invitation, it records a hash of that email address and the time, so that one address gets at most 5 invitations an hour. It also records the time alone, so
+          that it sends at most 60 invitations a day.
         </li>
         <li>To limit how many codes are sent, Steelman counts the code requests from each network address for an hour, in memory only, and never saves that address.</li>
         <li>We don’t record your IP address or your browser with your sign-in.</li>
@@ -118,7 +127,10 @@ export function Privacy() {
           A wording AI wrote shows who asked for it. Steelman keeps a record of the AI job that wrote it, even after the wording is deleted. If the person who asked deletes their account, the wording shows
           deleted_account instead of their name, and the record of the job stays.
         </li>
-        <li>No one but you sees your email.</li>
+        {/* M3e-1 replaces "No one but you sees your email." */}
+        <li>
+          No one but you sees your email, unless an owner invites you by it. That owner already knows the address, and once you open the steelman, the owner sees your username on it.
+        </li>
         <li>Steelman shows you counts of what you wrote, worked out from what it already keeps, and no one else sees them.</li>
       </ul>
 
@@ -132,6 +144,8 @@ export function Privacy() {
         </li>
         <li>
           <b>Resend</b> sends the codes you use to sign in or to change your email. When your email changes, Resend also sends your old address a note that names your new one. If you ask to change to an email that another account already uses, Resend emails that address to say so instead of sending a code.
+          {/* M3e-3: the invitation email. */} When an owner invites your email address to a steelman, Resend emails you the owner’s username, the steelman’s question, the role, and the steelman’s link.
+          {/* M3e-6: the daily email. */} When Replies or Closing soon is on, Resend sends you at most one email a day. It names the person who replied by username, gives the steelman’s question and links, and never quotes a comment.
         </li>
         <li>
           <b>PostHog</b> records usage analytics in the US.
@@ -204,6 +218,11 @@ export function Privacy() {
           We keep daily backups of the database for 14 days and weekly backups for 8 weeks. Something deleted stays in a backup until it expires. The
           database can also be restored to any moment in the last 7 days.
         </li>
+        {/* M3e-1 and M3e-2: invitations by email. */}
+        <li>
+          We keep an invitation by email for 7 days, until that address opens the steelman, or until the owner cancels it, and then we delete it. Deleting your account deletes the invitations you
+          sent and the invitations to your email.
+        </li>
         <li>We hold a deleted account’s username for 30 days so that no one can take it straight away. After that, anyone can choose it.</li>
         <li>When you change your username, Steelman keeps your old one for 30 days so that no one else takes it and links to it still work.</li>
         <li>
@@ -224,6 +243,11 @@ export function Privacy() {
           longest-standing admin, or else to the longest-standing member the space invited. A space with no one left to take it is deleted.
         </li>
         <li>You can turn analytics off or on in Cookies and analytics above.</li>
+        {/* M3e-5: the two email choices. Invitations and sign-in codes have no switch. */}
+        <li>
+          <b>Email notifications</b> are in <a href="/account">Your account</a>. Replies emails you once a day when someone replies to your comment, and Closing soon emails you the day before a
+          steelman you took part in closes. Each daily email has a link that turns both off without signing in.
+        </li>
       </ul>
 
       <h2>Children</h2>
