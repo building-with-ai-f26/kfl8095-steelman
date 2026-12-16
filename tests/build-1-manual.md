@@ -4960,6 +4960,20 @@ On staging, two finished drafts' notes covered the lower half of a 375 px board,
 | Checked by machine | On Node 22: 10 web unit files that render `JobCard` or read `jobs/words.ts` pass with 82 tests. The specs `job-notes-collapse`, `ai-test-job`, `wording-draft`, `side-draft`, `draft-search`, `phone`, `accessibility`, and `evidence-check` pass, 94 browser tests. The accessibility scan passes with the card collapsed and open at 375 px, and at 1280 px, and nothing scrolls sideways. Every control on the card is at least 44 px each way at 375 px. `npm run typecheck`, eslint on the changed files, and `git diff --check` are clean. |
 | Not checked | Nothing ran on staging. No screen-reader or real-phone check was made. Google Drive's upload card was compared from memory, since it needs a sign-in, and Material Design's snackbar page didn't render without a browser, so its developer guide was read instead. |
 
+## December 16 — Staging: the price table, the weekly reprice, History's 1-credit draft, and the collapsed notice (M4j-4 to M4j-8; K-04, K-02)
+
+Pull request 225 merged as `a5bfa37` and staging served revision `steelman-00268-hib`. The deploy ran migration `0032` on staging's database. The coordinator ran the operator's `reprice` on staging, then opened staging in the app's browser pane, signed in as the builder, on the steelman "Should kids below 13 have access to social media?". Staging runs the fake model, so no request left for OpenRouter. The check started two test jobs, which spent 2 of the builder's staging credits and left nothing on the board.
+
+| Check | Observed result |
+|---|---|
+| The deploy | The deploy to staging finished with every step green, and `/api/health` answers "ok". |
+| The weekly reprice | `gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=reprice --wait` succeeded. Its one line is "Steelman wrote this week's price for 5 AI actions." |
+| Prices after the reprice | The job list answers 1 credit for the check, 10 for each researched draft, 1 for each draft without sources, and 1 for the test job. It answers no price change and no paused kind, so every row the run wrote holds the price. |
+| History's 1-credit draft | The entry from the check of pull request 224 now reads "Argument", with "You spent 1 credit. You asked AI for a new argument." Before this merge it read "Spent", with "You spent 1 credit." |
+| The collapsed notice at 375 px | With one test job running and one finished, the running job's card and the finished job's note are two cards. When both had finished, they became one card, 52 px tall, that reads "2 AI notes" with a chevron and an X. The chevron opens a list of both notes, each "Test job" with "The test job finished." and its own X. The X in the heading is named "Close both notes". It closed both, no card was left, and the page doesn't scroll sideways. |
+| Credits | The balance went from 37 to 35. |
+| Not checked | No rise, no pause, and no changed price showed on staging, because the fake model's costs hold every price. The notice of a rise, the `price_changed` refusal, the `kind_paused` refusal, and `resume` were not tried there. The token and search counts on a job weren't read from staging's database. No real model, search, or price list ran. No screen reader or real phone was used. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
