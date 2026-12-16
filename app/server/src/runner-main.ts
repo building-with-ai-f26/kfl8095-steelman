@@ -20,6 +20,7 @@ import { PRICE_LIST } from "./runner/prices.ts";
 import { cloudRunReader, localReader } from "./runner/reader.ts";
 import { readFetcherUrl } from "./runner/settings.ts";
 import { draftRoutes, openRouterDraftsGateway, routedGateway } from "./runner/openrouter-drafts.ts";
+import { argumentDraftRunner } from "./runner/argument-draft.ts";
 import { wordingDraftRunner } from "./runner/wording-draft.ts";
 
 function refuse(sentence: string): never {
@@ -75,7 +76,7 @@ const runner = buildRunner({
   gateway: chosen,
   // The evidence check, which reads its sources through the fetcher and logs one line of counts for each check, and a
   // row's wording draft, which reads the sources its row cites through the same fetcher (M4f-3).
-  kinds: { check: checkRunner({ reader }), wording_draft: wordingDraftRunner({ reader, ids: systemIds }) },
+  kinds: { check: checkRunner({ reader }), wording_draft: wordingDraftRunner({ reader, ids: systemIds }), argument_draft: argumentDraftRunner({ reader, ids: systemIds }) },
   // One JSON line for each run, as Cloud Logging reads them. It names the job and what happened, and no person.
   report: (job, result) => console.log(JSON.stringify({ severity: result.status === "failed" || result.status === "unreachable" ? "WARNING" : "INFO", message: "The runner ran a job.", job, ...result })),
 });

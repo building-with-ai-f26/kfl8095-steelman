@@ -129,7 +129,12 @@ const HTML = /<\/?[a-z][^<>]*>|&(?:[a-z]+|#\d+);/iu;
 
 /** Whether a cleaned wording can't be posted: empty, longer than 500 characters, or holding an address or markup. */
 export function unusableDraft(wording: string): boolean {
-  return wording === "" || wording.length > MAX_DRAFT_CHARS || holdsAddress(wording) || EMAIL.test(wording) || MARKDOWN.test(wording) || HTML.test(wording);
+  return wording === "" || unusableText(wording, MAX_DRAFT_CHARS);
+}
+
+/** Whether cleaned text from a model can't be posted: longer than `max` characters, or holding an address or markup. An argument draft's context and titles follow it too (M4g-3). */
+export function unusableText(text: string, max: number): boolean {
+  return text.length > max || holdsAddress(text) || EMAIL.test(text) || MARKDOWN.test(text) || HTML.test(text);
 }
 
 /** A wording as draft_same compares it: lower case, with every space and punctuation mark taken out. */

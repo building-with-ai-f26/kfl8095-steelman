@@ -67,7 +67,13 @@ export type RunFailure =
   | "no_longer_allowed"
   | "draft_unusable"
   | "draft_same"
-  | "argument_gone";
+  | "argument_gone"
+  // An argument draft's own endings (M4g-3): no page found or read, an argument that repeats one on the side, no
+  // citation the check kept, and the option or steelman deleted.
+  | "nothing_found"
+  | "not_new"
+  | "no_citation"
+  | "option_gone";
 
 /** What one run did. */
 export type RunResult =
@@ -88,7 +94,7 @@ export interface KindRuns {
   check?: KindRun;
   /** A row's wording draft (M4f-2, wording-draft.ts). */
   wording_draft?: KindRun;
-  /** A side's argument draft, which M4g-3 builds. Until then a delivered one fails with the reason error. */
+  /** A side's argument draft (M4g-3, argument-draft.ts). */
   argument_draft?: KindRun;
 }
 
