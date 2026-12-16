@@ -640,7 +640,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   // Refunding what is unused of one of your own purchases (K-04, M4d-6; payments/refunds.ts), within 14 days of its
   // payment. Without Stripe's settings the route isn't there. Another person's purchase answers as one that doesn't
   // exist. A refusal that follows from how the purchase stands is 409, as AI off and too few credits are (M4c-5); the
-  // hourly limit is 429, as the purchases' is. Stripe failing is 502, as starting a purchase is: Stripe's refusal with
+  // hourly limit and the 30-day limit are 429, as the purchases' is. Stripe failing is 502, as starting a purchase is: Stripe's refusal with
   // the credits already back, or no answer, with the refund finished later.
   app.post<{ Params: { purchase: string } }>("/api/account/purchases/:purchase/refund", async (request, reply) => {
     if (!payments) return reply.code(404).send({ reason: "not_found" });
@@ -663,7 +663,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
           case "not_found":
             return reply.code(404).send({ reason: "not_found" });
           case "hourly_limit":
-            return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies RefundPurchaseAnswer);
+          case "monthly_limit":
+            return reply.code(429).send({ status: "refused", reason: result.reason, limit: result.limit } satisfies RefundPurchaseAnswer);
           default:
             return reply.code(409).send({ status: "refused", reason: result.reason } satisfies RefundPurchaseAnswer);
         }

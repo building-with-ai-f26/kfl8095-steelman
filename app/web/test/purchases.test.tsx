@@ -249,3 +249,10 @@ test("M4d-6, K-04: the delete dialog counts the bought credits that are lost, an
   expect(deletionLoss(0)).toBe("");
   expect(deletionLoss(90)).toMatch(sentence);
 });
+
+test("K-04: the fourth refund in 30 days is refused in one sentence that says what to do next", async () => {
+  answering(429, { status: "refused", reason: "monthly_limit", limit: 3 });
+  const answer = await refundMyPurchase("p1");
+  expect(answer).toEqual({ status: "refused", reason: "monthly_limit", limit: 3 });
+  expect(refundOutcome(answer)).toBe("You’ve had 3 refunds in the last 30 days. Ask the person who runs Steelman for another one.");
+});

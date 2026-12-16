@@ -943,7 +943,8 @@ export type StartPurchaseAnswer =
 export type RefundPurchaseAnswer =
   | { status: "refunded"; credits: number; cents: number }
   | { status: "refused"; reason: "not_paid" | "disputed" | "too_late" | "nothing_unused" }
-  | { status: "refused"; reason: "hourly_limit"; limit: number }
+  /** The person has asked for the most refunds an hour allows, or has had the most 30 days allow. */
+  | { status: "refused"; reason: "hourly_limit" | "monthly_limit"; limit: number }
   | { status: "failed"; reason: "stripe_failed" | "stripe_unanswered"; credits: number };
 
 /**
