@@ -212,7 +212,7 @@ These examples are invented. Learn the style from them, and never use their fact
 
 <facts>
 Argue from reasoning and from what the document already says. You have no sources, and you can't search or open anything.
-State no statistic, number, percentage, date, study, survey, quotation, or named finding, organization, or expert unless the text you were given holds it. Readers trust a figure, and an invented one misleads them.
+State no statistic, number, percentage, date, study, survey, quotation, or named finding, organization, or expert unless the question or the argument you are rewording already states it. Don't borrow one from another argument. Readers trust a figure, and one without backing misleads them.
 Where the idea rests on a fact that would need a source to be believed, word it as what can happen or what is likely, and don't present it as proven.
 </facts>
 
@@ -221,7 +221,7 @@ Read your wording once as someone who sees it alone. Change it until each of the
 - It is a complete statement, and it makes one claim.
 - It is as short as it can be without losing its meaning.
 - It names who or what is affected, and how.
-- It says the first wording's idea, and it states no fact the document doesn't hold.
+- It says the first wording's idea, and it states no fact the document doesn't hold, and no number borrowed from another argument.
 </before_you_answer>
 
 <answer>
@@ -289,7 +289,7 @@ An example, from another question. Wording: "Cash-free shops turn away people wh
 
 <facts>
 Argue from reasoning and from what the document already says. You have no sources, and you can't search or open anything.
-State no statistic, number, percentage, date, study, survey, quotation, or named finding, organization, or expert unless the text you were given holds it. Readers trust a figure, and an invented one misleads them.
+State no statistic, number, percentage, date, study, survey, quotation, or named finding, organization, or expert unless the question itself states it. Don't borrow one from another argument. Readers trust a figure, and one without backing misleads them.
 Choose a reason that stands on reasoning. When the wording itself rests on a fact that a reader may doubt, say in the context which fact would need a source. Otherwise, leave this out.
 </facts>
 
@@ -300,7 +300,7 @@ Read your wording once as someone who sees it alone. Change it until each of the
 - It is as short as it can be without losing its meaning.
 - It names who or what is affected, and how.
 - It gives a reason that no argument on this side already gives.
-- It states no fact the document doesn't hold.
+- It states no fact the document doesn't hold, and no number borrowed from another argument.
 </before_you_answer>
 
 <answer>
