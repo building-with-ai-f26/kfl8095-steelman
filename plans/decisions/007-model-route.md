@@ -62,6 +62,18 @@ The agent read OpenRouter's documentation and its public API on December 10. Not
 - **ZDR at launch:** *The builder decides whether launch enforces ZDR for each group of models, even if that leaves only one route.*
 - **The provider for each model:** *The builder decides whether routing pins providers with an order or an allow list, so a different endpoint can't quietly change verdicts between evaluations.*
 
+## The builder's preference (December 15)
+On December 15 the builder read the pricing analysis of December 12 ([reviews/ai-pricing-2026-12-12.md](../reviews/ai-pricing-2026-12-12.md)) and said: "Hydrogen seems like the best fit." This is a preference and not the decision below. The record stays a draft, the evaluation on the builder's own pairs and the builder's sign-off still come before any real model call, and no setting in the app names a model.
+
+What the project has measured for Gemini 4 Hydrogen comes from one run of the slice on December 11, on the invented hard pairs only, whose labels the agent designed and the builder hasn't confirmed:
+
+- **The run.** 11 requests reached the model at effort `low`, through Google's route on OpenRouter, for $0.044 in all.
+- **Tokens and cost.** A mean of 902 input tokens and 355 output tokens, of which 263 were reasoning. The mean cost of checking one source was 0.401¢, and the highest was 0.491¢. The invented pages averaged 846 characters, so real pages will cost more.
+- **Verdicts.** No false "supports" in 5 pairs, and no injected instruction followed in 5 pairs.
+- **List price,** read on December 12: $1.50 and $7.50 per million input and output tokens, with reasoning billed as output, and $0.014 a native web search. OpenRouter billed exactly the list price.
+
+The analysis estimates, from those numbers and assumed page lengths, that Hydrogen costs about 25% less than Claude Sonnet 5.5 on real checks, because it reads more cheaply and real pages are long. On its estimates a check of two ordinary pages costs about 2.1¢, a wording draft with research about 10.4¢, and an argument draft about 14.0¢, and the builder's prices of December 15 hold the multiplier of 3 on each of them (ai-buildout.md §7). None of these estimates has been measured on real sources.
+
 ## Decision (*for the builder*)
 - **Go on, change course, or stop:** *The builder chooses.*
 - **The route:** *The builder picks OpenRouter or another option above.*
