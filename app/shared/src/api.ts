@@ -3,7 +3,7 @@
 // can't disagree (plans/architecture.md §8, layer 1).
 
 import { z } from "zod";
-import { OPTIONS_PER_BOARD, commentBodyInput, contextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
+import { OPTIONS_PER_BOARD, commentBodyInput, emailAddress, contextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
 import type { AiOffBy, BoardAi } from "./ai.ts";
 import type { CheckOutcome, CheckVerdict } from "./check.ts";
 import type { Closing } from "./closing.ts";
@@ -150,6 +150,56 @@ export const inviteInput = z.strictObject({
   role: z.enum(MEMBER_ROLES),
 });
 
+/** The longest email address an invitation takes: the most a mail server delivers to (RFC 5321's path limit). */
+export const EMAIL_MAX = 254;
+
+/**
+ * Something with one @, text on both sides of it, no spaces, and a dot after the @. The only test that settles an
+ * address is an email arriving, so this catches typing slips and nothing more, as GOV.UK's email pattern advises.
+ */
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Whether typed text is shaped like an email address the service takes for an invitation (M3e-4), so Share can say so before sending. */
+export function isEmailAddress(typed: string): boolean {
+  const address = emailAddress(typed);
+  return address.length <= EMAIL_MAX && EMAIL_SHAPE.test(address);
+}
+
+/**
+ * Inviting an email address to a board, at a role (M3e-1, H-01). The address is kept in its one form (emailAddress), so
+ * capitals and a full-width @ make no second invitation.
+ */
+export const emailInviteInput = z.strictObject({
+  email: z
+    .string()
+    .transform(emailAddress)
+    .pipe(z.string().max(EMAIL_MAX).regex(EMAIL_SHAPE)),
+  role: z.enum(MEMBER_ROLES),
+});
+
+/** The Owner changes a pending invitation's role (M3e-1). */
+export const inviteRoleInput = z.strictObject({ role: z.enum(MEMBER_ROLES) });
+
+/** A pending invitation by email, as the Owner's people answer lists it (M3e-1): nobody else is sent one. */
+export interface PendingInvite {
+  id: string;
+  email: string;
+  role: Exclude<Role, "owner">;
+  /** When it was sent, as ISO 8601. */
+  invitedAt: string;
+}
+
+/**
+ * What inviting an email address answers when it's done (M3e-1, M3e-3): whether it's a new invitation or a new role
+ * for one already there, and, for a new one, whether its email was sent. A new role sends no second email.
+ */
+export interface EmailInviteDone {
+  status: "done";
+  seq: number;
+  invitation: "new" | "changed";
+  email?: "sent" | "not_sent";
+}
+
 /** Someone on the board, as Share's people list shows them: by username, never by email. */
 export interface Person {
   id: string;
@@ -282,6 +332,17 @@ export type SpaceWriteAnswer = { status: "done" } | { status: "already_done" } |
 
 /** Delete account (M-07): the username they typed to confirm. */
 export const deleteAccountInput = z.strictObject({ username: z.string().max(100) });
+
+/** A person's two email choices (L-07, M3e-5): once a day about replies to their comments, and about steelmen closing soon. */
+export interface EmailNotifications {
+  replies: boolean;
+  closing: boolean;
+}
+
+/** Changing one or both email choices (M3e-5). Something must be named. */
+export const emailNotificationsInput = z
+  .strictObject({ replies: z.boolean().optional(), closing: z.boolean().optional() })
+  .refine((choice) => choice.replies !== undefined || choice.closing !== undefined);
 
 /** Changing your username (L-04): the new name. Its shape and whether it's reserved are judged by isAllowedUsername, as at first sign-in. */
 export const usernameChangeInput = z.strictObject({ username: z.string().max(100) });

@@ -136,7 +136,7 @@ const HOUR = 60 * 60 * 1000;
  * address's emails; the second half comes from the address's hash. Any number
  * no other lock in the app uses.
  */
-const SENT_EMAIL_LOCK = 7001;
+export const SENT_EMAIL_LOCK = 7001;
 
 const timestamps = { createdAt: "created_at", updatedAt: "updated_at" };
 

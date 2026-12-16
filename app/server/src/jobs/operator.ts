@@ -208,7 +208,8 @@ export async function runOperator(db: Db, clock: Clock, command: OperatorCommand
       const username = account.username ?? typed;
       if (which === "unsuspend") {
         if (account.suspended_at === null) return { command: which, result: "already", username };
-        await trx.updateTable("account").set({ suspended_at: null }).where("id", "=", account.id).execute();
+        // Replies made while suspended never reach the daily email (M3e-6).
+        await trx.updateTable("account").set({ suspended_at: null, replies_through: clock.now() }).where("id", "=", account.id).execute();
         return { command: which, result: "done", username };
       }
       if (account.suspended_at === null) await trx.updateTable("account").set({ suspended_at: clock.now() }).where("id", "=", account.id).execute();
