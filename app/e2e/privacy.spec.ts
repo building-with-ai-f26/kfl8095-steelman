@@ -20,8 +20,8 @@ async function signedOut(browser: Browser, origin: string, path: string): Promis
 }
 
 const switchState = (page: Page) => page.locator("#sm-analytics-state");
-/** The page's own switch, not the notice's. */
-const pageSwitch = (page: Page, name: "Turn on" | "Turn off") => page.locator("main").getByRole("button", { name });
+/** The page's own switch, not the notice's: since M4d-11 a switch, and `name` says which way it is pressed. */
+const pageSwitch = (page: Page, name: "Turn on" | "Turn off") => page.locator("main").getByRole("switch", { name: "Usage analytics", checked: name === "Turn off" });
 
 test("M-07 The privacy page is readable signed out, dated, and covers the eight points", async ({ board, browser }) => {
   const origin = new URL((await board.open("jordan_w")).url()).origin;
@@ -55,6 +55,7 @@ test("M-08 With no PostHog key, the page says analytics aren't running and offer
 
   await expect(switchState(page)).toHaveText("Usage analytics aren’t running here.");
   await expect(page.getByRole("button", { name: /Turn (on|off)/ })).toHaveCount(0);
+  await expect(page.getByRole("switch")).toHaveCount(0);
 });
 
 test.describe("with a PostHog key", () => {
@@ -116,6 +117,7 @@ test.describe("with a PostHog key", () => {
 
     await expect(switchState(page)).toHaveText("Usage analytics are off because your browser asks not to be tracked.");
     await expect(page.getByRole("button", { name: /Turn (on|off)/ })).toHaveCount(0);
+    await expect(page.getByRole("switch")).toHaveCount(0);
   });
 });
 

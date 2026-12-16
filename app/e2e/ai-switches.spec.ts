@@ -1,7 +1,7 @@
 // The AI switches on the three screens (K-04, M4b-2; plans/ai-buildout.md §5,
 // "Where each screen lives in the app", and §13, answer 17). Each switch is
-// the app's row: a label, "On" or "Off", and a "Turn on" or "Turn off"
-// button, as the account page's usage analytics row is. A steelman's is a new
+// the app's row: a label and, since M4d-11, a switch named by the label, as
+// the account page's usage analytics row is. A steelman's is a new
 // "AI" group in its Owner's Settings drawer, before Timing; a space's is a
 // new "AI" card after Members, for its Owner and Admins, with a row for each
 // AI feature; a person's is a new "AI" group on the account page. While a
@@ -21,9 +21,9 @@ const SPACE_OFF = "AI is off for this space.";
 const settingsButton = (page: Page) => page.locator(".sm-head").getByRole("button", { name: "Settings" });
 const drawer = (page: Page) => page.getByRole("dialog", { name: "Settings" });
 const aiGroup = (scope: Locator) => scope.getByRole("region", { name: "AI", exact: true });
-/** A row, found by what its button turns on or off ("AI for this space"), since "AI" also begins "AI drafts". */
-const row = (scope: Locator, what: string) => scope.locator(".sm-rrow").filter({ has: scope.page().getByRole("button", { name: new RegExp(` ${what}$`) }) });
-const value = (scope: Locator, what: string) => row(scope, what).locator(".sm-rrow-value");
+/** Since M4d-11 each row's control is a switch named by the row's label; exact, since "AI" also begins "AI drafts". */
+const toggle = (scope: Locator, label: string) => scope.getByRole("switch", { name: label, exact: true });
+const row = (scope: Locator, label: string) => scope.locator(".sm-rrow").filter({ has: scope.page().getByRole("switch", { name: label, exact: true }) });
 const spaceStatus = (page: Page) => page.locator(".sm-space-edit .sm-live");
 
 async function openSettings(page: Page): Promise<Locator> {
@@ -69,20 +69,21 @@ for (const width of [1280, 375]) {
     expect(headings.indexOf("AI")).toBeGreaterThanOrEqual(0);
     expect(headings.indexOf("AI")).toBeLessThan(headings.indexOf("Timing"));
     const group = aiGroup(panel);
-    await expect(row(group, "AI for this steelman")).toContainText(STEELMAN_HINT);
-    await expect(value(group, "AI for this steelman")).toHaveText("Off");
+    // Since M4d-12 the hint is behind the heading's info icon and is the switch's description.
+    await expect(toggle(group, "AI")).toHaveAccessibleDescription(STEELMAN_HINT);
+    await expect(toggle(group, "AI")).toHaveAttribute("aria-checked", "false");
     await expectCleanScan(page);
 
     const otherPanel = await openSettings(other);
-    await expect(value(aiGroup(otherPanel), "AI for this steelman")).toHaveText("Off");
+    await expect(toggle(aiGroup(otherPanel), "AI")).toHaveAttribute("aria-checked", "false");
 
-    await group.getByRole("button", { name: "Turn on AI for this steelman" }).click();
-    await expect(value(group, "AI for this steelman")).toHaveText("On");
+    await toggle(group, "AI").click();
+    await expect(toggle(group, "AI")).toHaveAttribute("aria-checked", "true");
     await expect(status(page)).toHaveText("AI is on for this steelman.");
-    await expect(group.getByRole("button", { name: "Turn off AI for this steelman" })).toBeFocused();
+    await expect(toggle(group, "AI")).toBeFocused();
 
     await poll(other);
-    await expect(value(aiGroup(otherPanel), "AI for this steelman")).toHaveText("On");
+    await expect(toggle(aiGroup(otherPanel), "AI")).toHaveAttribute("aria-checked", "true");
     await expectCleanScan(page);
 
     await panel.getByRole("button", { name: "Close settings" }).click();
@@ -104,19 +105,19 @@ for (const width of [1280, 375]) {
     const page = await board.open("maya.chen", { width });
     const group = aiGroup(await openSettings(page));
 
-    await expect(value(group, "AI for this steelman")).toHaveText("Off");
-    await expect(row(group, "AI for this steelman")).toContainText(SPACE_OFF);
-    await expect(row(group, "AI for this steelman")).not.toContainText(STEELMAN_HINT);
-    const button = group.getByRole("button", { name: "Turn on AI for this steelman" });
+    await expect(toggle(group, "AI")).toHaveAttribute("aria-checked", "false");
+    // Since M4d-12 the reason leads the info icon's text, which describes the switch, and the tooltip says it alone.
+    const button = toggle(group, "AI");
     await expect(button).toHaveAttribute("aria-disabled", "true");
-    await expect(button).toHaveAccessibleDescription(SPACE_OFF);
+    await expect(button).toHaveAccessibleDescription(`${SPACE_OFF} ${STEELMAN_HINT}`);
+    await expect(button).toHaveAttribute("data-tooltip", SPACE_OFF);
     expect(Number(await button.evaluate((element) => getComputedStyle(element).opacity))).toBeLessThan(1);
     await tabTo(page, button);
     await expect(button).toBeFocused();
 
     // Pressing it changes nothing.
     await page.keyboard.press("Enter");
-    await expect(value(group, "AI for this steelman")).toHaveText("Off");
+    await expect(toggle(group, "AI")).toHaveAttribute("aria-checked", "false");
     expect((await board.api("maya.chen").snapshot()).ai).toEqual({ steelman: false, on: false, offBy: "space", checks: false, drafts: false });
     await expectCleanScan(page);
   });
@@ -126,27 +127,27 @@ for (const width of [1280, 375]) {
     const page = await board.open("lin.zhao", { width, at: `/s/${space}/settings` });
     const card = aiGroup(page.locator("main"));
     await expect(card).toBeVisible();
-    await expect(value(card, "AI for this space")).toHaveText("Off");
+    await expect(toggle(card, "AI")).toHaveAttribute("aria-checked", "false");
 
-    for (const [label, what] of [["Evidence checks", "evidence checks for this space"], ["AI drafts", "AI drafts for this space"]] as const) {
-      const button = row(card, what).getByRole("button", { name: `Turn on ${what}` });
+    for (const label of ["Evidence checks", "AI drafts"] as const) {
+      const button = toggle(card, label);
       await expect(button).toHaveAttribute("aria-disabled", "true");
-      await expect(row(card, what)).toContainText(SPACE_OFF);
-      await expect(row(card, what)).toContainText(label);
+      await expect(row(card, label)).toContainText(SPACE_OFF);
+      await expect(row(card, label)).toContainText(label);
       await tabTo(page, button);
     }
     await expectCleanScan(page);
 
-    await card.getByRole("button", { name: "Turn on AI for this space" }).click();
-    await expect(value(card, "AI for this space")).toHaveText("On");
+    await toggle(card, "AI").click();
+    await expect(toggle(card, "AI")).toHaveAttribute("aria-checked", "true");
     await expect(spaceStatus(page)).toHaveText("AI is on for this space.");
-    for (const what of ["evidence checks for this space", "AI drafts for this space"]) {
-      await expect(value(card, what)).toHaveText("On");
-      await expect(row(card, what).getByRole("button")).not.toHaveAttribute("aria-disabled");
+    for (const label of ["Evidence checks", "AI drafts"]) {
+      await expect(toggle(card, label)).toHaveAttribute("aria-checked", "true");
+      await expect(toggle(card, label)).not.toHaveAttribute("aria-disabled");
     }
 
-    await row(card, "AI drafts for this space").getByRole("button", { name: "Turn off AI drafts for this space" }).click();
-    await expect(value(card, "AI drafts for this space")).toHaveText("Off");
+    await toggle(card, "AI drafts").click();
+    await expect(toggle(card, "AI drafts")).toHaveAttribute("aria-checked", "false");
     await expect(spaceStatus(page)).toHaveText("AI drafts are off for this space.");
     expect(await board.api("lin.zhao").get(`../../spaces/${space}/ai`)).toEqual({ on: true, checks: true, drafts: false });
     await expectCleanScan(page);
@@ -164,22 +165,24 @@ for (const width of [1280, 375]) {
   test(`M4b-2, K-04: at ${width} px, the account's AI row turns off and on, and stays after a reload`, async ({ board }) => {
     const page = await board.open("omar_h", { width, at: "/account" });
     const group = aiGroup(page.getByRole("region", { name: "Your account" }));
-    await expect(row(group, "AI for your account")).toContainText(ACCOUNT_HINT);
-    await expect(value(group, "AI for your account")).toHaveText("On");
+    // Since M4d-10 the account's AI is a switch on the card's heading line, and its hint is the switch's description.
+    const accountSwitch = group.getByRole("switch", { name: "AI", exact: true });
+    await expect(accountSwitch).toHaveAccessibleDescription(ACCOUNT_HINT);
+    await expect(accountSwitch).toHaveAttribute("aria-checked", "true");
     await expectCleanScan(page);
 
-    await group.getByRole("button", { name: "Turn off AI for your account" }).click();
-    await expect(value(group, "AI for your account")).toHaveText("Off");
+    await accountSwitch.click();
+    await expect(accountSwitch).toHaveAttribute("aria-checked", "false");
     await expect(status(page)).toHaveText("AI is off for your account.");
-    await expect(group.getByRole("button", { name: "Turn on AI for your account" })).toBeFocused();
+    await expect(accountSwitch).toBeFocused();
 
     await page.reload();
-    await expect(value(group, "AI for your account")).toHaveText("Off");
-    await group.getByRole("button", { name: "Turn on AI for your account" }).click();
-    await expect(value(group, "AI for your account")).toHaveText("On");
+    await expect(accountSwitch).toHaveAttribute("aria-checked", "false");
+    await accountSwitch.click();
+    await expect(accountSwitch).toHaveAttribute("aria-checked", "true");
     await expect(status(page)).toHaveText("AI is on for your account.");
     await page.reload();
-    await expect(value(group, "AI for your account")).toHaveText("On");
+    await expect(accountSwitch).toHaveAttribute("aria-checked", "true");
     await expectCleanScan(page);
   });
 }

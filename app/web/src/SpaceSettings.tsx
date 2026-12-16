@@ -52,6 +52,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PUBLIC_SPACES_MOST, SPACE_CANVASES, SPACE_LIMITS, canInSpace, cleanText, peopleIn, tooManyMessage } from "@steelman/shared";
 import type { BoardListing, MakePublicCounts, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary } from "@steelman/shared";
 import { createSpace, inviteToSpace, listBoards, listSpaces, readMakePublicCounts, readSpaceAi, readSpacePeople, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpace } from "./api.ts";
+import { AiHeading } from "./AiHeading.tsx";
 import { OnOffRow } from "./OnOffRow.tsx";
 import type { SpaceAnswer } from "./api.ts";
 import { busyButton } from "./busy.ts";
@@ -382,17 +383,17 @@ function SpaceForm({ space, justMade = false, onMade, onSaved, onCanvas }: Space
   );
 }
 
-/** What each of a space's AI switches is called, in its button's name and in the sentence said after it changes. */
+/** The sentence said after each of a space's AI switches changes. */
 const SPACE_AI = {
-  on: { what: "AI for this space", on: "AI is on for this space.", off: "AI is off for this space." },
-  checks: { what: "evidence checks for this space", on: "Evidence checks are on for this space.", off: "Evidence checks are off for this space." },
-  drafts: { what: "AI drafts for this space", on: "AI drafts are on for this space.", off: "AI drafts are off for this space." },
+  on: { on: "AI is on for this space.", off: "AI is off for this space." },
+  checks: { on: "Evidence checks are on for this space.", off: "Evidence checks are off for this space." },
+  drafts: { on: "AI drafts are on for this space.", off: "AI drafts are off for this space." },
 } as const;
 
 /**
  * The AI card (K-04, M4b-2; plans/ai-buildout.md §5): the space's AI switch and the two AI features it allows, each the
- * app's on and off row, for the Owner and Admins, who may change them. While the space's AI is off, the two feature
- * rows say Off and their buttons fade with the reason, still reachable by keyboard. Each change is sent at once, one at
+ * app's on and off row with its switch (M4d-11), for the Owner and Admins, who may change them. While the space's AI is
+ * off, the two feature switches show off and fade with the reason, still reachable by keyboard. Each change is sent at once, one at
  * a time, and a sentence says what changed or why it couldn't.
  */
 function AiCard({ space, onSaid }: { space: string; onSaid(sentence: string): void }) {
@@ -411,19 +412,18 @@ function AiCard({ space, onSaid }: { space: string; onSaid(sentence: string): vo
     onSaid(on ? SPACE_AI[key].on : SPACE_AI[key].off);
   }
   const feature = (key: "checks" | "drafts", label: string) => (
-    <OnOffRow label={label} on={ai.on && ai[key]} what={SPACE_AI[key].what} blocked={ai.on ? null : "AI is off for this space."} onChange={(on) => void change(key, on)} />
+    <OnOffRow label={label} on={ai.on && ai[key]} blocked={ai.on ? null : "AI is off for this space."} onChange={(on) => void change(key, on)} />
   );
   return (
     <section className="sm-rail-card" aria-labelledby="sm-space-ai-title">
-      <h2 id="sm-space-ai-title">AI</h2>
+      <AiHeading
+        level={2}
+        titleId="sm-space-ai-title"
+        hint="While AI is off, Steelman runs no AI on this space’s steelmen and nobody can post an AI draft in them. A person’s own agent can still read what that person can read."
+        on={ai.on}
+        onChange={(on) => void change("on", on)}
+      />
       <div className="sm-rgroup">
-        <OnOffRow
-          label="AI"
-          hint="While AI is off, Steelman runs no AI on this space’s steelmen and nobody can post an AI draft in them. A person’s own agent can still read what that person can read."
-          on={ai.on}
-          what={SPACE_AI.on.what}
-          onChange={(on) => void change("on", on)}
-        />
         {feature("checks", "Evidence checks")}
         {feature("drafts", "AI drafts")}
       </div>

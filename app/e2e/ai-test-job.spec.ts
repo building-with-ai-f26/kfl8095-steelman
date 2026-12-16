@@ -21,6 +21,8 @@ const startButton = (page: Page) => testRow(page).getByRole("button", { name: "S
 const card = (page: Page) => page.getByRole("region", { name: "Test job" });
 const step = (page: Page, state: "done" | "now" | "next") => card(page).locator(`.sm-research-steps [data-state="${state}"]`);
 const usage = (page: Page): Locator => page.getByRole("list", { name: "Credit usage" });
+/** Since M4d-10 the usage list is in the account page's folded History. */
+const openHistory = (page: Page) => page.getByRole("region", { name: "AI", exact: true }).getByRole("button", { name: "History" }).click();
 
 async function expectCleanScan(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).analyze();
@@ -84,9 +86,11 @@ test.describe("on staging, with the fake model's steps held", () => {
       await page.getByRole("link", { name: "Your account" }).click();
       await expect(page).toHaveURL(/\/account$/);
       await expect(step(page, "now")).toHaveText("Second step");
+      await openHistory(page);
       await expect(usage(page).getByRole("listitem").first()).toContainText("You spent 1 credit.");
       await page.reload();
       await expect(step(page, "now")).toHaveText("Second step");
+      await openHistory(page);
 
       // Stop, from the keyboard.
       const stop = card(page).getByRole("button", { name: "Stop the test job" });
@@ -105,6 +109,7 @@ test.describe("on staging, with the fake model's steps held", () => {
       await card(page).getByRole("button", { name: "Close the note about the test job" }).click();
       await expect(card(page)).toHaveCount(0);
       await page.reload();
+      await openHistory(page);
       await expect(usage(page)).toBeVisible();
       await expect(card(page)).toHaveCount(0);
     });
