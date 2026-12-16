@@ -15,7 +15,12 @@
 //            link in the last 30 days is reused, and a new one is saved as a
 //            snapshot), and cut to 20,000 characters. A source marked
 //            unavailable, or with no web link, isn't fetched. A draft goes
-//            ahead when no source could be read.
+//            ahead when no source could be read. The sources read then pass
+//            through fitSources (source-budget.ts, M4f-7): the first wording's
+//            first, then the other top wordings', each kept whole while all
+//            of them stay within 120,000 characters. A source that doesn't
+//            fit isn't given to the model or cited, and draft_counts says how
+//            many were left out.
 //   write    One model call with what was read and the asker's note, after a
 //            look for a stop. The wording that comes back is put in plain
 //            characters (NFKC, with control and format characters taken
@@ -66,6 +71,7 @@ import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, holdsAddress, plainCharacter
 import type { Gateway } from "./gateway.ts";
 import { finishJobIn, setStep } from "./jobs.ts";
 import { priceOf } from "./prices.ts";
+import { fitSources } from "./source-budget.ts";
 import type { Reader } from "./reader.ts";
 import { failRun, plus } from "./run.ts";
 import type { KindRun, RunFailure, RunResult } from "./run.ts";
@@ -87,7 +93,7 @@ export interface WordingDraftInput {
   option: string;
   /** The row's wordings that are neither hidden nor deleted, in the row's order, the first one first. */
   wordings: { wording: string; context: string }[];
-  /** The text of each source of the top three wordings that was read, cut to 20,000 characters. Not its address: the draft never cites one. */
+  /** The text of each source of the top three wordings that was read and fit within 120,000 characters, each cut to 20,000. Not its address: the draft never cites one. */
   sources: { text: string }[];
   /** The asker's note, or null when they wrote none. */
   focus: string | null;
@@ -99,8 +105,10 @@ export interface DraftCounts {
   wordings: number;
   /** How many sources the row's top three wordings cite, each counted once. */
   sources: number;
-  /** How many of them it read, fetched now or reused from a page saved in the last 30 days, which are the ones it cites. */
+  /** How many of them the model read, fetched now or reused from a page saved in the last 30 days, which are the ones it cites. */
   sourcesRead: number;
+  /** How many it read but left out of the write step, because they didn't fit within 120,000 characters (M4f-7). */
+  sourcesLeftOut: number;
 }
 
 /**
@@ -259,9 +267,10 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
       .executeTakeFirstOrThrow();
     const wordings = await rowWordings(trx, board, now.argument);
     // The top three wordings' sources, wording by wording, each source once.
-    const cited: { id: string; locator: string; unavailable_at: Date | null }[] = [];
+    // `first` marks the first wording's sources, which the write step reads before the others' (fitSources).
+    const cited: { id: string; locator: string; unavailable_at: Date | null; first: boolean }[] = [];
     const seen = new Set<string>();
-    for (const wording of wordings.slice(0, DRAFT_SOURCE_WORDINGS)) {
+    for (const [place, wording] of wordings.slice(0, DRAFT_SOURCE_WORDINGS).entries()) {
       const ofWording = await trx
         .selectFrom("revision_source as c")
         .innerJoin("source as s", (join) => join.onRef("s.id", "=", "c.source_id").onRef("s.board_id", "=", "c.board_id"))
@@ -275,7 +284,7 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
       for (const source of ofWording) {
         if (seen.has(source.id)) continue;
         seen.add(source.id);
-        cited.push(source);
+        cited.push({ ...source, first: place === 0 });
       }
     }
     return { question: question.question, option: option.name, wordings, cited };
@@ -286,9 +295,9 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
   tally.wordings = read.wordings.length;
   tally.cited = read.cited.length;
 
-  // Sources: the first 10 the top three wordings cite, each read, reused, or skipped. Only the ones read are cited.
-  const sources: WordingDraftInput["sources"] = [];
-  const readIds: string[] = [];
+  // Sources: the first 10 the top three wordings cite, each read, reused, or skipped. Only the ones the model reads are
+  // cited: those read that fit the write step's limit, the first wording's first.
+  const pages: { id: string; text: string; first: boolean }[] = [];
   const given = read.cited.slice(0, MAX_DRAFT_SOURCES);
   tally.given = given.length;
   if (!(await stillRunning("sources"))) return endedMeanwhile();
@@ -299,9 +308,11 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
     const slot = await readSource(services, reader, board, source.id, link, tally);
     if (slot.page === null) continue;
     if (slot.page.text.length > MAX_DRAFT_SOURCE_CHARS) tally.cut++;
-    sources.push({ text: slot.page.text.slice(0, MAX_DRAFT_SOURCE_CHARS) });
-    readIds.push(source.id);
+    pages.push({ id: source.id, text: slot.page.text.slice(0, MAX_DRAFT_SOURCE_CHARS), first: source.first });
   }
+  const fitted = fitSources([pages.filter((page) => page.first), pages.filter((page) => !page.first)]);
+  const sources: WordingDraftInput["sources"] = fitted.kept.map(({ text }) => ({ text }));
+  const readIds = fitted.kept.map(({ id }) => id);
 
   // Write: one call, after a look for a stop.
   if (!(await stillRunning("write"))) return endedMeanwhile();
@@ -318,7 +329,7 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
 
   // Save, as the asker's own write, and end the job in the same transaction.
   const { model, costUsd } = { model: answer.model, costUsd: tally.costUsd };
-  const counts: DraftCounts = { wordings: tally.wordings, sources: tally.cited, sourcesRead: tally.read + tally.reused };
+  const counts: DraftCounts = { wordings: tally.wordings, sources: tally.cited, sourcesRead: readIds.length, sourcesLeftOut: fitted.leftOut };
   const version = ids.itemId();
   try {
     const written = await writeToBoard(db, clock, board, asker, {
