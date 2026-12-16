@@ -169,6 +169,79 @@ for (const width of [1280, 375]) {
   });
 }
 
+/** With the bubble open by hover, the pointer moves along the row to the switch and clicks it there; the switch turns. */
+async function clickSwitchPastBubble(page: Page, info: Locator, control: Locator, down: number): Promise<void> {
+  const before = await control.getAttribute("aria-checked");
+  await info.hover();
+  await expect(hint(page)).toBeVisible();
+  const box = (await control.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + down, { steps: 12 });
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(control).toHaveAttribute("aria-checked", before === "true" ? "false" : "true");
+}
+
+for (const width of [1280, 375]) {
+  test(`M4d-12, K-01, M-07: at ${width} px, with the account card's hint open by hover, a click on the switch's centre and 6 px below it turns the switch`, async ({ board }) => {
+    const page = await board.open("omar_h", { width, at: "/account" });
+    const card = page.getByRole("region", { name: "Your account" }).getByRole("region", { name: "AI", exact: true });
+    const control = card.getByRole("switch", { name: "AI", exact: true });
+    for (const down of [0, 6, 12]) await clickSwitchPastBubble(page, card.getByRole("button", { name: "About AI" }), control, down);
+  });
+
+  test(`M4d-12, K-01, M-07: at ${width} px, with the account card's hint open by keyboard focus, a mouse click low on the switch turns it`, async ({ board }) => {
+    const page = await board.open("omar_h", { width, at: "/account" });
+    const card = page.getByRole("region", { name: "Your account" }).getByRole("region", { name: "AI", exact: true });
+    const control = card.getByRole("switch", { name: "AI", exact: true });
+    const info = card.getByRole("button", { name: "About AI" });
+    for (const down of [0, 6, 12]) {
+      const before = await control.getAttribute("aria-checked");
+      await info.focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await expect(hint(page)).toBeVisible();
+      const box = (await control.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + down, { steps: 8 });
+      await page.mouse.down();
+      await page.mouse.up();
+      await expect(control).toHaveAttribute("aria-checked", before === "true" ? "false" : "true");
+    }
+  });
+}
+
+/** With the bubble open, every other control in the screen's settings outside the bubble still takes a press at its centre. */
+async function expectNothingCovered(scope: Locator): Promise<void> {
+  const covered = await scope.evaluate((root) => {
+    const bubble = document.querySelector(".sm-info-bubble:not(:empty)")!.getBoundingClientRect();
+    return [...root.querySelectorAll<HTMLElement>("button, [role=switch], a, input, select, textarea")]
+      .filter((control) => !control.classList.contains("sm-info"))
+      .flatMap((control) => {
+        const box = control.getBoundingClientRect();
+        const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+        const inBubble = x >= bubble.left && x <= bubble.right && y >= bubble.top && y <= bubble.bottom;
+        if (box.width === 0 || inBubble || y < 0 || y > window.innerHeight) return [];
+        const hit = document.elementFromPoint(x, y);
+        return hit && (control.contains(hit) || hit.contains(control)) ? [] : [control.getAttribute("aria-label") ?? control.textContent?.trim() ?? control.tagName];
+      });
+  });
+  expect(covered).toEqual([]);
+}
+
+test("M4d-12, K-01, M-07: at 375 px, the open bubble's bridge covers no control in a steelman's Settings or a space's settings", async ({ board }) => {
+  const space = await spaceWithBoard(board);
+  const page = await board.open("maya.chen", { width: 375 });
+  const drawer = await openSettings(page);
+  await aiGroup(drawer).getByRole("button", { name: "About AI" }).hover();
+  await expect(hint(page)).toBeVisible();
+  await expectNothingCovered(drawer);
+
+  await page.goto(`/s/${space}/settings`);
+  const card = aiGroup(page.locator("main"));
+  await card.getByRole("button", { name: "About AI" }).hover();
+  await expect(hint(page)).toBeVisible();
+  await expectNothingCovered(page.locator("main"));
+});
+
 test.describe("with a PostHog key", () => {
   test.use({ analytics: true });
 
@@ -180,6 +253,8 @@ test.describe("with a PostHog key", () => {
       await expect(row.getByText(ANALYTICS_HINT).filter({ visible: true })).toHaveCount(0);
       await expect(row.getByRole("switch", { name: "Usage analytics" })).toHaveAccessibleDescription(ANALYTICS_HINT);
       await expectHint(page, row.getByRole("button", { name: "About usage analytics" }), ANALYTICS_HINT);
+      // The bubble's bridge never covers the switch at the row's right end.
+      for (const down of [0, 6, 12]) await clickSwitchPastBubble(page, row.getByRole("button", { name: "About usage analytics" }), row.getByRole("switch", { name: "Usage analytics" }), down);
       await expectCleanScan(page);
     });
   }
