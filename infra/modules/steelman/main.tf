@@ -1126,7 +1126,7 @@ resource "google_monitoring_alert_policy" "down" {
   notification_channels = [google_monitoring_notification_channel.email.id]
 }
 
-# Log lines that each need a person to look: two about AI jobs (M4c-6) and two about payments (M4d-9). Any can come
+# Log lines that each need a person to look: two about AI jobs (M4c-6) and the rest about payments (M4d-9). Any can come
 # from the service, the runner, or the daily job, which all write one JSON line per entry, so each alert matches the
 # field and not one resource. Google sends at most one email for each every 5 minutes. The name ai_log stays, so the
 # two alerts that exist already are kept rather than made again.
@@ -1138,6 +1138,8 @@ locals {
     credit_refund_failed         = "A refund of credits failed"
     credit_refund_unanswered     = "Stripe couldn't be asked about a refund of credits for a day"
     credit_refund_after_deletion = "A payment came after its account was deleted and is refunded"
+    stripe_webhook_failed        = "Steelman failed while handling Stripe's webhook"
+    stripe_payment_recovered     = "Steelman found a payment that Stripe's webhook missed"
   }
 }
 

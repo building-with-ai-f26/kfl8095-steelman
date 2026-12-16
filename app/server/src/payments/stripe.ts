@@ -87,10 +87,18 @@ export type RefundAnswer = { status: "sent"; stripeRefund: string } | { status: 
 /** The refund at Stripe whose metadata names the row, with its status at Stripe; none; or a failure to look. */
 export type FoundRefund = { status: "found"; stripeRefund: string; state: string } | { status: "none" } | { status: "failed"; reason: string };
 
+/** What Stripe holds for a Checkout session, in the fields its events carry, or a failure with a short reason. */
+export type FoundCheckout = { status: "found"; session: Record<string, unknown> } | { status: "failed"; reason: string };
+
 export interface Payments {
   /** Whether the key takes test payments or live ones; an event of the other mode is refused. */
   readonly mode: "test" | "live";
   createCheckout(request: CheckoutRequest): Promise<CheckoutAnswer>;
+  /**
+   * Reads a Checkout session as it stands now, for a purchase whose webhook hasn't come (recover.ts). Never throws. One
+   * that can't look leaves it out, and its purchases wait for the webhook alone.
+   */
+  findCheckout?(session: string): Promise<FoundCheckout>;
   /** Checks a webhook delivery's signature on the body's exact bytes. `receivedAt` is the app's clock, in milliseconds. */
   verifyEvent(body: Uint8Array, signature: string | undefined, receivedAt: number): CheckedEvent;
   /** The payment (PaymentIntent) a charge belongs to, for a dispute that names only its charge. */
@@ -207,6 +215,13 @@ export function stripePayments(secretKey: string, { fetch, webhookSecret }: { fe
         return { status: "failed", reason: reasonOf(error) };
       }
     },
+    async findCheckout(session) {
+      try {
+        return { status: "found", session: { ...(await stripe.v1.checkout.sessions.retrieve(session)) } };
+      } catch (error) {
+        return { status: "failed", reason: reasonOf(error) };
+      }
+    },
     async createCheckout(request) {
       try {
         // The purchase's ID as the idempotency key: a request tried again makes one session, not two.
@@ -242,6 +257,12 @@ export interface FakePayments extends Payments {
   holdRefund(refund: string, held: HeldRefund): void;
   /** The payment each charge belongs to, which a test fills in. A charge not here is one Stripe doesn't know. */
   readonly charges: Map<string, string>;
+  /** What Stripe holds for each session, which a test fills in. A session not here is still open and unpaid. */
+  readonly sessions: Map<string, Record<string, unknown>>;
+  /** Every session it was asked to look up, in order. */
+  readonly lookups: string[];
+  /** Makes every lookup of a session fail with this reason until it is called with null. */
+  failLookupsWith(reason: string | null): void;
   /** Makes every request fail with this reason until it is called with null. */
   failWith(reason: string | null): void;
 }
@@ -259,11 +280,24 @@ export function fakePayments({ webhookSecret, mode = "test" }: { webhookSecret?:
   const held = new Map<string, HeldRefund>();
   let refundsFailing: { reason: string; how: "refused" | "unanswered" } | null = null;
   let findsFailing: string | null = null;
+  const sessions = new Map<string, Record<string, unknown>>();
+  const lookups: string[] = [];
+  let lookupsFailing: string | null = null;
   return {
     mode,
     requests,
     charges,
     refundRequests,
+    sessions,
+    lookups,
+    failLookupsWith(reason) {
+      lookupsFailing = reason;
+    },
+    async findCheckout(session) {
+      lookups.push(session);
+      if (lookupsFailing !== null) return { status: "failed", reason: lookupsFailing };
+      return { status: "found", session: sessions.get(session) ?? { id: session, status: "open", payment_status: "unpaid" } };
+    },
     failRefundsWith(reason, how = "refused") {
       refundsFailing = reason === null ? null : { reason, how };
     },

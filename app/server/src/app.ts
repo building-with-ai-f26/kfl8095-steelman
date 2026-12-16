@@ -93,6 +93,7 @@ import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
 import { currentPrices, waitingRaises } from "./payments/current-price.ts";
 import { packsOnSale, purchasesOf, startPurchase } from "./payments/purchases.ts";
+import { finishStartedPurchases } from "./payments/recover.ts";
 import { finishUnansweredRefunds, refundPurchase } from "./payments/refunds.ts";
 import type { PaymentsDependencies } from "./payments/purchases.ts";
 import { STRIPE_WEBHOOK_PATH, WEBHOOK_BODY_MOST, printWebhookAlert, receiveStripeEvent } from "./payments/webhook.ts";
@@ -609,6 +610,15 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
           "Steelman couldn't finish this person's refunds left unanswered, and tries again when they next open their purchases.",
         );
       }
+      // A purchase still started a minute later is asked about at Stripe, in case its webhook was lost (recover.ts).
+      try {
+        await finishStartedPurchases({ db, clock, ids }, payments, { person: request.person });
+      } catch (error) {
+        request.log.warn(
+          { event: "credit_purchase_finish_failed", route: request.routeOptions.url, error: error instanceof Error ? error.message : String(error) },
+          "Steelman couldn't ask Stripe about this person's started purchases, and tries again when they next open their purchases.",
+        );
+      }
     }
     return { canBuy: payments !== undefined, packs: payments ? packsOnSale() : [], purchases: await purchasesOf(services, request.person) } satisfies AccountPurchases;
   });
@@ -693,7 +703,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
           return { received: true };
         } catch (error) {
           // Logged as the error handler logs a failure: its stack, and nothing else of it.
-          if (logs) request.log.error({ method: request.method, route: STRIPE_WEBHOOK_PATH }, error instanceof Error ? (error.stack ?? String(error)) : String(error));
+          // Its event name is for an alert (infra: ai_log alerts), since a payment waits while this fails.
+          if (logs) request.log.error({ event: "stripe_webhook_failed", method: request.method, route: STRIPE_WEBHOOK_PATH }, error instanceof Error ? (error.stack ?? String(error)) : String(error));
           return reply.code(503).send({ reason: "try_again" });
         }
       });

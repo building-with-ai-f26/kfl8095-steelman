@@ -137,7 +137,7 @@ export const printWebhookAlert: WebhookAlertLog = (line) =>
 export type WebhookAnswer = { status: 200 } | { status: 400 } | { status: 503; reason: string };
 
 /** What handling one event came to. */
-type Outcome = { kind: "done" } | { kind: "nothing" } | { kind: "mismatch"; reason: string } | { kind: "retry"; reason: string };
+export type Outcome = { kind: "done" } | { kind: "nothing" } | { kind: "mismatch"; reason: string } | { kind: "retry"; reason: string };
 const DONE: Outcome = { kind: "done" };
 const NOTHING: Outcome = { kind: "nothing" };
 const mismatch = (reason: string): Outcome => ({ kind: "mismatch", reason });
@@ -213,9 +213,16 @@ const recordEvent = (trx: Trx, event: StripeEvent, at: Date) => trx.insertInto("
  * the credits are added and taken back in the same transaction, a refund of all of it is written, and it is sent after
  * the commit.
  */
-async function payment(services: WebhookServices, event: StripeEvent): Promise<Outcome> {
+function payment(services: WebhookServices, event: StripeEvent): Promise<Outcome> {
+  return sessionPaid(services, event.object, (now) => paidAtOf(event, now), event);
+}
+
+/**
+ * Records a session Stripe says is paid, from its event, or from asking Stripe when the event never came (recover.ts,
+ * with no event). `paidAtFrom` says when the payment counts from.
+ */
+export async function sessionPaid(services: WebhookServices, session: Record<string, unknown>, paidAtFrom: (now: Date) => Date, event: StripeEvent | null): Promise<Outcome> {
   const { db, clock, ids } = services;
-  const session = event.object;
   const reference = text(session.client_reference_id);
   const found = reference ? await db.selectFrom("credit_purchase").select(PURCHASE_COLUMNS).where("id", "=", reference).executeTakeFirst() : undefined;
   if (!found) return mismatch("unknown_purchase");
@@ -233,19 +240,19 @@ async function payment(services: WebhookServices, event: StripeEvent): Promise<O
     // the purchase paid and writes its credits off, or this sees the account deleted.
     const account = await trx.selectFrom("account").select("deleted_at").where("id", "=", found.buyer).forShare().executeTakeFirstOrThrow();
     await lockCredits(trx, found.buyer, now);
-    if (await seen(trx, event)) return NOTHING;
+    if (event && (await seen(trx, event))) return NOTHING;
     const purchase = await trx.selectFrom("credit_purchase").select(PURCHASE_COLUMNS).where("id", "=", found.id).executeTakeFirstOrThrow();
     // Paid already, by another delivery or the other payment event. An expired session can't be paid, but if Stripe
     // says the money came, the credits come too.
     if (purchase.state === "paid") return NOTHING;
-    const paidAt = paidAtOf(event, now);
+    const paidAt = paidAtFrom(now);
     await trx
       .updateTable("credit_purchase")
       .set({ state: "paid", stripe_payment: paymentId, paid_at: paidAt, credits_expire_at: creditsExpireAt(paidAt), ...(purchase.stripe_session === null ? { stripe_session: String(session.id) } : {}) })
       .where("id", "=", purchase.id)
       .execute();
     await movePurchaseCredits(trx, { account: purchase.buyer, purchase: purchase.id, reason: "purchase", credits: purchase.credits, at: now });
-    await recordEvent(trx, event, now);
+    if (event) await recordEvent(trx, event, now);
     if (account.deleted_at === null) return DONE;
     // The account was deleted before the money came. Its credits are taken back at once, so the ledger shows the
     // purchase and its reversal and nothing is left to spend, and all of it is refunded, since the app keeps no

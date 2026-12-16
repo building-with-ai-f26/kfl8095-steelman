@@ -171,6 +171,12 @@ describe("the alert and the keys", () => {
     expect(policy).toContain("notification_channels = [google_monitoring_notification_channel.email.id]");
   });
 
+  test("K-04: a log alert names a webhook that failed and a payment the webhook missed", () => {
+    const alerts = block(MODULE, "ai_log_alerts =");
+
+    for (const event of ["stripe_webhook_failed", "stripe_payment_recovered"]) expect(alerts).toMatch(new RegExp(`^\\s*${event}\\s*=\\s*"`, "m"));
+  });
+
   test("M4d-6, K-04: the refund alerts name every refund alert line, and no alert's name says Stripe refused a refund", () => {
     const alerts = block(MODULE, "ai_log_alerts =");
 
