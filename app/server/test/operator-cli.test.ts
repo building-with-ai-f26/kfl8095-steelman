@@ -9,7 +9,7 @@ import { parseOperatorArgs, report } from "../src/jobs/operator.ts";
 // database: suspension.test.ts runs the commands.
 
 const USAGE =
-  "Run one command: suspend <username>, unsuspend <username>, make-private <space ID>, grant-credits <username> <amount>, margin-report, or check-report. Running grant-credits twice grants the credits twice.";
+  "Run one command: suspend <username>, unsuspend <username>, make-private <space ID>, grant-credits <username> <amount>, margin-report, margin-report --email, or check-report. Running grant-credits twice grants the credits twice.";
 
 describe("parsing the operator's commands", () => {
   test("J-06: suspend, unsuspend, and make-private each take one name or ID", () => {

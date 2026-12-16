@@ -7,6 +7,8 @@ import type { Clock } from "@steelman/shared";
 import { releaseHeldUsernames } from "../account.ts";
 import type { Db } from "../db/database.ts";
 import { expireCredits } from "../payments/expiry.ts";
+import { buildMarginEmail, deliverMarginEmail, isReportDay } from "../payments/report-email.ts";
+import type { MarginDelivery, MarginEmailOutcome } from "../payments/report-email.ts";
 import { sweepJobs } from "../runner/jobs.ts";
 import type { AlertLog } from "../runner/jobs.ts";
 import { releaseEndedHolds } from "../username.ts";
@@ -44,18 +46,46 @@ export async function clearOldSourceText(db: Db, clock: Pick<Clock, "now">): Pro
 }
 
 /**
+ * What the weekly margin email needs (K-04, M4j-3): a fetch for OpenRouter's list of models, where the email goes (null
+ * prints it), and where a printed email's lines go.
+ */
+export interface DailyMarginEmail {
+  fetch: (url: string, init?: RequestInit) => Promise<Response>;
+  delivery: MarginDelivery;
+  print: (line: string) => void;
+}
+
+/**
  * The whole daily call: the clean-up above, then the AI jobs' sweep for everyone (K-04, M4c-2), the backstop for a job
  * that died while nobody read its person's list, then expiry of purchases' credits (M4d-5), and then clearing source
  * text older than 30 days (M4e-2). The sweep prints one alert line for each job it fails (`log`).
+ *
+ * Last, on Mondays in UTC, the weekly margin email to the builder (M4j-3), when `options.marginEmail` is given. An email
+ * that fails is said in the result and never fails the job, because the job's retry would run everything again.
  */
 export async function dailyRun(
   db: Db,
   clock: Clock,
   log?: AlertLog,
-): Promise<Awaited<ReturnType<typeof dailyCleanUp>> & { aiJobsFailed: number; creditsExpired: number; sourceTextsCleared: number }> {
+  options: { marginEmail?: DailyMarginEmail } = {},
+): Promise<
+  Awaited<ReturnType<typeof dailyCleanUp>> & { aiJobsFailed: number; creditsExpired: number; sourceTextsCleared: number; marginEmail: MarginEmailOutcome | "not_today" | "not_set_up" }
+> {
   const cleaned = await dailyCleanUp(db, clock);
   const aiJobsFailed = await sweepJobs({ db, clock }, {}, log);
   // Purchases whose credits expired, each given one expiry row for what was left (K-04, M4d-5).
   const creditsExpired = await expireCredits({ db, clock });
-  return { ...cleaned, aiJobsFailed, creditsExpired, sourceTextsCleared: await clearOldSourceText(db, clock) };
+  const sourceTextsCleared = await clearOldSourceText(db, clock);
+  return { ...cleaned, aiJobsFailed, creditsExpired, sourceTextsCleared, marginEmail: await weeklyMarginEmail(db, clock.now(), options.marginEmail) };
+}
+
+/** Sends the weekly margin email on a Monday (M4j-3). Anything that goes wrong is "failed", never an error. */
+async function weeklyMarginEmail(db: Db, now: Date, setUp: DailyMarginEmail | undefined): Promise<MarginEmailOutcome | "not_today" | "not_set_up"> {
+  if (!setUp) return "not_set_up";
+  if (!isReportDay(now)) return "not_today";
+  try {
+    return await deliverMarginEmail(await buildMarginEmail({ db, now, fetch: setUp.fetch }), setUp.delivery, setUp.print);
+  } catch {
+    return "failed";
+  }
 }

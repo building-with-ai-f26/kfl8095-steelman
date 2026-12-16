@@ -5,6 +5,7 @@
 
 import { createDatabase } from "../db/database.ts";
 import { systemClock } from "../system.ts";
+import { marginDelivery } from "../payments/report-email.ts";
 import { parseOperatorArgs, runOperator } from "./operator.ts";
 
 const command = parseOperatorArgs(process.argv.slice(2));
@@ -19,7 +20,8 @@ if (!databaseUrl) {
 }
 const db = createDatabase(databaseUrl);
 try {
-  const { ok, sentence } = await runOperator(db, systemClock, command);
+  // Only margin-report --email reads these: MARGIN_REPORT_TO, RESEND_API_KEY, and EMAIL_FROM (M4j-3).
+  const { ok, sentence } = await runOperator(db, systemClock, command, { marginEmail: { fetch: globalThis.fetch, delivery: marginDelivery(process.env) } });
   if (ok) console.log(sentence);
   else {
     console.error(sentence);

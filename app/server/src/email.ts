@@ -5,6 +5,10 @@
 // Locally (`npm run dev`) codes are printed to the terminal instead of sent
 // (plans/architecture.md §6). The tests keep them in memory. Deployed, they
 // go through Resend (M1-14a), by its HTTP API: no package needed.
+//
+// The weekly margin report goes to the builder the same way (K-04, M4j-3;
+// payments/report-email.ts), from the daily job and the operator job. It is
+// its own small interface, so the sign-in senders don't have to carry it.
 
 import { CODE_LASTS_MINUTES } from "@steelman/shared";
 
@@ -16,6 +20,11 @@ export interface EmailSender {
   sendEmailInUse(to: string): Promise<void>;
   /** To the old address, once an account's email has changed (as Notion). */
   sendEmailChanged(to: string, newEmail: string): Promise<void>;
+}
+
+/** Sends the weekly margin report to the builder (M4j-3). Its lines become the email's paragraphs. */
+export interface MarginReportSender {
+  sendMarginReport(to: string, subject: string, lines: readonly string[]): Promise<void>;
 }
 
 /** For `npm run dev` only: prints the code where the builder can see it. Never for a deployed service, whose output is its logs. */
@@ -41,7 +50,7 @@ const CODE_LASTS = `${CODE_LASTS_MINUTES} minutes`;
  * Sends Steelman's emails through Resend's API (resend.com/docs/api-reference/emails/send-email).
  * A refusal is an error that names neither the address nor the code, since errors reach the logs.
  */
-export function resendEmail({ apiKey, from, fetch: send = fetch }: { apiKey: string; from: string; fetch?: typeof fetch }): EmailSender {
+export function resendEmail({ apiKey, from, fetch: send = fetch }: { apiKey: string; from: string; fetch?: typeof fetch }): EmailSender & MarginReportSender {
   async function email(to: string, subject: string, text: string, refused: string): Promise<void> {
     const response = await send("https://api.resend.com/emails", {
       method: "POST",
@@ -76,5 +85,6 @@ export function resendEmail({ apiKey, from, fetch: send = fetch }: { apiKey: str
       ),
     sendEmailChanged: (to, newEmail) =>
       email(to, "Your Steelman email changed", `The email for your Steelman account is now ${newEmail}. If you didn’t make this change, reply to this email.\n`, "Resend refused the email"),
+    sendMarginReport: (to, subject, lines) => email(to, subject, `${lines.join("\n\n")}\n`, "Resend refused the margin report's email"),
   };
 }

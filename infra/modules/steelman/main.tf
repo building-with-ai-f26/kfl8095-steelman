@@ -553,7 +553,8 @@ resource "google_cloud_run_v2_job" "migrate" {
   depends_on = [google_secret_manager_secret_iam_member.readers, google_project_iam_member.sql_client, google_secret_manager_secret_version.made]
 }
 
-# The daily job: the retention table's clean-up (app/server/src/jobs/daily.ts), as the service.
+# The daily job: the retention table's clean-up (app/server/src/jobs/daily.ts), as the service. On Mondays (UTC) it
+# also emails the weekly margin report to the builder (M4j-3).
 resource "google_cloud_run_v2_job" "daily" {
   project             = var.project_id
   name                = "${local.name}-daily"
@@ -577,6 +578,25 @@ resource "google_cloud_run_v2_job" "daily" {
               version = "latest"
             }
           }
+        }
+        # The weekly margin email to the builder (M4j-3): the Resend key the service's account already reads, the
+        # sender, and the builder's address from alert_email, which lives only in the uncommitted terraform.tfvars.
+        env {
+          name = "RESEND_API_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.builder["resend-api-key"].secret_id
+              version = "latest"
+            }
+          }
+        }
+        env {
+          name  = "EMAIL_FROM"
+          value = var.email_from
+        }
+        env {
+          name  = "MARGIN_REPORT_TO"
+          value = var.alert_email
         }
         volume_mounts {
           name       = "cloudsql"
@@ -626,6 +646,25 @@ resource "google_cloud_run_v2_job" "operator" {
               version = "latest"
             }
           }
+        }
+        # The weekly margin email to the builder (M4j-3): the Resend key the service's account already reads, the
+        # sender, and the builder's address from alert_email, which lives only in the uncommitted terraform.tfvars.
+        env {
+          name = "RESEND_API_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.builder["resend-api-key"].secret_id
+              version = "latest"
+            }
+          }
+        }
+        env {
+          name  = "EMAIL_FROM"
+          value = var.email_from
+        }
+        env {
+          name  = "MARGIN_REPORT_TO"
+          value = var.alert_email
         }
         volume_mounts {
           name       = "cloudsql"
