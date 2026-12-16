@@ -5292,6 +5292,10 @@ Pull request 233 merged and deployed to staging. The builder applied staging's T
 | Checked by machine | The payment tests (149), typecheck, ESLint on the server, and `git diff --check` pass. CI runs the rest. |
 | Not checked | Record 008's steps 8 and 9 in Stripe's sandbox, a lost payment and a bank inquiry, which the builder put off. |
 
+### M3f-2: the second trial of the nightly run passed, December 16
+
+[Run 49929874585](https://github.com/building-with-ai-f26/kfl8095-steelman/actions/runs/49929874585) on `95c0fd7` passed with every job green. The twelve parts took 39, 7, 8, 28, 29, 19, 26, 18, 16, 13, 21, and 15 minutes, against a limit of 60. The prediction for the slowest was 32. The report job checked that the parts fit together and gave a score of 90.2%, with 216 breaks that no test noticed, listed in issue 232. Issues 132 and 193 are closed with a link to the run.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
