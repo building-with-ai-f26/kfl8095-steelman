@@ -50,17 +50,40 @@ function envs(body: string): Map<string, string> {
 }
 
 describe("the margin email's settings", () => {
-  for (const job of ["daily", "operator"]) {
-    test(`M4j-3, K-04: the ${job} job gets the Resend key from its secret, the sender, and MARGIN_REPORT_TO from alert_email`, () => {
-      const body = block(MODULE, `resource "google_cloud_run_v2_job" "${job}"`);
-      const settings = envs(body);
-      expect(settings.get("RESEND_API_KEY")).toMatch(/secret\s*=\s*google_secret_manager_secret\.builder\["resend-api-key"\]\.secret_id/);
-      expect(settings.get("MARGIN_REPORT_TO")).toMatch(/value\s*=\s*var\.alert_email\b/);
-      expect(settings.get("EMAIL_FROM")).toMatch(/value\s*=\s*var\.email_from\b/);
-      // Still the service's account, which already reads that secret.
-      expect(body).toMatch(/service_account\s*=\s*google_service_account\.service\.email/);
-    });
-  }
+  test("M4j-3, K-04: the operator job gets the Resend key from its secret, the sender, and MARGIN_REPORT_TO from alert_email, in every environment", () => {
+    const body = block(MODULE, 'resource "google_cloud_run_v2_job" "operator"');
+    const settings = envs(body);
+    expect(settings.get("RESEND_API_KEY")).toMatch(/secret\s*=\s*google_secret_manager_secret\.builder\["resend-api-key"\]\.secret_id/);
+    expect(settings.get("MARGIN_REPORT_TO")).toMatch(/value\s*=\s*var\.alert_email\b/);
+    expect(settings.get("EMAIL_FROM")).toMatch(/value\s*=\s*var\.email_from\b/);
+    expect(body).not.toMatch(/dynamic "env"/);
+    // Still the service's account, which already reads that secret.
+    expect(body).toMatch(/service_account\s*=\s*google_service_account\.service\.email/);
+  });
+
+  test("M4j-3, K-04: the daily job gets the three settings only where a schedule runs it, so staging's deploys send no email", () => {
+    const body = block(MODULE, 'resource "google_cloud_run_v2_job" "daily"');
+    // None of the three is given to the daily job unconditionally.
+    const fixed = envs(body.replace(/dynamic "env" \{[\s\S]*?\n {8}\}\n/g, ""));
+    for (const name of ["RESEND_API_KEY", "EMAIL_FROM", "MARGIN_REPORT_TO"]) expect(fixed.has(name), name).toBe(false);
+    expect(body).toMatch(/dynamic "env" \{\s*for_each = local\.daily_email_secrets\b/);
+    expect(body).toMatch(/dynamic "env" \{\s*for_each = local\.daily_email_settings\b/);
+
+    // The same switch that leaves out the daily schedule leaves out the settings.
+    expect(block(MODULE, 'resource "google_cloud_scheduler_job" "daily"')).toMatch(/count\s*=\s*var\.stop_database_nightly \? 0 : 1/);
+    expect(MODULE).toMatch(
+      /daily_email_secrets\s*=\s*var\.stop_database_nightly \? \{\} : \{\s*RESEND_API_KEY\s*=\s*google_secret_manager_secret\.builder\["resend-api-key"\]\.secret_id\s*\}/,
+    );
+    expect(MODULE).toMatch(/daily_email_settings\s*=\s*var\.stop_database_nightly \? \{\} : \{\s*EMAIL_FROM\s*=\s*var\.email_from\s*MARGIN_REPORT_TO\s*=\s*var\.alert_email\s*\}/);
+    // Staging turns the schedule off, and production leaves it on.
+    expect(STAGING).toMatch(/stop_database_nightly\s*=\s*true\b/);
+    expect(PRODUCTION).not.toMatch(/stop_database_nightly/);
+    expect(VARIABLES).toMatch(/variable "stop_database_nightly" \{[^}]*default\s*=\s*false/);
+  });
+
+  test("M4j-3, K-04: infra/README.md says staging's daily job sends no email, and the builder sends it by hand there", () => {
+    expect(README).toMatch(/staging's daily job[^.]*doesn't email/i);
+  });
 
   test("M4j-3, K-04: no account gains a role: the service already reads the Resend key, and no IAM grant names the jobs, the address, or the setting", () => {
     expect(MODULE).toMatch(/"service\/resend-api-key"\s*=\s*\["service", google_secret_manager_secret\.builder\["resend-api-key"\]\.id\]/);

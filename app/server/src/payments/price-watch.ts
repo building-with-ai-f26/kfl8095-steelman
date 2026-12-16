@@ -8,7 +8,8 @@
 // gateway's table in server/src/ai/model.ts, using checkPrices there to find
 // the models the list leaves out. It answers one plain sentence for each model
 // whose input, output, or search price moved by more than 10% either way, and
-// one for each model missing from the list. The table gives no model a search
+// one for each model missing from the list. A price the table has as free
+// that the list now charges for is said too. The table gives no model a search
 // price yet, so a search price is compared only for a model whose table entry
 // gives one. A list that can't be read gives one sentence, and nothing here
 // throws, so the report always goes out.
@@ -99,6 +100,12 @@ export async function watchPrices({ fetch, named, table = MODELS }: { fetch: Fet
     ];
     if (model.searchUsd !== undefined) compared.push({ what: "search", table: model.searchUsd, live: listed(prices.web_search, 1), unit: "a search" });
 
+    // A price the table has as free can't move by a share of itself, so a list that now charges is said on its own.
+    for (const { what, table: was, live, unit } of compared) {
+      if (was === 0 && live !== null && live > 0) {
+        sentences.push(`${model.name}'s ${what} price is free in the gateway's table, and OpenRouter's list now charges ${dollars(live)} ${unit} for it.`);
+      }
+    }
     const moves = compared.flatMap(({ what, table: was, live, unit }) => {
       if (live === null || !(was > 0) || Math.abs(live - was) <= was * MOVE_SHARE) return [];
       const percent = Math.round((Math.abs(live - was) / was) * 100);

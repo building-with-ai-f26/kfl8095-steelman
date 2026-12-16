@@ -469,8 +469,9 @@ that matches nothing prints a sentence and fails the run.
   price on OpenRouter moved by more than 10%, then gives the report. It goes to `alert_email` from
   `terraform.tfvars`, which the job gets as `MARGIN_REPORT_TO`, through Resend. Without that address or the
   Resend key, it prints the email and doesn't send it. Production's daily job sends the same email every
-  Monday (UTC). Staging's daily job runs after each deploy instead of on a schedule, so on staging the
-  builder sends it by hand:
+  Monday (UTC). Staging's daily job runs after each deploy instead of on a schedule, so it doesn't get the
+  address or the key. Staging's daily job therefore doesn't email the report, and on a Monday it only
+  prints it in its log. On staging the builder sends the email by hand:
 
   ```sh
   gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=margin-report,--email --wait

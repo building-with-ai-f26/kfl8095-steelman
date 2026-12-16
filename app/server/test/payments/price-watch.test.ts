@@ -88,6 +88,25 @@ describe("the check on each model's list price", () => {
     expect(await watchPrices({ fetch: fakeFetch({ json: list }), named: [] })).toEqual([]);
   });
 
+  test("M4j-2, K-04: a model the table has as free that the list now charges for is said, and one free in both says nothing", async () => {
+    const free: WatchedModel = { ...model("google/gemini-4-hydrogen"), price: { input: 0, output: 0, tiers: [] } };
+    // Free in the list too, but for an input price of 50¢ a million tokens.
+    const charging = listWith((data) => {
+      const entry = data.find((listed) => listed.id === free.id)!;
+      entry.pricing.prompt = perToken(0.5);
+      entry.pricing.completion = "0";
+    });
+    expect(await watchPrices({ fetch: fakeFetch({ json: charging }), named: [], table: [free] })).toEqual([
+      "Gemini 4 Hydrogen's input price is free in the gateway's table, and OpenRouter's list now charges $0.50 a million tokens for it.",
+    ]);
+    const freeToo = listWith((data) => {
+      const entry = data.find((listed) => listed.id === free.id)!;
+      entry.pricing.prompt = "0";
+      entry.pricing.completion = "0";
+    });
+    expect(await watchPrices({ fetch: fakeFetch({ json: freeToo }), named: [], table: [free] })).toEqual([]);
+  });
+
   test("M4j-2, K-04: a model missing from the list is named", async () => {
     const list = listWith((data) => data.splice(data.findIndex((entry) => entry.id === "openai/gpt-6-luna"), 1));
     expect(await watchPrices({ fetch: fakeFetch({ json: list }), named: [] })).toEqual(["GPT-6 Luna isn't on OpenRouter's list of models, so its price wasn't checked."]);
