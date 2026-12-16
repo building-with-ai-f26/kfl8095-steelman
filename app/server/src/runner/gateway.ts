@@ -7,7 +7,7 @@
 // runner can fail the job and refund it in one place. It doesn't check the
 // job's cap either: the runner compares the cost it reports with the cap.
 
-import { FAKE_ANSWERS, fakeArgumentDraftAnswer, fakeCheckAnswer, fakeWordingDraftAnswer, type RecordedAnswer } from "./fake-answers.ts";
+import { FAKE_ANSWERS, fakeArgumentDraftAnswer, fakeSketchAnswer, fakeCheckAnswer, fakeWordingDraftAnswer, type RecordedAnswer } from "./fake-answers.ts";
 
 /** One call for one step of one job. */
 export interface GatewayRequest {
@@ -71,7 +71,9 @@ export function fakeGateway({
             ? fakeWordingDraftAnswer
             : request.kind === "argument_draft"
               ? (input: unknown) => fakeArgumentDraftAnswer(request.step, input)
-              : undefined;
+              : request.kind === "wording_sketch" || request.kind === "argument_sketch"
+                ? fakeSketchAnswer
+                : undefined;
       const recorded = answers[request.kind] === undefined && own ? own(request.input) : answers[request.kind]?.[call - 1];
       if (!recorded) return { status: "failed", reason: `The fake model has no recorded answer for call ${call} of this job.`, costUsd: 0 };
       await wait(recorded.delayMs);

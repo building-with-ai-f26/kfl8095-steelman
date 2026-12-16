@@ -115,9 +115,16 @@ export const NEW_BUYER_DAILY_CREDITS = 235;
 export const DRAFTS_PER_HOUR = 5;
 
 /** The rule book's action each kind asks for: whoever may vote may start the test job, whoever may check a check, and whoever may add a wording a draft. */
-export const ACTION_OF: Record<JobKind, Action> = { test: "vote", check: "check", wording_draft: "add", argument_draft: "add" };
+export const ACTION_OF: Record<JobKind, Action> = { test: "vote", check: "check", wording_draft: "add", argument_draft: "add", wording_sketch: "add", argument_sketch: "add" };
 /** The space's AI feature each kind needs on, besides AI itself. The test job needs none. */
-export const FEATURE_OF: Record<JobKind, AiFeature | undefined> = { test: undefined, check: "checks", wording_draft: "drafts", argument_draft: "drafts" };
+export const FEATURE_OF: Record<JobKind, AiFeature | undefined> = {
+  test: undefined,
+  check: "checks",
+  wording_draft: "drafts",
+  argument_draft: "drafts",
+  wording_sketch: "drafts",
+  argument_sketch: "drafts",
+};
 /** The kinds that are drafts, which the drafts' hourly limit counts. */
 export const DRAFT_KINDS = (Object.keys(FEATURE_OF) as JobKind[]).filter((kind) => FEATURE_OF[kind] === "drafts");
 
@@ -359,8 +366,10 @@ export async function startJob(
   const { db, clock, ids } = services;
   const { kind, board, person, revision } = request;
   if (kind === "check" && !revision) throw new Error("A check is always of one revision of a wording");
-  if (kind === "wording_draft" && !request.argument) throw new Error("A wording draft is always of one argument's row");
-  if (kind === "argument_draft" && !request.option) throw new Error("An argument draft is always for one option's side");
+  const forRow = kind === "wording_draft" || kind === "wording_sketch";
+  const forSide = kind === "argument_draft" || kind === "argument_sketch";
+  if (forRow && !request.argument) throw new Error("A wording draft is always of one argument's row");
+  if (forSide && !request.option) throw new Error("An argument draft is always for one option's side");
   const price = priceOf(kind);
   await sweepJobs(services, { person }, log);
 
@@ -401,13 +410,13 @@ export async function startJob(
       if (!there) return { status: "refused", reason: "not_found" };
     }
     let argument: string | null = null;
-    if (kind === "wording_draft") {
+    if (forRow) {
       const row = await rowForDraft(trx, board, request.argument!);
       if (!("argument" in row)) return { status: "refused", ...row };
       argument = row.argument;
     }
     let option: string | null = null;
-    if (kind === "argument_draft") {
+    if (forSide) {
       const side = await sideForDraft(trx, board, request.option!);
       if (!("option" in side)) return { status: "refused", ...side };
       option = side.option;

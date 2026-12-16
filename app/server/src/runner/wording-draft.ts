@@ -211,12 +211,12 @@ async function whyStop(trx: Trx, at: Date, job: { board: string; argument: strin
   return { argument: argument.id };
 }
 
-async function activeAccount(trx: Trx, person: string): Promise<boolean> {
+export async function activeAccount(trx: Trx, person: string): Promise<boolean> {
   return (await trx.selectFrom("account").select("id").where("id", "=", person).where("deleted_at", "is", null).where("suspended_at", "is", null).executeTakeFirst()) !== undefined;
 }
 
 /** The row's wordings that are neither hidden nor deleted, at their current revision, in the row's order. */
-async function rowWordings(trx: Trx, board: string, argument: string): Promise<{ id: string; rev: number; wording: string; context: string }[]> {
+export async function rowWordings(trx: Trx, board: string, argument: string): Promise<{ id: string; rev: number; wording: string; context: string }[]> {
   const rows = await trx
     .selectFrom("version as v")
     .innerJoin("version_revision as r", (join) => join.onRef("r.version_id", "=", "v.id").onRef("r.rev", "=", "v.current_rev"))

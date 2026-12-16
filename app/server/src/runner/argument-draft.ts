@@ -89,7 +89,7 @@ export function sideArguments(steelman: BoardSnapshot, option: string): { wordin
 }
 
 /** Items in the shared order, with any the order doesn't name yet after them in the order they were added. */
-function inSharedOrder<T extends { id: string; createdSeq: number }>(items: T[], order: readonly string[]): T[] {
+export function inSharedOrder<T extends { id: string; createdSeq: number }>(items: T[], order: readonly string[]): T[] {
   const place = new Map(order.map((id, index) => [id, index]));
   const placeOf = (item: T) => place.get(item.id) ?? Number.POSITIVE_INFINITY;
   return [...items].sort((a, b) => placeOf(a) - placeOf(b) || a.createdSeq - b.createdSeq);

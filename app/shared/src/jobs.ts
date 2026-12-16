@@ -10,6 +10,9 @@ export const JOB_STEPS = {
   wording_draft: ["read", "sources", "write"],
   // A side's argument draft (M4g-1): search the web, open what it found, write the argument, check each citation.
   argument_draft: ["search", "open", "write", "check"],
+  // The drafts without sources (M4g-7): one model call, with nothing read or searched.
+  wording_sketch: ["write"],
+  argument_sketch: ["write"],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The key of one step of one kind of job. */

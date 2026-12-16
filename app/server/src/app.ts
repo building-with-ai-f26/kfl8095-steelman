@@ -494,8 +494,10 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(argument).success) return reply.code(404).send({ reason: "not_found" });
     const body = draftInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
-    // The job records the row draft's prompt version, which the drafts' OpenRouter gateway checks (M4f-3).
-    return jobStartReply(reply, await jobs.startAndQueue({ kind: "wording_draft", board, person: request.person, argument, focus: body.data.focus, promptVersion: draftPromptVersion("wording_draft") }));
+    // The job records its kind's prompt version, which the drafts' OpenRouter gateway checks (M4f-3). Research false
+    // asks for the 1-credit draft without sources (M4g-7).
+    const kind = body.data.research ? "wording_draft" : "wording_sketch";
+    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, argument, focus: body.data.focus, promptVersion: draftPromptVersion(kind) }));
   });
 
   // Asking AI for a new argument at the bottom of a side (K-03, K-04, M4g-1): as a row's draft, by whoever may add, with
@@ -508,7 +510,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(option).success) return reply.code(404).send({ reason: "not_found" });
     const body = draftInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
-    return jobStartReply(reply, await jobs.startAndQueue({ kind: "argument_draft", board, person: request.person, option, focus: body.data.focus }));
+    const kind = body.data.research ? "argument_draft" : "argument_sketch";
+    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, option, focus: body.data.focus, promptVersion: draftPromptVersion(kind) }));
   });
 
   // Your purchases of credits (K-04, M4d-3): whether buying is on here, the packs, and your own purchases, newest first.

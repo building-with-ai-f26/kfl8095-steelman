@@ -734,13 +734,17 @@ export type CheckStartAnswer =
 /** The most characters in the note a person gives AI with a draft (M4f-1). */
 export const DRAFT_FOCUS_MAX = 200;
 
-/** Asking AI for a draft (K-03, M4f-1): the asker's note, its ends trimmed, at most 200 characters, possibly empty or left out. */
+/**
+ * Asking AI for a draft (K-03, M4f-1): the asker's note, its ends trimmed, at most 200 characters, possibly empty or
+ * left out. `research: false` asks for the draft without sources (M4g-7); left out or true, the researched draft.
+ */
 export const draftInput = z.strictObject({
   focus: z
     .string()
     .transform((text) => text.trim())
     .pipe(z.string().max(DRAFT_FOCUS_MAX))
     .default(""),
+  research: z.boolean().default(true),
 });
 
 /**

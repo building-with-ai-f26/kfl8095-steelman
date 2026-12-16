@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { createSeededIds } from "@steelman/shared/testing";
 import { spendCredits } from "../../src/credits.ts";
 import { DAILY_CEILING_USD, DRAFTS_PER_HOUR, HOURLY_JOBS, claimJob } from "../../src/runner/jobs.ts";
+import { priceOf } from "../../src/runner/prices.ts";
 import { addAccount, addMember, seedBoard, write } from "../support/board.ts";
 import type { SeededBoard } from "../support/board.ts";
 import { draftBoard, useDraftApi } from "../support/draft-start.ts";
@@ -317,5 +318,69 @@ describe("each refusal of a side's draft answers its reason and spends nothing",
       // The ceiling is the whole service's, so the day's dollars go back to what the other tests expect.
       await db.client.query("delete from ai_job where id = $1", [spent]);
     }
+  });
+});
+
+// The draft without sources (K-03, K-04, M4g-7; the M4g backlog's M4g-7 row):
+// the same two routes take `{ focus, research }`. `research: false` starts the
+// 1-credit kind, and a body without the field starts the researched kind, as
+// before. The roles and the refusals are the same, and the limit of 5 drafts
+// an hour and one running draft for a row or a side count both kinds.
+
+describe("a draft without sources", () => {
+  afterEach(stopActive);
+
+  const KINDS = [
+    ["wording_sketch", (b: SeededBoard, as: string | undefined, body: unknown) => api.draft(b.board, b.argument, body, as), { argument: true }],
+    ["argument_sketch", (b: SeededBoard, as: string | undefined, body: unknown) => api.sideDraft(b.board, b.yes, body, as), { option: true }],
+  ] as const;
+
+  for (const [kind, ask] of KINDS) {
+    test(`M4g-7, K-03, K-04: on an open steelman, a Contributor and every role above start a ${kind} for 1 credit with research false, and the others are refused`, async () => {
+      const { b, person } = await cast();
+      for (const persona of PERSONAS) {
+        const account = person[persona];
+        const answer = await ask(b, account, { focus: "", research: false });
+        const expected = OPEN[persona];
+        expect(answer.status, persona).toBe(expected.status);
+        if (expected.status === 200) {
+          expect(answer.body, persona).toMatchObject({ status: "started", balance: 4, job: { kind, price: 1, state: "queued" } });
+          expect((await api.call("POST", `/api/account/jobs/${answer.body.job.job}/stop`, account)).body, persona).toEqual({ status: "stopped" });
+        } else {
+          expect(answer.body, persona).toEqual({ status: "refused", reason: expected.reason });
+          if (account) expect(await jobsOf(account), persona).toBe(0);
+        }
+      }
+    });
+  }
+
+  test("M4g-7, K-03: research true, or no research field, starts the researched kind", async () => {
+    const b = await sideWorld(40);
+    expect((await askSide(b, { body: { focus: "", research: true } })).body.job).toMatchObject({ kind: "argument_draft" });
+    expect((await api.draft(b.board, b.argument, { focus: "" }, b.ben)).body.job).toMatchObject({ kind: "wording_draft" });
+  });
+
+  test("M4g-7, K-03: research that isn't true or false answers 400", async () => {
+    const b = await sideWorld();
+    expect((await askSide(b, { body: { focus: "", research: "no" } })).status).toBe(400);
+    expect(await jobsOf(b.ben)).toBe(0);
+  });
+
+  test("M4g-7, K-04: a running sketch of a side stops a researched draft of it, and the other way round", async () => {
+    const b = await sideWorld(30);
+    expect((await askSide(b, { body: { focus: "", research: false } })).status).toBe(200);
+    const afterSketch = 30 - priceOf("argument_sketch").credits;
+    await sideRefused(b, await askSide(b), 409, { reason: "already_drafting" }, { balance: afterSketch, jobs: 1 });
+    expect((await api.draft(b.board, b.argument, { focus: "" }, b.ben)).status).toBe(200);
+    await sideRefused(b, await api.draft(b.board, b.argument, { focus: "", research: false }, b.ben), 409, { reason: "already_drafting" }, { balance: afterSketch - priceOf("wording_draft").credits, jobs: 2 });
+  });
+
+  test("M4g-7, K-04: the hourly limit counts both kinds of draft together with the sketches", async () => {
+    const b = await sideWorld();
+    for (let n = 0; n < 2; n++) await pastJob(b, "wording_sketch", 30);
+    for (let n = 0; n < 2; n++) await pastJob(b, "argument_sketch", 30);
+    await pastJob(b, "argument_draft", 30);
+    await sideRefused(b, await askSide(b, { body: { focus: "", research: false } }), 429, { reason: "draft_hourly_limit", limit: DRAFTS_PER_HOUR }, { balance: 15, jobs: DRAFTS_PER_HOUR });
+    await sideRefused(b, await askSide(b), 429, { reason: "draft_hourly_limit", limit: DRAFTS_PER_HOUR }, { balance: 15, jobs: DRAFTS_PER_HOUR });
   });
 });

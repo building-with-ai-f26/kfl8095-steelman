@@ -86,6 +86,15 @@ export function fakeArgumentDraftAnswer(step: string, input: unknown): RecordedA
   };
 }
 
+/** The fake model's draft without sources (M4g-7): a fixed wording that says no model wrote it, about 2 seconds, $0.001. */
+export function fakeSketchAnswer(): RecordedAnswer {
+  return {
+    delayMs: 2000,
+    costUsd: 0.001,
+    outcome: { kind: "answer", output: { wording: "A short draft that the fake model wrote without any sources.", context: "No real model wrote this draft." } },
+  };
+}
+
 /**
  * The recorded answers for each job kind. A kind that isn't here gets a failed answer, except the check, which gets
  * fakeCheckAnswer's, and the wording draft, which gets fakeWordingDraftAnswer's.

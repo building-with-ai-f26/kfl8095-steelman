@@ -24,6 +24,12 @@
 // cost is the M4g backlog's estimate until the evaluation: searches are most
 // of it, and many drafts end with no citation and give their credits back.
 //
+// `wording_sketch` and `argument_sketch` are the drafts without sources
+// (M4g-7, the builder's decision of December 15): 1 credit each, a cost cap
+// of 9¢, and a time cap of 5 minutes. They read no source and search nothing,
+// so their cost is one model call: the analysis's estimate on Gemini 4
+// Hydrogen, about 1¢ and 2¢, until the evaluation.
+//
 // Each kind also carries its measured cost from an evaluation run (M4d-2;
 // ai-buildout.md §9, "Cost"), which the price guard checks against the packs
 // with the pricing rule (server/src/payments/pricing.ts). Only the test job
@@ -83,10 +89,24 @@ const KINDS = {
     timeCapMinutes: 20,
     measured: { meanUsd: 0.06, p95Usd: 0.1, notChargedShare: 0.3, source: "plans/build-plan.md, M4g", estimate: true },
   },
+  // One call with the steelman's first wordings and no source: about 1¢, with 10% not charged for (a duplicate).
+  wording_sketch: {
+    credits: 1,
+    costCapUsd: 0.09,
+    timeCapMinutes: 5,
+    measured: { meanUsd: 0.01, p95Usd: 0.02, notChargedShare: 0.1, source: "plans/build-plan.md, M4g-7", estimate: true },
+  },
+  // The same call writing a context too: about 2¢, with 20% not charged for (an argument the side already makes).
+  argument_sketch: {
+    credits: 1,
+    costCapUsd: 0.09,
+    timeCapMinutes: 5,
+    measured: { meanUsd: 0.02, p95Usd: 0.04, notChargedShare: 0.2, source: "plans/build-plan.md, M4g-7", estimate: true },
+  },
 } as const;
 
 export const PRICE_LIST = {
-  version: "2026-12-12-check-ten-sources-and-wording-draft-estimate",
+  version: "2026-12-15-wording-draft-estimate-and-drafts-without-sources",
   kinds: KINDS satisfies PriceKinds<typeof KINDS>,
 } as const satisfies { version: string; kinds: Record<string, Price> };
 

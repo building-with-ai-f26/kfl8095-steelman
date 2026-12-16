@@ -28,6 +28,7 @@ import {
   argumentWriteTexts,
   buildArgumentWriteRequest,
   buildSearchRequest,
+
   buildWordingDraftRequest,
   citablePages,
   draftFingerprint,
@@ -242,7 +243,8 @@ function prepare(kind: DraftKind, step: string, input: unknown): Prepared | stri
         answered(readDraftAnswer(status, json, input.pages.map((_, index) => index + 1)), (a): ArgumentOutput => ({ wording: a.wording, context: a.context, citations: a.citations })),
     };
   }
-  // A draft without sources (M4g-9) has its prompt, and M4g-7 sends it.
+  // A draft without sources (M4g-7) has its prompt (M4g-9). It is sent once its price stops being an estimate and its
+  // evaluation names a model, so until then the gateway sends nothing for it.
   return "This kind of draft isn't sent through OpenRouter yet, so the gateway sent nothing.";
 }
 
