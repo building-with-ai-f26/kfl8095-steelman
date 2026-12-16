@@ -5037,6 +5037,23 @@ The second reader found seven things to fix in History's change (e6d13f5), and t
 | Checked by machine | Playwright: 6 specs (credits-card, buy-credits, account-credits, ai-test-job, history-five-lines, history-reader-findings), 66 tests passed. Vitest: 9 files, 61 tests passed (the two new server files, purchases-on-the-page, credit-row-kind, credit-export-kind, and the four web credit and purchase files). Typecheck, ESLint on every changed file, and `git diff --check` are clean. |
 | Not checked | The full `npm run check` (CI runs it). Staging. A screen reader by hand. When the refund expands History, nothing is announced beyond the refund's sentence and `aria-expanded`. |
 
+## December 16 — Staging: History lists money and gifts only, and shows five lines first (K-04)
+
+Pull request 226 merged as `cb80f21` and staging served revision `steelman-00271-yoj`. The coordinator opened the account page on staging in the app's browser pane, signed in as the builder, whose account holds a gift, four purchases, four refunds or reversals, one unfinished checkout, seven AI spends, and one spend given back.
+
+| Check | Observed result |
+|---|---|
+| The deploy | The deploy to staging finished green, and `/api/health` answers 200. |
+| The list from the service | `GET /api/account/credits` answers 9 rows: 1 gift, 4 purchases, and 4 reversals. It answers no spend and no spend given back, and `more` is false. The balance is still 80. |
+| Collapsed at 1280 px | History shows 5 lines and a chevron with `aria-expanded="false"`: two "Refund" lines, "Bought · $25" with "Disputed", "Bought · $10" with "Refunded · $5" and a Refund button, and "Purchase · $10" with "Not finished". |
+| Expanded | A click on the chevron shows all 10 lines, down to the "Gift" of December 14, with `aria-expanded="true"` and no "Show more". No line says "You spent", "gave … back", or "You asked AI". |
+| The disputed purchase | Its line now says "You bought 235 credits for $25. This payment is disputed with your bank. Steelman took back 235 credits." Before this merge it ended "You used all of these credits." |
+| The list's name | The list is named "Credit history", and nothing on the page is named "Credit usage". |
+| At 375 px | History starts collapsed with 5 lines, the chevron's row is 52 px tall, and the page doesn't scroll sideways. |
+| Download your data | `GET /api/account/data` still holds all 17 ledger rows, with 7 spends and 1 spend given back among them. The file itself wasn't downloaded. |
+| Found | At 375 px, on the one line that holds a tag, an amount, and a Refund button together, the tag "Refunded · $5" is cut to "R…". Only a purchase that was part refunded from Stripe's dashboard and can still be refunded has all three. |
+| Not checked | A refund pressed on the fifth line, "Refund first" in Delete account, and History with five lines or fewer weren't tried on staging. No screen reader or real phone was used. The weekly report's new kind names weren't read on staging. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
