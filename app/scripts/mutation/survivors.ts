@@ -37,7 +37,7 @@ interface Mutant {
 }
 
 /** The parts of Stryker's report (mutation-testing-report-schema) used here. */
-interface Report {
+export interface Report {
   schemaVersion?: string;
   thresholds?: { high: number; low: number };
   files: Record<string, { source: string; mutants: Mutant[] }>;

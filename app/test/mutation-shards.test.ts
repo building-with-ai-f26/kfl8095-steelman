@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
-import { filesToMutate, planShards, shardConfig, staticRecord, topLevelBlocks } from "../scripts/mutation/shards.ts";
+import { type PartReport, checkParts, filesToMutate, partsIn, planShards, shardConfig, topLevelBlocks } from "../scripts/mutation/shards.ts";
 import { MISSED_EXIT_CODE, mergeReports, readReport, readReports } from "../scripts/mutation/survivors.ts";
 
 // The nightly mutation run, split into parts that run side by side (M3f-2). On one runner it needed about 95
@@ -84,42 +84,95 @@ describe("the mutation run's parts", () => {
     expect(planShards(sources, 4)).toEqual(planShards(sources, 4));
   });
 
-  // The first trial (run 49914160612, December 16) took 50, 27, 54, 22, 17, and 36 minutes. A part's time
-  // follows its static breaks, and two thirds of those sit in functions the tests' setup calls, such as
-  // setAssessment, which no reading of the source can tell apart. Stryker's own report says which they were.
-  test("M3f-2: a statement keeps its name when lines move, so last night's record still finds it", () => {
-    const moved = ["// Two new lines above.", "", SOURCE].join("\n");
-
-    expect(topLevelBlocks(SOURCE).map((block) => block.key)).toEqual(["LIMIT", "under", "a+b", "Kind"]);
-    expect(topLevelBlocks(moved).map((block) => block.key)).toEqual(topLevelBlocks(SOURCE).map((block) => block.key));
-  });
-
-  test("M3f-2: last night's record counts, for each statement, the breaks Stryker judged by running every test", () => {
-    const at = (line: number, isStatic: boolean) => ({ id: String(line), mutatorName: "X", replacement: "y", status: "Killed", static: isStatic, location: { start: { line, column: 1 }, end: { line, column: 2 } } });
-    const report = { schemaVersion: "2", files: { "a.ts": { source: SOURCE, mutants: [at(2, true), at(5, true), at(5, true), at(5, false), at(7, false)] } } };
-
-    expect(staticRecord([report])).toEqual({ "a.ts": { LIMIT: 1, under: 2 } });
-  });
-
-  test("M3f-2: with last night's record, the statements whose breaks run every test are spread evenly, functions included", () => {
-    const functions = Array.from({ length: 6 }, (_, n) => `export function f${n}(x: number) {\n  return x > ${n} ? x * ${n} : x - ${n};\n}`).join("\n");
-    const sources = { "functions.ts": functions, "loads.ts": "export const A = { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 };\n" };
-    const record = { "functions.ts": { f0: 10, f1: 10, f2: 10 }, "loads.ts": { A: 1 } };
-    const parts = planShards(sources, 3, record);
-
-    const slow = ["functions.ts:1-3", "functions.ts:4-6", "functions.ts:7-9"];
-    expect(parts.map((part) => part.mutate.filter((range) => slow.includes(range)).length)).toEqual([1, 1, 1]);
-    expect(parts.map((part) => part.slow).sort()).toEqual([10, 10, 11]);
-    // Still every statement exactly once.
-    const all = Object.entries(sources).flatMap(([file, source]) => topLevelBlocks(source).map(({ start, end }) => `${file}:${start}-${end}`));
-    expect(parts.flatMap((part) => part.mutate).sort()).toEqual(all.sort());
-  });
-
   test("M3f-2: a part's settings are the run's own, with only what to break narrowed to that part", () => {
     const base = JSON.parse(readFileSync(join(APP, "stryker.config.json"), "utf8"));
     const config = shardConfig(base, ["shared/src/api.ts:2-2", "server/src/votes.ts:4-9"]);
 
     expect(config).toEqual({ ...base, mutate: ["shared/src/api.ts:2-2", "server/src/votes.ts:4-9"] });
+  });
+});
+
+// The parts must fit together before their reports are added up: one count, every part there, each break in the
+// part the planner gave it, and none in two. Otherwise some breaks would run twice and others never, every part
+// would pass, and the score would look complete.
+describe("the parts, checked before they're added up", () => {
+  const sources: Record<string, string> = { "a.ts": SOURCE, "b.ts": SOURCE.repeat(3) };
+  // One break at the first line of each of the part's statements, as Stryker's report has them.
+  const reportFor = (mutate: readonly string[]): PartReport["report"] => {
+    const files: PartReport["report"]["files"] = {};
+    for (const range of mutate) {
+      const [, file, start] = /^(.*):(\d+)-\d+$/.exec(range)!;
+      const line = Number(start);
+      (files[file!] ??= { mutants: [] }).mutants.push({ mutatorName: "X", replacement: "y", location: { start: { line, column: 1 }, end: { line, column: 2 } } });
+    }
+    return { files };
+  };
+  const partsOf = (count: number, labelled = count) => planShards(sources, count).map((shard, n) => ({ part: n + 1, count: labelled, report: reportFor(shard.mutate) }));
+
+  test("M3f-2: parts split by the planner for their count fit together", () => {
+    expect(checkParts(partsOf(3), sources)).toEqual([]);
+  });
+
+  test("M3f-2: the same break in two parts is refused", () => {
+    const parts = partsOf(3);
+    const [file, entry] = Object.entries(parts[0]!.report.files)[0]!;
+    (parts[1]!.report.files[file] ??= { mutants: [] }).mutants.push(entry.mutants[0]!);
+
+    expect(checkParts(parts, sources).join("\n")).toMatch(/in parts 1 and 2/);
+  });
+
+  test("M3f-2: parts split for a different count are refused, whether labelled so or not", () => {
+    const mixed = [...partsOf(3).slice(0, 2), { ...partsOf(4)[2]!, count: 4 }];
+    expect(checkParts(mixed, sources).join("\n")).toMatch(/different counts/);
+
+    // Split for two parts but labelled as three: part 2's breaks aren't where the planner puts part 2 of 3.
+    const relabelled = [...partsOf(2, 3), partsOf(3)[2]!];
+    expect(checkParts(relabelled, sources).join("\n")).toMatch(/Part 2 of 3 holds a break outside its statements/);
+  });
+
+  test("M3f-2: a missing part is named", () => {
+    const parts = partsOf(3);
+    expect(checkParts([parts[0]!, parts[2]!], sources)).toEqual(["Part 2 of 3 is missing."]);
+  });
+
+  test("M3f-2: the report step finds the parts by their folders, and refuses a set with one missing", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "steelman-parts-"));
+    try {
+      for (const name of ["mutation-report-1-of-3", "mutation-report-3-of-3"]) {
+        mkdirSync(join(dir, name));
+        writeFileSync(join(dir, name, "mutation.json"), JSON.stringify({ schemaVersion: "2", files: {} }));
+      }
+      expect(partsIn(dir).map(({ part, count }) => [part, count])).toEqual([
+        [1, 3],
+        [3, 3],
+      ]);
+      const run = promisify(execFile);
+      const cli = join(APP, "scripts", "mutation", "survivors-cli.ts");
+      const failed = await run(process.execPath, [join(APP, "node_modules", "tsx", "dist", "cli.mjs"), cli, "--parts", dir], { cwd: APP }).then(
+        () => ({ code: 0, stderr: "" }),
+        (error: { code: number; stderr: string }) => error,
+      );
+      expect(failed.code).not.toBe(0);
+      expect(failed.code).not.toBe(MISSED_EXIT_CODE);
+      expect(failed.stderr).toContain("Part 2 of 3 is missing.");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  test("M3f-2: the workflow names the number of parts once, in the matrix, and everything else follows it", () => {
+    const workflow = readFileSync(join(APP, "..", ".github", "workflows", "nightly.yml"), "utf8");
+    const matrix = /^ {8}part: \[([\d, ]+)\]$/m.exec(workflow);
+    expect(matrix).not.toBeNull();
+    const parts = matrix![1]!.split(",").map(Number);
+    expect(parts).toEqual(parts.map((_, n) => n + 1));
+    expect(parts.length).toBeGreaterThanOrEqual(6);
+    expect(workflow).toContain("name: mutation testing ${{ matrix.part }}/${{ strategy.job-total }}");
+    expect(workflow).toContain("scripts/mutation/shards.ts ${{ matrix.part }} ${{ strategy.job-total }} stryker.part.json");
+    expect(workflow).toContain("name: mutation-report-${{ matrix.part }}-of-${{ strategy.job-total }}");
+    expect(workflow).toContain("survivors-cli.ts --parts reports/parts");
+    // No other count written out.
+    expect(workflow).not.toMatch(/-of-\d|\{1\.\.\d+\}/);
   });
 });
 

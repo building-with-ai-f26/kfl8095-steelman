@@ -5227,21 +5227,23 @@ Checked by the agent in the built-in browser, signed in as the builder, on revis
 
 **Not checked:** the email in a real inbox, taking up an invitation on staging (the browser tests do it with two people), and the daily email, which staging doesn't send (the builder agreed on December 16).
 
-## December 16 — The nightly parts, split by last night's static breaks (M3f-2)
+## December 16 — Twelve nightly parts, and a report that checks they fit together (M3f-2)
 
-The first trial of the six-part nightly run (run 49914160612, on `65b0197`) passed, with a score of 90.4% and 210 missed breaks (issue 232). Its parts were uneven, so the split changes.
+The first trial of the six-part nightly run (run 49914160612, on `65b0197`) passed, with a score of 90.4% and 210 missed breaks (issue 232). Its parts were uneven, so the run now has twelve parts.
 
 | Check | Observed result |
 |---|---|
 | The trial's parts | Parts 1 to 6 took 50, 27, 54, 22, 17, and 36 minutes. Part 3 finished six minutes short of the 60-minute limit. |
 | What predicts a part's time | Each part's log gives its breaks and its static breaks: 427 and 171, 370 and 67, 378 and 214, 325 and 52, 327 and 77, and 351 and 135. A part's time follows its static breaks, at about a quarter of a minute each; the other breaks add little. |
-| What the old estimate missed | It counted only code that runs as a module loads. A local Stryker plan of today's code (2,208 breaks, 732 static) puts 484 of the static breaks in functions that the tests' setup calls, such as `setAssessment` (76), `setImportance` (57), `boardCounts` (47), and `writeToBoard` (36). Nothing in the source marks those out. |
-| The change | The report job counts, for each top-level statement, the static breaks in the run's reports, and keeps that record in the Actions cache. Each part restores the newest record and deals the statements that held static breaks evenly, then the rest by size. A statement is found by its name, so the record still works after lines move. With no record, the old estimate stays. |
-| Predicted times | Applied to the local plan, each part gets 122 static breaks and about 35 to 36 minutes. The old split of the same code gives 119, 199, 117, 70, 101, and 126 static breaks, so up to about 51 minutes. Six parts stay enough. |
-| Every break once | Stryker's instrumenter makes 2,208 breaks across the new six parts, none twice, the same as one run. |
-| Checked by machine | Three new tests cover the record, statement names, and the new split. The tooling tests, typecheck, lint, and `actionlint` pass. |
+| Why the split was uneven | The split spreads the code that runs as a module loads. A local Stryker plan of today's code (2,208 breaks, 732 static) puts 484 of the static breaks in functions that the tests' setup calls, such as `setAssessment` (76), `setImportance` (57), `boardCounts` (47), and `writeToBoard` (36). Nothing in the source marks those out. |
+| A record that was dropped | A first fix kept a record of each statement's static breaks from the last run in the Actions cache, and each part restored it by itself. The coordinator turned it down: if one part missed the cache, or a new record landed while a part waited, the parts would split by different plans, so some breaks would run twice and others never, and every part would still pass. Every part now works out the same split from the checked-out code alone. |
+| Predicted times | By the dry run's static breaks, at a quarter of a minute each plus 5 minutes of setup, the slowest part takes about 55 minutes with 6 parts, 45 with 8, 46 with 10, 32 with 12, 32 with 14, and 28 with 16. Twelve is the smallest count under 35 minutes. `setAssessment` alone takes about 24 minutes, so more parts gain little. |
+| One count | The number of parts is the workflow's matrix. The job names, the planner's argument, and the artifact names use `strategy.job-total`, and the report finds the parts by their folders. A test checks that no other count is written out. |
+| The report checks the parts | Before adding up, the report refuses a missing part, parts split for different counts, a break outside the statements the planner gives its part, and a break in two parts. It exits 1, so the issue of missed breaks is left alone and the failed-run issue opens. Every planned statement is covered when all parts are there and each break is in its own part's statements. |
+| Every break once | Stryker's instrumenter makes 2,208 breaks across the twelve parts, none twice, the same as one run. Reports made from the dry run for the twelve parts pass the check, and the same reports with one folder relabelled for 11 parts are refused. |
+| Checked by machine | Six new tests cover the check, the folders, and the workflow's one count. The tooling tests, typecheck, lint, and `actionlint` pass. |
 
-**Not checked:** a run with a record. The record is written only when all six parts finish, so the next trial writes it, and the run after that is the first to use it.
+**Not checked:** a nightly run with twelve parts. The second trial is one dispatch.
 
 ## December 16 — The builder's four decisions on pull request 231 (M3f-1, M3f-4, M3f-5; M-13, I-07)
 
@@ -5256,13 +5258,14 @@ The builder said yes to all four choices on pull request 231.
 | The prototype in a browser | `python3 scripts/sync-prototype.py` runs clean. At 1280 px and at 375 px, Settings goes from Timing to Sharing and access, the page doesn't scroll sideways, and the console shows no errors. A document saved by the previous version opens in the new one, with its edited question. |
 | Checked by machine | The workbook rebuilds with 99 features: 49 Built, 25 Partly built, 16 Simulated, 7 Planned only, and 2 Prototype tool. |
 
-**A limit found:** the prototype's whole saved state is about 60 KB, and the page that hosts it keeps at most 16 KB in the browser, so edits on the standalone prototype aren't kept across reloads. That was so before this change. The saved-document check above raised the limit in a test copy to load the old document.
+The saved-document check raised the host page's storage limit in a test copy, because of the limit below.
 
 ## Limits
 
 - No participant comprehension study or retention evidence.
 - No claim of full screen-reader, cross-browser, or device coverage.
 - Standalone state persists in browser local storage when available; it does not sync with other users or devices. Fonts and icons need internet access.
+- Found December 16: the prototype's saved state is about 60 KB, and the page that hosts it keeps at most 16 KB, so the standalone prototype keeps no edits after a reload.
 - Material revision history and shared collaboration are not implemented. Presence, other viewers, spaces, and invitations are simulated.
 - Live changes from other people are simulated (Simulate others); they don't validate an aggregation algorithm or a realtime backend.
 
