@@ -12,9 +12,13 @@ import { expect, test } from "./support/board.ts";
 
 const aiGroup = (page: Page): Locator => page.getByRole("region", { name: "Your account" }).getByRole("region", { name: "AI", exact: true });
 const creditsRow = (page: Page): Locator => aiGroup(page).locator(".sm-rrow", { has: page.locator(".sm-rrow-label", { hasText: /^Credits$/ }) });
-const usage = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit usage" });
-/** Since M4d-10 the usage list is in the AI card's folded History. */
-const openHistory = (page: Page) => aiGroup(page).getByRole("button", { name: "History" }).click();
+const usage = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit history" });
+/** Since M4d-10 the list is in the AI card's History, which since Dec 16 shows 5 lines and expands only with more. */
+async function openHistory(page: Page): Promise<void> {
+  await expect(aiGroup(page).getByText("History", { exact: true })).toBeVisible();
+  const button = aiGroup(page).getByRole("button", { name: "History" });
+  if ((await button.count()) > 0) await button.click();
+}
 
 async function expectCleanScan(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).analyze();

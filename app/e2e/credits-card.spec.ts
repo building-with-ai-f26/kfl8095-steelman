@@ -3,8 +3,8 @@
 // icon that carries the hint, a switch at the heading's right end, a Credits
 // row with the balance and one "Buy credits" button, a "Buy credits" dialog
 // with one row a pack and the price as the button (Stripe's pricing table and
-// app stores' in-app purchase rows), and History folded under it, which opens
-// by itself while a purchase can still be refunded. The switch follows the
+// app stores' in-app purchase rows), and History under it, which since Dec 16
+// shows its five newest lines and expands only with more. The switch follows the
 // WAI-ARIA Authoring Practices' switch pattern. The service's Stripe is the
 // fake (server/src/payments/stripe.ts), and the test sends its signed event.
 
@@ -23,7 +23,7 @@ const buyButton = (page: Page): Locator => aiGroup(page).getByRole("button", { n
 const dialog = (page: Page): Locator => page.getByRole("dialog", { name: "Buy credits" });
 const priceButton = (page: Page, name: string): Locator => dialog(page).getByRole("button", { name, exact: true });
 const historyButton = (page: Page): Locator => aiGroup(page).getByRole("button", { name: "History" });
-const usage = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit usage" });
+const usage = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit history" });
 const entry = (page: Page, label: string): Locator => usage(page).getByRole("listitem").filter({ has: page.locator(".sm-credit-label", { hasText: new RegExp(`^${label}`) }) });
 /** Since M4d-13 a purchase lives on its line in History's one list. */
 const purchaseLine = (page: Page): Locator => usage(page).locator("li[data-purchase]");
@@ -301,27 +301,22 @@ test.describe("with buying on", () => {
   });
 
   for (const width of [1280, 375]) {
-    test(`M4d-10, K-04, K-01: at ${width} px, History is closed by default, opens by itself while a purchase can be refunded, labels each entry, and Refund still works`, async ({ board }) => {
+    test(`M4d-10, K-04, K-01: at ${width} px, History shows every line while it has 5 or fewer, labels each entry, and Refund still works`, async ({ board }) => {
       await board.inDatabase((db) => db.transaction().execute((trx) => grantCredits(trx, { account: board.demo.people.omar_h, amount: 5, causedBy: null, at: board.clock.now() })));
       const page = await board.open("omar_h", { width, at: "/account" });
-      await expect(historyButton(page)).toHaveAttribute("aria-expanded", "false");
-      await expect(usage(page)).toHaveCount(0);
-      await historyButton(page).click();
-      await expect(historyButton(page)).toHaveAttribute("aria-expanded", "true");
       await expect(entry(page, "Gift")).toHaveCount(1);
-      await historyButton(page).click();
-      await expect(usage(page)).toHaveCount(0);
+      await expect(historyButton(page)).toHaveCount(0);
 
       await boughtTen(board, page);
       // Spend 7 of the 95: the 5 granted go first, then 2 bought, which leaves 88 bought ones to refund.
       await board.inDatabase((db) => db.transaction().execute((trx) => spendCredits(trx, { account: board.demo.people.omar_h, price: 7, at: board.clock.now() })));
       await page.reload();
-      await expect(historyButton(page)).toHaveAttribute("aria-expanded", "true");
+      await expect(purchaseLine(page)).toBeVisible();
+      await expect(historyButton(page)).toHaveCount(0);
       const refund = purchaseLine(page).getByRole("button", { name: /^Refund/ });
       await expect(refund).toBeVisible();
 
       const sentences: [string, string][] = [
-        ["Spent", "You spent 7 credits."],
         ["Bought", "You bought 90 credits for $10."],
         ["Gift", "The builder gave you 5 credits."],
       ];
@@ -347,16 +342,28 @@ test.describe("with buying on", () => {
       await expect(tag).toHaveText("Refunded · $9.77");
       expect(await tag.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
       await expectOneLine(purchaseLine(page));
-      // With nothing left to refund, History is closed again on load, without a click.
+      // With 3 lines, History still shows them all on load, with no button.
       await page.reload();
       await expect(balance(page)).toHaveText("0");
-      await expect(historyButton(page)).toHaveAttribute("aria-expanded", "false");
+      await expect(historyButton(page)).toHaveCount(0);
     });
   }
 
-  test("M4d-10, K-04: with History closed, the card passes an accessibility scan at 375 px, and the History row doesn't wrap", async ({ board }) => {
+  test("M4d-10, K-04: with History collapsed and expanded, the card passes an accessibility scan at 375 px, and the History row doesn't wrap", async ({ board }) => {
+    // Six lines, so History has its chevron (since Dec 16 it shows 5 lines and expands only with more).
+    await board.inDatabase((db) =>
+      db.transaction().execute(async (trx) => {
+        for (let n = 0; n < 6; n++) await grantCredits(trx, { account: board.demo.people.omar_h, amount: 1, causedBy: null, at: board.clock.now() });
+      }),
+    );
     const page = await board.open("omar_h", { width: 375, at: "/account" });
     await expect(historyButton(page)).toHaveAttribute("aria-expanded", "false");
+    await expectOneLine(historyButton(page));
+    await expectCleanScan(page);
+    await historyButton(page).click();
+    await expect(historyButton(page)).toHaveAttribute("aria-expanded", "true");
+    // The chevron turns over 0.12 s, and mid-turn its box is up to 3 px wider, so the row is measured once it has turned.
+    await expect(historyButton(page).locator(".sm-history-chevron")).toHaveCSS("transform", "matrix(-1, 0, 0, -1, 0, 0)");
     await expectOneLine(historyButton(page));
     await expectCleanScan(page);
   });
@@ -366,8 +373,9 @@ test.describe("with buying on", () => {
       const page = await board.open("omar_h", { width, at: "/account" });
       await boughtTen(board, page);
       await page.reload();
-      // Open on load, without a click, while the purchase can be refunded.
-      await expect(historyButton(page)).toHaveAttribute("aria-expanded", "true");
+      // With one line, History shows it on load, with no button.
+      await expect(purchaseLine(page)).toBeVisible();
+      await expect(historyButton(page)).toHaveCount(0);
       await expect(aiGroup(page).getByRole("list")).toHaveCount(1);
       await expect(aiGroup(page).getByRole("heading", { name: "Purchases" })).toHaveCount(0);
       const line = purchaseLine(page);
@@ -408,7 +416,6 @@ test.describe("with buying on", () => {
         .execute(),
     );
     const page = await board.open("omar_h", { width: 375, at: "/account" });
-    await historyButton(page).click();
     const lines = purchaseLine(page);
     await expect(lines).toHaveCount(2);
     await expect(lines.nth(0).locator(".sm-credit-label")).toHaveText(/^Purchase · \$25/);
@@ -428,7 +435,6 @@ test.describe("with buying on", () => {
       }),
     );
     const page = await board.open("omar_h", { at: "/account" });
-    await historyButton(page).click();
     const dates = usage(page).locator("time");
     await expect(dates).toHaveText(["Nov 16", "Jun 1, 2025"]);
     await expect(dates.first()).toHaveAttribute("title", /November 16, 2026/);

@@ -4,8 +4,8 @@
 // the browser to Stripe's page (here the fake's address, answered by the
 // test). Back on the success address the page says Stripe is confirming the
 // payment until the purchase is paid, then what was added; back on the
-// cancel address it says nothing was charged. Under the usage list,
-// Purchases lists each one, and Refund asks first. Where buying is off there
+// cancel address it says nothing was charged. History lists each purchase
+// on its own line, and Refund asks first. Where buying is off there
 // is no Buy control and no Purchases list. The service's Stripe is the fake
 // (server/src/payments/stripe.ts), and the test sends its signed event.
 
@@ -27,12 +27,13 @@ async function buy(page: Page, name = "Buy 90 credits for $10."): Promise<void> 
   await buyButton(page).click();
   await pack(page, name).click();
 }
-/** Since M4d-10 Purchases is in the folded History, which opens by itself only while a purchase can be refunded. */
+/** Since M4d-10 Purchases is in History, which since Dec 16 shows 5 lines and expands only with more. */
 async function openHistory(page: Page): Promise<void> {
-  if ((await historyButton(page).getAttribute("aria-expanded")) === "false") await historyButton(page).click();
+  await expect(aiGroup(page).getByText("History", { exact: true })).toBeVisible();
+  if ((await historyButton(page).count()) > 0 && (await historyButton(page).getAttribute("aria-expanded")) === "false") await historyButton(page).click();
 }
 /** Since M4d-13 History is one list, and each purchase lives on its own line in it. */
-const purchases = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit usage" });
+const purchases = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit history" });
 const purchaseLines = (page: Page): Locator => purchases(page).locator("li[data-purchase]");
 const refundButton = (page: Page): Locator => purchases(page).getByRole("button", { name: /^Refund/ });
 const question = (page: Page): Locator => page.getByRole("dialog");
@@ -123,7 +124,7 @@ test.describe("with buying on", () => {
       await expect(row.locator(".sm-credit-tag")).toHaveCount(0);
       await expect(row).toContainText("235 of these 235 credits are unused.");
       await expect(row).toContainText("They expire on Nov 16, 2027.");
-      await expect(aiGroup(page).getByRole("list", { name: "Credit usage" })).toContainText("You bought 235 credits for $25.");
+      await expect(aiGroup(page).getByRole("list", { name: "Credit history" })).toContainText("You bought 235 credits for $25.");
       await expectCleanScan(page);
 
       await page.reload();

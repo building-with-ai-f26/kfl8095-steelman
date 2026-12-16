@@ -196,7 +196,8 @@ function asCreditRow(row: { id: string; reason: string; amount: number; at: Date
     at: row.at.toISOString(),
     // Only a refund's note is sent, since it says why the credits came back. A grant's is the builder's own.
     ...(row.reason === "refund" && row.note !== null ? { note: row.note } : {}),
-    // The kind of the person's own AI job a spend or its refund was for (M4f-4), only when the row names a job.
+    // The kind of the person's own AI job a spend or its refund was for (M4f-4), only when the row names a job. Only the
+    // export joins it, since the account page's read sends no spend and no refund (Dec 16).
     ...(row.kind ? { kind: row.kind } : {}),
     // The person's own purchase a row moved credits for (M4d-13), so the account page's History can join them. Only the
     // account page's read selects it, so Download your data stays as it was.
@@ -204,28 +205,35 @@ function asCreditRow(row: { id: string; reason: string; amount: number; at: Date
   };
 }
 
+/** The ledger reasons History leaves out (the builder's decision of Dec 16): AI use, and AI use given back. */
+const AI_USE: readonly CreditReason[] = ["spend", "refund"];
+
 /**
- * A person's own credits, for the account page (K-04, M4b-4): the balance and their ledger rows newest first, a page at
- * a time, starting before the row numbered `before` when it's given. Null when there's no such account, or it was
- * deleted. The ledger's index on (account_id, id) keeps each page a short read.
+ * A person's own credits, for the account page's History (K-04, M4b-4): the balance and their ledger rows newest first,
+ * a page at a time, starting before the row numbered `before` when it's given. Since Dec 16 History lists purchases,
+ * refunds, and gifts, and no AI use, so the rows leave out each spend and each spend given back, and a page and `more`
+ * count only the rows History shows; the balance still counts them, and Download your data still holds them
+ * (exportCredits). Null when there's no such account, or it was deleted. The ledger's index on (account_id, id) finds the
+ * person's rows, but a page may walk past many spend rows to find 50 to show, so a person with many AI uses and few
+ * purchases or gifts makes a longer read.
  */
 export async function readOwnCredits(db: Kysely<Database>, account: string, before: string | null): Promise<AccountCredits | null> {
   const person = await db.selectFrom("account").select("id").where("id", "=", account).where("deleted_at", "is", null).executeTakeFirst();
   if (!person) return null;
-  // The job's kind comes from a left join on the job's primary key, so each ledger row stays one row (M4f-4).
   let query = db
     .selectFrom("credit_ledger")
-    .leftJoin("ai_job", "ai_job.id", "credit_ledger.job_id")
-    .select(["credit_ledger.id", "credit_ledger.reason", "credit_ledger.amount", "credit_ledger.at", "credit_ledger.note", "ai_job.kind", "credit_ledger.purchase_id"])
-    .where("credit_ledger.account_id", "=", account);
-  if (before !== null) query = query.where("credit_ledger.id", "<", before);
-  const rows = await query.orderBy("credit_ledger.id", "desc").limit(CREDIT_PAGE + 1).execute();
+    .select(["id", "reason", "amount", "at", "note", "purchase_id"])
+    .where("account_id", "=", account)
+    .where("reason", "not in", AI_USE);
+  if (before !== null) query = query.where("id", "<", before);
+  const rows = await query.orderBy("id", "desc").limit(CREDIT_PAGE + 1).execute();
   return { balance: await balanceOf(db, account), rows: rows.slice(0, CREDIT_PAGE).map(asCreditRow), more: rows.length > CREDIT_PAGE };
 }
 
 /**
- * Every one of a person's ledger rows, newest first, and their balance, for Download your data (M4b-4). Each row names
- * its AI job's kind as the usage list's does (readOwnCredits; the builder's decision of Dec 12), from the same left join.
+ * Every one of a person's ledger rows, newest first, and their balance, for Download your data (M4b-4), AI use included.
+ * A row for an AI job names the job's kind (the builder's decision of Dec 12), from a left join on the job's primary
+ * key, so each ledger row stays one row.
  */
 export async function exportCredits(db: Kysely<Database>, account: string): Promise<{ balance: number; rows: CreditRow[] }> {
   const rows = await db

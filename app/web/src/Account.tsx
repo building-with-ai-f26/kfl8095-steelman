@@ -20,7 +20,7 @@
 // and Google asks you to spend a Play balance before closing an account (both
 // from memory).
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CHOSEN, analyticsStatus, chooseAnalytics, turnOnAnalytics } from "./analytics.ts";
 import type { AnalyticsStatus } from "./analytics.ts";
 import type { AccountCredits, AccountPurchases, AccountStatistics } from "@steelman/shared";
@@ -29,6 +29,7 @@ import { CreditList } from "./Credits.tsx";
 import { priceChangeSentence } from "./priceNotice.ts";
 import { BuyCredits, returnSaid, useStripeReturn } from "./Purchases.tsx";
 import { boughtLeft, deletionLoss, forgetSentToStripe, historyOpens } from "./purchases.ts";
+import { HISTORY_FIRST, historyEntries } from "./credits.ts";
 import { useJobs } from "./jobs/store.ts";
 import { OnOffRow } from "./OnOffRow.tsx";
 import { AiHeading } from "./AiHeading.tsx";
@@ -65,6 +66,8 @@ export function Account() {
   const wasDeleting = useRef(false);
   /** Set by Refund first, so the cursor goes to the first Refund button instead of back to Delete account. */
   const toRefund = useRef(false);
+  /** Counts Refund first's presses, each of which opens History, since History stays shut by itself (Dec 16). */
+  const [refundFirst, setRefundFirst] = useState(0);
   /** Set when signing out failed, so the cursor goes back to Sign out once it can be pressed again. */
   const backToSignOut = useRef(false);
   const end = useRef<HTMLDivElement>(null);
@@ -180,7 +183,7 @@ export function Account() {
               </Row>
             </div>
           )}
-          <AiGroup onChange={setStatus} />
+          <AiGroup onChange={setStatus} openHistory={refundFirst} />
           <div className="sm-rgroup">
             <h2>Privacy</h2>
             <AnalyticsRow onChange={setStatus} />
@@ -210,6 +213,7 @@ export function Account() {
                 onCancel={() => setDeleting(false)}
                 onRefundFirst={() => {
                   toRefund.current = true;
+                  setRefundFirst((n) => n + 1);
                   setDeleting(false);
                 }}
                 onDeleted={() => {
@@ -269,13 +273,16 @@ const AI_HINT = "While AI is off, Steelman shows you no AI tools or checks, and 
  * heading with the robot, an info icon whose hint is the switch's description, and a switch at the heading's right end,
  * as Google's and Apple's settings put one (WAI-ARIA's switch pattern). Then Credits, the balance, and, where buying is
  * on, one "Buy credits" button that opens the packs in a dialog, as OpenAI's, Anthropic Console's, and OpenRouter's
- * billing pages have one button by the balance. History is folded under it, as GOV.UK's details component folds
- * optional detail: the credit history, one line an entry, each purchase on its own line (M4d-13). It opens by itself while a purchase can still
- * be refunded, or a refund or a dispute is under way, so Refund is never folded away from someone who needs it. No card
- * until the switch, the credits, and the purchases have been read, so it's drawn once, at its full height, as the
+ * billing pages have one button by the balance. History is under it, its chevron working as GOV.UK's details component
+ * does: the credit history, one line an entry, each purchase on its own line (M4d-13). Since Dec 16 it lists
+ * purchases, refunds, and gifts, and no AI use, as OpenAI's and Anthropic Console's billing pages list only payments by
+ * the balance. It shows its five newest lines first, as GitHub's lists and Google's account pages show a few items
+ * first, and its chevron expands the rest (Dec 16). It expands by itself only while Stripe hasn't answered a refund on a
+ * line that isn't shown, Refund first expands it, and so does a refund whose purchase's line isn't shown. No card until
+ * the switch, the credits, and the purchases have been read, so it's drawn once, at its full height, as the
  * analytics row waits for its status.
  */
-function AiGroup({ onChange }: { onChange(status: string): void }) {
+function AiGroup({ onChange, openHistory }: { onChange(status: string): void; openHistory: number }) {
   const [ai, setAi] = useState<{ on: boolean } | null>(null);
   const [credits, setCredits] = useState<AccountCredits | "failed" | null>(null);
   /** Null when they couldn't be read: then nothing about buying shows. */
@@ -286,6 +293,14 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
   const [firstAdded, setFirstAdded] = useState<string | null>(null);
   const sending = useRef(false);
   const historyId = useId();
+  const expandHistory = useCallback(() => setHistoryOpen(true), []);
+  // Refund first opens History in the same render that closes the delete form, so its first Refund button can take the
+  // cursor (React's pattern for adjusting state when a prop changes).
+  const [openedFor, setOpenedFor] = useState(openHistory);
+  if (openedFor !== openHistory) {
+    setOpenedFor(openHistory);
+    setHistoryOpen(true);
+  }
   useEffect(() => {
     void Promise.all([readMyAi(), readMyCredits(), readMyPurchases()]).then(([mine, read, bought]) => {
       setCredits(read ?? "failed");
@@ -293,15 +308,21 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
       setAi(mine);
     });
   }, []);
-  // History opens by itself when a purchase needs it, and stays as the person leaves it otherwise.
-  const needsHistory = historyOpens(purchases);
+  // History's lines, and the purchases on the five shown while it is collapsed.
+  const entries = credits !== null && credits !== "failed" ? historyEntries(credits.rows, purchases) : [];
+  const canExpand = entries.length > HISTORY_FIRST || (credits !== null && credits !== "failed" && credits.more);
+  const shown = new Set(entries.slice(0, HISTORY_FIRST).flatMap((entry) => (entry.purchase ? [entry.purchase.purchase] : [])));
+  // History expands by itself while Stripe hasn't answered a refund on a line not shown, and stays as the person leaves
+  // it otherwise.
+  const needsHistory = historyOpens(purchases, shown);
   useEffect(() => {
     if (needsHistory) setHistoryOpen(true);
   }, [needsHistory]);
   const rereadCredits = () => readMyCredits().then((read) => void (read && setCredits(read)));
   // Back from Stripe's page (M4d-7): what the page says until the purchase is paid, then the balance read again.
   const back = useStripeReturn(purchases, setPurchases, () => void rereadCredits());
-  // A job that ends while the page is open gives its credit back, so the usage list reads its first page again (M4c-5).
+  // A job that ends while the page is open may give its credit back, so the balance is read again (M4c-5). History lists
+  // no AI use (Dec 16), so its rows don't change.
   const jobs = useJobs();
   const endedJobs = jobs?.ended.map((job) => job.job).join(" ") ?? null;
   const seenEnded = useRef<string | null>(null);
@@ -357,13 +378,23 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
               {returnSaid(back)}
             </p>
           ) : null}
-          <button type="button" className="sm-history-toggle cursor-interaction" aria-expanded={historyOpen} aria-controls={historyId} onClick={() => setHistoryOpen(!historyOpen)}>
-            <Icon name="history" />
-            <span>History</span>
-            <Icon name="chevron-down" className="sm-history-chevron" />
-          </button>
-          <div id={historyId} className="sm-history-fold" hidden={!historyOpen}>
+          {canExpand ? (
+            <button type="button" className="sm-history-toggle cursor-interaction" aria-expanded={historyOpen} aria-controls={historyId} onClick={() => setHistoryOpen(!historyOpen)}>
+              <Icon name="history" />
+              <span>History</span>
+              <Icon name="chevron-down" className="sm-history-chevron" />
+            </button>
+          ) : (
+            // Five lines or fewer: nothing to expand, so no button and no chevron.
+            <div className="sm-history-toggle sm-history-still">
+              <Icon name="history" />
+              <span>History</span>
+            </div>
+          )}
+          <div id={historyId} className="sm-history-fold">
             <CreditList
+              collapsed={!historyOpen}
+              onExpand={expandHistory}
               rows={credits.rows}
               more={credits.more}
               busy={loadingMore}

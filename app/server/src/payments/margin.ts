@@ -281,10 +281,10 @@ const dayOf = (at: Date) => at.toLocaleDateString("en-US", { month: "long", day:
 
 /** One kind's sentences over a period that starts with `when`, such as "In the 7 days to December 11". */
 function kindText(when: string, line: KindMargin): string {
-  const kind = line.kind.replaceAll("_", " ");
-  const jobs = (n: number) => plural(n, `${kind} job`);
+  // The kind's name as the credits-needed lines say it (kindName), so a kind has one name in the whole report.
+  const jobs = (n: number) => `${n} ${kindName(line.kind, n === 1 ? "one" : "many")}`;
   if (line.charged === 0) {
-    const started = line.jobs === 1 ? `${when}, people started 1 ${kind} job, and it wasn't charged for.` : `${when}, people started ${jobs(line.jobs)}, and none was charged for.`;
+    const started = line.jobs === 1 ? `${when}, people started ${jobs(1)}, and it wasn't charged for.` : `${when}, people started ${jobs(line.jobs)}, and none was charged for.`;
     return `${started} ${line.jobs === 1 ? "That job" : "Those jobs"} cost ${dollars(line.costUsd)}, which is ${margin(line.marginUsd)}.`;
   }
   const sentences = [`${when}, people spent ${plural(line.credits, "credit")} on ${jobs(line.charged)}.`];

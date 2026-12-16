@@ -16,7 +16,10 @@ import { useTestDatabase } from "../support/database.ts";
 // asked AI for a clearer wording." and choose a draft's own refund sentence.
 // A row with no job (a grant, a purchase, a spend from before jobs) is sent
 // as it always was, with no kind at all. The join never changes which rows
-// come back or how many, so the page size and the cursor hold.
+// come back or how many, so the page size and the cursor hold. Since Dec 16
+// History lists no AI use, so the route leaves out every spend and every
+// spend given back, and Download your data keeps their kinds
+// (credit-export-kind.test.ts).
 
 const db = useTestDatabase({ migrated: true });
 const api = useApi(db, { seed: 7341 });
@@ -55,7 +58,7 @@ async function spendFor(person: string, job: string, minutes: number): Promise<s
 }
 
 describe("a spend and its refund name their AI job's kind", () => {
-  test("M4f-4, K-04, K-03: a wording draft's spend carries kind wording_draft, and its refund carries the same kind and its note", async () => {
+  test("M4f-4, K-04, K-03: a wording draft's spend and its refund are left out, since History lists no AI use", async () => {
     const b = await seedBoard(db.client, ids);
     const ada = await addAccount(db.client, ids, "kind_draft", { confirmed: true });
     await asApp((trx) => grantCredits(trx, { account: ada, amount: 10, causedBy: null, at: AT }));
@@ -68,17 +71,13 @@ describe("a spend and its refund name their AI job's kind", () => {
     expect(status).toBe(200);
     expect(body).toEqual({
       balance: 10,
-      rows: [
-        { id: expect.any(String), reason: "refund", amount: 3, at: minutesLater(2).toISOString(), note: "ai_turned_off", kind: "wording_draft" },
-        { id: spend, reason: "spend", amount: -3, at: minutesLater(1).toISOString(), kind: "wording_draft" },
-        { id: expect.any(String), reason: "grant", amount: 10, at: AT.toISOString() },
-      ],
+      rows: [{ id: expect.any(String), reason: "grant", amount: 10, at: AT.toISOString() }],
       more: false,
     });
-    expect(body.rows[2]).not.toHaveProperty("kind");
+    expect(body.rows[0]).not.toHaveProperty("kind");
   });
 
-  test("M4f-4, K-04: an evidence check's spend carries its own kind", async () => {
+  test("M4f-4, K-04: an evidence check's spend is left out too", async () => {
     const b = await seedBoard(db.client, ids);
     const ada = await addAccount(db.client, ids, "kind_check", { confirmed: true });
     await asApp((trx) => grantCredits(trx, { account: ada, amount: 5, causedBy: null, at: AT }));
@@ -87,23 +86,23 @@ describe("a spend and its refund name their AI job's kind", () => {
 
     const { body } = await api.get("/api/account/credits", { as: ada });
 
-    expect(body.rows[0]).toEqual({ id: expect.any(String), reason: "spend", amount: -3, at: minutesLater(1).toISOString(), kind: "check" });
+    expect(body.rows).toEqual([{ id: expect.any(String), reason: "grant", amount: 5, at: AT.toISOString() }]);
   });
 
-  test("M4f-4, K-04: a grant, and a spend with no job, carry no kind key at all", async () => {
+  test("M4f-4, K-04: a grant carries no kind key at all, and a spend with no job is left out", async () => {
     const ada = await addAccount(db.client, ids, "kind_none", { confirmed: true });
     await asApp((trx) => grantCredits(trx, { account: ada, amount: 5, causedBy: null, at: AT }));
     await asApp((trx) => spendCredits(trx, { account: ada, price: 1, at: minutesLater(1) }));
 
     const { body } = await api.get("/api/account/credits", { as: ada });
 
-    expect(body.rows.map((row: { reason: string }) => row.reason)).toEqual(["spend", "grant"]);
+    expect(body.rows.map((row: { reason: string }) => row.reason)).toEqual(["grant"]);
     for (const row of body.rows) expect(row).not.toHaveProperty("kind");
   });
 });
 
 describe("the join changes neither which rows come back nor how many", () => {
-  test("M4f-4, K-04: with jobs among them, the rows still page at 50 and then the rest, newest first", async () => {
+  test("M4f-4, K-04: with 52 spends, the rows are only the grant, on one page", async () => {
     const b = await seedBoard(db.client, ids);
     const ada = await addAccount(db.client, ids, "kind_pages", { confirmed: true });
     await asApp((trx) => grantCredits(trx, { account: ada, amount: 200, causedBy: null, at: AT }));
@@ -113,22 +112,9 @@ describe("the join changes neither which rows come back nor how many", () => {
     }
 
     const first = (await api.get("/api/account/credits", { as: ada })).body;
-    expect(first.rows).toHaveLength(50);
-    expect(first.more).toBe(true);
-    expect(first.rows.map((row: { at: string }) => row.at)).toEqual(Array.from({ length: 50 }, (_, i) => minutesLater(52 - i).toISOString()));
-    expect(first.rows[0]).toMatchObject({ kind: "check" });
-    expect(first.rows[1]).not.toHaveProperty("kind");
-    expect(first.rows[2]).toMatchObject({ kind: "wording_draft" });
-
-    const second = (await api.get(`/api/account/credits?before=${first.rows.at(-1).id}`, { as: ada })).body;
-    expect(second.rows.map((row: { reason: string; at: string }) => [row.reason, row.at])).toEqual([
-      ["spend", minutesLater(2).toISOString()],
-      ["spend", minutesLater(1).toISOString()],
-      ["grant", AT.toISOString()],
-    ]);
-    expect(second.rows[0]).toMatchObject({ kind: "wording_draft" });
-    expect(second.more).toBe(false);
-    expect(second.balance).toBe(200 - 52 * 3);
+    expect(first.rows.map((row: { reason: string; at: string }) => [row.reason, row.at])).toEqual([["grant", AT.toISOString()]]);
+    expect(first.more).toBe(false);
+    expect(first.balance).toBe(200 - 52 * 3);
   });
 
   test("M4f-4, K-04: another person's job rows never appear, even when their job is on the same board", async () => {
@@ -141,6 +127,6 @@ describe("the join changes neither which rows come back nor how many", () => {
     const mine = (await api.get("/api/account/credits", { as: ada })).body;
     expect(mine).toEqual({ balance: 5, rows: [{ id: expect.any(String), reason: "grant", amount: 5, at: AT.toISOString() }], more: false });
     expect(mine.rows.map((row: { id: string }) => row.id)).not.toContain(theirs);
-    expect((await api.get("/api/account/credits", { as: ben })).body.rows[0]).toMatchObject({ id: theirs, kind: "wording_draft" });
+    expect((await api.get("/api/account/credits", { as: ben })).body.rows).toEqual([{ id: expect.any(String), reason: "grant", amount: 5, at: AT.toISOString() }]);
   });
 });

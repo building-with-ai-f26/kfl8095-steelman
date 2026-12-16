@@ -20,9 +20,13 @@ const testRow = (page: Page) => drawer(page).locator(".sm-test-job");
 const startButton = (page: Page) => testRow(page).getByRole("button", { name: "Start · 1 credit for the test job" });
 const card = (page: Page) => page.getByRole("region", { name: "Test job" });
 const step = (page: Page, state: "done" | "now" | "next") => card(page).locator(`.sm-research-steps [data-state="${state}"]`);
-const usage = (page: Page): Locator => page.getByRole("list", { name: "Credit usage" });
-/** Since M4d-10 the usage list is in the account page's folded History. */
-const openHistory = (page: Page) => page.getByRole("region", { name: "AI", exact: true }).getByRole("button", { name: "History" }).click();
+const usage = (page: Page): Locator => page.getByRole("list", { name: "Credit history" });
+/** Since M4d-10 the list is in the account page's History, which since Dec 16 shows 5 lines and expands only with more. */
+async function openHistory(page: Page): Promise<void> {
+  await expect(page.getByRole("region", { name: "AI", exact: true }).getByText("History", { exact: true })).toBeVisible();
+  const button = page.getByRole("region", { name: "AI", exact: true }).getByRole("button", { name: "History" });
+  if ((await button.count()) > 0) await button.click();
+}
 
 async function expectCleanScan(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).analyze();
@@ -87,7 +91,9 @@ test.describe("on staging, with the fake model's steps held", () => {
       await expect(page).toHaveURL(/\/account$/);
       await expect(step(page, "now")).toHaveText("Second step");
       await openHistory(page);
-      await expect(usage(page).getByRole("listitem").first()).toContainText("You spent 1 credit.");
+      // Since Dec 16 History lists no AI use.
+      await expect(usage(page).getByRole("listitem")).toHaveCount(1);
+      await expect(usage(page)).not.toContainText("You spent 1 credit.");
       await page.reload();
       await expect(step(page, "now")).toHaveText("Second step");
       await openHistory(page);
@@ -98,11 +104,11 @@ test.describe("on staging, with the fake model's steps held", () => {
       await page.keyboard.press("Enter");
       await expect(card(page)).toContainText("You stopped the test job, and your credit came back.");
       await expect(card(page).locator(".sm-research-steps")).toHaveCount(0);
-      // The usage list, open on this page, reads the spend and its refund.
+      // The balance, read again on this page, has the credit back, and History lists neither the spend nor its refund.
+      await expect(page.getByRole("region", { name: "AI", exact: true }).locator(".sm-credits > .sm-rrow .sm-rrow-value")).toHaveText("3");
       const items = usage(page).getByRole("listitem");
-      await expect(items.first()).toContainText("Steelman gave 1 credit back.");
-      await expect(items.first()).toContainText("You stopped the AI job.");
-      await expect(items.nth(1)).toContainText("You spent 1 credit.");
+      await expect(items).toHaveCount(1);
+      await expect(usage(page)).not.toContainText("Steelman gave 1 credit back.");
       await expectCleanScan(page);
 
       // Closed, it stays closed after a reload.
