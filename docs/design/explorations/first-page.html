@@ -13,11 +13,12 @@
   How it works. One "stage" stays pinned while the page scrolls past it, and everything on it is drawn from one
   number, how many screens the reader has scrolled (p). So scrolling back up plays the story backward, and the
   browser's own scrolling stays in charge. The story's timing is the table T in the script.
-  Under reduced motion nothing is pinned: the same stage is drawn six times, still, at six values of p.
+  Under reduced motion nothing is pinned: the same stage is drawn seven times, still, at seven values of p.
 
-  The example is the repository's own: the bike lane board in docs/prototype/ and app/server/src/example-boards.ts,
-  with the fuller wordings from color-and-axes.html and app/evals/drafts/side-02. Each hexagon that flies in is one
-  of the votes in those samples.
+  The example is a question about AI, written for this page. Its votes and percentages are made up, and the page
+  says so. Its one source is real: the International AI Safety Report 2026 (3 February 2026), read on Dec 16, 2026.
+  Its executive summary says that it has become more common for models to tell test settings from real deployment,
+  and that current systems lack the capabilities for loss of control. So it backs one of the two claims and not the other.
 -->
 <link rel="icon" href="../logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -43,14 +44,18 @@
   .home { display: flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; font: 700 23px/1 var(--sm-serif); letter-spacing: -.01em; border-radius: 6px; }
   .home svg { width: 35px; height: 28px; }
   .home span { opacity: 0; translate: -6px 0; transition: opacity var(--sm-medium) var(--sm-ease), translate var(--sm-medium) var(--sm-ease); }
-  .top.named .home span { opacity: 1; translate: 0 0; }
+  .top.named:not(.big) .home span { opacity: 1; translate: 0 0; } /* it steps back whenever the name is on the page in full size */
   .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid #0000; border-radius: 6px; font: 600 14px/1 var(--sm-sans); cursor: pointer; transition: background var(--sm-fast) var(--sm-ease), translate var(--sm-fast) var(--sm-ease), box-shadow var(--sm-fast) var(--sm-ease); }
   .btn.quiet { background: var(--sm-card); color: var(--sm-ink); border-color: #c8c8c8; box-shadow: var(--sm-shadow-sm); }
+  .top .btn { transition: opacity var(--sm-medium) var(--sm-ease), visibility 0s, background var(--sm-fast) var(--sm-ease); }
+  .top.done .btn { opacity: 0; visibility: hidden; transition: opacity var(--sm-medium) var(--sm-ease), visibility 0s var(--sm-medium); } /* the page's own Sign in is on screen */
   .btn.quiet:hover { background: var(--sm-soft); }
   .btn.ink { min-height: 48px; padding: 0 28px; font-size: 16px; background: var(--sm-ink); color: #fff; box-shadow: var(--sm-shadow); }
   .btn.ink:hover { background: #3a3a3a; translate: 0 -1px; box-shadow: var(--sm-shadow-hover); }
   .skip { position: fixed; left: 24px; top: -60px; z-index: 30; }
   .skip:focus { top: 12px; }
+  .sr:focus-within { clip-path: none; width: auto; height: auto; overflow: visible; } .sr:focus-within > :not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sr a:focus { position: fixed; left: 24px; top: 12px; z-index: 30; padding: 13px 18px; border-radius: 6px; background: var(--sm-ink); color: #fff; font-size: 14px; }
   @media (pointer: coarse) { .btn { min-height: 44px; } }
 
   /* ---------- The stage ---------- */
@@ -59,14 +64,16 @@
   .js .track .stage { position: sticky; top: 0; }
   .fill { position: absolute; inset: 0; pointer-events: none; }
   .tint { z-index: -3; opacity: 0; }
-  .map { position: absolute; inset: -240px 0; z-index: -2; pointer-events: none; background: var(--sm-canvas-texture); background-size: var(--sm-canvas-texture-size); will-change: transform; }
+  /* The contour map is a floor. It tilts away in the opening and for the evidence, and lies flat under the board. */
+  .map { position: absolute; left: 50%; z-index: -2; pointer-events: none; background: var(--sm-contours); background-size: 480px 480px; will-change: transform; }
+  .grain { z-index: -1; background: var(--sm-grain); background-size: 180px 180px; }
   .light { z-index: -1; background: var(--sm-canvas-light); }
   canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
-  .mark { position: absolute; left: 0; right: 0; top: 0; text-align: center; white-space: nowrap; font-weight: 700; font-size: clamp(76px, 20.5vw, 330px); line-height: 1; letter-spacing: -.045em; }
+  .mark { position: absolute; left: 0; right: 0; top: 0; text-align: center; white-space: nowrap; font-weight: 700; font-size: clamp(76px, 20.5vw, 330px); line-height: 1; letter-spacing: -.026em; }
   .mark span { display: inline-block; }
   .js .mark span { animation: rise 1.1s var(--sm-ease) backwards; animation-delay: calc(var(--i) * 45ms + 120ms); }
   @keyframes rise { from { opacity: 0; transform: translateY(.28em); } }
-  .purpose { position: absolute; left: 0; right: 0; top: 0; margin: 0 auto; padding: 0 24px; max-width: 12.5em; text-align: center; text-wrap: balance; font-weight: 600; font-size: clamp(44px, 8.2vw, 120px); line-height: 1.02; letter-spacing: -.032em; }
+  .purpose { position: absolute; left: 0; right: 0; top: 0; margin: 0 auto; padding: 0 24px; max-width: 12.5em; text-align: center; text-wrap: balance; font-weight: 600; font-size: clamp(44px, 8.2vw, 120px); line-height: 1.02; letter-spacing: -.026em; }
   .purpose span { display: inline-block; white-space: pre; }
   .cue { position: absolute; left: 50%; bottom: calc(100lvh - 100svh + 22px); display: grid; place-items: center; width: 46px; height: 52px; margin-left: -23px; color: #fff; }
   .cue .hx { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -85,7 +92,7 @@
   .wires path { fill: none; stroke: var(--sm-wire); stroke-width: 1.25; stroke-dasharray: 1; }
   .votes { z-index: 2; transform-origin: 0 0; }
   .card { z-index: 4; }
-  .face { position: relative; padding: 15px 18px 17px; border: 1px solid #c8c8c8; border-radius: 10px; background: var(--sm-card) var(--sm-grain); box-shadow: var(--sm-shadow), inset 0 1px 0 #fff; font-size: 16px; line-height: 1.5; letter-spacing: -.15px; }
+  .face { position: relative; padding: 15px 18px 17px; border: 1px solid #c8c8c8; border-radius: 10px; background: var(--sm-card) var(--sm-grain); box-shadow: var(--sm-shadow), inset 0 1px 0 #fff; font-size: 18px; line-height: 1.42; letter-spacing: -.012em; text-wrap: balance; }
   .lifted { position: absolute; inset: 0; border-radius: 10px; box-shadow: var(--sm-lift); opacity: 0; }
   .peek { position: absolute; inset: 7px -6px 7px auto; width: 40px; border: 1px solid var(--sm-line); border-radius: 10px; background: #f8f8f8; }
   .peek + .peek { inset: 13px -11px 13px auto; z-index: -1; }
@@ -93,15 +100,39 @@
   .bead svg { width: 14px; height: 14px; margin: 3px; color: var(--sm-wire); }
   .bead svg:first-child { color: var(--sm-ink); stroke-width: 2.5; }
   .bead b { min-width: 24px; text-align: center; font: 600 12px/18px var(--sm-sans); font-variant-numeric: tabular-nums; }
-  .bead.v { flex-direction: column; left: -38px; top: 10px; }
+  .bead.v { flex-direction: column; left: -37px; top: 10px; }
   .bead.h { left: 50%; top: -45px; translate: -50% 0; }
   .bead.h svg { rotate: -90deg; }
+  .bead.m { right: 14px; bottom: -14px; gap: 5px; height: 28px; padding: 0 10px 0 11px; border-radius: 999px; font: 600 12px/1 var(--sm-sans); font-variant-numeric: tabular-nums; }
+  .bead.m svg { width: 34px; height: 9px; margin: 0; }
+  .bead.m span { min-width: 2.35em; text-align: right; }
+  .meter rect { stroke-width: 1.25; }
+  .bead .meter rect { stroke-width: 1; }
   .axis { width: 2px; transform-origin: 1px 0; background: var(--sm-ink); z-index: 2; }
   .tip { width: 14px; height: 12px; transform-origin: 7px 0; z-index: 2; }
   .tip path { fill: var(--sm-ink); }
   .pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 9px; border-radius: 999px; background: var(--sm-ink); color: #fff; font: 600 13px/1 var(--sm-sans); white-space: nowrap; z-index: 5; }
   .pill svg { width: 15px; height: 15px; stroke-width: 2.25; }
   svg.i { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* The evidence: two claims stand on the floor with the same source, and the votes move them nearer or farther */
+  .rail { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+  .rail path { fill: var(--sm-ink); }
+  .claim { position: absolute; left: 0; top: 0; transform-origin: 0 100%; }
+  .claim .ground { position: absolute; left: 3%; right: 3%; bottom: -13px; height: 26px; border-radius: 50%; background: radial-gradient(closest-side, #0000004d, #0000); }
+  .claim .body { position: relative; padding: 1px; }
+  .claim .sheet { position: absolute; inset: 0; border: 1px solid #c8c8c8; border-radius: 12px; background: var(--sm-card) var(--sm-grain); box-shadow: var(--sm-shadow), inset 0 1px 0 #fff; }
+  .claim p { position: relative; padding: .81em .952em .905em; font-size: var(--f); line-height: 1.38; letter-spacing: -.012em; text-wrap: balance; } /* a wording card's proportions, so that one can grow into the other */
+  .src { position: relative; display: flex; align-items: center; gap: 9px; padding: 12px calc(var(--f) * .952); border-top: 1px solid #e2e2e2; color: var(--sm-ink); font-size: 15px; font-weight: 500; line-height: 1.3; text-decoration: none; }
+  .src:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .src svg { flex: none; width: 18px; height: 18px; color: var(--sm-muted); }
+  .poll { position: relative; display: flex; align-items: center; gap: 8px; padding: 13px calc(var(--f) * .952); border-top: 1px solid #e2e2e2; border-radius: 0 0 11px 11px; background: #f4f4f3; }
+  .yn { display: inline-flex; align-items: center; gap: 6px; width: 92px; height: 34px; padding: 0 12px 0 9px; border: 1px solid #c8c8c8; border-radius: 6px; background: var(--sm-card); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .yn svg { flex: none; width: 15px; height: 15px; stroke-width: 2.25; }
+  .yn b { margin-left: auto; font-weight: 600; }
+  .poll .meter { width: 92px; height: 17px; margin-left: auto; }
+  .poll .pct { min-width: 2.7em; text-align: right; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pillz { position: absolute; left: 0; top: 0; }
 
   /* The line that names what the picture shows, and the one arrow that turns */
   .say { position: absolute; left: 0; right: 0; bottom: calc(100lvh - 100svh); height: 176px; z-index: 6; }
@@ -110,12 +141,11 @@
   .say .arrow .i { width: 26px; height: 26px; stroke-width: 2.25; }
   .say p { position: absolute; left: 0; right: 0; top: 70px; padding: 0 20px; text-align: center; text-wrap: balance; font-weight: 600; font-size: clamp(25px, 3.5vw, 46px); line-height: 1.12; letter-spacing: -.022em; }
 
-  /* The ending: the two axes meet at the logo's solid cell */
+  /* The ending: the three axes leave the logo's dashed cell, the weakest, and lead to its solid one */
   .end { position: absolute; left: 50%; top: 0; width: 0; }
   .end svg { position: absolute; overflow: visible; }
   .end text { font: 600 var(--label, 13px) var(--sm-sans); fill: var(--sm-ink); }
-  .cta { position: absolute; left: 0; right: 0; top: 0; z-index: 7; display: grid; justify-items: center; gap: 26px; }
-  .cta .serif { font-weight: 700; font-size: clamp(58px, 8.5vw, 104px); line-height: 1; letter-spacing: -.04em; }
+  .name { position: absolute; left: 0; right: 0; top: 0; text-align: center; white-space: nowrap; font-weight: 700; font-size: 100px; line-height: 1; letter-spacing: -.026em; } /* layout() sizes it to the drawing above it */
 
   /* ---------- Reduced motion: the same stage, still ---------- */
   .stills { display: none; }
@@ -123,19 +153,14 @@
 
   /* ---------- The rest of the site ---------- */
   .site { position: relative; z-index: 8; background: var(--sm-card) var(--sm-grain); border-top: 1px solid var(--sm-ink); }
-  .about { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 56px 88px; align-items: start; max-width: 1088px; margin: 0 auto; padding: 112px 24px 120px; scroll-margin-top: 64px; }
-  .about h2 { font-size: 20px; line-height: 1.2; font-weight: 600; margin-bottom: 22px; }
-  .about .lead { font-size: clamp(28px, 3.4vw, 42px); line-height: 1.18; font-weight: 500; letter-spacing: -.02em; text-wrap: pretty; }
-  .about .more { max-width: 34em; margin-top: 24px; color: var(--sm-muted); font-size: 17px; line-height: 1.6; }
-  .join { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 20px; justify-items: start; padding: 34px 32px 32px; border-radius: 10px; background: var(--sm-paper) var(--sm-contours); background-size: 480px 480px; box-shadow: inset 0 0 0 1px #0000001a; }
-  .join h2 { margin: 0; font-size: 28px; letter-spacing: -.015em; }
-  .join .btn { width: 100%; }
+  .about { display: grid; place-content: center; justify-items: center; gap: 40px; min-height: calc(100svh - 89px); padding: 96px 24px; text-align: center; }
+  .about p { max-width: 15em; font-size: clamp(36px, 5.6vw, 76px); line-height: 1.06; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; }
   .foot { background: var(--sm-ink); color: #fff; }
   .foot > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 28px; max-width: 1088px; margin: 0 auto; padding: 22px 24px; font-size: 14px; }
   .foot a { display: inline-flex; align-items: center; min-height: 44px; color: #ffffffd9; text-decoration: none; }
   .foot a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
   .foot :focus-visible { outline-color: #fff; }
-  .foot svg { width: 35px; height: 28px; margin-right: auto; }
+  .foot span { margin-right: auto; color: #ffffffb3; font-size: 13px; }
   .note { position: fixed; left: 50%; bottom: 24px; z-index: 40; translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 11px 18px; border-radius: 8px; background: var(--sm-ink); color: #fff; box-shadow: 0 0 0 1px #ffffff40, var(--sm-shadow-lg); font: 500 14px/1.4 var(--sm-sans); }
   .note:empty { display: none; }
 
@@ -145,16 +170,26 @@
     .say .arrow .i { width: 20px; height: 20px; }
     .say p { top: 50px; font-size: clamp(21px, 2.6vw, 32px); }
   }
+  @media (min-width: 860px) {
+    .row .face { padding: 17px 20px 19px; font-size: 21px; line-height: 1.38; }
+  }
   @media (max-width: 859px) {
     .top { padding: 0 16px; }
     .q { font-size: 22px; padding: 13px 18px 15px; }
     .head { font-size: 17px; padding: 10px 16px 11px; }
-    .small .face { padding: 11px 12px 13px; font-size: 14px; line-height: 1.45; }
-    .about { grid-template-columns: minmax(0, 1fr); gap: 56px; padding: 80px 20px 88px; }
+    .face { padding: 12px 15px 14px; font-size: 16px; }
+    .row .face { padding: 11px 12px 13px; font-size: 15px; line-height: 1.38; }
+    .about { min-height: calc(100svh - 110px); }
+    .claim p { line-height: 1.34; }
+    .src { padding-block: 10px; font-size: 14px; }
+    .poll { padding-block: 10px; gap: 6px; }
+    .poll .meter { width: 54px; height: 13px; }
+    .poll .pct { font-size: 16px; }
+    .yn { width: 83px; height: 32px; padding: 0 10px 0 8px; gap: 5px; }
     .say { height: 158px; }
     .say p { font-size: 25px; }
-    .foot svg { display: none; }
-    .foot > div { padding: 14px 20px; justify-content: space-between; gap: 0 16px; }
+    .foot > div { padding: 12px 20px; justify-content: space-between; gap: 0 16px; }
+    .foot span { flex: 1 0 100%; padding-top: 6px; }
   }
   @media (max-width: 859px) and (max-height: 719px) {
     .say { height: 118px; }
@@ -183,29 +218,23 @@
 <section class="sr" aria-label="Introduction">
   <h1>Steelman</h1>
   <p>Build the strongest case for every side.</p>
-  <p>Here is an example. The question is whether 7th Avenue should get a protected bike lane, and each side has its own column of arguments.</p>
+  <p>Here is an example. The question is whether we should slow down AI, and each side has its own column of arguments.</p>
   <p>People vote up and down on how much an argument matters. The most important arguments rise to the top.</p>
   <p>People vote left and right on how well an argument is worded. The best wording moves to the front.</p>
-  <p>This leaves the strongest case for each side.</p>
+  <p>People link sources to a claim and vote on whether those sources support it. The <a href="https://internationalaisafetyreport.org/publication/international-ai-safety-report-2026" target="_blank" rel="noopener">International AI Safety Report 2026</a> backs the claim that some models can tell when they are being tested. It does not back the claim that they are plotting to escape our control. The evidence shows which claims hold up.</p>
+  <p>This leaves the strongest case for each side. The votes in this example are made up.</p>
 </section>
 
 <div class="track" id="track"></div>
 <div class="stills" id="stills"></div>
 
 <div class="site" id="site">
-  <section class="about" id="about" tabindex="-1" aria-labelledby="about-h">
-    <div>
-      <h2 class="serif" id="about-h">About</h2>
-      <p class="lead serif">A steelman is the strongest version of an argument. It is the opposite of a strawman.</p>
-      <p class="more">On Steelman, people write the arguments for each side of a question together. They link the sources behind each argument, and their votes decide which ones lead.</p>
-    </div>
-    <div class="join">
-      <h2 class="serif">Start a steelman.</h2>
-      <button type="button" class="btn ink" data-signin>Sign in</button>
-    </div>
+  <section class="about" id="about" tabindex="-1" aria-label="About">
+    <p class="serif">A steelman is the strongest version of an argument.</p>
+    <button type="button" class="btn ink" id="join" data-signin>Sign in</button>
   </section>
   <footer class="foot"><div>
-    <svg viewBox="0 0 55.95 44.65" aria-hidden="true"><use href="#logo"/></svg>
+    <span>The votes in the example are made up.</span>
     <a href="#example">How it works</a>
     <a href="../../privacy.html">Privacy</a>
     <a href="../../index.html">Class project</a>
@@ -224,34 +253,42 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   // ---------- The example ----------
-  const QUESTION = 'Should 7th Avenue get a protected bike lane?';
-  // `votes` are the repository's sample counts. `pace` shapes when they arrive: below 1 early, above 1 late.
+  const QUESTION = 'Should we slow down AI?';
+  // `votes` and `sup` (the share who say the sources support it) are made up. `pace` shapes when votes arrive: below 1 early, above 1 late.
   const SIDES = [
-    { name: 'Build the protected lane', args: [ // in the order they start, before anyone votes
-      { id: 'park', t: 'A continuous lane connects the two park entrances.', votes: 33, pace: .5 },
-      { id: 'foot', t: 'Most people on 7th Avenue arrive on foot or by bus, so curb parking serves only a few of them.', votes: 40, pace: 1 },
-      { id: 'safe', t: 'Protected lanes cut injuries on comparable avenues.', votes: 61, pace: 1.3, deck: true,
-        best: 'Protected lanes cut injuries on busy avenues, because a row of parked cars shields riders from traffic.' },
+    { name: 'Slow it down', args: [ // in the order they start, before anyone votes
+      { id: 'jobs', t: 'Entry-level jobs could disappear faster than people can retrain.', votes: 33, pace: .5, sup: 67 },
+      { id: 'undo', t: 'A few lost years would cost less than a mistake we can’t undo.', votes: 40, pace: 1, sup: 50 },
+      { id: 'test', t: 'AI is scary, and nobody really knows what it will do.', votes: 61, pace: 1.3, deck: true, sup: 88,
+        best: 'We check that AI is safe by testing it, but some models can already tell when they are being tested.' },
     ] },
-    { name: 'Keep parking, paint a lane', args: [
-      { id: 'cost', t: 'A painted lane costs far less and can be finished this year.', votes: 33, pace: .5 },
-      { id: 'shop', t: 'Shops on the avenue depend on short-stay parking.', votes: 52, pace: 1.2, deck: true,
-        best: 'Shops on 7th Avenue depend on delivery vans, which need the curb to load.' },
+    { name: 'Keep going', args: [
+      { id: 'race', t: 'If careful countries stop, less careful ones will build it first.', votes: 30, pace: .5, sup: 58 },
+      { id: 'cars', t: 'We made cars and planes safe by using them and fixing what went wrong.', votes: 37, pace: .95, sup: 80 },
+      { id: 'cure', t: 'AI will make life better for everyone.', votes: 52, pace: 1.25, deck: true, sup: 72,
+        best: 'If AI can speed up cures, every year of delay is a year that patients wait.' },
     ] },
   ];
   const WORDINGS = [ // one argument, worded three ways, in the order they start
     { id: 'w0', t: SIDES[0].args[2].t, votes: 4, pace: .5 },
-    { id: 'w1', t: 'Separated lanes cut collisions between cars and bikes.', votes: 11, pace: .9 },
+    { id: 'w1', t: 'Testing may not be enough to keep AI safe.', votes: 11, pace: .9 },
     { id: 'w2', t: SIDES[0].args[2].best, votes: 18, pace: 1.35 },
+  ];
+  // Two claims with one real source. It supports the first as worded, and says the opposite of the second.
+  const SOURCE = { name: 'International AI Safety Report 2026', url: 'https://internationalaisafetyreport.org/publication/international-ai-safety-report-2026' };
+  const CLAIMS = [
+    { id: 'e0', t: SIDES[0].args[2].best, yes: { votes: 21, pace: 1 }, no: { votes: 3, pace: .8 } },
+    { id: 'e1', t: 'AI models are already plotting to escape our control.', yes: { votes: 2, pace: .6 }, no: { votes: 19, pace: 1 } },
   ];
 
   // ---------- Timing, in screens scrolled ----------
   const T = {
-    markOut: [.12, .62], purposeIn: [.5, 1.15], purposeOut: [1.5, 1.95], flat: [1.35, 2.05],
-    board: [1.85, 2.6], rank: [2.7, 4.5], turn: [4.85, 5.5], word: [5.55, 6.75], back: [7.1, 7.75], end: [8.25, 8.95],
-    last: 9.3,
+    markOut: [.12, .62], purposeIn: [.5, 1.1], purposeOut: [1.4, 1.75], flat: [1.4, 2.25],
+    board: [1.9, 2.6], rank: [2.7, 4.3], turn: [4.6, 5.2], word: [5.25, 6.35],
+    tilt: [6.65, 7.35], weigh: [7.4, 8.6], back: [8.95, 9.6], end: [10.1, 10.8],
+    last: 11.1,
   };
-  const STILLS = [0, 1.3, 4.7, 6.95, 8, 9.3];
+  const STILLS = [0, 1.25, 4.45, 6.5, 8.8, 9.85, 11.1];
 
   // ---------- Small maths ----------
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -294,6 +331,16 @@
   const hexSvg = cls => `<svg class="${cls}" viewBox="-1 -1.12 2 2.24" aria-hidden="true"><polygon points="${HEXPT.map(p => p.map(n => (n * 1.1).toFixed(3)).join()).join(' ')}" fill="#242424"/></svg>`;
   const icon = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d.map(x => `<path d="${x}"/>`).join('')}</svg>`;
   const UP = ['m18 15-6-6-6 6'], DOWN = ['m6 9 6 6 6-6'], AUP = ['m5 12 7-7 7 7', 'M12 19V5'], ALEFT = ['m12 19-7-7 7-7', 'M19 12H5'];
+  const FILE = ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M10 9H8', 'M16 13H8', 'M16 17H8'], CHECK = ['M20 6 9 17l-5-5'], CROSS = ['M18 6 6 18', 'm6 6 12 12'];
+  // The card's meter, as Meter in app/web/src/board/Card.tsx draws it: four segments, from red through gray to green, and dashed under five votes.
+  const METER = (w, h, gap, rx, sw) => `<svg class="meter" viewBox="0 0 ${4 * w + 3 * gap + sw} ${h + sw}" aria-hidden="true">${[0, 1, 2, 3].map(i => `<rect x="${sw / 2 + i * (w + gap)}" y="${sw / 2}" width="${w}" height="${h}" rx="${rx}" fill="none" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`;
+  function setMeter(svg, yes, no) {
+    const n = yes + no, pct = n ? Math.round(100 * yes / n) : null, lit = n ? Math.round(pct / 25) : 0, key = pct + '/' + (n < 5);
+    if (svg.dataset.v === key) return pct; svg.dataset.v = key;
+    const color = pct === null ? '#8a8a8a' : pct <= 50 ? `color-mix(in srgb, var(--sm-cred-weak), var(--sm-cred-mid) ${pct * 2}%)` : `color-mix(in srgb, var(--sm-cred-mid), var(--sm-cred-strong) ${(pct - 50) * 2}%)`;
+    [...svg.children].forEach((b, i) => { b.style.stroke = color; b.style.fill = i < lit ? color : 'none'; b.style.strokeDasharray = n < 5 && i >= lit ? '2.5 2.5' : 'none'; });
+    return pct;
+  }
   const bead = axis => `<span class="bead ${axis}">${icon(UP)}<b>0</b>${icon(DOWN)}</span>`;
   const words = t => t.split(' ').map(w => `<span>${w} </span>`).join('');
   (() => { // the panels' honeycomb, as the explorations draw it
@@ -310,58 +357,70 @@
       this.moving = moving;
       const el = this.el = document.createElement('div');
       el.className = 'stage';
-      const card = (key, t, o = {}) => `<div class="card ${o.cls || ''}" data-k="${key}">${o.deck ? '<i class="peek"></i><i class="peek"></i>' : ''}<i class="lifted"></i><div class="face">${t}</div>${bead(o.axis || 'v')}</div>`;
+      const card = (key, t, o = {}) => `<div class="card ${o.cls || ''}" data-k="${key}">${o.deck ? '<i class="peek"></i><i class="peek"></i>' : ''}<i class="lifted"></i><div class="face">${t}</div>${bead(o.axis || 'v')}${o.sup ? `<span class="bead m">${METER(6.5, 8, 2.33, 1.5, 1)}<span>${o.sup}%</span></span>` : ''}</div>`;
       el.innerHTML = `
         <div class="fill tint" data-k="tint1" style="background:var(--sm-canvas-slate)"></div>
         <div class="fill tint" data-k="tint2" style="background:var(--sm-canvas-sage)"></div>
-        <div class="map" data-k="map"></div><div class="fill light"></div>
+        <div class="fill tint" data-k="tint3" style="background:var(--sm-canvas-lilac)"></div>
+        <div class="map" data-k="map"></div><div class="fill grain"></div><div class="fill light"></div>
         <div aria-hidden="true">
           <div class="mark serif" data-k="mark">${[...'steelman.'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</div>
           <canvas data-k="land"></canvas>
           <div class="purpose serif" data-k="purpose">${words('Build the strongest case for every side.')}</div>
           <div class="cue" data-k="cue">${hexSvg('hx')}<span class="dn">${icon(['m6 9 6 6 6-6'])}</span></div>
           <div class="world" data-k="world">
-            <div class="panel" data-k="panel0"></div><div class="panel" data-k="panel1"></div><div class="panel" data-k="panelT"></div>
+            <div class="panel" data-k="panel0"></div><div class="panel" data-k="panel1"></div>
             <canvas class="votes" data-k="votes"></canvas>
-            <svg class="wires" data-k="wires"><path pathLength="1"/><path pathLength="1"/></svg>
+            <svg class="wires" data-k="wires"><path pathLength="1"/><path pathLength="1"/><path pathLength="1"/></svg>
             <div class="q" data-k="q">${QUESTION}</div>
             ${SIDES.map((s, i) => `<div class="head" data-k="head${i}">${s.name}</div><div class="axis" data-k="axis${i}"></div><svg class="tip" data-k="tip${i}" viewBox="0 0 14 12"><path d="M7 0 14 12 7 9.6 0 12Z"/></svg>`).join('')}
             <div class="pill" data-k="pillV0">${icon(AUP)}Most important</div><div class="pill" data-k="pillV1">${icon(AUP)}Most important</div>
             <div class="pill" data-k="pillH">${icon(ALEFT)}Best articulated</div>
-            ${SIDES.map(s => s.args.map(a => card(a.id, a.t, { deck: a.deck }) + (a.best ? card(a.id + '+', a.best, { deck: true }) : '')).join('')).join('')}
-            ${WORDINGS.map(w => card(w.id, w.t, { axis: 'h', cls: 'small' })).join('')}
+            ${SIDES.map(s => s.args.map(a => card(a.id, a.t, { deck: a.deck, sup: a.best ? 0 : a.sup }) + (a.best ? card(a.id + '+', a.best, { deck: true, sup: a.sup }) : '')).join('')).join('')}
+            ${WORDINGS.map(w => card(w.id, w.t, { axis: 'h', cls: 'row' })).join('')}
           </div>
-          <div class="say" data-k="say"><div class="arrow" data-k="arrow">${hexSvg('hx')}${icon(AUP)}</div>
+          <div class="fill" data-k="depth" style="pointer-events:auto">
+            <svg class="rail" data-k="rail"><path/></svg><canvas data-k="votes2"></canvas>
+            <div class="pill pillz" data-k="pillZ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7 7 17M17 17H7V7"/></svg>Best supported</div>
+            ${[1, 0].map(i => CLAIMS[i]).map(c => `<div class="claim" data-k="${c.id}"><i class="ground"></i><div class="body"><i class="sheet"></i><p>${c.t}</p>
+              <a class="src" href="${SOURCE.url}" target="_blank" rel="noopener" tabindex="-1">${icon(FILE)}${SOURCE.name}</a>
+              <div class="poll"><span class="yn">${icon(CHECK)}Yes <b>0</b></span><span class="yn">${icon(CROSS)}No <b>0</b></span>${METER(19.5, 15.5, 4.25, 3.5, 1.25)}<span class="pct"></span></div></div></div>`).join('')}
+          </div>
+          <div class="say" data-k="say"><div class="arrow" data-k="arrow">${hexSvg('hx')}${icon(CHECK)}${icon(AUP)}</div>
             <p class="serif" data-k="say0">The most important arguments rise to the top.</p>
             <p class="serif" data-k="say1">The best wording moves to the front.</p>
-            <p class="serif" data-k="say2">This leaves the strongest case for each side.</p></div>
+            <p class="serif" data-k="say2">The evidence shows which claims hold up.</p>
+            <p class="serif" data-k="say3">This leaves the strongest case for each side.</p></div>
           <div class="end" data-k="end"></div>
-        </div>
-        <div class="cta" data-k="cta"><div class="serif" aria-hidden="true">steelman.</div><button type="button" class="btn ink" data-signin>Sign in</button></div>`;
+          <div class="name serif" data-k="name">steelman.</div>
+        </div>`;
       host.append(el);
       this.n = {}; el.querySelectorAll('[data-k]').forEach(x => { this.n[x.dataset.k] = x; });
-      this.cards = {}; el.querySelectorAll('.card').forEach(x => { this.cards[x.dataset.k] = { el: x, face: $('.face', x), num: $('b', x), bead: $('.bead', x), lifted: $('.lifted', x), shown: -1 }; });
+      this.cards = {}; el.querySelectorAll('.card').forEach(x => { this.cards[x.dataset.k] = { el: x, face: $('.face', x), num: $('b', x), bead: $('.bead', x), meter: $('.bead.m', x), lifted: $('.lifted', x), shown: -1 }; });
       this.wordsEl = [...this.n.purpose.children];
       this.wirePaths = [...this.n.wires.children];
-      this.arrowIcon = this.n.arrow.lastElementChild;
+      this.arrowIcon = this.n.arrow.lastElementChild; this.checkIcon = this.arrowIcon.previousElementSibling;
+      SIDES.forEach(s => s.args.forEach(a => { const m = this.cards[a.best ? a.id + '+' : a.id].meter; setMeter($('.meter', m), a.sup, 100 - a.sup); }));
+      this.claims = CLAIMS.map(c => { const x = this.n[c.id], b = x.querySelectorAll('.yn b'); return { ...c, el: x, yn: [...x.querySelectorAll('.yn')], yes$: b[0], no$: b[1], meter: $('.meter', x), pct: $('.pct', x), sheet: $('.sheet', x), more: [$('.src', x), $('.poll', x)], ground: $('.ground', x) }; });
       this.buildEnd();
       this.layout();
     }
 
-    // The logo, drawn large, with the two axes meeting at its solid cell.
+    // The logo, drawn large. Its dashed cell is the weakest and its solid cell the strongest, so the three axes start beside the one and lead to the other.
     buildEnd() {
       const pts = (x, y, r) => HEXPT.map(p => `${(x + p[0] * r).toFixed(2)},${(y + p[1] * r).toFixed(2)}`).join(' ');
-      const tip = (x, y, rot) => `<path d="M0 0 7 12 0 9.6 -7 12Z" fill="#242424" transform="translate(${x} ${y}) rotate(${rot})"/>`;
-      // The logo's own coordinates times 5, so 280 by 223.
-      this.n.end.innerHTML = `<svg width="280" height="224" viewBox="0 0 280 224" style="left:-140px;top:0">
+      const tip = (x, y, rot, k = 1) => `<path d="M0 0 7 12 0 9.6 -7 12Z" fill="#242424" transform="translate(${x} ${y}) rotate(${rot}) scale(${k})"/>`;
+      const O = [300, 244];
+      this.n.end.innerHTML = `<svg width="300" height="340" viewBox="0 0 300 340" style="left:-164.5px;top:0">
         <g fill="none" stroke="#242424" stroke-width="8.5">
           <polygon class="c" points="${pts(54.8, 62.5, 57.5)}" fill="#242424" stroke="none"/>
           <polygon class="c" points="${pts(168.2, 62.5, 53.2)}"/><polygon class="c" points="${pts(111.5, 160.8, 53.2)}"/>
           <polygon class="c" points="${pts(225, 160.8, 53.2)}" pathLength="18" stroke-dasharray=".5 .5" stroke-dashoffset=".25"/></g>
-        <g class="av">${tip(-30, -2, 0)}<path d="M-30 6V214" stroke="#242424" stroke-width="2"/><text transform="translate(-42 108) rotate(-90)" text-anchor="middle">Most important</text></g>
-        <g class="ah">${tip(-2, -30, -90)}<path d="M6 -30H272" stroke="#242424" stroke-width="2"/><text x="140" y="-42" text-anchor="middle">Best articulated</text></g></svg>`;
+        <g class="ax">${tip(O[0], 2, 0)}<path d="M${O[0]} ${O[1]}V10" stroke="#242424" stroke-width="2"/><text transform="translate(${O[0] + 22} 120) rotate(-90)" text-anchor="middle">Most important</text></g>
+        <g class="ax">${tip(2, O[1], -90)}<path d="M${O[0]} ${O[1]}H10" stroke="#242424" stroke-width="2"/><text x="5" y="${O[1] + 24}">Best articulated</text></g>
+        <g class="ax">${tip(O[0] - 92, O[1] + 92, -135, 1.7)}<path d="M${O[0] + .7} ${O[1] + .7}l-82 80.6 -2.8 -2.8 83.4 -79.2z" fill="#242424"/><text x="${O[0] - 110}" y="${O[1] + 92}" text-anchor="end">Best supported</text></g></svg>`;
       this.cells = [...this.n.end.querySelectorAll('.c')];
-      this.av = $('.av', this.n.end); this.ah = $('.ah', this.n.end);
+      this.axes = [...this.n.end.querySelectorAll('.ax')];
       this.cells.forEach(c => { c.style.transformBox = 'fill-box'; c.style.transformOrigin = 'center'; });
     }
 
@@ -371,12 +430,12 @@
       if (!W) return;
       const svh = this.moving ? probe.offsetHeight : full, H = this.H = Math.min(full, svh);
       const phone = this.phone = W < 860, n = this.n, C = this.cards;
-      const gut = 44, cw = phone ? Math.min(420, W - 32 - gut) : Math.min(350, (W - 136) / 3), gap = phone ? 0 : 76;
-      const tw = phone ? (Math.min(W, 560) - 16 - 10 - 10 - 24) / 2 : cw, tgap = phone ? 10 : 28;
+      const gut = 44, pad = phone ? 12 : 16, cw = phone ? Math.min(420, W - 32 - gut - pad) : Math.min(400, (W - 220) / 2), gap = phone ? 0 : 56;
+      const tw = phone ? (Math.min(W, 560) - 16 - pad - 10 - 10 - 22) / 2 : Math.min(370, (W - 120) / 3), tgap = phone ? 10 : 28;
       this.cw = cw; this.tw = tw; this.tgap = tgap;
       Object.entries(C).forEach(([k, c]) => { c.w = k[0] === 'w' ? tw : cw; c.el.style.width = c.w + 'px'; });
-      const colW = cw + gut;
-      n.q.style.width = phone ? Math.min(W - 32, 464) + 'px' : 'max-content';
+      const colW = cw + gut + pad;
+      n.q.style.width = phone ? colW + 'px' : 'max-content';
       n.head0.style.width = n.head1.style.width = colW + 'px';
       Object.values(C).forEach(c => { c.h = c.face.offsetHeight; });
       const qw = n.q.offsetWidth, qh = n.q.offsetHeight, hh = n.head0.offsetHeight;
@@ -392,28 +451,55 @@
       this.camA = fit(ry + Math.max(h0, phone ? 0 : h1) + 18);
 
       // One row: the column widens, its line lies down above the cards, and the votes sit on the line.
-      const trackW = phone ? Math.min(W, 560) - 16 : tw * 3 + tgap * 2, tx = phone ? (W - Math.min(W, 560)) / 2 + 16 : (W - trackW) / 2;
+      const trackW = phone ? Math.min(W, 560) - 16 - pad : tw * 3 + tgap * 2, tx = phone ? (W - Math.min(W, 560)) / 2 + 16 + pad : (W - trackW) / 2;
       const th = Math.max(...WORDINGS.map(w => C[w.id].h));
-      this.t = { x: tx, w: trackW, line: py + 28 + 30, y: py + 28 + 30 + 29, h: th };
+      this.t = { x: tx, w: trackW, line: py + 28 + 30, y: py + 28 + 30 + 32, h: th, px: tx - (phone ? pad : 18), pw: phone ? W : trackW + 36 }; // px, pw: the row's panel. On a phone it runs off the screen, as the cards do.
       this.camT = fit(this.t.y + th + 18);
 
       // The result: the best wording of each argument, in order. On a phone, each side keeps its first argument.
       const z = this.z = { pos: {}, head: [], colH: [] };
       if (phone) {
         let y = hy;
-        [['safe+', 0], ['shop+', 1]].forEach(([k, i]) => { z.head[i] = y; y += hh + 14; z.pos[k] = y; z.colH[i] = C[k].h; y += C[k].h + 26; });
-        this.camZ = fit(y - 10);
+        [['test+', 0], ['cure+', 1]].forEach(([k, i]) => { z.head[i] = y; y += hh + 14; z.pos[k] = y; z.colH[i] = C[k].h; y += C[k].h + 36; });
+        this.camZ = fit(y - 12);
       } else {
-        SIDES.forEach((s, i) => { let y = ry; z.head[i] = hy; [...s.args].sort((a, b) => b.votes - a.votes).forEach(a => { const k = a.best ? a.id + '+' : a.id; z.pos[k] = y; y += C[k].h + rowGap; }); z.colH[i] = y - ry - rowGap; });
+        SIDES.forEach((s, i) => { let y = ry; z.head[i] = hy; [...s.args].sort((a, b) => b.votes - a.votes).forEach(a => { const k = a.best ? a.id + '+' : a.id; z.pos[k] = y; y += C[k].h + rowGap + 10; }); z.colH[i] = y - ry - rowGap + 4; });
         this.camZ = fit(ry + Math.max(...z.colH) + 18);
       }
 
       const mid = x => x + colW / 2, ym = qh + wire / 2;
-      this.wirePaths.forEach((p, i) => p.setAttribute('d', phone ? `M${W / 2} ${qh}V${hy}` : `M${W / 2} ${qh}V${ym}H${mid(this.g.x[i])}V${hy}`));
+      this.wirePaths.forEach((p, i) => p.setAttribute('d', phone ? `M${W / 2} ${qh}V${hy}` : i === 2 ? `M${W / 2} ${qh}V${hy}` : `M${W / 2} ${qh}V${ym}H${mid(this.g.x[i])}V${hy}`));
+      // The evidence stands on a tilted floor, where a thing's size gives its place: y = horizon + slope * size.
+      // Each claim has a middle x, and a size before and after the votes. The line's two ends are sizes too.
+      const sc = this.sc = Math.min(1, H / (phone ? 740 : 780)), FL = this.FL = (phone ? 700 : 900) * sc, // a short screen sees the same land, smaller
+        foot = H - n.say.offsetHeight;
+      const ew = phone ? Math.min(318, W - 44) : Math.min(470, W * .37);
+      this.claims.forEach(c => { c.el.style.setProperty('--f', phone ? '18px' : (ew * 21 / tw).toFixed(2) + 'px'); c.sheet.style.bottom = 0; c.el.style.width = ew + 'px'; c.w = ew; c.h = c.el.offsetHeight; c.extra = c.more[0].offsetHeight + c.more[1].offsetHeight; });
+      const tall = this.claims[0].h, fitZ = phone ? Math.min(1, (foot - 84) / (tall * 1.72 + 18)) : Math.min(1, (foot - 40) / (tall * 1.62));
+      const lo = foot - (phone ? 48 : 36), front = { a: (phone ? .97 : .92) * fitZ, b: (phone ? 1 : 1.12) * fitZ }, rear = { a: (phone ? .8 : .92) * fitZ, b: .8 * fitZ };
+      const far = this.claims[1].h * rear.b, hi = phone ? Math.max(74 + far, lo - 470) : Math.max(70 + far, lo - 300), slope = (lo - hi) / (front.b - rear.b);
+      this.d = { lo, slope, horizon: lo - slope * front.b, front, rear, x: phone ? [W / 2 - 6, W / 2 + 22] : [W / 2 - ew * .56, W / 2 + ew * .62], ew };
+      if (phone) rear.a = Math.max(rear.b, front.a - (tall * front.a + 50) / slope); // at first the two claims just clear each other
+      this.d.pitch = Math.atan(slope / FL); this.d.cy = this.d.horizon + slope;
+
+      // The map is big enough to fill the screen at every tilt, and it fades out with distance.
+      const pw = Math.round(W * (phone ? 3 : 2.3)), up = Math.max(1500, H * 1.5), down = 620; this.mapUp = up;
+      n.map.style.width = pw + 'px'; n.map.style.marginLeft = -pw / 2 + 'px'; n.map.style.height = up + down + 'px';
+      n.map.style.maskImage = n.map.style.webkitMaskImage = `linear-gradient(to top, #000 ${down + H * 1.08 + 60}px, transparent)`;
+      n.map.style.transformOrigin = `50% ${up}px`;
+
+      const row = this.camT; this.rowCard = { x: (W - W * row.s) / 2 + this.t.x * row.s, y: row.y + this.t.y * row.s, k: tw * row.s / ew };
+      this.rowLine = { x: (W - W * row.s) / 2 + this.t.x * row.s, y: row.y + this.t.line * row.s, w: (phone ? W - this.t.x + 20 : this.t.w) * row.s };
       this.markH = n.mark.offsetHeight; this.purposeH = n.purpose.offsetHeight;
+      // The ending: the name is exactly as wide as the drawing above it.
+      n.name.style.fontSize = '100px'; const range = document.createRange(); range.selectNodeContents(n.name);
+      const ratio = range.getBoundingClientRect().width / 100 - .026, figW = 329, figH = 340, room2 = H - 150;
+      const ls = Math.min((W - 72) / figW, 1.2, room2 / (figH + 40 + figW / ratio)); n.name.style.fontSize = (figW * ls / ratio).toFixed(1) + 'px';
+      const nh = n.name.offsetHeight; this.fin = { ls, y: Math.max(phone ? 84 : 76, (H - figH * ls - 36 - nh) / 2), gap: figH * ls + 36 };
+      n.end.style.setProperty('--label', (14 / ls).toFixed(1) + 'px');
       const dpr = this.dpr = Math.min(devicePixelRatio || 1, 2);
-      for (const k of ['land', 'votes']) { const cv = n[k]; cv.width = Math.round(W * dpr); cv.height = Math.round(full * dpr); cv.style.width = W + 'px'; cv.style.height = full + 'px'; }
-      this.blank = false;
+      for (const k of ['land', 'votes', 'votes2']) { const cv = n[k]; cv.width = Math.round(W * dpr); cv.height = Math.round(full * dpr); cv.style.width = W + 'px'; cv.style.height = full + 'px'; }
+      this.blank = this.blank2 = false;
     }
 
     put(el, x, y, o = 1, extra = '') {
@@ -424,16 +510,24 @@
       el.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)${extra}`;
     }
 
+    get pitch0() { return (this.phone ? 36 : 31) * Math.PI / 180; }
+
     render(p, t = 0, grow = 1) {
       if (!this.W) return;
       const { W, H, n, g, t: tr, z, phone } = this;
-      const out = smooth(span(p, T.markOut)), turn = inout(span(p, T.turn)), back = inout(span(p, T.back)), end = smooth(span(p, T.end));
-      const onRow = turn * (1 - back);
+      const out = smooth(span(p, T.markOut)), turn = inout(span(p, T.turn)), tilt = inout(span(p, T.tilt)), back = inout(span(p, T.back)), end = smooth(span(p, T.end));
+      const home = p >= T.back[0] ? 1 : 0, onRow = turn * (1 - home); // the board comes back already in its final order
 
-      // Canvas: the map drifts under everything, and its tint follows the story, as the sign-in map tours the spaces' tints.
-      n.map.style.transform = `translate3d(0,${(-clamp(p / T.last) * 200).toFixed(1)}px,0)`;
-      n.tint1.style.opacity = (smooth(span(p, [1.9, 2.6])) * (1 - smooth(span(p, T.turn)))).toFixed(3);
-      n.tint2.style.opacity = (smooth(span(p, T.turn)) * (1 - back)).toFixed(3);
+      // One camera for the map and for what stands on it. It looks across the land, tips up until it looks straight
+      // down at the board, tilts again so that the evidence has a near and a far, and comes back flat for the result.
+      const open = inout(span(p, T.flat)), low = tilt * (1 - back);
+      const pitch = low > 0 ? mix(Math.PI / 2, this.d.pitch, low) : mix(this.pitch0, Math.PI / 2, open);
+      const cy = low > 0 ? this.d.cy : H * 1.04;
+      this.view = { pitch, cy, F: this.FL };
+      n.map.style.top = (cy - this.mapUp) + 'px';
+      n.map.style.transform = `perspective(${this.FL}px) rotateX(${(90 - pitch * 180 / Math.PI).toFixed(3)}deg) translateY(${(clamp(p / T.last) * 110).toFixed(1)}px)`;
+      const tints = [smooth(span(p, [1.9, 2.6])) * (1 - smooth(span(p, T.turn))), smooth(span(p, T.turn)) * (1 - tilt), low];
+      tints.forEach((o, i) => { n['tint' + (i + 1)].style.opacity = o.toFixed(3); });
 
       // Title, purpose
       this.put(n.mark, 0, H * (phone ? .24 : .2) - out * H * .16, 1 - smooth(span(p, [T.markOut[0] + .1, T.markOut[1]])));
@@ -444,36 +538,77 @@
       this.land(p, t, grow);
 
       // The camera: fits each arrangement on the screen.
-      const a = this.camA, b = this.camT, c = this.camZ, s = mix(mix(a.s, b.s, turn), c.s, back), cy = mix(mix(a.y, b.y, turn), c.y, back);
-      const sz = s * (1 - end * .12), bx = (W - W * sz) / 2, by = cy + end * H * .05;
-      const bo = p > T.board[0] ? 1 - smooth(clamp(end * 1.7)) : 0;
+      const a = home ? this.camZ : this.camA, b = this.camT, s = mix(a.s, b.s, onRow), cy0 = mix(a.y, b.y, onRow);
+      const rise = home ? 1 - back : 0, sz = s * (1 - end * .12) * (1 - rise * .06), bx = (W - W * sz) / 2, by = cy0 + end * H * .05 + rise * 30;
+      const bo = p <= T.board[0] ? 0 : home ? smooth(clamp(back * 1.7 - .7)) * (1 - smooth(clamp(end * 1.7))) : 1 - smooth(clamp(tilt * 2.2));
       this.cam = { s: sz, x: bx, y: by };
       this.put(n.world, bx, by, bo, ` scale(${sz.toFixed(4)})`);
-      if (bo > 0) this.board(p, turn, back, onRow);
+      this.leaving = tilt > 0;
+      if (bo > 0) this.board(p, turn, home, onRow);
       this.flights(p, bo);
+      this.evidence(p, tilt, back);
 
       // The sentence and its arrow: up, then left, then both
-      const sIn = smooth(span(p, [2.5, 2.8])), so = sIn * (1 - smooth(span(p, [T.end[0], T.end[0] + .3])));
+      const sIn = smooth(span(p, [2.45, 2.75])), so = sIn * (1 - smooth(span(p, [T.end[0], T.end[0] + .3])));
       this.put(n.say, 0, (1 - sIn) * 30, so);
-      this.arrowIcon.style.transform = `rotate(${(-90 * turn + 45 * back).toFixed(2)}deg)`;
-      const o0 = 1 - smooth(span(p, [T.turn[0], T.turn[0] + .25])), o1 = smooth(span(p, [T.turn[1] - .3, T.turn[1]])) * (1 - smooth(span(p, [T.back[0], T.back[0] + .25]))), o2 = smooth(span(p, [T.back[1] - .3, T.back[1]]));
-      this.put(n.say0, 0, -(1 - o0) * 22, o0); this.put(n.say1, p < T.back[0] ? (1 - o1) * 60 : -(1 - o1) * 60, 0, o1); this.put(n.say2, 0, (1 - o2) * 22, o2);
+      // The arrow turns up, left, and then toward the reader; a check mark closes the example.
+      const done = smooth(clamp(back * 2 - .5));
+      this.arrowIcon.style.transform = `rotate(${(-90 * turn - 45 * tilt).toFixed(2)}deg) scale(${(1 + .18 * tilt - done).toFixed(3)})`; this.arrowIcon.style.opacity = (1 - done).toFixed(3);
+      this.checkIcon.style.transform = `scale(${(.4 + .6 * done).toFixed(3)})`; this.checkIcon.style.opacity = done.toFixed(3);
+      const gate = (i, o) => smooth(span(p, i)) * (1 - smooth(span(p, o))), first = k => [T[k][0], T[k][0] + .22], lastOf = k => [T[k][1] - .28, T[k][1]];
+      const o0 = 1 - smooth(span(p, first('turn'))), o1 = gate(lastOf('turn'), first('tilt')), o2 = gate(lastOf('tilt'), first('back')), o3 = smooth(span(p, lastOf('back')));
+      this.put(n.say0, 0, -(1 - o0) * 22, o0);
+      this.put(n.say1, p < T.word[1] ? (1 - o1) * 60 : -(1 - o1) * 60, 0, o1);
+      this.put(n.say2, 0, 0, o2, ` scale(${(p < T.weigh[1] ? .86 + .14 * o2 : 2 - o2 * 1).toFixed(3)})`);
+      this.put(n.say3, 0, (1 - o3) * 22, o3);
 
       // The ending
-      const e = span(p, [T.end[0] + .1, T.end[1] + .1]), ls = phone ? Math.min(.78, H / 900) : Math.min(1.12, H / 760);
-      const ly = H * (phone ? .25 : .23);
-      this.n.end.style.setProperty('--label', (13 / ls).toFixed(1) + 'px');
+      const e = span(p, [T.end[0] + .1, T.end[1] + .1]), { ls, y: ly, gap: lg } = this.fin;
       this.put(n.end, 0, ly, e > 0 ? 1 : 0, ` scale(${ls})`);
       this.cells.forEach((cell, i) => { const q = ease(clamp(e * 2 - i * .18)); cell.style.opacity = q.toFixed(3); cell.style.transform = `translate(${((i % 2 ? 1 : -1) * (1 - q) * 70).toFixed(1)}px,${((i > 1 ? 1 : -1) * (1 - q) * 60).toFixed(1)}px) scale(${(.4 + .6 * q).toFixed(3)})`; });
-      const l = ease(clamp(e * 2 - .9));
-      this.av.style.opacity = this.ah.style.opacity = l.toFixed(3);
-      this.av.style.transform = `translateY(${((1 - l) * 50).toFixed(1)}px)`; this.ah.style.transform = `translateX(${((1 - l) * 50).toFixed(1)}px)`;
+      this.axes.forEach((x, i) => { const l = ease(clamp(e * 2.6 - 1 - i * .25)), k = (1 - l) * 44; x.style.opacity = l.toFixed(3); x.style.transform = `translate(${[0, k, k * .7][i].toFixed(1)}px,${[k, 0, -k * .7][i].toFixed(1)}px)`; });
       const co = smooth(clamp(e * 2 - 1));
-      this.put(n.cta, 0, ly + 224 * ls + (phone ? 34 : 38) + (1 - co) * 24, co);
+      this.put(n.name, 0, ly + lg + (1 - co) * 24, co);
+    }
+
+    // The third vote. Two claims stand on the floor with the same source. Support brings a claim nearer, and the lack of it sends it back.
+    evidence(p, tilt, back) {
+      const { n, d, phone } = this, on = tilt > 0 && back < 1, gone = 1 - smooth(clamp(back * 2.4)), o = smooth(clamp(tilt * 2.6 - 1.5)) * gone;
+      n.depth.style.visibility = on ? '' : 'hidden';
+      if (!on) { this.fly2(p, false); return; }
+      const v = span(p, T.weigh), move = smooth(clamp(v * 1.1 - .05)), at = k => d.horizon + d.slope * k;
+      const spot = this.claims.map((c, i) => {
+        const g = i ? d.rear : d.front, k = mix(g.a, g.b, move), y = at(k);
+        const yes = Math.floor(score(c.yes, v) + 1e-6), no = Math.floor(score(c.no, v) + 1e-6);
+        c.yes$.textContent = yes; c.no$.textContent = no;
+        const pct = setMeter(c.meter, yes, no); c.pct.textContent = pct === null ? '–' : pct + '%';
+        const x = d.x[i], left = x - c.w * k / 2, from = this.rowCard;
+        if (i) { c.s = k; c.left = left; c.base = y + (1 - o) * (back > 0 ? 0 : 46); }
+        else { // the winning wording leaves the row, and its card opens to show the source and the votes
+          const open = smooth(clamp(tilt * 2 - .7)), show = smooth(clamp(tilt * 2.6 - 1.3));
+          c.s = mix(from.k, k, tilt); c.left = mix(from.x, left, tilt); c.base = mix(from.y, y - c.h * k, tilt) + c.h * c.s;
+          c.sheet.style.bottom = ((1 - open) * c.extra).toFixed(1) + 'px'; c.more.forEach(m => { m.style.opacity = show.toFixed(3); }); c.ground.style.opacity = show.toFixed(3);
+        }
+        this.put(c.el, c.left, c.base - c.h, i ? o : (phone ? smooth(clamp(tilt * 3 - .5)) : 1) * gone, ` scale(${c.s.toFixed(4)})`);
+        return { x, y, k };
+      });
+      // The line the wordings sat on swings round to run from far to near, under both claims. It widens as it comes closer.
+      const [f, r] = spot, gap = [(f.x - r.x), (f.y - r.y)], tipK = phone ? .07 : .2, tailK = phone ? .1 : .34;
+      const A = [mix(f.x, f.x + gap[0], tipK) - (phone ? f.k * d.ew * .36 : d.ew * .34), f.y + (phone ? 38 : 24)], B = [r.x - gap[0] * tailK + (phone ? 60 : 90), r.y - Math.abs(gap[1]) * tailK - 26];
+      const q = smooth(clamp((tilt - .25) / .5)), a0 = [this.rowLine.x, this.rowLine.y], b0 = [this.rowLine.x + this.rowLine.w, this.rowLine.y];
+      const a = [mix(a0[0], A[0], q), mix(a0[1], A[1], q)], b = [mix(b0[0], B[0], q), mix(b0[1], B[1], q)];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, w1 = mix(1, 2.6, q), w2 = mix(1, .7, q), h = mix(12, 24, q), hw = mix(7, 12, q);
+      const P = (u, w) => `${(a[0] + ux * u - uy * w).toFixed(1)} ${(a[1] + uy * u + ux * w).toFixed(1)}`;
+      n.rail.firstElementChild.setAttribute('d', `M${P(0, 0)}L${P(h, hw)}L${P(h * .8, w1)}L${P(L, w2)}L${P(L, -w2)}L${P(h * .8, -w1)}L${P(h, -hw)}Z`);
+      n.rail.style.opacity = (1 - smooth(clamp(back * 2.4))).toFixed(3);
+      const po = smooth(clamp(tilt * 3 - 2)) * (1 - smooth(clamp(back * 2.4)));
+      this.put(n.pillZ, this.claims[0].left, f.y - this.claims[0].h * f.k - 40, po);
+      this.fly2(p, o > .5);
     }
 
     board(p, turn, back, onRow) {
       const { W, n, g, t: tr, z, phone, cw, tw, tgap, cards: C } = this;
+      this.final = back > 0;
       const gone = smooth(clamp(onRow * 2.6)); // what isn't part of the row leaves in the first part of the turn
       const inn = i => ease(clamp(span(p, T.board) * 2.1 - i * .16)); // the parts arrive in turn, as a board draws itself
       const u = span(p, T.rank), v = span(p, T.word);
@@ -481,31 +616,31 @@
 
       const q = inn(0);
       this.put(n.q, (W - g.qw) / 2, (1 - q) * 26, q);
-      this.wirePaths.forEach((w, i) => { w.style.strokeDashoffset = (1 - inn(1)).toFixed(3); w.style.opacity = i || phone ? ((1 - onRow) * (i && phone ? 0 : 1)).toFixed(3) : (1 - onRow).toFixed(3); });
+      this.wirePaths.forEach((w, i) => { w.style.strokeDashoffset = (1 - inn(1)).toFixed(3); w.style.opacity = (phone ? (i ? 0 : 1) : i === 2 ? smooth(clamp(onRow * 3 - 2)) : 1 - gone).toFixed(3); });
 
       SIDES.forEach((s, i) => {
         const away = i === 0 ? 0 : phone ? 1 - smooth(clamp(back * 2 - 1)) : gone, hi = inn(2 + i * .6), slide = i && !phone ? onRow * 90 : 0;
-        const hx = i === 0 ? mix(g.x[0], tr.x, onRow) : g.x[1] + slide, hy = phone && i ? z.head[1] : mix(g.hy, z.head[i], back);
+        const open = i ? 0 : smooth(clamp((onRow - .25) / .75)), wide = mix(g.colW, tr.pw, open); // the first column opens sideways into the row
+        const hx = i === 0 ? mix(g.x[0], tr.px, onRow) : g.x[1] + slide, hy = phone && i ? z.head[1] : mix(g.hy, z.head[i], back);
         const ho = hi * (1 - away);
         this.put(n['head' + i], hx, hy + (1 - hi) * 22, ho);
-        // Panels behind each column; the first gives way to one the width of the row.
+        n['head' + i].style.width = wide.toFixed(1) + 'px';
         const ph = mix(g.colH[i], z.colH[i], back) + (phone && back > 0 ? mix(0, 0, back) : 0), top = hy + g.hh / 2;
         const panel = n['panel' + i];
-        panel.style.width = g.colW + 'px'; panel.style.height = (mix(g.ry, phone ? z.head[i] + g.hh + 14 : g.ry, back) + ph + 18 - top) + 'px';
-        this.put(panel, hx, top, ho * (i === 0 ? 1 - gone : 1));
+        panel.style.width = wide.toFixed(1) + 'px'; panel.style.height = mix(mix(g.ry, phone ? z.head[i] + g.hh + 14 : g.ry, back) + ph + 18 - top, tr.y + tr.h + 20 - top, open).toFixed(1) + 'px';
+        this.put(panel, hx, top, ho);
         // The line the votes sit on. The first one lies down, a quarter turn, and stands up again.
         const len = g.colH[i] + 18, grown = inn(4 + i * .4), lo = grown * (1 - away) * (phone ? 1 - smooth(clamp(back * 4)) : 1);
         const ax = g.x[i] + slide + 22, ay = g.py + 28 + 6, r = i === 0 ? smooth(clamp((onRow - .3) / .7)) : 0;
-        const lx = mix(ax, tr.x, r), ly = mix(ay, tr.line, r), L = mix(len * grown, tr.w + (phone ? 40 : 0), r * r * r) * (1 - .5 * Math.sin(Math.PI * r));
+        const lx = mix(ax, tr.x, r), ly = mix(ay, tr.line, r), L = mix(len * grown, tr.w + (phone ? W - tr.x - tr.w + 20 : 0), r * r * r) * (1 - .5 * Math.sin(Math.PI * r));
         n['axis' + i].style.height = '100px';
+        if (i === 0 && p > T.tilt[0] && !back) { n.axis0.style.visibility = n.tip0.style.visibility = 'hidden'; } else {
         this.put(n['axis' + i], lx - 1, ly, lo, ` rotate(${(-90 * r).toFixed(2)}deg) scaleY(${(L / 100).toFixed(4)})`);
-        this.put(n['tip' + i], lx - 7, ly - 1, lo, ` rotate(${(-90 * r).toFixed(2)}deg)`);
+        this.put(n['tip' + i], lx - 7, ly - 1, lo, ` rotate(${(-90 * r).toFixed(2)}deg)`); }
         const po = inn(4.4 + i * .4) * (1 - away) * (phone ? 1 - smooth(clamp(back * 2)) : 1);
-        this.put(n['pillV' + i], mix(g.x[i] + slide + 4, tr.x, r), g.py, po * (i === 0 ? 1 - gone : 1));
+        this.put(n['pillV' + i], mix(g.x[i] + slide + 5.5, tr.x, r), g.py, po * (i === 0 ? 1 - gone : 1));
       });
-      this.put(n.pillH, tr.x, g.py, smooth(clamp(onRow * 3 - 2)) * (phone ? 1 - clamp(back * 2.4) : 1));
-      n.panelT.style.width = (phone ? W : tr.w + 36) + 'px'; n.panelT.style.height = (tr.y + tr.h + 20 - g.hy - g.hh / 2) + 'px';
-      this.put(n.panelT, phone ? 0 : tr.x - 18, g.hy + g.hh / 2, smooth(clamp(phone ? clamp(turn * 2 - 1) * (1 - clamp(back * 2.4)) : onRow * 2 - 1)));
+      this.put(n.pillH, mix(g.x[0], tr.px, onRow) + tr.x - tr.px, g.py, smooth(clamp(onRow * 3 - 2)) * (phone ? 1 - clamp(back * 2.4) : 1));
 
       // Arguments, ordered by importance
       SIDES.forEach((sd, i) => sd.args.forEach((arg, k) => {
@@ -515,7 +650,7 @@
         const e = inn(5 + k * .7 + i * .35), x = g.x[i] + g.gut;
         c.x = x; c.y = y;
         this.count(c, score(arg, u));
-        if (arg.id === 'safe') { this.pose(c, mix(x, tr.x, turn), mix(y, tr.y, turn) + (1 - e) * 26, e * (1 - flip), up); }
+        if (arg.id === 'test') { this.pose(c, mix(x, tr.x, turn), mix(y, tr.y, turn) + (1 - e) * 26, e * (1 - flip), up); }
         else if (arg.best) this.pose(c, x + onRow * 90, y + (1 - e) * 26, e * (phone || back > 0 ? 0 : 1 - gone), up);
         else { // the rest step aside for the row, and return in the result
           const yy = mix(y, z.pos[arg.id] ?? y, back);
@@ -523,14 +658,14 @@
         }
       }));
       // The best wording of each, in the result
-      [['safe+', 0, 61], ['shop+', 1, 52]].forEach(([k, i, votes]) => {
+      [['test+', 0, 61], ['cure+', 1, 52]].forEach(([k, i, votes]) => {
         const c = C[k], x = g.x[i] + g.gut; this.count(c, votes);
         this.pose(c, x + (i && !phone ? (1 - back) * 90 : 0), z.pos[k], i ? (phone ? smooth(clamp(back * 2 - 1)) : back > 0 ? 1 - gone : 0) : flop, 0);
       });
 
       // Wordings of one argument, ordered by articulation
       const order = phone ? [0, 2, 1] : [0, 1, 2]; // a phone shows two and the edge of the third
-      const start = k => order.indexOf(k), from = { x: g.x[0] + g.gut, y: g.ry }, home = { x: from.x, y: z.pos['safe+'] };
+      const start = k => order.indexOf(k), from = { x: g.x[0] + g.gut, y: g.ry }, home = { x: from.x, y: z.pos['test+'] };
       WORDINGS.forEach((w, k) => {
         const c = C[w.id]; let slot = 0;
         WORDINGS.forEach((o, j) => { if (j !== k) slot += phone && start(j) < start(k) !== j < k ? this.phoneAhead(k, j, v) : ahead(WORDINGS.X, k, j, v); });
@@ -541,6 +676,7 @@
         c.x = mix(mix(sx, x, f), home.x + slot * 5, b0); c.y = mix(mix(sy, tr.y, f), home.y, b0);
         const show = phone ? smooth(clamp(turn * 2.6 - 1.3)) * (1 - smooth(clamp(back * 2.4))) : turn > 0 && back < 1 ? (slot < .5 ? 1 : Math.min(smooth(clamp(f * 5)), 1 - smooth(clamp(back * 5 - 4)))) : 0;
         this.count(c, score(w, v));
+        if (w.id === 'w2' && !phone && this.leaving) { c.el.style.visibility = 'hidden'; return; } // it has become the first claim
         this.pose(c, c.x, c.y, show, up, Math.round((1 - slot) * 2));
         c.bead.style.opacity = (f * (1 - smooth(clamp(back * 2.5)))).toFixed(3);
       });
@@ -551,10 +687,34 @@
     pose(c, x, y, o, up, z = 0) {
       this.put(c.el, x, y, o, up > .01 ? ` scale(${(1 + up * .035).toFixed(4)})` : '');
       c.lifted.style.opacity = up.toFixed(2);
+      if (c.meter) c.meter.style.visibility = this.final ? '' : 'hidden'; // the meters fill in with the evidence, so the board shows them in the result
       c.el.style.zIndex = 5 + z + (up > .01 ? 5 : 0);
       c.o = o;
     }
     count(c, v) { v = Math.floor(v + 1e-6); if (c.shown !== v) { c.shown = v; c.num.textContent = v; } }
+
+    // A vote in flight is quiet: a small hexagon, a quarter as dark as the ink.
+    dot(ctx) {
+      ctx.fillStyle = '#242424';
+      return (x, y, r, rot, al) => { ctx.globalAlpha = al * .26; ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3 + rot; ctx[k ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * Math.sin(a)); } ctx.closePath(); ctx.fill(); };
+    }
+
+    // Votes on the evidence go under a claim's card, to its Yes or its No.
+    fly2(p, on) {
+      const cv = this.n.votes2, ctx = cv.getContext('2d'), { W, FH, H, dpr, phone } = this;
+      if (!this.moving || !on || p >= T.weigh[1]) { if (!this.blank2) { ctx.clearRect(0, 0, cv.width, cv.height); this.blank2 = true; } return; }
+      this.blank2 = false; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, FH);
+      const dot = this.dot(ctx), v = (p - T.weigh[0]) / (T.weigh[1] - T.weigh[0]), air = .22, oy = H - this.n.say.offsetHeight + this.n.arrow.offsetHeight / 2;
+      this.claims.forEach((c, i) => [c.yes, c.no].forEach((it, j) => {
+        const b = c.yn[j], X = c.left + (b.offsetLeft + 16) * c.s, Y = c.base - (c.h - b.offsetTop - b.offsetHeight / 2) * c.s;
+        for (let k = 1; k <= it.votes; k++) {
+          const q = (v - Math.pow(k / it.votes, 1 / it.pace) + air) / air; if (q <= 0 || q >= 1) continue;
+          const r1 = rand(k, 50 + i * 2 + j), e = q * q * (3 - 2 * q), bow = Math.sin(q * Math.PI);
+          dot(mix(W / 2, X, e) + bow * (r1 - .5) * 70, mix(oy, Y, e) + bow * (r1 - .5) * 30, mix(phone ? 7 : 9, 4 * c.s, e), (1 - q) * (r1 - .5) * 3, Math.min(1, q * 5, (1 - q) * 6));
+        }
+      }));
+      ctx.globalAlpha = 1;
+    }
 
     // Every vote is one hexagon. Votes on importance rise; votes on wording come in from the right and move left.
     flights(p, bo) {
@@ -565,11 +725,10 @@
       // The canvas sits in the board, under its cards, and undoes the board's scale, so a vote passes behind the words.
       cv.style.transform = `scale(${(1 / cam.s).toFixed(5)}) translate(${(-cam.x).toFixed(2)}px,${(-cam.y).toFixed(2)}px)`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, FH);
-      const dot = (x, y, r, rot, al) => { ctx.globalAlpha = al; ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3 + rot; ctx[k ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * Math.sin(a)); } ctx.closePath(); ctx.fill(); };
-      ctx.fillStyle = '#242424';
+      const dot = this.dot(ctx);
       const send = (it, seed, u, air, up) => {
         const c = this.cards[it.id]; if (!c.o) return;
-        const bx = up ? c.x - 22 : c.x + c.w / 2, by = up ? c.y + 40 : c.y - 29;
+        const bx = up ? c.x - 22 : c.x + c.w / 2, by = up ? c.y + 40 : c.y - 32;
         const X = cam.x + bx * cam.s, Y = cam.y + by * cam.s;
         for (let k = 1; k <= it.votes; k++) {
           const at = Math.pow(k / it.votes, 1 / it.pace), q = (u - at + air) / air;
@@ -579,7 +738,7 @@
           const sx = up ? W / 2 : W + 30 + r1 * 120, sy = up ? this.H - this.n.say.offsetHeight + this.n.arrow.offsetHeight / 2 : Y - 14 - r2 * (phone ? 70 : 130);
           const wob = Math.sin(q * Math.PI) * (r1 - .5) * (up ? 46 : 0);
           const x = mix(sx, X, up ? 1 - Math.pow(1 - e, 2.2) : e) + wob, y = mix(sy, Y, up ? Math.pow(e, 1.7) : Math.pow(e, 2.4)) + (up ? (r2 - .5) * 34 * Math.sin(q * Math.PI) : 0);
-          dot(x, y, mix(phone ? 7.5 : 10, 4.5, e) * (.75 + r2 * .5), (1 - q) * (r1 - .5) * 3, Math.min(1, q * 5, (1 - q) * 7));
+          dot(x, y, mix(phone ? 7 : 9, 4.5, e) * (.75 + r2 * .5), (1 - q) * (r1 - .5) * 3, Math.min(1, q * 5, (1 - q) * 7));
         }
       };
       const u = (p - T.rank[0]) / (T.rank[1] - T.rank[0]), v = (p - T.word[0]) / (T.word[1] - T.word[0]);
@@ -588,45 +747,57 @@
       ctx.globalAlpha = 1;
     }
 
-    // The land: a honeycomb in perspective whose hills are the two sides. Its summits are solid ink, as the logo's strongest cell is.
+    // The land: a honeycomb of columns whose two hills are the two sides. Summits are solid ink, as the logo's strongest cell is.
+    // It stands on the map and is seen by the same camera, so when the camera tips up, the land becomes the board's canvas.
     land(p, t, grow) {
-      const cv = this.n.land, flat = smooth(span(p, T.flat)), al = 1 - smooth(span(p, [1.6, 2.1]));
-      cv.style.visibility = al > 0 ? 'visible' : 'hidden';
-      if (al <= 0) return;
-      cv.style.opacity = al.toFixed(3);
-      const { W, FH, dpr, phone } = this, ctx = cv.getContext('2d');
+      const cv = this.n.land, sink = smooth(span(p, [T.flat[0], T.flat[1] - .2])), melt = span(p, [T.flat[0] + .15, T.flat[1] - .1]);
+      cv.style.visibility = melt < 1 ? 'visible' : 'hidden';
+      if (melt >= 1) return;
+      const { W, FH, dpr, phone } = this, ctx = cv.getContext('2d'), { pitch, cy, F } = this.view;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, FH);
-      const R = phone ? 27 : 40, dx = R * Math.sqrt(3), dz = R * 1.5, F = phone ? 620 : 900;
-      const split = smooth(span(p, [.15, 1.1])), near = FH * 1.16, hor = FH * mix(phone ? .42 : .4, phone ? .5 : .52, split) - flat * FH * .3, drop = near - hor;
-      const amp = FH * (phone ? .36 : .5) * grow * (1 - flat), far = F * 2.1, rows = Math.ceil(far / dz);
-      const half = W / 2, sep = mix(phone ? .16 : .2, phone ? .46 : .43, split) * W;
-      const lay = [226, 222, 213], crest = [248, 246, 242], ink = [36, 36, 36], fog = [220, 216, 207];
+      const R = (phone ? 25 : 40) * this.sc, dx = R * Math.sqrt(3), dz = R * 1.5, split = smooth(span(p, [.15, 1.05]));
+      const sin = Math.sin(pitch), cos = Math.cos(pitch), cx = W / 2, U = (phone ? 150 : 250) * this.sc; // U: how wide a hill is
+      const amp = (phone ? 215 : 300) * this.sc * grow * (1 - sink), L = 9; // heights move in steps, like a map's levels
+      // Two hills [x, z, width, depth, height]. They start side by side, and part to make room for the sentence.
+      const hills = phone
+        ? [[mix(-.5, -1.06, split) * U, 1.5 * U, .95 * U, 1.35 * U, mix(.78, .96, split)], [mix(.42, 1.1, split) * U, 1.7 * U, .9 * U, 1.4 * U, 1]]
+        : [[mix(-1.05, -2.15, split) * U, 1.75 * U, 1.15 * U, 1.2 * U, mix(.82, .98, split)], [mix(.75, 2.15, split) * U, 1.9 * U, 1.1 * U, 1.25 * U, 1]];
+      const px = (X, dZ, h) => F * X / (F - h * sin + dZ * cos) + cx, py = (dZ, h) => cy - F * (h * cos + dZ * sin) / (F - h * sin + dZ * cos);
+      const face = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]].map(([a, b], k) => { const n = Math.PI / 3 + k * Math.PI / 3; return { a, b, nx: Math.cos(n), nz: -Math.sin(n) }; }); // each side and the way it faces
+      const stone = [222, 218, 209], crest = [250, 249, 246], ink = [38, 38, 38];
+      const j1 = Math.ceil(5 * U / dz), j0 = -Math.ceil(2.2 * U / dz), i1 = Math.ceil((phone ? 3.4 : 5.2) * U / dx);
       ctx.lineJoin = 'round';
-      for (let j = rows; j >= -1; j--) {
-        const Z = j * dz, s = F / (F + Z), haze = clamp(Z / far), reach = Math.ceil(half / s / dx) + 1;
-        const shift = j & 1 ? dx / 2 : 0;
-        for (let i = -reach; i <= reach; i++) {
-          const X = i * dx + shift;
-          // Two hills, one lower than the other at first, with the app's contour noise over them.
-          const a = (X + sep) / (phone ? 150 : 270), b = (X - sep) / (phone ? 150 : 250), za = (Z - F * .42) / (F * .42), zb = (Z - F * .5) / (F * .44);
-          const hill = Math.exp(-(a * a + za * za)) * mix(.72, .95, split) + Math.exp(-(b * b + zb * zb)) * .95;
-          const rough = noise(X / 210 + 3 + t * .05, Z / 210 + t * .035) * .42 + noise(X / 80 + 9, Z / 80 - t * .06) * .16;
-          const hgt = Math.max(0, hill * (1 + rough) + rough * .34 + .05), h = hgt * amp;
-          const up = smooth(clamp((hgt - .86) / .16)) * Math.min(1, grow * 1.2), tone = clamp(hgt * .9);
-          const col = k => mix(mix(mix(lay[k], crest[k], tone), ink[k], up), fog[k], haze * haze * .9 * (1 - up * .6));
-          const px = [], py = [];
-          for (let k = 0; k < 6; k++) { const q = HEXPT[k], zz = Z - q[1] * R * .97, ss = F / Math.max(60, F + zz); px.push(half + (X + q[0] * R * .97) * ss); py.push(hor + drop * ss - h * s); }
-          ctx.globalAlpha = clamp((1 - haze) * 3.2);
-          const base = (k) => py[k] + h * s + 2, c = [col(0), col(1), col(2)], rgb = m => `rgb(${c[0] * m | 0},${c[1] * m | 0},${c[2] * m | 0})`;
-          const line = `rgba(255,255,255,${(mix(.75, .28, up) * (1 - haze * .7)).toFixed(2)})`;
-          if (h * s > 1.5) { // corners 0, 1, 2 face the reader: right, bottom, left
-            ctx.fillStyle = rgb(mix(.8, .62, up)); ctx.beginPath(); ctx.moveTo(px[0], py[0]); ctx.lineTo(px[1], py[1]); ctx.lineTo(px[1], base(1)); ctx.lineTo(px[0], base(0)); ctx.fill();
-            ctx.fillStyle = rgb(mix(.9, 1.5, up)); ctx.beginPath(); ctx.moveTo(px[1], py[1]); ctx.lineTo(px[2], py[2]); ctx.lineTo(px[2], base(2)); ctx.lineTo(px[1], base(1)); ctx.fill();
-          }
-          ctx.fillStyle = rgb(1); ctx.strokeStyle = line; ctx.lineWidth = Math.max(.6, 1.3 * s);
-          ctx.beginPath(); for (let k = 0; k < 6; k++) ctx[k ? 'lineTo' : 'moveTo'](px[k], py[k]); ctx.closePath(); ctx.fill(); ctx.stroke();
+      const X6 = new Float64Array(6), Y6 = new Float64Array(6), B6 = new Float64Array(6), C6 = new Float64Array(6);
+      const draw = (i, j) => {
+        const X = i * dx + (j & 1 ? dx / 2 : 0), Z = j * dz;
+        let hill = 0, near = 0;
+        for (const [hx, hz, hw, hd, hh] of hills) { const a = (X - hx) / hw, b = (Z - hz) / hd, g = a * a + b * b; hill += Math.exp(-g) * hh; near = Math.max(near, Math.exp(-(a * a + b * b * (b < 0 ? .25 : 1)) / 2.6)); }
+        // The honeycomb thins out around the hills, cell by cell, until only the map is left.
+        const m = smooth(clamp((near - .2 + (rand(i, j) - .5) * .16 - melt * 1.15) / .2));
+        if (m <= .02) return;
+        const rough = noise(X / 190 + 3 + t * .035, Z / 190 + t * .025) * .34 + (rand(j, i) - .5) * .13;
+        const lv = Math.max(0, hill * (1 + rough) - .13) * L, fl = Math.floor(lv), hq = (fl + smooth(clamp((lv - fl - .5) / .3 + .5))) / L;
+        const h = Math.max(0, hq * amp * m), up = smooth(clamp((hq - .83) / .012)) * clamp(grow * 1.5 - .5), tone = clamp(hq * 1.15);
+        const r0 = R * (m < 1 ? .35 + .65 * m : 1);
+        for (let k = 0; k < 6; k++) { const q = HEXPT[k], vx = X + q[0] * r0, vz = Z - q[1] * r0; X6[k] = px(vx, vz, h); Y6[k] = py(vz, h); B6[k] = px(vx, vz, 0); C6[k] = py(vz, 0); }
+        if (Math.max(...X6) < -40 || Math.min(...X6) > W + 40 || Math.min(...Y6) > FH + 10) return;
+        const c = k => mix(mix(stone[k], crest[k], tone), ink[k], up), c0 = c(0), c1 = c(1), c2 = c(2), rgb = v => `rgb(${Math.min(255, c0 * v) | 0},${Math.min(255, c1 * v) | 0},${Math.min(255, c2 * v) | 0})`;
+        ctx.globalAlpha = m;
+        // A side shows when it faces the camera, which stands at x = 0. So a column off to one side also shows the side turned toward the middle.
+        if (h > 1) for (const f of face) {
+          const ex = X + f.nx * r0 * .87, ez = Z + f.nz * r0 * .87;
+          if (f.nx * -ex + f.nz * (-F * cos - ez) <= 0) continue;
+          const lit = .5 - .5 * (f.nx * .78 + f.nz * .3), v = up > .5 ? mix(.55, 1.75, lit) : mix(.71, .965, lit);
+          ctx.fillStyle = ctx.strokeStyle = rgb(v); ctx.lineWidth = .7;
+          ctx.beginPath(); ctx.moveTo(X6[f.a], Y6[f.a]); ctx.lineTo(X6[f.b], Y6[f.b]); ctx.lineTo(B6[f.b], C6[f.b]); ctx.lineTo(B6[f.a], C6[f.a]); ctx.closePath(); ctx.fill(); ctx.stroke();
         }
-      }
+        const s = F / (F + Z * cos);
+        ctx.fillStyle = rgb(1); ctx.strokeStyle = up > .5 ? 'rgba(255,255,255,.34)' : '#fff'; ctx.lineWidth = Math.max(.7, 1.25 * s);
+        ctx.beginPath(); for (let k = 0; k < 6; k++) ctx[k ? 'lineTo' : 'moveTo'](X6[k], Y6[k]); ctx.closePath(); ctx.fill(); ctx.stroke();
+      };
+      // Far rows first, and in each row from the outside in, so whatever is nearer the camera is always drawn over what is behind it.
+      for (let j = j1; j >= j0; j--) for (let i = i1; i >= 0; i--) { draw(-i - (j & 1 ? 1 : 0), j); if (i || j & 1) draw(i, j); }
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -654,7 +825,9 @@
   function chrome() {
     const y = scrollY, edge = site.getBoundingClientRect().top;
     top.classList.toggle('solid', edge < 64);
+    const join = $('#join').getBoundingClientRect(); top.classList.toggle('done', join.top < innerHeight && join.bottom > 0); // only one Sign in at a time
     top.classList.toggle('named', y > innerHeight * .5);
+    top.classList.toggle('big', !reduced.matches && y > (T.end[0] + .35) * innerHeight && edge > innerHeight * .45);
   }
   function tick(now) {
     raf = requestAnimationFrame(tick);
@@ -665,7 +838,7 @@
     const was = shown;
     // The picture glides to where the page has scrolled, so a mouse wheel's steps look smooth. The page's own scroll is untouched.
     shown = shown === null ? goal : Math.abs(goal - shown) < .0005 ? goal : mix(shown, goal, 1 - Math.exp(-dt / 70));
-    const alive = shown < 2.1; // the land keeps drifting while it's on screen
+    const alive = shown < T.flat[1]; // the land keeps drifting while it's on screen
     if (was === shown && !alive) return;
     scene.render(shown, (now - born) / 1000, ease(clamp((now - born - 150) / 1900)));
   }
