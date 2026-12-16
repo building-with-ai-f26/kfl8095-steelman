@@ -46,6 +46,9 @@ const JOB_LABELS: Record<string, { label: string; icon: IconName }> = {
   check: { label: "Check", icon: "file-check" },
   wording_draft: { label: "Wording", icon: "arrow-left-right" },
   argument_draft: { label: "Argument", icon: "arrow-up-down" },
+  // A draft without sources (M4g-7) is the same kind of help as its researched kind, so it has the same word and icon.
+  wording_sketch: { label: "Wording", icon: "arrow-left-right" },
+  argument_sketch: { label: "Argument", icon: "arrow-up-down" },
   test: { label: "Test", icon: "bot" },
 };
 
@@ -156,7 +159,15 @@ export function spokenAmount(amount: number): string {
   return amount > 0 ? `Your balance went up by ${credits(amount)}.` : `Your balance went down by ${credits(Math.abs(amount))}.`;
 }
 
-/** What a spend was for, under its sentence, when the service names a kind this page says (M4f-4), or null. */
+/** What each draft kind's spend was for (M4f-4, M4g-8): both wording drafts, and both argument drafts. */
+const SPENT_FOR: Readonly<Record<string, string>> = {
+  wording_draft: "You asked AI for a clearer wording.",
+  wording_sketch: "You asked AI for a clearer wording.",
+  argument_draft: "You asked AI for a new argument.",
+  argument_sketch: "You asked AI for a new argument.",
+};
+
+/** What a spend was for, under its sentence, when the service names a kind this page says (M4f-4, M4g-8), or null. */
 export function creditNote(row: Pick<CreditRow, "reason" | "kind">): string | null {
-  return row.reason === "spend" && row.kind === "wording_draft" ? "You asked AI for a clearer wording." : null;
+  return row.reason === "spend" && row.kind !== undefined && Object.hasOwn(SPENT_FOR, row.kind) ? SPENT_FOR[row.kind]! : null;
 }

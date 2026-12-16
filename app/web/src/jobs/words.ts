@@ -243,12 +243,28 @@ const DRAFT_NOTES: Record<string, string> = {
   ai_turned_off: "AI was turned off, so AI’s wording wasn’t posted.",
 };
 
+/** Why a side's draft without sources gave its credit back (M4g-8), where the reason word alone would say it of a check. */
+const SIDE_SKETCH_NOTES: Record<string, string> = {
+  stopped_by_person: "You stopped the AI draft.",
+  draft_unusable: "AI couldn’t write an argument.",
+  refused: "AI couldn’t write an argument.",
+  failed: "AI couldn’t write an argument.",
+  over_cap: "AI couldn’t write an argument.",
+  error: "AI couldn’t write an argument.",
+  not_new: "AI’s argument matched one already on this side, so it wasn’t posted.",
+  option_gone: "The option was deleted, so AI’s argument wasn’t posted.",
+  no_longer_allowed: "You could no longer add to this steelman, so AI’s argument wasn’t posted.",
+  ai_turned_off: "AI was turned off, so AI’s argument wasn’t posted.",
+};
+
 /**
  * A refund's note on the usage list: the reason word as a sentence, said of the job's kind when the row names it. A
  * note already written as a sentence stays.
  */
 export function refundNote(note: string, kind?: string): string {
-  if (kind === "wording_draft" && Object.hasOwn(DRAFT_NOTES, note)) return DRAFT_NOTES[note]!;
+  // A wording draft without sources ends for the same reasons as the researched one (M4g-8).
+  if ((kind === "wording_draft" || kind === "wording_sketch") && Object.hasOwn(DRAFT_NOTES, note)) return DRAFT_NOTES[note]!;
+  if (kind === "argument_sketch" && Object.hasOwn(SIDE_SKETCH_NOTES, note)) return SIDE_SKETCH_NOTES[note]!;
   if (Object.hasOwn(NOTES, note)) return NOTES[note]!;
   return /^[a-z0-9_]+$/.test(note) ? "The AI job ended early." : note;
 }
