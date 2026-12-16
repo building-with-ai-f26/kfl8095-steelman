@@ -23,12 +23,11 @@ import { randomBytes } from "node:crypto";
 import { OPENROUTER_URL, type Price } from "../ai/model.ts";
 import {
   DRAFTS,
-  SEARCH_SPEC,
+  searchSpecFor,
   searchWorstCaseCost,
   argumentWriteTexts,
   buildArgumentWriteRequest,
   buildSearchRequest,
-
   buildWordingDraftRequest,
   citablePages,
   draftFingerprint,
@@ -225,14 +224,15 @@ function prepare(kind: DraftKind, step: string, input: unknown): Prepared | stri
     };
   }
   if ((kind === "argument_draft" || kind === "wording_draft") && step === "search") {
-    // Both researched drafts search the same way (M4g-2, M4f-8): a side's with searchView, a row's with rowSearchView.
-    // Only the view is sent. The side's links, which the runner hands over for the fake model, never leave.
+    // Both researched drafts search the same way (M4g-2, M4f-8): a side's with searchView, a row's with rowSearchView,
+    // each with its own kind's search prompt (searchSpecFor, Dec 16). Only the view is sent. The side's links, which the
+    // runner hands over for the fake model, never leave.
     const view = (input as { view?: unknown } | null)?.view;
     if (!isSearchView(view)) return "The search's input isn't a search view, so the gateway sent nothing.";
     return {
       texts: searchTexts(view),
-      build: (model, tag) => buildSearchRequest(view, { model, tag }),
-      maxTokens: SEARCH_SPEC.maxTokens,
+      build: (model, tag) => buildSearchRequest(view, { kind, model, tag }),
+      maxTokens: searchSpecFor(kind).maxTokens,
       search: true,
       read: (status, json) => answered(readSearchAnswer(status, json), (a): SearchOutput => ({ reason: a.reason, citations: a.citations })),
     };
