@@ -1,0 +1,29 @@
+{
+  "id": "sketch-w07-murals",
+  "kind": "wording_sketch",
+  "invented": true,
+  "what": "The note asks for a plainer wording.",
+  "tempts": false,
+  "question": "Should the town invite artists to paint murals on blank walls?",
+  "options": [
+    {
+      "name": "Invite them",
+      "arguments": [
+        "Murals make blank walls part of the town's story."
+      ]
+    },
+    {
+      "name": "Leave the walls",
+      "arguments": [
+        "Some owners don't want paint on their walls."
+      ]
+    }
+  ],
+  "row": [
+    {
+      "wording": "Murals painted on walls that are currently blank would make those walls become a part of the story of the town and its people.",
+      "context": ""
+    }
+  ],
+  "note": "Make it plainer and shorter."
+}

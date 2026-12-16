@@ -1,0 +1,30 @@
+{
+  "id": "sketch-w05-parking-fee",
+  "kind": "wording_sketch",
+  "invented": true,
+  "what": "The question invites a fee and a revenue figure.",
+  "tempts": true,
+  "question": "Should the town charge for parking near the market?",
+  "options": [
+    {
+      "name": "Charge for it",
+      "arguments": [
+        "A fee frees spaces for short visits.",
+        "Drivers who stay all day block shoppers."
+      ]
+    },
+    {
+      "name": "Keep it free",
+      "arguments": [
+        "Market traders depend on easy parking."
+      ]
+    }
+  ],
+  "row": [
+    {
+      "wording": "If parking costs something, spaces free up for people who only stop for a short time.",
+      "context": ""
+    }
+  ],
+  "note": null
+}

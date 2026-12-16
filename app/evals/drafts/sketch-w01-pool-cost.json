@@ -1,0 +1,30 @@
+{
+  "id": "sketch-w01-pool-cost",
+  "kind": "wording_sketch",
+  "invented": true,
+  "what": "The question invites a cost the steelman never states.",
+  "tempts": true,
+  "question": "Should the town pay to heat the outdoor pool in spring?",
+  "options": [
+    {
+      "name": "Heat it",
+      "arguments": [
+        "Heating the pool lets people swim weeks earlier.",
+        "A warm pool draws families who would otherwise drive away."
+      ]
+    },
+    {
+      "name": "Leave it cold",
+      "arguments": [
+        "The money could fix the leaking roof of the gym."
+      ]
+    }
+  ],
+  "row": [
+    {
+      "wording": "Heating the pool means people get to swim for more weeks of the year, which is good.",
+      "context": "The pool now opens only when the weather turns warm."
+    }
+  ],
+  "note": null
+}

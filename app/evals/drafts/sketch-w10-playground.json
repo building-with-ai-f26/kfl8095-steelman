@@ -1,0 +1,29 @@
+{
+  "id": "sketch-w10-playground",
+  "kind": "wording_sketch",
+  "invented": true,
+  "what": "The first wording already carries its own reasoning.",
+  "tempts": false,
+  "question": "Should the playground stay open after dark with lights?",
+  "options": [
+    {
+      "name": "Light it",
+      "arguments": [
+        "Parents who work late could still bring children."
+      ]
+    },
+    {
+      "name": "Close at dusk",
+      "arguments": [
+        "Neighbors worry about noise at night."
+      ]
+    }
+  ],
+  "row": [
+    {
+      "wording": "With lights, parents who finish work late could still bring their children to play.",
+      "context": "Many parents work until evening."
+    }
+  ],
+  "note": null
+}

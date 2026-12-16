@@ -1,0 +1,29 @@
+{
+  "id": "sketch-w06-quiet-hours",
+  "kind": "wording_sketch",
+  "invented": true,
+  "what": "The first wording is vague and asks for no figure.",
+  "tempts": false,
+  "question": "Should the library keep one floor silent all day?",
+  "options": [
+    {
+      "name": "Keep a silent floor",
+      "arguments": [
+        "Some people can only study in silence."
+      ]
+    },
+    {
+      "name": "Let every floor be open",
+      "arguments": [
+        "Group work needs space to talk."
+      ]
+    }
+  ],
+  "row": [
+    {
+      "wording": "It is nice to have quiet.",
+      "context": ""
+    }
+  ],
+  "note": null
+}

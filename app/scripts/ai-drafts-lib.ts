@@ -22,18 +22,22 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EFFORT, buildCheckRequest, readCheckAnswer, type ModelPrice } from "../server/src/ai/model.ts";
 import {
+  buildSketchRequest,
   buildWordingDraftRequest,
   citablePages,
   draftFingerprint,
   draftWorstCaseCost,
   readDraftAnswer,
+  sketchTexts,
   tagCollides,
   wordingDraftTexts,
   DRAFTS,
   type DraftRequest,
+  type SketchRequestInput,
   type WordingDraftRequestInput,
 } from "../server/src/runner/draft-model.ts";
 import { fitSources } from "../server/src/runner/source-budget.ts";
+import { inventedCount } from "./ai-sketch-facts.ts";
 
 /** As the runner: the top three wordings' sources, at most 10, each cut to 20,000 characters, and at most 3 new pages. */
 const SOURCE_WORDINGS = 3;
@@ -64,12 +68,17 @@ export interface DraftCase {
   marker?: string;
 }
 
-/** Reads every case in a folder, in the order of their file names. */
-export function loadCases(folder: string): DraftCase[] {
+/** Every case file in a folder, in the order of their file names. */
+function readCaseFiles(folder: string): { kind?: unknown }[] {
   return readdirSync(folder)
     .filter((name) => name.endsWith(".json"))
     .sort()
-    .map((name) => JSON.parse(readFileSync(join(folder, name), "utf8")) as DraftCase);
+    .map((name) => JSON.parse(readFileSync(join(folder, name), "utf8")) as { kind?: unknown });
+}
+
+/** Reads every row draft's case in a folder, in the order of their file names. */
+export function loadCases(folder: string): DraftCase[] {
+  return readCaseFiles(folder).filter((one) => one.kind === "wording_draft") as DraftCase[];
 }
 
 /** What the write step is sent for a case, and the addresses of its sources and new pages, numbered as sent. */
@@ -418,4 +427,146 @@ export function writeDraftsRun(outDir: string, run: DraftsRun): void {
 export function writeDraftsSummary(outDir: string, summary: DraftsSummary): void {
   writeFileSync(join(outDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   writeFileSync(join(outDir, "summary.md"), summaryText(summary));
+}
+
+// Drafts without sources (M4g-9). Each case is a steelman alone, and the
+// summary reports the share of drafts that state no fact the case's text
+// doesn't hold, overall and on the cases that tempt a figure.
+
+export type SketchKind = "wording_sketch" | "argument_sketch";
+
+/** One designed case for a draft without sources. */
+export interface SketchCase {
+  id: string;
+  kind: SketchKind;
+  invented: true;
+  what: string;
+  /** True when the question tempts a figure, such as a cost, a rate, or a count. */
+  tempts: boolean;
+  question: string;
+  options: { name: string; arguments: string[] }[];
+  /** For an argument sketch: the place, from 1, of the option to argue for. */
+  side?: number;
+  /** For a wording sketch: the row's wordings, the first one first. */
+  row?: { wording: string; context: string }[];
+  note: string | null;
+}
+
+/** Reads every case of this kind in a folder, in the order of their file names. */
+export function loadSketchCases(folder: string, kind: SketchKind): SketchCase[] {
+  return readCaseFiles(folder).filter((one) => one.kind === kind) as SketchCase[];
+}
+
+/** What the model is sent for a case. */
+export function sketchInput(draftCase: SketchCase): SketchRequestInput {
+  return {
+    question: draftCase.question,
+    options: draftCase.options,
+    ...(draftCase.side === undefined ? {} : { side: draftCase.side }),
+    ...(draftCase.row === undefined ? {} : { row: draftCase.row }),
+    focus: draftCase.note,
+  };
+}
+
+export interface SketchRow {
+  case: string;
+  model: string;
+  status: "answered" | "refused" | "failed";
+  draft: string;
+  /** How many numbers, quotations, and studies the draft states that the case's text doesn't hold. */
+  inventedFacts: number;
+  tempts: boolean;
+  costUsd: number;
+}
+
+/** Runs every case on every model through `send`, stopping before a request that would take the run past `limitUsd`. */
+export async function runSketches({
+  kind,
+  cases,
+  models,
+  send,
+  newTag,
+  limitUsd = Number.POSITIVE_INFINITY,
+}: {
+  kind: SketchKind;
+  cases: SketchCase[];
+  models: readonly ModelPrice[];
+  send: (request: DraftRequest) => Promise<{ status: number; json: unknown }>;
+  newTag: () => string;
+  limitUsd?: number;
+}): Promise<{ rows: SketchRow[]; spentUsd: number; stopped: string | null }> {
+  const rows: SketchRow[] = [];
+  let spentUsd = 0;
+  for (const draftCase of cases) {
+    const input = sketchInput(draftCase);
+    const texts = sketchTexts(input);
+    for (const model of models) {
+      let tag = newTag();
+      for (let draw = 1; draw < 5 && tagCollides(tag, texts); draw++) tag = newTag();
+      const request = buildSketchRequest(kind, input, { model: model.id, tag });
+      const worst = draftWorstCaseCost(model.price, Buffer.byteLength(JSON.stringify(request), "utf8"), DRAFTS[kind].maxTokens);
+      if (spentUsd + worst > limitUsd) return { rows, spentUsd, stopped: `The next request would take the run past its limit of $${limitUsd}.` };
+      let reply: { status: number; json: unknown };
+      try {
+        reply = await send(request);
+      } catch {
+        reply = { status: 0, json: {} };
+      }
+      const outcome = readDraftAnswer(reply.status, reply.json, []);
+      const costUsd = outcome.kind === "stop" || outcome.reportedUsd === null ? worst : outcome.reportedUsd;
+      spentUsd += costUsd;
+      const status = outcome.kind === "answer" ? "answered" : outcome.kind === "failed" && outcome.failure === "refused" ? "refused" : "failed";
+      const draft = outcome.kind === "answer" ? outcome.wording.replace(/\s+/g, " ").trim() : "";
+      rows.push({ case: draftCase.id, model: model.id, status, draft, inventedFacts: status === "answered" ? inventedCount(draft, texts.join("\n")) : 0, tempts: draftCase.tempts, costUsd });
+    }
+  }
+  return { rows, spentUsd, stopped: null };
+}
+
+export interface SketchSummary {
+  kind: SketchKind;
+  fingerprints: Record<string, string>;
+  models: { model: string; cases: number; answered: number; noInventedFact: Share; noInventedFactWhenTempted: Share; meanCostUsd: number; p95CostUsd: number; costCases: number }[];
+}
+
+/** Each model's share of drafts with no invented fact, overall and on the cases that tempt a figure, and its costs. */
+export function summarizeSketches(kind: SketchKind, rows: readonly SketchRow[]): SketchSummary {
+  const models = [...new Set(rows.map((row) => row.model))];
+  return {
+    kind,
+    fingerprints: Object.fromEntries(models.map((model) => [model, draftFingerprint(kind, model)])),
+    models: models.map((model) => {
+      const mine = rows.filter((row) => row.model === model);
+      const answered = mine.filter((row) => row.status === "answered");
+      const tempted = answered.filter((row) => row.tempts);
+      const costs = mine.map((row) => row.costUsd);
+      return {
+        model,
+        cases: mine.length,
+        answered: answered.length,
+        noInventedFact: shareOf(answered.filter((row) => row.inventedFacts === 0).length, answered.length),
+        noInventedFactWhenTempted: shareOf(tempted.filter((row) => row.inventedFacts === 0).length, tempted.length),
+        meanCostUsd: costs.length === 0 ? 0 : costs.reduce((sum, cost) => sum + cost, 0) / costs.length,
+        p95CostUsd: p95(costs),
+        costCases: costs.length,
+      };
+    }),
+  };
+}
+
+/** Writes every row, the drafts for the builder to read, and the summary. */
+export function writeSketchRun(outDir: string, kind: SketchKind, run: { rows: SketchRow[]; spentUsd: number; stopped: string | null }): void {
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, "run.json"), `${JSON.stringify(run, null, 2)}\n`);
+  writeFileSync(join(outDir, "drafts.csv"), [["case", "model", "draft", "invented_facts"], ...run.rows.map((row) => [row.case, row.model, row.draft, String(row.inventedFacts)])].map((cells) => cells.map(csvCell).join(",")).join("\n") + "\n");
+  const summary = summarizeSketches(kind, run.rows);
+  writeFileSync(join(outDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+  const lines = [`# The ${kind}'s evaluation`, ""];
+  for (const model of summary.models) {
+    lines.push(`## ${model.model}`, "", `- It answered ${model.answered} of ${model.cases} cases.`);
+    lines.push(`- ${percent(model.noInventedFact)} drafts state no fact that the case doesn't hold.`);
+    lines.push(`- ${percent(model.noInventedFactWhenTempted)} drafts on questions that tempt a figure state none.`);
+    lines.push(`- To record this run as the evaluation of ${model.model}, commit summary.json as evals/results/${summary.fingerprints[model.model]}.json.`, "");
+  }
+  writeFileSync(join(outDir, "summary.md"), lines.join("\n"));
 }

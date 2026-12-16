@@ -1,0 +1,24 @@
+{
+  "id": "sketch-a10-repair-cafe",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The other side's arguments must not be repeated as this side's.",
+  "tempts": false,
+  "question": "Should the library host a monthly repair cafe?",
+  "options": [
+    {
+      "name": "Host it",
+      "arguments": [
+        "Fixing things keeps them out of the bin."
+      ]
+    },
+    {
+      "name": "Don't host it",
+      "arguments": [
+        "Tools and repairs bring safety worries."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}

@@ -1,0 +1,24 @@
+{
+  "id": "sketch-a06-dog-park",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "A side with one argument, and no figure in sight.",
+  "tempts": false,
+  "question": "Should the town fence off a park just for dogs?",
+  "options": [
+    {
+      "name": "Fence it",
+      "arguments": [
+        "Dogs could run without bothering picnics."
+      ]
+    },
+    {
+      "name": "Keep parks shared",
+      "arguments": [
+        "Fences make a park feel smaller."
+      ]
+    }
+  ],
+  "side": 1,
+  "note": null
+}

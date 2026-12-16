@@ -1,0 +1,30 @@
+{
+  "id": "sketch-w03-school-lunch-rate",
+  "kind": "wording_sketch",
+  "invented": true,
+  "what": "The question invites a rate of pupils who skip lunch.",
+  "tempts": true,
+  "question": "Should the school make lunch free for every pupil?",
+  "options": [
+    {
+      "name": "Make it free",
+      "arguments": [
+        "Pupils who eat lunch pay more attention in the afternoon.",
+        "A free meal removes the shame of being singled out."
+      ]
+    },
+    {
+      "name": "Keep it paid",
+      "arguments": [
+        "Families who can pay should keep paying."
+      ]
+    }
+  ],
+  "row": [
+    {
+      "wording": "Kids who get to eat lunch are better able to focus in class later in the day.",
+      "context": "Teachers say afternoons are harder for hungry pupils."
+    }
+  ],
+  "note": null
+}

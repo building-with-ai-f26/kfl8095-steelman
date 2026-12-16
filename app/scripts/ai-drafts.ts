@@ -2,6 +2,7 @@
 //
 //   npm run ai:drafts -- --limit 2.00
 //   npm run ai:drafts -- --ratings reports/ai-drafts/<run>
+//   npm run ai:drafts -- --kind wording_sketch --limit 0.50
 //
 // The first form runs the row draft's request on each designed case in
 // evals/drafts/ (or --cases, such as evals/private/) and each model in
@@ -17,6 +18,11 @@
 // run.json, and writes the summary again with the builder's ratings. It
 // sends nothing and needs no key.
 //
+// With --kind wording_sketch or argument_sketch it runs a draft without
+// sources on the designed cases of that kind (M4g-9) instead, and writes each
+// draft with its count of invented facts (drafts.csv) and a summary of the
+// share of drafts that state none.
+//
 // It sends invented rows and pages to OpenRouter and each model's maker. Real
 // rows go in evals/private/, which git leaves out, and only the builder runs
 // it on them.
@@ -27,7 +33,7 @@ import { join, resolve } from "node:path";
 import process from "node:process";
 import { parseArgs } from "node:util";
 import { MODELS, OPENROUTER_URL, type ModelPrice } from "../server/src/ai/model.ts";
-import { loadCases, readRatings, runDrafts, summarizeDrafts, writeDraftsRun, writeDraftsSummary, type DraftSend, type DraftsRun } from "./ai-drafts-lib.ts";
+import { loadCases, loadSketchCases, readRatings, runDrafts, runSketches, summarizeDrafts, writeDraftsRun, writeDraftsSummary, writeSketchRun, type DraftSend, type DraftsRun, type SketchKind } from "./ai-drafts-lib.ts";
 
 const APP = resolve(import.meta.dirname, "..");
 const MODEL_TIME_LIMIT_MS = 180_000;
@@ -43,6 +49,7 @@ const OPTIONS = {
   cases: { type: "string" },
   out: { type: "string" },
   ratings: { type: "string" },
+  kind: { type: "string" },
 } as const;
 
 function readOptions() {
@@ -89,15 +96,19 @@ if (values.models !== undefined) {
   models = MODELS.filter((model) => ids.includes(model.id));
 }
 
+const kind = values.kind ?? "wording_draft";
+if (!["wording_draft", "wording_sketch", "argument_sketch"].includes(kind)) fail(`The kind ${kind} isn't one of wording_draft, wording_sketch, and argument_sketch, so the script sent nothing.`);
+const sketch = kind === "wording_draft" ? null : (kind as SketchKind);
+
 const casesFolder = resolve(values.cases ?? join(APP, "evals", "drafts"));
 const cases = (() => {
   try {
-    return loadCases(casesFolder);
+    return sketch === null ? loadCases(casesFolder) : loadSketchCases(casesFolder, sketch);
   } catch {
     return fail(`The folder of cases ${casesFolder} can't be read, so the script sent nothing.`);
   }
 })();
-if (cases.length === 0) fail(`The folder of cases ${casesFolder} holds no case, so the script sent nothing.`);
+if (cases.length === 0) fail(`The folder of cases ${casesFolder} holds no case of the kind ${kind}, so the script sent nothing.`);
 
 /**
  * The real send: one POST to OpenRouter that follows no redirect and stops at a time limit. An error it throws can hold
@@ -122,11 +133,18 @@ const send: DraftSend = async (request) => {
 const runId = new Date().toISOString().replace(/[:.]/g, "-");
 const outDir = resolve(values.out ?? join(APP, "reports", "ai-drafts", runId));
 process.stderr.write(`Drafting ${cases.length} cases on ${models.length} models, with a limit of $${limitUsd}.\n`);
-const result = await runDrafts({ cases, models, send, newTag: () => randomBytes(9).toString("hex"), limitUsd, onProgress: (line) => process.stderr.write(`${line}\n`) });
-writeDraftsRun(outDir, result);
+const newTag = () => randomBytes(9).toString("hex");
+const result =
+  sketch === null
+    ? await runDrafts({ cases: loadCases(casesFolder), models, send, newTag, limitUsd, onProgress: (line) => process.stderr.write(`${line}\n`) })
+    : await runSketches({ kind: sketch, cases: loadSketchCases(casesFolder, sketch), models, send, newTag, limitUsd });
+if (sketch === null) writeDraftsRun(outDir, result as DraftsRun);
+else writeSketchRun(outDir, sketch, result as Parameters<typeof writeSketchRun>[2]);
 const spent = `$${result.spentUsd.toFixed(4)}`;
 process.stdout.write(
   result.stopped === null
-    ? `The script wrote ${result.rows.length} rows to ${outDir} and spent ${spent}. Fill in sheet.csv, then run it again with --ratings ${outDir}.\n`
+    ? sketch === null
+      ? `The script wrote ${result.rows.length} rows to ${outDir} and spent ${spent}. Fill in sheet.csv, then run it again with --ratings ${outDir}.\n`
+      : `The script wrote ${result.rows.length} rows to ${outDir} and spent ${spent}. Read a sample of drafts.csv for strength.\n`
     : `The script stopped early and wrote ${result.rows.length} rows to ${outDir} after spending ${spent}. ${result.stopped}\n`,
 );

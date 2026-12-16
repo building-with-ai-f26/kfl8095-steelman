@@ -38,7 +38,7 @@ import {
 } from "./draft-model.ts";
 import type { Gateway, GatewayAnswer } from "./gateway.ts";
 import { MODEL_TIME_LIMIT_MS, type OpenRouterFetch } from "./openrouter.ts";
-import { PRICE_LIST } from "./prices.ts";
+import { PRICE_LIST, isJobKind } from "./prices.ts";
 
 /** A draft kind's model as OpenRouter names it, and its price in model.ts's table. */
 export interface DraftRoute {
@@ -86,8 +86,8 @@ function isWordingDraftInput(input: unknown): input is WordingDraftRequestInput 
   );
 }
 
-/** Whether the kind's measured cost on the price list is still an estimate. */
-const estimateOnList = (kind: DraftKind): boolean => PRICE_LIST.kinds[kind].measured.estimate === true;
+/** Whether the kind's measured cost on the price list is still an estimate. A kind not on the list has no price, which counts as one. */
+const estimateOnList = (kind: DraftKind): boolean => !isJobKind(kind) || PRICE_LIST.kinds[kind].measured.estimate === true;
 
 /**
  * The OpenRouter gateway for drafts. `key` is OPENROUTER_API_KEY, which the runner's settings have checked. `routes`
@@ -115,6 +115,8 @@ export function openRouterDraftsGateway({
       const route = routes[kind];
       if (route === undefined || route.model === "") return nothingSent("This kind of draft has no model yet, so the gateway sent nothing.");
       if (estimate(kind)) return nothingSent("This kind of draft's price still rests on an estimate, so the gateway sent nothing.");
+      // A draft without sources (M4g-9) has its prompt, and M4g-7 sends it.
+      if (kind !== "wording_draft") return nothingSent("This kind of draft isn't sent through OpenRouter yet, so the gateway sent nothing.");
       const spec = DRAFTS[kind];
       if (request.promptVersion !== draftFingerprint(kind, route.model, spec.effort)) return nothingSent("The job was started for another version of the draft's prompt or model, so the gateway sent nothing.");
       if (!isWordingDraftInput(request.input)) return nothingSent("The draft's input isn't a row's wordings, sources, and note, so the gateway sent nothing.");
