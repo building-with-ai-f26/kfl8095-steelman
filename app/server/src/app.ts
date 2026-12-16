@@ -47,7 +47,7 @@ import {
   purchaseInput,
   spaceAiInput,
 } from "@steelman/shared";
-import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
+import type { EmailInviteDone, AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
@@ -67,6 +67,7 @@ import { PROFILE_NAME, readProfile } from "./profiles.ts";
 import { readChanges, readSnapshot } from "./read.ts";
 import { readCheckDetails } from "./check-results.ts";
 import { inviteByUsername, listPeople, removeMember, setAccess, setBoardSpace, setRole } from "./sharing.ts";
+import { takeInviteEmail } from "./email-limits.ts";
 import { cancelInvite, inviteByEmail, listInvites, setInviteRole, takeUpInvite } from "./invites.ts";
 import { createSpace, findSpaces, inviteToSpace, joinSpace, listSpacePeople, listSpaces, readMakePublicCounts, readSpace, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpaceSettings } from "./spaces.ts";
 import type { SpaceWriteResult } from "./spaces.ts";
@@ -814,6 +815,26 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   );
 
   /**
+   * Emails a new invitation (M3e-3, H-01), inside the request after it was saved, and awaited, as a sign-in code is.
+   * Without a sender (the test-user mode), over either limit (email-limits.ts), or when the sender refuses, it answers
+   * that the email wasn't sent, and the invitation stays. Nothing it logs holds the address.
+   */
+  async function emailInvitation(boardId: string, person: string, address: string, role: Exclude<Role, "owner">): Promise<"sent" | "not_sent"> {
+    if (!signInDependencies) return "not_sent";
+    const board = await db.selectFrom("board").select("question").where("id", "=", boardId).executeTakeFirst();
+    const inviter = await db.selectFrom("account").select("username").where("id", "=", person).executeTakeFirst();
+    if (!board || !inviter?.username) return "not_sent";
+    if ((await takeInviteEmail(db, clock, address)) !== "ok") return "not_sent";
+    try {
+      await signInDependencies.email.sendInvite(address, { inviter: inviter.username, question: board.question, role, link: `${signInDependencies.origin}/b/${boardId}` });
+      return "sent";
+    } catch {
+      console.error("invite error: the invitation email wasn't sent");
+      return "not_sent";
+    }
+  }
+
+  /**
    * Lets a reader in and returns their role, or answers why not and returns
    * null. Someone getting in by the link for the first time is recorded as a
    * member (Q7).
@@ -987,7 +1008,12 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
       const byEmail = emailInviteInput.safeParse(request.body);
       // Never the issues, which would quote what was typed: an answer can reach a log, and an address mustn't (M-07).
       if (!byEmail.success) return reply.code(400).send({ reason: "invalid" });
-      return answer(reply, await inviteByEmail(services, ids, request.params.board, request.person, byEmail.data.email, byEmail.data.role));
+      const invited = await inviteByEmail(services, ids, request.params.board, request.person, byEmail.data.email, byEmail.data.role);
+      // Only a new invitation is emailed (M3e-3): the same address again, or a new role, sends nothing.
+      if (invited.status !== "done" || invited.invitation !== "new") return answer(reply, invited);
+      const email = await emailInvitation(request.params.board, request.person, byEmail.data.email, byEmail.data.role);
+      const done: EmailInviteDone = { status: "done", seq: invited.seq, invitation: "new", email };
+      return answer(reply, done);
     }
     const body = inviteInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });

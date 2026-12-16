@@ -1,6 +1,7 @@
 // How the service sends email: sign-in codes, and the emails for changing an
 // account's email (M2-8c): a code to the new address, a note to an address
 // another account already uses, and a note to the old address afterwards.
+// From M3e-3, invitations by email to a steelman.
 //
 // Locally (`npm run dev`) codes are printed to the terminal instead of sent
 // (plans/architecture.md §6). The tests keep them in memory. Deployed, they
@@ -20,6 +21,29 @@ export interface EmailSender {
   sendEmailInUse(to: string): Promise<void>;
   /** To the old address, once an account's email has changed (as Notion). */
   sendEmailChanged(to: string, newEmail: string): Promise<void>;
+  /** An invitation by email to a steelman (M3e-3, H-01): who invited them, the question, the role, and the link. */
+  sendInvite(to: string, invite: InviteEmail): Promise<void>;
+}
+
+/** What an invitation email carries (M3e-3), as Google's sharing email does: no message of the inviter's own. */
+export interface InviteEmail {
+  /** The inviter's username. */
+  inviter: string;
+  question: string;
+  role: "viewer" | "voter" | "contributor" | "editor";
+  /** The board's own link. */
+  link: string;
+}
+
+/** What each role lets the invited person do, as the email says it. */
+const YOU_CAN = { viewer: "view", voter: "vote", contributor: "contribute", editor: "edit" } as const;
+
+/** The invitation email's subject and text (M3e-3), copied from Google's sharing email: every line a full sentence. */
+export function inviteEmail({ inviter, question, role, link }: InviteEmail): { subject: string; text: string } {
+  return {
+    subject: `${inviter} invited you to a steelman`,
+    text: `${inviter} invited you to “${question}” on Steelman. You can ${YOU_CAN[role]}.\n\n${link}\n\nSign in with this email address to open it.\n\nIf you don’t know ${inviter}, you can ignore this email.\n`,
+  };
 }
 
 /** Sends the weekly margin report to the builder (M4j-3). Its lines become the email's paragraphs. */
@@ -40,6 +64,10 @@ export const terminalEmail: EmailSender = {
   },
   async sendEmailChanged(to, newEmail) {
     console.log(`\n  To ${to}: this account's email is now ${newEmail}\n  (printed, not emailed: this is npm run dev)\n`);
+  },
+  async sendInvite(to, invite) {
+    const { subject, text } = inviteEmail(invite);
+    console.log(`\n  To ${to}: ${subject}\n\n${text}\n  (printed, not emailed: this is npm run dev)\n`);
   },
 };
 
@@ -85,6 +113,10 @@ export function resendEmail({ apiKey, from, fetch: send = fetch }: { apiKey: str
       ),
     sendEmailChanged: (to, newEmail) =>
       email(to, "Your Steelman email changed", `The email for your Steelman account is now ${newEmail}. If you didn’t make this change, reply to this email.\n`, "Resend refused the email"),
+    sendInvite: (to, invite) => {
+      const { subject, text } = inviteEmail(invite);
+      return email(to, subject, text, "Resend refused the invitation email");
+    },
     sendMarginReport: (to, subject, lines) => email(to, subject, `${lines.join("\n\n")}\n`, "Resend refused the margin report's email"),
   };
 }

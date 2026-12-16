@@ -28,3 +28,11 @@ test("H-01, M-07: the privacy page says what an invitation by email keeps, who s
   );
   expect(page).not.toMatch(/No one but you sees your email\.\s/);
 });
+
+test("H-01, L-07, M-07: the privacy page says Resend sends invitations and what they carry, and how invitation emails are counted", () => {
+  const page = text();
+  expect(page).toContain("When an owner invites your email address to a steelman, Resend emails you the owner’s username, the steelman’s question, the role, and the steelman’s link.");
+  expect(page).toContain(
+    "Each time Steelman emails an invitation, it records a hash of that email address and the time, so that one address gets at most 5 invitations an hour. It also records the time alone, so that it sends at most 60 invitations a day.",
+  );
+});

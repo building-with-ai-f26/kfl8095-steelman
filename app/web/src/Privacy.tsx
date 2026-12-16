@@ -84,6 +84,11 @@ export function Privacy() {
           Each time Steelman emails a code, or tells an address that another account already uses it, it records a hash of that email address and the time, so that it can limit how many emails
           one address gets.
         </li>
+        {/* M3e-3: the invitation email's limits. */}
+        <li>
+          Each time Steelman emails an invitation, it records a hash of that email address and the time, so that one address gets at most 5 invitations an hour. It also records the time alone, so
+          that it sends at most 60 invitations a day.
+        </li>
         <li>To limit how many codes are sent, Steelman counts the code requests from each network address for an hour, in memory only, and never saves that address.</li>
         <li>We don’t record your IP address or your browser with your sign-in.</li>
         <li>Google Cloud logs each request to Steelman with your IP address, your browser, and the address of the page.</li>
@@ -137,6 +142,7 @@ export function Privacy() {
         </li>
         <li>
           <b>Resend</b> sends the codes you use to sign in or to change your email. When your email changes, Resend also sends your old address a note that names your new one. If you ask to change to an email that another account already uses, Resend emails that address to say so instead of sending a code.
+          {/* M3e-3: the invitation email. */} When an owner invites your email address to a steelman, Resend emails you the owner’s username, the steelman’s question, the role, and the steelman’s link.
         </li>
         <li>
           <b>PostHog</b> records usage analytics in the US.

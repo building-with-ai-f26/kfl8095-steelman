@@ -68,6 +68,7 @@ The app stores no user files. Google Cloud holds two buckets, one for Terraform 
 - Every route that writes has a limit per account: 20 boards an hour, 60 writes an hour, 300 votes a minute, and 20 reports an hour.
 - New spaces (M3d-17) count toward the same 20 an hour as new boards, and space invitations count toward the same 20 an hour as board invitations, whatever the answer. Renaming a space counts as a write. No new limit was added, so the limits table is unchanged.
 - Sign-in emails are limited to 5 an hour per address and 30 an hour per network.
+- Invitation emails (M3e-3) are limited to 5 an hour per address, counted in Postgres under a hash apart from the address's sign-in codes, so invitations can't use up anyone's codes. Invitation and daily emails together are limited to 60 a day across the service, which leaves 40 of Resend's free 100 a day for sign-in codes. Over either limit, the invitation is saved and the Owner is told to send the link themselves. An invitation email carries the inviter's username, the question, the role, and the link, and never a message of the inviter's own, so no one can send their own words from Steelman's address.
 - On staging, 32 requests for a sign-in code returned five `400` answers and then `429` with a `retry-after` header. The address was invalid, so no email was sent.
 - Each environment runs at most three servers, and its database disk can grow to 20 GB and no further (M3d-30). Budget alerts are set at $25 a month for production and $10 for staging. Google's budgets alert and do not stop spending.
 
