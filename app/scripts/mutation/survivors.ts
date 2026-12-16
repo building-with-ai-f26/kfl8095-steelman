@@ -3,6 +3,8 @@
 // (plans/architecture.md §8, guard 4). The nightly run prints this and puts
 // it in an issue.
 
+import { existsSync, readFileSync } from "node:fs";
+
 export interface Survivor {
   file: string;
   line: number;
@@ -35,7 +37,7 @@ interface Mutant {
 }
 
 /** The parts of Stryker's report (mutation-testing-report-schema) used here. */
-interface Report {
+export interface Report {
   schemaVersion?: string;
   thresholds?: { high: number; low: number };
   files: Record<string, { source: string; mutants: Mutant[] }>;
@@ -67,6 +69,33 @@ export function readReport(report: Report): Summary {
   }
   const ran = caught + missed;
   return { score: ran === 0 ? null : (caught / ran) * 100, survivors };
+}
+
+/**
+ * What survivors-cli.ts exits with when breaks went unnoticed: a code of its own, so the nightly workflow can tell it
+ * from a crash or a missing report (exit code 1), which must leave the issue alone and turn the run red (M3f-2).
+ */
+export const MISSED_EXIT_CODE = 3;
+
+/** Reads each part's report, and names any that is missing, so fewer parts are never added up as if they were all. */
+export function readReports(paths: readonly string[]): Report[] {
+  const missing = paths.filter((path) => !existsSync(path));
+  if (missing.length > 0) throw new Error(`No mutation report at ${missing.join(", ")}. A part of the run didn't finish, so the reports can't be added up.`);
+  return paths.map((path) => JSON.parse(readFileSync(path, "utf8")) as Report);
+}
+
+/**
+ * The reports of the nightly run's parts (scripts/mutation/shards.ts, M3f-2), as one report: each file's breaks from
+ * every part that broke some of it. The parts break different statements, so nothing is counted twice.
+ */
+export function mergeReports(reports: readonly Report[]): Report {
+  const files: Report["files"] = {};
+  for (const report of reports) {
+    for (const [file, { source, mutants }] of Object.entries(report.files)) {
+      files[file] = { source, mutants: [...(files[file]?.mutants ?? []), ...mutants] };
+    }
+  }
+  return { ...reports[0], files };
 }
 
 /** Stryker's lines start at 1 and its columns at 1. */
