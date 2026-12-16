@@ -118,7 +118,7 @@ test.describe("with the fake model's answer held", () => {
       // The toggle, with writing pressed.
       await expect(writeForm(page).getByRole("group", { name: "How to add the wording" })).toBeVisible();
       await expect(writeForm(page).getByRole("button", { name: "Write it yourself" })).toHaveAttribute("aria-pressed", "true");
-      await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI reads the wordings in this row and writes a clearer one of the same idea. It costs 10 credits.");
+      await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.");
       await toAi(page);
       await expect(aiForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("aria-pressed", "true");
       await expect(note(page)).not.toHaveAttribute("placeholder");
@@ -490,4 +490,31 @@ test.describe("with the fake model", () => {
     const row = (snapshot.versions as { argumentId: string; wording: string | null; authorName: string }[]).filter((version) => version.argumentId === lead.argument);
     expect(row.find((version) => version.wording?.startsWith(FAKE_DRAFT_OPENING))?.authorName).toBe("jordan_w");
   });
+});
+
+// The row draft's words after December 15 (M4f-9, K-03, K-01): the robot's
+// hint says the draft searches, with no price, and a landed draft's hover
+// says what its search found. The fake model's search finds only the row's
+// own links, which a draft never opens twice, so it found no page to read.
+test.describe("the words of a draft that searches", () => {
+  test.use({ jobs: drafts() });
+
+  for (const width of [1280, 375]) {
+    test(`M4f-9, K-03, K-01: at ${width} px, the hint says the draft searches, and a landed draft's hover says what its search found`, async ({ board }) => {
+      await ready(board);
+      const page = await board.open("jordan_w", { width });
+      await openPlus(page, width);
+      const robotToggle = writeForm(page).getByRole("button", { name: "AI draft", exact: true });
+      await expect(robotToggle).toHaveAttribute("data-tooltip", "AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.");
+      await expect(robotToggle).toHaveAccessibleDescription("AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.");
+      await cleanScan(page);
+      await toAi(page);
+      await start(page).click();
+      await expect.poll(async () => (await tick(page), await drafted(page).count()), { timeout: 20_000 }).toBe(1);
+      const glyph = drafted(page).locator(".sm-ai-byline .sm-ai-glyph");
+      await glyph.hover();
+      await expect(drafted(page).locator(".sm-ai-about")).toContainText("It searched the web and found no page it could read.");
+      await cleanScan(page);
+    });
+  }
 });

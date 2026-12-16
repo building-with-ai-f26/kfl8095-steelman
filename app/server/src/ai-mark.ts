@@ -55,7 +55,15 @@ export function aiMarkOf(job: { kind: string; model: string | null; createdAt: D
     kind: job.kind,
     model: modelName(job.model),
     at: job.createdAt.toISOString(),
-    counts: { wordings: count(job.counts, "wordings"), sources: count(job.counts, "sources"), sourcesRead: count(job.counts, "sourcesRead") },
+    counts: {
+      wordings: count(job.counts, "wordings"),
+      sources: count(job.counts, "sources"),
+      sourcesRead: count(job.counts, "sourcesRead"),
+      // A draft that searched (M4f-8) carries its search counts; one from before keeps the counts it had (M4f-9).
+      ...(job.counts !== null && "searches" in job.counts
+        ? { searches: count(job.counts, "searches"), newPagesRead: count(job.counts, "newPagesRead"), citationsKept: count(job.counts, "citationsKept") }
+        : {}),
+    },
   };
 }
 

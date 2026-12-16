@@ -75,9 +75,10 @@ function useMyName(on: boolean): string | null {
 
 /**
  * The pen and the robot at the top of the row's form. The robot's hint is drawn only for the eye (Hints.tsx), so a
- * screen reader hears what an AI draft does and costs from its description.
+ * screen reader hears what an AI draft does from its description. Start's face says the price (M4f-9), and the toggle
+ * is drawn only once the price is known, so it still takes one.
  */
-export function DraftToggle({ mode, price, onMode }: { mode: "write" | "ai"; price: number; onMode(mode: "write" | "ai"): void }) {
+export function DraftToggle({ mode, onMode }: { mode: "write" | "ai"; price: number; onMode(mode: "write" | "ai"): void }) {
   const aboutId = useId();
   return (
     <>
@@ -85,12 +86,12 @@ export function DraftToggle({ mode, price, onMode }: { mode: "write" | "ai"; pri
         <button type="button" className="cursor-interaction" data-action="compose" aria-pressed={mode === "write"} aria-label="Write it yourself" data-tooltip="Write" onClick={() => onMode("write")}>
           <Icon name="pen-line" />
         </button>
-        <button type="button" className="cursor-interaction" data-action="wording-open" aria-pressed={mode === "ai"} aria-label="AI draft" aria-describedby={aboutId} data-tooltip={draftAbout(price)} onClick={() => onMode("ai")}>
+        <button type="button" className="cursor-interaction" data-action="wording-open" aria-pressed={mode === "ai"} aria-label="AI draft" aria-describedby={aboutId} data-tooltip={draftAbout()} onClick={() => onMode("ai")}>
           <Icon name="bot" />
         </button>
       </div>
       <span id={aboutId} className="sm-sr">
-        {draftAbout(price)}
+        {draftAbout()}
       </span>
     </>
   );

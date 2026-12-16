@@ -17,9 +17,12 @@ import { WHY } from "./display.ts";
 
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 
-/** What an AI draft does and costs: the robot's hover, and its description for a screen reader. Its name says "AI draft". */
-export function draftAbout(price: number): string {
-  return `AI reads the wordings in this row and writes a clearer one of the same idea. It costs ${credits(price)}.`;
+/**
+ * What an AI draft does: the robot's hover, and its description for a screen reader. Its name says "AI draft", and
+ * Start's face says the price, so the price isn't said here (M4f-9, the builder's rule of Dec 12).
+ */
+export function draftAbout(): string {
+  return "AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.";
 }
 
 /** The note's visible label above the field, which is also its name. */

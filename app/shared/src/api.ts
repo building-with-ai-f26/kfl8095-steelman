@@ -112,6 +112,10 @@ export interface DraftCounts {
   wordings: number;
   sources: number;
   sourcesRead: number;
+  /** A draft that searched (M4f-8, M4f-9): its searches, the new pages it read, and the citations its check kept. Left out before. */
+  searches?: number;
+  newPagesRead?: number;
+  citationsKept?: number;
 }
 
 /**
