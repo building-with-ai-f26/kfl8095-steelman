@@ -471,7 +471,7 @@ describe("how a draft ends without a posted wording", () => {
     await expectFailedAndRefunded(b, job, "draft_same");
   });
 
-  test("M4f-2, K-03, K-04: a stop before the write ends it stopped and refunded, with no model call and nothing posted", async () => {
+  test("M4f-2, K-03, K-04: a stop after the search ends it stopped and refunded, with no write call and nothing posted", async () => {
     const { b, job } = await queued([link(1)], "Make it shorter.");
     const { stopJob } = await import("../../src/runner/jobs.ts");
     const reader = savedPages({ [link(1)]: readPage(link(1)) }, { before: async () => void (await stopJob(services, job, b.ben)) });
@@ -480,6 +480,29 @@ describe("how a draft ends without a posted wording", () => {
 
     expect(result).toEqual({ status: "ended_meanwhile", costUsd: 0 });
     expect(calls.filter((call) => call.step === "write")).toEqual([]);
+    expect(await read.job(job)).toMatchObject({ state: "stopped", ended_reason: "stopped_by_person", focus: null });
+    expect(await read.refunds(job)).toBe(1);
+    expect(await read.balance(b.ben)).toBe(12);
+    expect(await read.posted(b.board)).toEqual([]);
+  });
+
+  test("M4f-8, K-03, K-04: a stop before the search ends it stopped and refunded, with no gateway call of any step, no page read, and nothing posted", async () => {
+    const { b, job } = await queued([link(1)], "Make it shorter.");
+    const { stopJob } = await import("../../src/runner/jobs.ts");
+    const reader = savedPages({ [link(1)]: readPage(link(1)) });
+    const gateway = counted(fakeGateway({ answers: { wording_draft: [wrote("Many people can only visit on Sunday.")] }, wait: noSleep }));
+    const runner = wordingDraftRunner({ reader, ids, log: () => {} });
+    // The person presses Stop once the runner has claimed the draft, before it reads the row or searches.
+    const stoppedFirst: typeof runner = async (given, through, id) => {
+      await stopJob(services, id, b.ben);
+      return runner(given, through, id);
+    };
+
+    const result = await runJob(services, gateway, job, { wording_draft: stoppedFirst });
+
+    expect(result).toEqual({ status: "ended_meanwhile", costUsd: 0 });
+    expect(gateway.calls).toEqual([]);
+    expect(reader.calls).toEqual([]);
     expect(await read.job(job)).toMatchObject({ state: "stopped", ended_reason: "stopped_by_person", focus: null });
     expect(await read.refunds(job)).toBe(1);
     expect(await read.balance(b.ben)).toBe(12);

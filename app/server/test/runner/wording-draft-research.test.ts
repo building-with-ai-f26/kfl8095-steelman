@@ -125,6 +125,15 @@ describe("a draft that found new pages", () => {
     expect(await read.job(job)).toMatchObject({ state: "done", draft_counts: { searches: 1, newPagesRead: 2, citationsKept: 1 } });
   });
 
+  test("M4f-9, K-01: the job's counts say how many new pages the model cited before its check, so the hover can tell a draft that cited none", async () => {
+    const citing = await queued("Look into families.");
+    await run(citing.job, pages([1, 2]), { search: [searched([found(1), found(2)])], write: [wroteCiting([2, 3])], check: [judged("supports"), judged("partly")] });
+    expect(await read.job(citing.job)).toMatchObject({ state: "done", draft_counts: { newPagesRead: 2, citations: 2, citationsKept: 1 } });
+    const none = await queued("Look into families.");
+    await run(none.job, pages([1, 2]), { search: [searched([found(1), found(2)])], write: [wroteCiting([])], check: [] });
+    expect(await read.job(none.job)).toMatchObject({ state: "done", draft_counts: { newPagesRead: 2, citations: 0, citationsKept: 0 } });
+  });
+
   test("M4f-8, K-03: the write sees the new pages numbered after the row's sources, and the search sees rowSearchView's answer", async () => {
     const { job } = await queued("Look into families.");
     const { calls } = await run(job, pages([1]), { search: [searched([found(1)])], write: [wroteCiting([2])], check: [judged("supports")] });

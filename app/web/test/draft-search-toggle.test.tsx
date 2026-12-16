@@ -34,7 +34,7 @@ test("M4g-8, K-03: the form draws the globe, named Search, not pressed, with Sta
   for (const words of [ROW_DRAFT_WORDS, SIDE_DRAFT_WORDS]) {
     const form = renderToString(<DraftAiForm words={words} price={1} searchPrice={10} note="" onNote={() => {}} onMode={() => {}} onClose={() => {}} onStart={async () => null} />);
     expect(form).toMatch(/<button[^>]*aria-pressed="false"[^>]*data-action="search"|<button[^>]*data-action="search"[^>]*aria-pressed="false"/);
-    expect(form).toContain(`data-tooltip="${SEARCH_ABOUT}"`);
+    expect(form).toContain(`data-tooltip="${words.searchAbout}"`);
     expect(text(form)).toContain("Search");
     expect(text(form)).toContain("Start · 1 credit");
   }

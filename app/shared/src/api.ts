@@ -115,6 +115,8 @@ export interface DraftCounts {
   /** A draft that searched (M4f-8, M4f-9): its searches, the new pages it read, and the citations its check kept. Left out before. */
   searches?: number;
   newPagesRead?: number;
+  /** How many of the new pages the model cited, before its check (M4f-9). Left out by a job from before this count. */
+  citations?: number;
   citationsKept?: number;
 }
 

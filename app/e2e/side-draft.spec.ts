@@ -37,7 +37,7 @@ const plus = (page: Page): Locator => page.getByRole("button", { name: "Add an a
 const writeForm = (page: Page): Locator => page.getByRole("form", { name: "New argument for Yes" });
 const aiForm = (page: Page): Locator => page.getByRole("form", { name: "AI draft of a new argument" });
 const start = (page: Page): Locator => aiForm(page).getByRole("button", { name: "Start 10 credits", exact: true });
-const note = (page: Page): Locator => aiForm(page).getByRole("textbox", { name: "What AI should look into (optional)" });
+const note = (page: Page): Locator => aiForm(page).getByRole("textbox", { name: "What should it look into? (optional)" });
 const running = (page: Page): Locator => page.locator(".sm-new-idea .sm-research");
 const progress = (page: Page): Locator => page.getByRole("region", { name: "AI argument" });
 const drafted = (page: Page): Locator => page.locator(".sm-idea").filter({ has: page.locator(".sm-claim", { hasText: NEW }) });

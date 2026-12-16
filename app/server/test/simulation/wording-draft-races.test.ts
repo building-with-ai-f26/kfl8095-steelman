@@ -216,7 +216,7 @@ describe("the note is kept only while the draft runs", () => {
 });
 
 describe("a draft delivered twice, and the transactions around its calls", () => {
-  test("M4f-2, K-03: a draft delivered twice at once runs once: one read, one model call, one wording, and one spend", async () => {
+  test("M4f-2, K-03: a draft delivered twice at once runs once: one read, one search and one write call, one wording, and one spend", async () => {
     const { b, job } = await queued();
     const reader = savedPages({ [link(1)]: readPage(link(1)) });
     const gateway = counted(fakeGateway({ answers: { wording_draft: ANSWER }, wait: noSleep }));
@@ -254,14 +254,14 @@ describe("a draft delivered twice, and the transactions around its calls", () =>
   test("M4f-2, K-04: slow reads stop before the time cap leaves too little for the model call, and the draft is posted with what it read", async () => {
     const b = await draftBoard(db.client, appDb, ids, clock, [1, 2, 3, 4, 5].map(link));
     const job = await queuedDraft(services, b);
-    const reader = savedPages(Object.fromEntries(b.links.map((page) => [page, readPage(page)])), { before: async () => clock.advance(140_000) });
+    const reader = savedPages(Object.fromEntries(b.links.map((page) => [page, readPage(page)])), { before: async () => clock.advance(350_000) });
     const started = clock.now().getTime();
 
     const { result } = await run(job, noSleep, reader);
 
     expect(result).toMatchObject({ status: "done" });
-    expect(reader.calls).toEqual(b.links.slice(0, 5));
+    expect(reader.calls).toEqual(b.links.slice(0, 3));
     expect(clock.now().getTime() - started).toBeLessThan(PRICE_LIST.kinds.wording_draft.timeCapMinutes * 60_000);
-    expect(await read.job(job)).toMatchObject({ draft_counts: { wordings: 1, sources: 5, sourcesRead: 5 } });
+    expect(await read.job(job)).toMatchObject({ draft_counts: { wordings: 1, sources: 5, sourcesRead: 3 } });
   });
 });

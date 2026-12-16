@@ -19,7 +19,7 @@ const LEAD = "Sunday is the only free day for many people who work weekdays.";
 /** What the fake model writes for a draft without sources (server/src/runner/fake-answers.ts fakeSketchAnswer). */
 const SKETCH = "A short draft that the fake model wrote without any sources.";
 const SHOTS = process.env.M4G_SHOTS;
-const SEARCH_HOVER = "AI also reads the sources, searches the web for more, and checks each one it cites.";
+const SEARCH_HOVER = { row: "AI also reads the sources, searches the web for more, and checks each one it cites.", side: "AI also searches the web and checks each source it cites." };
 const NO_SOURCES = "It read this steelman and no sources. AI can be wrong, so check it before you vote.";
 const PRIVACY =
   "When you ask AI for a draft with Search off, Steelman sends OpenRouter the steelman’s question, each option’s name, the first wording of every visible argument, the row’s visible wordings when the draft is for a row, and your note if you wrote one, and it sends no source text and no search queries.";
@@ -113,8 +113,8 @@ test.describe("with the fake model", () => {
         const page = await board.open("jordan_w", { width });
         await openAi(page, where, width);
         await expect(globe(page, where)).toHaveAttribute("aria-pressed", "false");
-        await expect(globe(page, where)).toHaveAttribute("data-tooltip", SEARCH_HOVER);
-        await expect(globe(page, where)).toHaveAccessibleDescription(SEARCH_HOVER);
+        await expect(globe(page, where)).toHaveAttribute("data-tooltip", SEARCH_HOVER[where]);
+        await expect(globe(page, where)).toHaveAccessibleDescription(SEARCH_HOVER[where]);
         await expect(globe(page, where).locator("svg.lucide-globe")).toHaveCount(1);
         await expect(start(page, where)).toHaveText("Start · 1 credit");
         await expect(start(page, where)).toHaveAccessibleName("Start 1 credit");

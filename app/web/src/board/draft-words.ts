@@ -112,8 +112,8 @@ export interface DraftWords {
   about: string;
   /** The note's visible label. */
   fieldLabel: string;
-  /** The note's name, where it isn't its visible label. */
-  fieldName?: string;
+  /** The globe's hover and description: what Search adds to this kind of draft (M4g-8). */
+  searchAbout: string;
   runningLabel(name: string | null): string;
   refusal(answer: DraftRefused, price: number, canBuy?: boolean): string;
 }
@@ -124,6 +124,7 @@ export const ROW_DRAFT_WORDS: DraftWords = {
   groupLabel: "How to add the wording",
   about: draftAbout(),
   fieldLabel: DRAFT_FOCUS_LABEL,
+  searchAbout: SEARCH_ABOUT,
   runningLabel: draftRunningLabel,
   refusal: (answer, price, canBuy) => draftRefusal(answer as Parameters<typeof draftRefusal>[0], price, canBuy),
 };
@@ -141,14 +142,14 @@ export function sideDraftRefusal(answer: DraftRefused, price: number, canBuy = f
 
 /**
  * A side's argument draft (M4g-5). The robot's hover leaves the price to Start's face, as the row's does since M4f-9.
- * The note's label asks the question; its name says whose look it steers.
  */
 export const SIDE_DRAFT_WORDS: DraftWords = {
   formLabel: "AI draft of a new argument",
   groupLabel: "How to add the argument",
   about: "AI reads the arguments on this side, looks for a reason none of them makes, and writes it.",
   fieldLabel: "What should it look into? (optional)",
-  fieldName: "What AI should look into (optional)",
+  // A side's draft reads no source the side already cites, so its globe says only what Search adds.
+  searchAbout: "AI also searches the web and checks each source it cites.",
   runningLabel: (name) => `${whose(name)} is drafting a new argument.`,
   refusal: sideDraftRefusal,
 };

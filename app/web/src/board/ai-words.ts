@@ -57,9 +57,11 @@ function argumentSentence({ model, counts: { newPagesRead = 0, citationsKept = 0
 }
 
 /** The hover's sentence on a draft's search (M4f-9), or nothing for a draft from before M4f-8. */
-function searchSentence({ searches, newPagesRead = 0, citationsKept = 0 }: VersionAi["counts"]): string {
+function searchSentence({ searches, newPagesRead = 0, citations, citationsKept = 0 }: VersionAi["counts"]): string {
   if (searches === undefined) return "";
   if (newPagesRead === 0) return "It searched the web and found no page it could read.";
+  // The model cited none of the pages, so no check ran.
+  if (citations === 0) return `It searched the web and read ${pagesWord(newPagesRead)}, but cited none of them.`;
   if (citationsKept === 0) return `It searched the web and read ${pagesWord(newPagesRead)}, but its evidence check found none that supports this wording.`;
   return `It searched the web, read ${pagesWord(newPagesRead)}, and added the ${citationsKept} that its evidence check found to support this wording.`;
 }

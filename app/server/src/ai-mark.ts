@@ -62,7 +62,13 @@ export function aiMarkOf(job: { kind: string; model: string | null; createdAt: D
       // A draft that searched (M4f-8) carries its search counts; one from before keeps the counts it had (M4f-9). An
       // argument draft records the pages it read as `pagesRead`, all of them new (M4g-5).
       ...(job.counts !== null && "searches" in job.counts
-        ? { searches: count(job.counts, "searches"), newPagesRead: count(job.counts, job.kind === "argument_draft" ? "pagesRead" : "newPagesRead"), citationsKept: count(job.counts, "citationsKept") }
+        ? {
+            searches: count(job.counts, "searches"),
+            newPagesRead: count(job.counts, job.kind === "argument_draft" ? "pagesRead" : "newPagesRead"),
+            // How many new pages the model cited before its check, where the job counted them (M4f-9).
+            ...("citations" in job.counts ? { citations: count(job.counts, "citations") } : {}),
+            citationsKept: count(job.counts, "citationsKept"),
+          }
         : {}),
     },
   };

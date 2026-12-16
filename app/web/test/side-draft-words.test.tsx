@@ -34,13 +34,12 @@ test("M4g-5, K-03: the robot's hint on the side's form is one whole sentence tha
   expect(SIDE_DRAFT_WORDS.about).toMatch(WHOLE);
 });
 
-test("M4g-5, K-03: the side's AI form has its one field, named as the row says, and Start's face is right for 10 credits", () => {
+test("M4g-5, K-03: the side's AI form has its one field, named by its visible label, and Start's face is right for 10 credits", () => {
   expect(SIDE_DRAFT_WORDS.fieldLabel).toBe("What should it look into? (optional)");
-  expect(SIDE_DRAFT_WORDS.fieldName).toBe("What AI should look into (optional)");
   const form = renderToString(<DraftAiForm words={SIDE_DRAFT_WORDS} price={10} note="" onNote={() => {}} onMode={() => {}} onClose={() => {}} onStart={async () => null} />);
   expect(form).toContain('aria-label="AI draft of a new argument"');
   expect(form).toContain("What should it look into? (optional)");
-  expect(form).toContain('aria-label="What AI should look into (optional)"');
+  expect(form).not.toMatch(/<textarea[^>]*aria-label=/);
   expect(form).toContain('maxLength="200"');
   expect(form).toContain('aria-label="How to add the argument"');
   expect(form).toContain(SIDE_DRAFT_WORDS.about);

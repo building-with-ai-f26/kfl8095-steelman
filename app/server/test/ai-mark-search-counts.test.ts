@@ -13,3 +13,7 @@ test("M4f-9, K-01: a job that searched gives the mark its searches, new pages re
 test("M4f-9, K-01: a job from before the search gives the mark the counts it had", () => {
   expect(aiMarkOf(job({ wordings: 1, sources: 1, sourcesRead: 1 })).counts).toEqual({ wordings: 1, sources: 1, sourcesRead: 1 });
 });
+
+test("M4f-9, K-01: a job that records the new pages its model cited gives the mark that count too", () => {
+  expect(aiMarkOf(job({ wordings: 1, sources: 1, sourcesRead: 1, searches: 1, newPagesRead: 3, citations: 0, citationsKept: 0 })).counts).toEqual({ wordings: 1, sources: 1, sourcesRead: 1, searches: 1, newPagesRead: 3, citations: 0, citationsKept: 0 });
+});

@@ -120,6 +120,8 @@ export interface DraftCounts {
   /** How many searches it made, how many new pages it read, and how many of their citations the check kept (M4f-8). */
   searches: number;
   newPagesRead: number;
+  /** How many of the new pages the model cited, before its check, so the hover can tell a draft that cited none. */
+  citations: number;
   citationsKept: number;
 }
 
@@ -456,6 +458,7 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
     sourcesLeftOut: fitted.leftOut,
     searches: tally.searches,
     newPagesRead: tally.newPagesRead,
+    citations: cited.length,
     citationsKept: tally.citationsKept,
   };
   const version = ids.itemId();

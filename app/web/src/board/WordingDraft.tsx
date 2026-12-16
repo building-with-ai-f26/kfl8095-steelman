@@ -104,16 +104,16 @@ export function DraftToggle({ mode, onMode, words = ROW_DRAFT_WORDS }: { mode: "
  * Perplexity offer web search beside what is typed. Not pressed at first, so the cheaper draft is the default. Its
  * hover says what Search adds, and a screen reader hears it as its description.
  */
-export function SearchToggle({ pressed, onToggle }: { pressed: boolean; onToggle(): void }) {
+export function SearchToggle({ pressed, onToggle, about = SEARCH_ABOUT }: { pressed: boolean; onToggle(): void; about?: string }) {
   const aboutId = useId();
   return (
     <>
-      <button type="button" className="sm-ai-search cursor-interaction" data-action="search" aria-pressed={pressed} aria-describedby={aboutId} data-tooltip={SEARCH_ABOUT} onClick={onToggle}>
+      <button type="button" className="sm-ai-search cursor-interaction" data-action="search" aria-pressed={pressed} aria-describedby={aboutId} data-tooltip={about} onClick={onToggle}>
         <Icon name="globe" />
         Search
       </button>
       <span id={aboutId} className="sm-sr">
-        {SEARCH_ABOUT}
+        {about}
       </span>
     </>
   );
@@ -259,7 +259,7 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
           to one line in a row's narrow card. */}
       <div className="sm-ai-top">
         <DraftToggle mode="ai" price={price} onMode={onMode} words={words} />
-        {searchPrice !== undefined ? <SearchToggle pressed={search} onToggle={() => setSearch((on) => !on)} /> : null}
+        {searchPrice !== undefined ? <SearchToggle pressed={search} onToggle={() => setSearch((on) => !on)} about={words.searchAbout} /> : null}
       </div>
       {/* Labelled above the field, as GOV.UK's text inputs are, so the label stays once the note is typed. GOV.UK's guidance
           is to use no placeholder, so the label isn't said twice. */}
@@ -267,7 +267,6 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
       <textarea
         ref={field}
         id={fieldId}
-        aria-label={words.fieldName}
         className="sm-draft-claim sm-draft-solo ph-no-capture"
         maxLength={DRAFT_FOCUS_MAX}
         value={note}
