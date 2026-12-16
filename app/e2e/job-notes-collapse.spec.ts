@@ -9,9 +9,9 @@
 // test lets each go.
 
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { grantCredits } from "../server/src/credits.ts";
-import { expect, test } from "./support/board.ts";
+import { TEST_POSTHOG, expect, test } from "./support/board.ts";
 import type { TestBoard } from "./support/board.ts";
 import { find } from "./support/screen.ts";
 
@@ -23,7 +23,7 @@ const ARGUMENT_DONE = "AI added an argument at the bottom of the side.";
 
 const group = (page: Page): Locator => page.getByRole("region", { name: "2 AI notes" });
 const chevron = (page: Page): Locator => group(page).getByRole("button", { name: /^(Show|Hide) the 2 notes$/ });
-const closeAll = (page: Page): Locator => group(page).getByRole("button", { name: "Close all 2 notes" });
+const closeAll = (page: Page): Locator => group(page).getByRole("button", { name: "Close both notes" });
 const list = (page: Page): Locator => group(page).getByRole("list");
 const plus = (page: Page): Locator => page.getByRole("button", { name: "Add an argument for Yes" });
 
@@ -189,4 +189,24 @@ test("K-02, M-15: at 1280 px, two finished drafts still show as two cards, each 
   await expect(page.locator(".sm-job .sm-card-meta")).toHaveCount(2);
   await cleanScan(page);
   await shot(page, "two-1280");
+});
+
+test.describe("with the analytics notice showing", () => {
+  test.use({ analytics: true });
+
+  test("K-02, M-15: at 375 px, the page's foot keeps both the cards' height and the notice's height free", async ({ board }) => {
+    await ready(board);
+    await finishTwo(board);
+    // PostHog's script is stood in for, so nothing reaches PostHog and the notice opens.
+    const page = await board.open("jordan_w", { width: 375, prepare: (context: BrowserContext) => context.route(`${TEST_POSTHOG.host}/**`, (route) => route.fulfill({ contentType: "text/javascript", body: "" })) });
+    await expect(group(page)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Analytics" })).toBeVisible();
+    const space = await page.evaluate(() => {
+      const root = document.querySelector<HTMLElement>("#steelman-study")!;
+      const read = (name: string) => parseFloat(getComputedStyle(root).getPropertyValue(name)) || 0;
+      return { jobs: read("--sm-jobs-space"), notice: read("--sm-notice-space"), padding: parseFloat(getComputedStyle(root).paddingBottom) };
+    });
+    expect(space.notice).toBeGreaterThan(0);
+    expect(space.padding).toBeCloseTo(space.jobs + space.notice, 0);
+  });
 });

@@ -462,8 +462,8 @@ export class BoardSession {
    * is sent now or not at all. A start the service took, or one refused because the wording changed first, reads the
    * board again, so the card shows the wording as it stands.
    */
-  async startCheck(versionId: string, rev: number): Promise<CheckStartAnswer | "not_found" | "invalid" | "unreachable"> {
-    const answer = await startCheck(this.board, versionId, rev);
+  async startCheck(versionId: string, rev: number, credits?: number): Promise<CheckStartAnswer | "not_found" | "invalid" | "unreachable"> {
+    const answer = await startCheck(this.board, versionId, rev, credits);
     if (typeof answer === "object" && (answer.status === "started" || ("reason" in answer && answer.reason === "revision_changed"))) await this.refresh();
     return answer;
   }

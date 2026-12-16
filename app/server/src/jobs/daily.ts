@@ -57,6 +57,11 @@ export interface DailyMarginEmail {
   print: (line: string) => void;
 }
 
+/** The daily call's log level: WARNING when the reprice or the margin email failed, so the builder sees it, else INFO. */
+export function dailySeverity(result: { repriced: unknown; marginEmail: unknown }): "WARNING" | "INFO" {
+  return result.repriced === "failed" || result.marginEmail === "failed" ? "WARNING" : "INFO";
+}
+
 /**
  * The whole daily call: the clean-up above, then the AI jobs' sweep for everyone (K-04, M4c-2), the backstop for a job
  * that died while nobody read its person's list, then expiry of purchases' credits (M4d-5), and then clearing source

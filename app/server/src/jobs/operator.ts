@@ -140,7 +140,7 @@ async function emailMarginReport(db: Db, clock: Clock, { marginEmail }: Operator
 }
 
 /** The sentence when every kind already had today's row. */
-export const ALREADY_REPRICED = "Steelman already repriced today, so it wrote no new price.";
+export const ALREADY_REPRICED = "Steelman repriced less than 6 days ago, so it wrote no new price.";
 
 /** `reprice` (M4j-6): reprices at once, on any day, and prints each price it moved, or that none moved. */
 async function repriceNow(db: Db, clock: Clock, { reprice: setUp }: OperatorDependencies): Promise<{ ok: boolean; sentence: string }> {

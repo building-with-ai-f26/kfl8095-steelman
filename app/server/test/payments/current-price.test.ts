@@ -95,13 +95,12 @@ describe("the price at a time", () => {
   });
 
   test("M4j-5, K-04: a hold written while a raise waits doesn't undo the raise once its date comes", async () => {
-    await addRow("check", 1, 0.095, at(100), { reason: "hold", written: at(100) });
-    // A raise for the test fixture's sake: the check's band doesn't move, but the table holds whatever was written.
-    await addRow("check", 2, 0.18, at(130), { reason: "raise", written: at(100) });
-    await addRow("check", 1, 0.095, at(107), { reason: "hold", written: at(107) });
+    await addRow("wording_sketch", 1, 0.09, at(100), { reason: "hold", written: at(100) });
+    await addRow("wording_sketch", 2, 0.18, at(130), { reason: "raise", written: at(100) });
+    await addRow("wording_sketch", 1, 0.09, at(107), { reason: "hold", written: at(107) });
 
-    expect((await currentPrice(appDb, "check", at(120))).credits).toBe(1);
-    expect((await currentPrice(appDb, "check", at(131))).credits).toBe(2);
+    expect((await currentPrice(appDb, "wording_sketch", at(120))).credits).toBe(1);
+    expect((await currentPrice(appDb, "wording_sketch", at(131))).credits).toBe(2);
   });
 
   test("M4j-5, K-04: every kind on the list but the test job has a price, read in one go", async () => {

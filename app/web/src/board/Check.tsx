@@ -225,7 +225,8 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
     awaited.current = { at: version.check?.at };
     setSending(true);
     setSaid(null);
-    const answer = await board.startCheck(version);
+    // The price the button shows goes with the start, so a price moved since is refused and nothing is spent (M4j-5).
+    const answer = await board.startCheck(version, price);
     await jobStore.refresh();
     setSending(false);
     if (typeof answer === "object" && answer.status === "started") {

@@ -186,9 +186,14 @@ export function hideNotesLabel(count: number): string {
   return `Hide the ${count} notes`;
 }
 
-/** The collapsed card's X, which closes every note on it: "Close all 2 notes". */
+/** The collapsed card's X, which closes every note on it: "Close both notes" for two, "Close all 3 notes" for more. */
 export function closeAllNotesLabel(count: number): string {
-  return `Close all ${count} notes`;
+  return count === 2 ? "Close both notes" : `Close all ${count} notes`;
+}
+
+/** Said when a start is refused because the price moved since its button was drawn (M4j-5). Nothing was spent. */
+export function priceChangedSentence(price: number): string {
+  return `The price is now ${price} ${price === 1 ? "credit" : "credits"}, so Steelman spent nothing.`;
 }
 
 /** The button's face, which always shows the price: "Start · 1 credit". */
@@ -267,8 +272,11 @@ const DRAFT_NOTES: Record<string, string> = {
   ai_turned_off: "AI was turned off, so AI’s wording wasn’t posted.",
 };
 
-/** Why a side's draft without sources gave its credit back (M4g-8), where the reason word alone would say it of a check. */
-const SIDE_SKETCH_NOTES: Record<string, string> = {
+/**
+ * Why a side's draft gave its credits back, with or without sources (M4g-8, M4j-8), where the reason word alone would
+ * say it of a check.
+ */
+const SIDE_NOTES: Record<string, string> = {
   stopped_by_person: "You stopped the AI draft.",
   draft_unusable: "AI couldn’t write an argument.",
   refused: "AI couldn’t write an argument.",
@@ -288,7 +296,7 @@ const SIDE_SKETCH_NOTES: Record<string, string> = {
 export function refundNote(note: string, kind?: string): string {
   // A wording draft without sources ends for the same reasons as the researched one (M4g-8).
   if ((kind === "wording_draft" || kind === "wording_sketch") && Object.hasOwn(DRAFT_NOTES, note)) return DRAFT_NOTES[note]!;
-  if (kind === "argument_sketch" && Object.hasOwn(SIDE_SKETCH_NOTES, note)) return SIDE_SKETCH_NOTES[note]!;
+  if ((kind === "argument_draft" || kind === "argument_sketch") && Object.hasOwn(SIDE_NOTES, note)) return SIDE_NOTES[note]!;
   if (Object.hasOwn(NOTES, note)) return NOTES[note]!;
   return /^[a-z0-9_]+$/.test(note) ? "The AI job ended early." : note;
 }

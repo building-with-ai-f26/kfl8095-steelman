@@ -13,7 +13,12 @@
 // 9.5¢ for a check, 9¢ for a draft without sources). Above the floor the cap
 // grows in proportion to the price and stops at the break-even cap: what the
 // credits bring in at the cheapest credit's net value, after OpenRouter's fee.
-// A row stores the cap it was written with, and a start takes the row's.
+// A row stores the cap it was written with, as a record, but a start never
+// takes it: the row's credits are held inside the kind's band in prices.ts
+// (a row above a ceiling narrowed since is read at the ceiling), and the cap
+// is the one capFor gives those credits today. So an edit to a floor, a
+// ceiling, or a cap in prices.ts holds from the next start (the second
+// reader's finding).
 //
 // A start reads its price once, inside its own transaction (jobs.ts), and the
 // job keeps the credits, the cap, and the version: the list's version, and the
@@ -74,13 +79,19 @@ function floorPrice(kind: JobKind): CurrentPrice {
 
 type Row = { id: string; kind: string; credits: number; cost_cap_usd: string; effective_at: Date; paused: boolean };
 
-/** The price from a kind's rows in effect, or its floor. */
+/** Credits held inside the kind's band in prices.ts: never under its floor or over its ceiling. */
+export function inBand(kind: BandedKind, credits: number): number {
+  return Math.min(Math.max(credits, PRICE_LIST.kinds[kind].credits), PRICE_BANDS[kind].ceiling);
+}
+
+/** The price from a kind's rows in effect, or its floor: the row's credits held inside the band, and the bands' cap for them. */
 function priceFrom(kind: JobKind, rows: readonly Row[]): CurrentPrice {
   if (!hasBand(kind) || rows.length === 0) return floorPrice(kind);
   const byId = (a: Row, b: Row) => (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0);
   const setter = [...rows].sort((a, b) => a.effective_at.getTime() - b.effective_at.getTime() || byId(a, b)).at(-1)!;
   const newest = [...rows].sort(byId).at(-1)!;
-  return { kind, credits: setter.credits, costCapUsd: Number(setter.cost_cap_usd), version: `${PRICE_LIST.version}+ai_price-${setter.id}`, row: setter.id, paused: newest.paused };
+  const credits = inBand(kind, setter.credits);
+  return { kind, credits, costCapUsd: capFor(kind, credits), version: `${PRICE_LIST.version}+ai_price-${setter.id}`, row: setter.id, paused: newest.paused };
 }
 
 const ROW_COLUMNS = ["id", "kind", "credits", "cost_cap_usd", "effective_at", "paused"] as const;
@@ -110,7 +121,8 @@ export async function waitingRaises(db: Kysely<Database>, at: Date): Promise<{ k
   for (const row of rows) {
     if (seen.has(row.kind) || !Object.hasOwn(PRICE_LIST.kinds, row.kind)) continue;
     seen.add(row.kind);
-    raises.push({ kind: row.kind as JobKind, credits: row.credits, from: row.effective_at });
+    const kind = row.kind as JobKind;
+    raises.push({ kind, credits: hasBand(kind) ? inBand(kind, row.credits) : row.credits, from: row.effective_at });
   }
   return raises;
 }

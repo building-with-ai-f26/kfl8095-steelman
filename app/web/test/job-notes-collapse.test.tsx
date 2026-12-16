@@ -61,7 +61,7 @@ test("K-02, M-15: the collapsed card's heading and its buttons' names count the 
   expect(notesHeading(3)).toBe("3 AI notes");
   expect(showNotesLabel(2)).toBe("Show the 2 notes");
   expect(hideNotesLabel(3)).toBe("Hide the 3 notes");
-  expect(closeAllNotesLabel(2)).toBe("Close all 2 notes");
+  expect(closeAllNotesLabel(2)).toBe("Close both notes");
   // The buttons' names are what a screen reader says when they're focused: each is a whole phrase with a verb.
   for (const label of [showNotesLabel(2), hideNotesLabel(2), closeAllNotesLabel(2)]) expect(label).toMatch(/^(Show|Hide|Close) /);
 });

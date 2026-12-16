@@ -40,11 +40,11 @@ import type { Blocked } from "./display.ts";
 /** What the rows need to start a draft: present only while AI drafts are on for the reader on this board. */
 export interface RowDrafts {
   board: string;
-  start(argumentId: string, focus: string, research?: boolean): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable">;
+  start(argumentId: string, focus: string, research?: boolean, credits?: number): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable">;
   /** The row an argument's wordings are in now: itself, or the one it was combined into (display.ts finalArgument). */
   rowOf(argumentId: string): string;
   /** Starting a side's argument draft (M4g-5); without it, the sides offer no AI draft. */
-  startSide?(optionId: string, focus: string, research?: boolean): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable">;
+  startSide?(optionId: string, focus: string, research?: boolean, credits?: number): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable">;
 }
 
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
@@ -243,7 +243,8 @@ interface AiFormProps {
   onNote(note: string): void;
   onMode(mode: "write" | "ai"): void;
   onClose(): void;
-  onStart(focus: string, research: boolean): Promise<Refused | null>;
+  /** Starts the draft, naming the price Start showed (M4j-5). */
+  onStart(focus: string, research: boolean, credits: number): Promise<Refused | null>;
 }
 
 /** The AI form: the toggle, the note under its label, Close, and Start. */
@@ -262,7 +263,7 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
   const go = async () => {
     setSending(true);
     setSaid(null);
-    const refused = await onStart(note.trim(), research);
+    const refused = await onStart(note.trim(), research, price);
     // A start the service took closes the form, so only a refusal comes back here.
     if (refused === null) return;
     setSending(false);
@@ -375,8 +376,8 @@ export function RowDraftSlot({ argumentId, drafts, open, draft, onOpen, onChange
     plus.current?.focus({ preventScroll: true });
   });
 
-  const start = async (focus: string, research: boolean): Promise<Refused | null> => {
-    const answer = await drafts.start(argumentId, focus, research);
+  const start = async (focus: string, research: boolean, credits: number): Promise<Refused | null> => {
+    const answer = await drafts.start(argumentId, focus, research, credits);
     if (typeof answer === "object" && answer.status === "started") {
       // Noted before the job list is read, since the running card is drawn as soon as the list shows the job.
       startedHere.add(answer.job.job);
@@ -516,8 +517,8 @@ export function SideDraftSlot({ optionId, optionName, drafts, open, draft, onOpe
     document.querySelector<HTMLElement>(`#sm-col-${CSS.escape(optionId)} .sm-add-idea`)?.focus({ preventScroll: true });
   });
 
-  const start = async (focus: string, research: boolean): Promise<Refused | null> => {
-    const answer = drafts.startSide ? await drafts.startSide(optionId, focus, research) : "not_found";
+  const start = async (focus: string, research: boolean, credits: number): Promise<Refused | null> => {
+    const answer = drafts.startSide ? await drafts.startSide(optionId, focus, research, credits) : "not_found";
     if (typeof answer === "object" && answer.status === "started") {
       startedHere.add(answer.job.job);
       if (focus) notes.set(answer.job.job, focus);

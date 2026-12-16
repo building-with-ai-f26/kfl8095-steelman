@@ -556,7 +556,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
       announce: (text) => session.announce(text),
       // AI evidence checks (M4e-8): only while the board's latest answer says they're on for this reader.
       checks: state.ai?.checks === true,
-      startCheck: (version) => session.startCheck(version.id, version.rev),
+      startCheck: (version, credits) => session.startCheck(version.id, version.rev, credits),
       readCheck: (versionId) => session.readCheck(versionId),
       checkEnded: () => session.checkEnded(),
     },
@@ -678,7 +678,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
     },
     drafts:
       state.ai?.drafts === true
-        ? { board: boardId, start: (argumentId, focus, research) => startWordingDraft(boardId, argumentId, focus, research), rowOf: (argumentId) => finalArgument(view, argumentId), startSide: (optionId, focus, research) => startSideDraft(boardId, optionId, focus, research) }
+        ? { board: boardId, start: (argumentId, focus, research, credits) => startWordingDraft(boardId, argumentId, focus, research, credits), rowOf: (argumentId) => finalArgument(view, argumentId), startSide: (optionId, focus, research, credits) => startSideDraft(boardId, optionId, focus, research, credits) }
         : null,
   };
   // The reader's own AI draft lands (M4f-4): the board is read at once, the wording rises in at the end of its row as

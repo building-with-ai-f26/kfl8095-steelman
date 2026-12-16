@@ -7,7 +7,7 @@
 
 import { MAX_CHECK_SOURCES } from "@steelman/shared";
 import type { CheckOutcome, CheckStartAnswer, CheckSummary } from "@steelman/shared";
-import { refusalSentence, shortSentence } from "../jobs/words.ts";
+import { priceChangedSentence, refusalSentence, shortSentence } from "../jobs/words.ts";
 import { shortDate } from "../when.ts";
 import { WHY } from "./display.ts";
 
@@ -151,6 +151,8 @@ export function checkRefusal(answer: Exclude<CheckStartAnswer, { status: "starte
     case "kind_paused":
       // The weekly reprice switched the check off because it loses money (M4j-8); the job list then leaves its button out.
       return "Steelman has turned the evidence check off for now, and your credits are untouched.";
+    case "price_changed":
+      return priceChangedSentence(answer.price);
     case "signed_out":
     case "ai_off":
     case "hourly_limit":

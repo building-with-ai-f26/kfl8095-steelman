@@ -97,6 +97,9 @@ export function marginEmail(
       const bringsInUsd = line.from * netUsd;
       const its = line.from === 1 ? "its credit brings" : `its ${line.from} credits bring`;
       decisions.push(`The ${one}'s mean loaded cost of ${cents(line.loadedUsd, 1)} is more than the ${cents(bringsInUsd, 2)} ${its} in, so Steelman turned the ${one} off.`);
+    } else if (line.reason === "pause" && line.written && line.meanUsd !== undefined) {
+      // Every job gave its credits back, so there is no loaded cost to name (M4j-8).
+      decisions.push(`The ${one} gave back the credits of all ${line.jobs} of its jobs, which cost ${cents(line.meanUsd, 1)} each on average, so Steelman turned the ${one} off.`);
     } else {
       decisions.push(`The ${one} is still turned off until the builder runs resume ${line.kind}.`);
     }

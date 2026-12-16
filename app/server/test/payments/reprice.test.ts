@@ -99,19 +99,21 @@ const rowsOf = async (w: World, kind: string) =>
   }));
 
 describe("the weekly reprice", () => {
-  test("M4j-6, K-04: a multiple of 2.9 raises a draft by one step, taking effect 30 days later, and the old price holds until then", async () => {
+  test("M4j-6, K-04: a multiple of 2.9 raises a draft by one step, taking effect at 12:00 UTC 30 days later, and the old price holds until then", async () => {
     const w = await world(9601);
     await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 10) });
 
     const result = await reprice(w.db, { now: MONDAY, fetch: listFetch() });
 
     const line = result.lines.find((one) => one.kind === "wording_draft")!;
-    expect(line).toMatchObject({ reason: "raise", from: 10, to: 12, effectiveAt: later(30) });
+    // The run is at 06:00 UTC, so the rise begins at 12:00 UTC on the 30th day after it (effectiveDayOfRaise).
+    const from = new Date("2027-01-20T12:00:00Z");
+    expect(line).toMatchObject({ reason: "raise", from: 10, to: 12, effectiveAt: from });
     expect(line.multiple).toBeCloseTo(2.9, 3);
     const [row] = await rowsOf(w, "wording_draft");
-    expect(row).toMatchObject({ credits: 12, cost_cap_usd: 0.9, effective_at: later(30), reason: "raise", paused: false });
-    expect((await currentPrice(w.db, "wording_draft", later(29))).credits).toBe(10);
-    expect((await currentPrice(w.db, "wording_draft", later(30))).credits).toBe(12);
+    expect(row).toMatchObject({ credits: 12, cost_cap_usd: 0.9, effective_at: from, reason: "raise", paused: false });
+    expect((await currentPrice(w.db, "wording_draft", later(30))).credits).toBe(10);
+    expect((await currentPrice(w.db, "wording_draft", from)).credits).toBe(12);
   });
 
   test("M4j-6, K-04: 4.6 once holds, and 4.6 twice lowers by one step at once", async () => {
@@ -176,7 +178,7 @@ describe("the weekly reprice", () => {
       ["raise", 12],
       ["hold", 10],
     ]);
-    expect((await currentPrice(w.db, "wording_draft", later(30))).credits).toBe(12);
+    expect((await currentPrice(w.db, "wording_draft", later(31))).credits).toBe(12);
   });
 
   test("M4j-6, K-04: 19 jobs hold, with an empty multiple", async () => {
@@ -294,6 +296,6 @@ describe("where the reprice runs", () => {
     expect(ran.sentence.split("\n")).toContain("Steelman raised the wording draft from 10 to 12 credits, which takes effect on January 22.");
     for (const line of ran.sentence.split("\n")) expect(line).toMatch(/^[A-Z].*\.$/);
     const again = await runOperator(w.db, createFakeClock(later(2.2)), { command: "reprice" }, { reprice: { fetch: listFetch() } });
-    expect(again.sentence.split("\n")).toContain("Steelman already repriced today, so it wrote no new price.");
+    expect(again.sentence.split("\n")).toContain("Steelman repriced less than 6 days ago, so it wrote no new price.");
   });
 });

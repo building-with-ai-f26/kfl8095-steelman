@@ -103,7 +103,7 @@ body { margin:0; }
    card (.sm-job-group, K-02, M-15) whose list opens upward and scrolls inside the card past 40% of the screen. The
    page keeps the cards' height free at its foot (--sm-jobs-space, set by JobCard.tsx), so nothing stays under them. */
 @media (max-width: 759px) {
-  #steelman-study { padding-bottom:var(--sm-jobs-space, 0px); }
+  #steelman-study { padding-bottom:calc(var(--sm-jobs-space, 0px) + var(--sm-notice-space, 0px)); }
   #steelman-study .sm-job-head { display:flex; align-items:center; gap:0; min-width:0; }
   #steelman-study .sm-job-head > p { flex:1; min-width:0; }
   #steelman-study .sm-job-head .sm-icon-button { flex:none; width:44px; height:44px; }

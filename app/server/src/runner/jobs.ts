@@ -185,7 +185,9 @@ export type StartRefusal =
   | { reason: DraftRefusal }
   | { reason: "draft_hourly_limit"; limit: number }
   /** The kind is switched off because it loses money, until the builder turns it back on (M4j-8). */
-  | { reason: "kind_paused" };
+  | { reason: "kind_paused" }
+  /** The price the start's button showed isn't the price now (M4j-5); `price` is the price now. */
+  | { reason: "price_changed"; price: number };
 
 /** Why a check of a wording can't start, besides what any job is refused for. */
 export type CheckRefusal = "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked";
@@ -363,13 +365,14 @@ async function pastNewBuyerLimit(trx: Trx, person: string, price: number, now: D
  * closed, AI is on (with the kind's feature, FEATURE_OF), the revision is on the board (for a check, checkRefusal's
  * checks), for a wording draft the row (rowForDraft), for an argument draft the side (sideForDraft), the credits are held, for a draft its running draft and the
  * drafts' hourly limit (draftLimits), then the credits cover the price, the new buyer's limit, the hourly limit, and the
- * daily ceiling. `promptVersion` is recorded on the job, for a check the version of the check's prompt and model it was
+ * daily ceiling. A start that names `credits`, the price its button showed, is refused with price_changed, after
+ * kind_paused, when that isn't the price now (M4j-5). `promptVersion` is recorded on the job, for a check the version of the check's prompt and model it was
  * started for (runner/check-model.ts). A wording draft takes its argument, and an argument draft its option, with the
  * asker's note, `focus`, which is kept only when it isn't empty.
  */
 export async function startJob(
   services: JobServices,
-  request: { kind: JobKind; board: string; person: string; revision?: Revision; argument?: string; option?: string; focus?: string; promptVersion?: string },
+  request: { kind: JobKind; board: string; person: string; revision?: Revision; argument?: string; option?: string; focus?: string; promptVersion?: string; credits?: number },
   log: AlertLog = printAlert,
 ): Promise<StartResult> {
   const { db, clock, ids } = services;
@@ -414,6 +417,9 @@ export async function startJob(
     }
     // A kind that loses money is switched off until the builder turns it back on (M4j-8). Nothing is spent or queued.
     if (price.paused) return { status: "refused", reason: "kind_paused" };
+    // The price the button showed, when the start names it (M4j-5): a reprice may have moved the price since the job
+    // list was read, and the person agreed to the price they saw. Nothing is spent, and the answer gives the price now.
+    if (request.credits !== undefined && request.credits !== price.credits) return { status: "refused", reason: "price_changed", price: price.credits };
     if (kind === "check") {
       // 3a. The wording, held for the rest of this start.
       const refused = await checkRefusal(trx, board, revision!);

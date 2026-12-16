@@ -11,7 +11,7 @@
 // said by the progress card (jobs/words.ts).
 
 import type { DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
-import { refusalSentence, shortSentence } from "../jobs/words.ts";
+import { priceChangedSentence, refusalSentence, shortSentence } from "../jobs/words.ts";
 import { aiByline } from "./ai-words.ts";
 import { WHY } from "./display.ts";
 
@@ -92,6 +92,8 @@ export function draftRefusal(answer: Exclude<DraftStartAnswer, { status: "starte
     case "kind_paused":
       // The weekly reprice switched this kind off because it loses money (M4j-8); the job list then leaves its button out.
       return "Steelman has turned this AI draft off for now, and your credits are untouched.";
+    case "price_changed":
+      return priceChangedSentence(answer.price);
     case "signed_out":
     case "ai_off":
     case "hourly_limit":

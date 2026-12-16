@@ -460,7 +460,11 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const paused = Object.values(prices)
       .filter((price) => price.paused)
       .map((price) => price.kind);
-    const priceChanges = (await waitingRaises(db, now)).filter((raise) => offered(raise.kind)).map((raise) => ({ kind: raise.kind, credits: raise.credits, from: raise.from.toISOString() }));
+    // A kind that is switched off announces no rise (the second reader's finding), nor does a raise the band holds at
+    // the price now.
+    const priceChanges = (await waitingRaises(db, now))
+      .filter((raise) => offered(raise.kind) && !prices[raise.kind].paused && raise.credits > prices[raise.kind].credits)
+      .map((raise) => ({ kind: raise.kind, credits: raise.credits, from: raise.from.toISOString() }));
     return {
       ...list,
       canTest,
@@ -508,7 +512,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const body = checkInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     // The job records the version of the check's prompt and model it was started for, which the gateway checks (M4e-4).
-    return jobStartReply(reply, await jobs.startAndQueue({ kind: "check", board, person: request.person, revision: { version, rev: body.data.rev }, promptVersion: CHECK.promptVersion }));
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "check", board, person: request.person, revision: { version, rev: body.data.rev }, promptVersion: CHECK.promptVersion, credits: body.data.credits }));
   });
 
   // Asking AI for a clearer wording of a row (K-03, K-04, M4f-1): by whoever may add a wording, with an optional note
@@ -524,7 +528,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     // The job records its kind's prompt version, which the drafts' OpenRouter gateway checks (M4f-3). Research false
     // asks for the 1-credit draft without sources (M4g-7).
     const kind = body.data.research ? "wording_draft" : "wording_sketch";
-    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, argument, focus: body.data.focus, promptVersion: draftPromptVersion(kind) }));
+    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, argument, focus: body.data.focus, promptVersion: draftPromptVersion(kind), credits: body.data.credits }));
   });
 
   // Asking AI for a new argument at the bottom of a side (K-03, K-04, M4g-1): as a row's draft, by whoever may add, with
@@ -538,7 +542,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const body = draftInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     const kind = body.data.research ? "argument_draft" : "argument_sketch";
-    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, option, focus: body.data.focus, promptVersion: draftPromptVersion(kind) }));
+    return jobStartReply(reply, await jobs.startAndQueue({ kind, board, person: request.person, option, focus: body.data.focus, promptVersion: draftPromptVersion(kind), credits: body.data.credits }));
   });
 
   // Your purchases of credits (K-04, M4d-3): whether buying is on here, the packs, and your own purchases, newest first.
@@ -1273,5 +1277,7 @@ function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): Fastif
       return reply.code(409).send({ status: "refused", reason: result.reason } satisfies SideDraftStartAnswer);
     case "kind_paused":
       return reply.code(409).send({ status: "refused", reason: "kind_paused" } satisfies TestJobAnswer);
+    case "price_changed":
+      return reply.code(409).send({ status: "refused", reason: "price_changed", price: result.price } satisfies TestJobAnswer);
   }
 }

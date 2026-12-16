@@ -740,12 +740,20 @@ export type TestJobAnswer =
   | { status: "refused"; reason: "new_buyer_limit"; limit: number }
   /** The kind is switched off because it loses money, and nothing was spent (M4j-8). */
   | { status: "refused"; reason: "kind_paused" }
+  /** The price the start named isn't the price now (M4j-5): nothing was spent, and `price` is the price now. */
+  | { status: "refused"; reason: "price_changed"; price: number }
   | { status: "refused"; reason: Refusal }
   /** The job started and the queue refused it, so it failed and its credit came back. */
   | { status: "queue_refused"; job: string };
 
-/** Asking AI to check a wording (K-02, M4e-6): the revision the reader saw. */
-export const checkInput = z.strictObject({ rev: z.number().int().min(1) });
+/**
+ * The price a start's button showed (M4j-5), optional: when it is given and isn't the price now, the start is refused
+ * with price_changed and nothing is spent. Left out, the start charges the price now.
+ */
+const shownPrice = z.number().int().min(0).optional();
+
+/** Asking AI to check a wording (K-02, M4e-6): the revision the reader saw, and the price its button showed. */
+export const checkInput = z.strictObject({ rev: z.number().int().min(1), credits: shownPrice });
 
 /**
  * The answer to asking for a check (POST /api/boards/:board/versions/:version/checks): the job, or a refusal with its
@@ -764,6 +772,7 @@ export const DRAFT_FOCUS_MAX = 200;
 /**
  * Asking AI for a draft (K-03, M4f-1): the asker's note, its ends trimmed, at most 200 characters, possibly empty or
  * left out. `research: false` asks for the draft without sources (M4g-7); left out or true, the researched draft.
+ * `credits` is the price its button showed (M4j-5).
  */
 export const draftInput = z.strictObject({
   focus: z
@@ -772,6 +781,7 @@ export const draftInput = z.strictObject({
     .pipe(z.string().max(DRAFT_FOCUS_MAX))
     .default(""),
   research: z.boolean().default(true),
+  credits: shownPrice,
 });
 
 /**

@@ -115,8 +115,8 @@ describe("an action that loses money", () => {
     const works = await api.check(other.board, other.version, 1, other.ben);
     expect(works.status).toBe(200);
 
-    // The next reprice judges only the jobs started since the resume, which are too few, so it doesn't pause again.
-    api.clock.advance(DAY);
+    // The next week's reprice judges only the jobs started since the resume, which are too few, so it doesn't pause again.
+    api.clock.advance(7 * DAY);
     const judged = await reprice(api.db, { now: api.clock.now(), fetch: listFetch, log });
     expect(judged.lines.find((line) => line.kind === "check")).toMatchObject({ reason: "hold", paused: false, multiple: null });
     expect(alerts).toHaveLength(1);
