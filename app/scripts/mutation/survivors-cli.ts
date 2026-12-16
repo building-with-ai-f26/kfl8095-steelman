@@ -1,14 +1,16 @@
-// Prints the mutation report as Markdown and exits 1 when any break went
-// unnoticed. Used by the nightly workflow (.github/workflows/nightly.yml).
-// Given the reports of the run's parts (M3f-2), it adds them up first.
+// Prints the mutation report as Markdown. Used by the nightly workflow
+// (.github/workflows/nightly.yml). Given the reports of the run's parts
+// (M3f-2), it adds them up first, and refuses if any is missing.
+//
+// Exits 0 when every break was caught, MISSED_EXIT_CODE (3) when some went
+// unnoticed, and 1 on anything else, such as a missing report or a crash.
 //
 //   npx tsx scripts/mutation/survivors-cli.ts [reports/mutation/mutation.json ...]   (from app/)
 
-import { readFileSync } from "node:fs";
 import process from "node:process";
-import { asMarkdown, mergeReports, readReport } from "./survivors.ts";
+import { MISSED_EXIT_CODE, asMarkdown, mergeReports, readReport, readReports } from "./survivors.ts";
 
 const paths = process.argv.length > 2 ? process.argv.slice(2) : ["reports/mutation/mutation.json"];
-const summary = readReport(mergeReports(paths.map((path) => JSON.parse(readFileSync(path, "utf8")))));
+const summary = readReport(mergeReports(readReports(paths)));
 process.stdout.write(asMarkdown(summary));
-process.exitCode = summary.survivors.length > 0 ? 1 : 0;
+process.exitCode = summary.survivors.length > 0 ? MISSED_EXIT_CODE : 0;

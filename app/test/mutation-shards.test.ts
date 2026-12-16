@@ -1,8 +1,11 @@
-import { readFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 import { filesToMutate, planShards, shardConfig, topLevelBlocks } from "../scripts/mutation/shards.ts";
-import { mergeReports, readReport } from "../scripts/mutation/survivors.ts";
+import { MISSED_EXIT_CODE, mergeReports, readReport, readReports } from "../scripts/mutation/survivors.ts";
 
 // The nightly mutation run, split into parts that run side by side (M3f-2). On one runner it needed about 95
 // minutes by December 16, past its 60-minute limit, mostly for the "static" breaks: code that runs as a module
@@ -37,12 +40,13 @@ describe("the mutation run's parts", () => {
   });
 
   test("M3f-2: the files to break are exactly the ones stryker.config.json names", () => {
-    const files = filesToMutate(APP, ["shared/src/**/*.ts", "!shared/src/testing.ts", "server/src/votes.ts"]);
+    const { mutate } = JSON.parse(readFileSync(join(APP, "stryker.config.json"), "utf8")) as { mutate: string[] };
+    const files = filesToMutate(APP, mutate);
 
     expect(files).toContain("shared/src/api.ts");
     expect(files).toContain("server/src/votes.ts");
     expect(files).not.toContain("shared/src/testing.ts");
-    expect(files).not.toContain("server/src/writing.ts");
+    expect(files.filter((file) => file.startsWith("server/"))).toEqual(mutate.filter((pattern) => pattern.startsWith("server/")).sort());
     expect(files).toEqual([...files].sort());
   });
 
@@ -59,6 +63,19 @@ describe("the mutation run's parts", () => {
     const weights = parts.map((part) => part.weight);
     const largest = Math.max(...Object.values(sources).flatMap((source) => topLevelBlocks(source).map((block) => block.weight)));
     expect(Math.max(...weights) - Math.min(...weights)).toBeLessThanOrEqual(largest);
+  });
+
+  test("M3f-2: code that runs as a module loads, the slow kind to break, is spread evenly too", () => {
+    const loads = ["export const A = { a: 1, b: 2, c: 3, d: 4 };", "export const B = [1, 2, 3, 4, 5, 6, 7, 8];", "export const C = 'a long string that runs at load';"].join("\n");
+    const functions = Array.from({ length: 6 }, (_, n) => `export function f${n}(x: number) {\n  return x > ${n} ? x * ${n} : x - ${n};\n}`).join("\n");
+    const sources = { "loads.ts": loads, "functions.ts": functions };
+    const parts = planShards(sources, 3);
+
+    const loadRanges = topLevelBlocks(loads).map(({ start, end }) => `loads.ts:${start}-${end}`);
+    // Each part gets one of the three load-time statements, not two in one part and none in another.
+    expect(parts.map((part) => part.mutate.filter((range) => loadRanges.includes(range)).length)).toEqual([1, 1, 1]);
+    expect(topLevelBlocks(loads).every((block) => block.loads)).toBe(true);
+    expect(topLevelBlocks(functions).some((block) => block.loads)).toBe(false);
   });
 
   test("M3f-2: the same files always split the same way, so a part means the same code each night", () => {
@@ -100,4 +117,51 @@ describe("the parts' reports, added up", () => {
 
     expect(readReport(mergeReports([only]))).toEqual(readReport(only));
   });
+});
+
+describe("the report step's answers", () => {
+  const SRC = "export const x = 1;\n";
+  const one = (status: string) => ({ schemaVersion: "2", files: { "a.ts": { source: SRC, mutants: [{ id: "1", mutatorName: "X", replacement: "2", status, location: { start: { line: 1, column: 18 }, end: { line: 1, column: 19 } } }] } } });
+  const run = promisify(execFile);
+  const CLI = join(APP, "scripts", "mutation", "survivors-cli.ts");
+  const TSX = join(APP, "node_modules", "tsx", "dist", "cli.mjs");
+  let dir = "";
+  const write = (name: string, report: unknown) => {
+    const path = join(dir, name);
+    writeFileSync(path, JSON.stringify(report));
+    return path;
+  };
+  const exitOf = async (...args: string[]) => {
+    try {
+      await run(process.execPath, [TSX, CLI, ...args], { cwd: APP });
+      return { code: 0, stderr: "" };
+    } catch (error) {
+      const failed = error as { code: number; stderr: string };
+      return { code: failed.code, stderr: failed.stderr };
+    }
+  };
+
+  test("M3f-2: a report that is missing is named, rather than added up as if it were empty", () => {
+    dir = mkdtempSync(join(tmpdir(), "steelman-parts-"));
+    try {
+      const first = write("part-1.json", one("Killed"));
+      expect(() => readReports([first, join(dir, "part-2.json")])).toThrow(/part-2\.json/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("M3f-2: missed breaks have an exit code of their own, apart from a crash or a missing report", async () => {
+    dir = mkdtempSync(join(tmpdir(), "steelman-parts-"));
+    try {
+      expect((await exitOf(write("caught.json", one("Killed")))).code).toBe(0);
+      expect((await exitOf(write("missed.json", one("Survived")))).code).toBe(MISSED_EXIT_CODE);
+      const missing = await exitOf(write("caught2.json", one("Killed")), join(dir, "part-6.json"));
+      expect(missing.code).not.toBe(0);
+      expect(missing.code).not.toBe(MISSED_EXIT_CODE);
+      expect(missing.stderr).toContain("part-6.json");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

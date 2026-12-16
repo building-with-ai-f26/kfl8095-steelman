@@ -131,13 +131,23 @@ jobs:
           pattern: mutation-report-*-of-6
           path: app/reports/parts
 
+      # survivors-cli.ts exits 3 when breaks went unnoticed, and 1 on anything
+      # else: a missing part's report or a crash. Only the first updates the
+      # issue; anything else fails this step, leaves the issue alone, and goes
+      # to "Open an issue if the run itself failed".
       - name: Score and missed breaks
         id: report
         if: needs.mutation.result == 'success'
         run: |
           set +e
-          npx tsx scripts/mutation/survivors-cli.ts reports/parts/*/mutation.json > survivors.md
-          echo "missed=$?" >> "$GITHUB_OUTPUT"
+          npx tsx scripts/mutation/survivors-cli.ts reports/parts/mutation-report-{1..6}-of-6/mutation.json > survivors.md
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then
+            echo "The report step failed with exit code $code, so the issue is left as it is." >&2
+            exit "$code"
+          fi
+          if [ "$code" -eq 3 ]; then echo "missed=1" >> "$GITHUB_OUTPUT"; else echo "missed=0" >> "$GITHUB_OUTPUT"; fi
           tee -a "$GITHUB_STEP_SUMMARY" < survivors.md
 
       - name: Open or update the issue
