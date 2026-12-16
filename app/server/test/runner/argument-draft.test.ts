@@ -339,3 +339,67 @@ describe("the parts, on their own", () => {
     expect(lines[0]).toMatchObject({ job, status: "done", searches: 1, pagesFound: 1, pagesRead: 1, citations: 1, citationsKept: 1 });
   });
 });
+
+describe("asking again before every paid step (the second reader, Dec 15)", () => {
+  const after = (step: string, change: () => Promise<unknown>) => (inner: Gateway): Gateway => ({
+    async call(request) {
+      const answer = await inner.call(request);
+      if (request.step === step) await change();
+      return answer;
+    },
+  });
+
+  test("M4g-3, K-03, K-04: AI turned off after the search ends ai_turned_off with no page opened and no write", async () => {
+    const { b, job } = await queued();
+    const reader = pagesFound([1]);
+    const { result, calls } = await run(job, reader, { draft: [searchFound([found(1)]), wroteArgument(NEW, [1])], check: [judged("supports")] }, after("search", () => db.client.query("update board set ai_on = false where id = $1", [b.board])));
+    expect(result).toMatchObject({ status: "failed", reason: "ai_turned_off" });
+    expect(reader.calls).toEqual([]);
+    expect(calls.map((call) => call.step)).toEqual(["search"]);
+    await expectRefunded(b, job, "ai_turned_off");
+  });
+
+  test("M4g-3, K-03, K-04: the steelman closed after the write ends no_longer_allowed with no check", async () => {
+    const { b, job } = await queued();
+    const { result, calls } = await run(job, pagesFound([1]), { draft: [searchFound([found(1)]), wroteArgument(NEW, [1])], check: [judged("supports")] }, after("write", () => db.client.query("update board set closed_at = $2 where id = $1", [b.board, NOON])));
+    expect(result).toMatchObject({ status: "failed", reason: "no_longer_allowed" });
+    expect(calls.filter((call) => call.kind === "check")).toEqual([]);
+    await expectRefunded(b, job, "no_longer_allowed");
+  });
+
+  test("M4g-3, K-03, K-04: AI turned off after the first check ends ai_turned_off with no second check", async () => {
+    const { b, job } = await queued();
+    const { result, calls } = await run(job, pagesFound([1, 2]), { draft: [searchFound([found(1), found(2)]), wroteArgument(NEW, [1, 2])], check: [judged("supports"), judged("supports")] }, after("judge", () => db.client.query("update board set ai_on = false where id = $1", [b.board])));
+    expect(result).toMatchObject({ status: "failed", reason: "ai_turned_off" });
+    expect(calls.filter((call) => call.kind === "check")).toHaveLength(1);
+    await expectRefunded(b, job, "ai_turned_off");
+  });
+
+  test("M4g-3, K-03, K-04: AI turned off after the first batch of pages opens no second batch", async () => {
+    const { b, job } = await queued();
+    const inner = pagesFound([1, 2, 3, 4, 5, 6]);
+    const reader: Reader & { calls: string[] } = {
+      calls: inner.calls,
+      async read(address) {
+        const answer = await inner.read(address);
+        if (inner.calls.length === 3) await db.client.query("update board set ai_on = false where id = $1", [b.board]);
+        return answer;
+      },
+    };
+    const { result, calls } = await run(job, reader, { draft: [searchFound([1, 2, 3, 4, 5, 6].map(found)), wroteArgument(NEW, [1])] });
+    expect(result).toMatchObject({ status: "failed", reason: "ai_turned_off" });
+    expect(inner.calls).toHaveLength(3);
+    expect(calls.map((call) => call.step)).toEqual(["search"]);
+  });
+});
+
+describe("the citations' cap in the runner", () => {
+  test("M4g-3, K-03: a write that cites 5 pages has only its first 3 checked", async () => {
+    const { job } = await queued();
+    const { calls } = await run(job, pagesFound([1, 2, 3, 4, 5]), {
+      draft: [searchFound([1, 2, 3, 4, 5].map(found)), wroteArgument(NEW, [1, 2, 3, 4, 5])],
+      check: [judged("supports"), judged("supports"), judged("supports"), judged("supports"), judged("supports")],
+    });
+    expect(calls.filter((call) => call.kind === "check").map((call) => (call.input as { address: string }).address)).toEqual([found(1), found(2), found(3)]);
+  });
+});

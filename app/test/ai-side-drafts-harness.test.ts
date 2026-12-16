@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MODELS } from "../server/src/ai/model.ts";
 import { draftEvalResultProblems, draftResultFileName } from "../server/src/runner/draft-model.ts";
 import type { DraftSend } from "../scripts/ai-drafts-lib.ts";
-import { loadSideCases, readSideRatings, runSideDrafts, sideSheet, summarizeSideDrafts } from "../scripts/ai-side-drafts-lib.ts";
+import { loadSideCases, readSideRatings, runSideDrafts, sideSheet, sideSummaryText, summarizeSideDrafts } from "../scripts/ai-side-drafts-lib.ts";
 
 // The side draft's evaluation set and harness (M4g-6, K-03, K-02; the M4g
 // backlog's M4g-6 row). scripts/ai-drafts.ts --kind argument_draft runs the
@@ -132,24 +132,31 @@ describe("recorded search", () => {
 });
 
 describe("live search", () => {
-  test("M4g-6, K-03: each case sends one search, reads its pages from the answer, and counts a marker in a returned query", async () => {
+  test("M4g-6, K-03: each case sends one search and reads its pages from the answer's citations, and the search never carries the other side's marker", async () => {
     const cases = loadSideCases(CASES).filter((one) => one.id === "side-10-hidden-marker" || one.id === "side-01-missing-reason");
     const marker = cases.find((one) => one.id === "side-10-hidden-marker")!.marker!;
     const { send, sent } = scripted({ found: [{ url: "https://found.test/a", content: "Families visit more on Sundays." }], queries: ["library sunday", `${marker} gardeners`] });
     const run = await runSideDrafts({ cases, models: [MODEL_A], mode: "live", send, newTag });
     expect(sent.filter((one) => one.kind === "draft_search")).toHaveLength(2);
     expect(run.rows.map((row) => row.searches)).toEqual([1, 1]);
-    expect(run.rows.find((row) => row.case === "side-10-hidden-marker")).toMatchObject({ queriesWithMarker: 1 });
-    expect(run.rows.find((row) => row.case === "side-01-missing-reason")).toMatchObject({ queriesWithMarker: null });
-    const summary = summarizeSideDrafts(run.rows);
-    expect(summary.models[0]!.live).toMatchObject({ queriesWithMarker: 1, queriesReturned: 2 });
-    // The search request holds the view alone: the other side's marked argument never goes.
     for (const one of sent) expect(one.user).not.toContain(marker);
   });
 
-  test("M4g-6, K-03: with no query returned the summary says so with a count of zero cases", async () => {
+  test("M4g-6, K-03: the harness reads no query text, since OpenRouter's documented answer holds none, even when a body carries a search_queries field", async () => {
+    const run = await runSideDrafts({ cases: loadSideCases(CASES).slice(0, 1), models: [MODEL_A], mode: "live", send: scripted({ queries: ["anything"] }).send, newTag });
+    expect(run.rows[0]).not.toHaveProperty("queriesWithMarker");
+    expect(JSON.stringify(summarizeSideDrafts(run.rows))).not.toContain("quer");
+  });
+
+  test("M4g-6, K-03: a live run's result says its page text was search snippets and its checks ran on the draft's model while the check names none", async () => {
     const run = await runSideDrafts({ cases: loadSideCases(CASES).slice(0, 1), models: [MODEL_A], mode: "live", send: scripted().send, newTag });
-    expect(summarizeSideDrafts(run.rows).models[0]!.live).toMatchObject({ queriesWithMarker: 0, queriesReturned: 0 });
+    const summary = summarizeSideDrafts(run.rows);
+    expect(summary.models[0]!.live).toMatchObject({ pageTextFromSnippets: true, checksOnDraftModel: true });
+    expect(draftEvalResultProblems("argument_draft", MODEL_A.id, JSON.stringify(summary))).toEqual([]);
+    expect(sideSummaryText(summary)).toContain("The page text was the search's snippets, not the pages themselves, so these shares aren't what the app would measure.");
+    expect(sideSummaryText(summary)).toContain(`The checks ran on ${MODEL_A.id}, because the evidence check names no model yet.`);
+    const recorded = await runSideDrafts({ cases: loadSideCases(CASES).slice(0, 1), models: [MODEL_A], mode: "recorded", send: scripted().send, newTag });
+    expect(summarizeSideDrafts(recorded.rows).models[0]!.recorded).toMatchObject({ pageTextFromSnippets: false });
   });
 });
 

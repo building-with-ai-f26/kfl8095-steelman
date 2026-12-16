@@ -163,6 +163,26 @@ export interface SearchViewInput {
   note: string | null;
 }
 
+// OpenRouter's web search, as its documentation read on December 15 shows it
+// (openrouter.ai/docs/features/web-search): the request carries
+// `plugins: [{ id: "web", max_results }]`, and the answer's
+// `message.annotations[]` holds items of type `url_citation`, each with
+// `url_citation.{url, title, content, start_index, end_index}`; both match
+// what this file sends and reads. The plugin "always searches once" per
+// request, `max_results` defaults to 5, and the results are added to the
+// prompt as tokens (Exa's highlights are "typically ~2,000–4,000 characters
+// per result"); Exa charges $0.007 a request for up to 10 results, and a
+// native search is priced by the provider. The documentation doesn't say
+// whether `usage.cost` includes the search's charge: that stays unverified
+// until the first paid run, so the worst case below counts it on top. The
+// documentation now calls the plugin and `:online` deprecated in favour of
+// the `openrouter:web_search` server tool, which is in beta, is shown only on
+// the Responses endpoint, lets the model write its own queries under a
+// `max_uses` cap, and reports only a count
+// (`usage.server_tool_use_details.web_search_requests`), never the query
+// text. Which surface to use is the builder's decision in record 007, so this
+// file keeps the plugin.
+
 /** The most results the web search may return for one request. */
 export const SEARCH_MOST_RESULTS = 5;
 /** The longest sentence the search step answers. */
@@ -174,6 +194,11 @@ export const SEARCH_MAX_TOKENS = 1000;
  * prices record 007 lists (not confirmed). It is counted when OpenRouter reports no cost, and before the request is sent.
  */
 export const SEARCH_WORST_USD = 0.05;
+/**
+ * A generous allowance of prompt tokens for each search result the plugin adds to the prompt: a token for each of the
+ * up to ~4,000 characters of an Exa highlight, which is more than the characters' real count of tokens.
+ */
+export const SEARCH_RESULT_TOKENS = 4_000;
 
 export const SEARCH_PROMPT = [
   "You look for a reason that supports one option in a shared argument document, a reason that none of the option's arguments already makes.",
@@ -453,6 +478,11 @@ export function draftFingerprint(kind: DraftKind, model: string = DRAFTS[kind].m
 /** The prompt version a job of this kind records when it starts. */
 export function draftPromptVersion(kind: DraftKind): string {
   return draftFingerprint(kind);
+}
+
+/** The search step's worst case: its request, the results' prompt tokens at the model's input price, and the search fee. */
+export function searchWorstCaseCost(price: Price, promptBytes: number): number {
+  return draftWorstCaseCost(price, promptBytes + SEARCH_MOST_RESULTS * SEARCH_RESULT_TOKENS, SEARCH_SPEC.maxTokens) + SEARCH_WORST_USD;
 }
 
 /** The most one request can cost: its bytes and framing as input tokens, and its whole token cap as output, with a tenth added. */

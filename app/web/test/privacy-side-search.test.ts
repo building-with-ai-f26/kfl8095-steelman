@@ -12,8 +12,10 @@ import { expect, test } from "vitest";
 import { Privacy } from "../src/Privacy.tsx";
 
 const SENTENCES = [
-  "When you ask AI for a new argument, Steelman sends the steelman's question, the option's name, and the first line of each argument for that option to OpenRouter and the model's maker.",
-  "The model searches the web with queries it writes from them, so the search provider receives those queries.",
+  "When you ask AI for a new argument, Steelman sends OpenRouter the steelman's question, every option's name, that side's arguments and their context, your note if you wrote one, and the text of up to 6 web pages the search finds.",
+  "OpenRouter passes them to the company that makes the AI model.",
+  "Neither receives your email or your account details.",
+  "The search uses queries made from the steelman's question, the option's name, the first line of each argument on that side, and your note, so the search provider receives those queries.",
 ];
 
 const plain = (html: string) =>

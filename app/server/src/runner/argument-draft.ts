@@ -31,7 +31,7 @@ import { insertVersion } from "../writing.ts";
 import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, plainCharacters, quoteOnPage } from "./check.ts";
 import { CHECK } from "./check-model.ts";
 import { SIDE_MOST_PAGES, candidates } from "./candidates.ts";
-import { CITATION_TITLE_MAX, SKETCH_CONTEXT_MAX, type ArgumentWriteInput } from "./draft-model.ts";
+import { CITATION_TITLE_MAX, MAX_CITATIONS, SKETCH_CONTEXT_MAX, type ArgumentWriteInput } from "./draft-model.ts";
 import type { Gateway } from "./gateway.ts";
 import { finishJobIn, setStep } from "./jobs.ts";
 import type { CheckInput } from "./openrouter.ts";
@@ -399,8 +399,11 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
 
   // Search, once the draft has asked again whether it may still post.
   if (!(await stillRunning("search"))) return endedMeanwhile();
-  const stop = await whyStop(db, clock.now(), { board, option, asker });
-  if (stop) return await fail(stop);
+  // It asks again before every paid step: the search, each batch of pages, the write, and each check (the second
+  // reader, Dec 15), so a change of the steelman or the asker's AI stops the spending and gives the credits back.
+  const stopNow = () => whyStop(db, clock.now(), { board, option, asker });
+  let stopReason: RunFailure | null = await stopNow();
+  if (stopReason) return await fail(stopReason);
   const steelman = await readSnapshot(db, board, asker);
   if (steelman === null) return await fail("option_gone");
   const side = steelman.options.find((one) => one.id === option && !one.deleted);
@@ -425,7 +428,8 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
 
   // Open, 3 at a time, while a read and the write still fit before the deadline.
   if (!(await stillRunning("open"))) return endedMeanwhile();
-  const opened = await openCandidates(services, reader, addresses, () => fits(READ_STEP_MS + MODEL_STEP_MS));
+  const opened = await openCandidates(services, reader, addresses, () => fits(READ_STEP_MS + MODEL_STEP_MS), async () => (stopReason = await stopNow()) === null);
+  if (stopReason) return await fail(stopReason);
   tally.pagesRead = opened.length;
   if (opened.length === 0) return await fail("nothing_found");
   const fitted = fitSources([opened]);
@@ -443,6 +447,8 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
     focus: view.note,
     pages: pages.map(({ text }) => ({ text })),
   };
+  stopReason = await stopNow();
+  if (stopReason) return await fail(stopReason);
   const wrote = await gateway.call({ job, kind: "argument_draft", step: "write", promptVersion, input, maxCostUsd: plus(capUsd, -tally.costUsd) });
   tally.modelCalls++;
   const writeFailure = spent(wrote);
@@ -461,6 +467,8 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
     const cleanTitle = cleanDraft(plainCharacters(title)).slice(0, CITATION_TITLE_MAX);
     if (cleanTitle === "" || unusableText(cleanTitle, CITATION_TITLE_MAX) || cited.some((one) => one.page === pages[page - 1])) continue;
     cited.push({ page: pages[page - 1]!, title: cleanTitle });
+    // At most 3, in the runner itself as well as in the gateway's reader (the second reader, Dec 15).
+    if (cited.length === MAX_CITATIONS) break;
   }
   tally.citations = cited.length;
   // The new-idea check comes before the checks, so a repeat costs none.
@@ -475,11 +483,12 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
     { job, promptVersion: CHECK.promptVersion, maxCostUsd: plus(capUsd, -tally.costUsd) },
     { wording, question: steelman.board.question, side: side.name },
     cited,
-    async () => fits(MODEL_STEP_MS) && (await stillRunning("check")),
+    async () => fits(MODEL_STEP_MS) && (await stillRunning("check")) && (stopReason = await stopNow()) === null,
   );
   tally.checkCalls += checked.calls;
   tally.costUsd = plus(tally.costUsd, checked.costUsd);
   if (checked.status === "ended_meanwhile") {
+    if (stopReason) return await fail(stopReason);
     // Out of time ends it as failed; a stop ends it as stopped, which the stop already recorded.
     return fits(MODEL_STEP_MS) ? endedMeanwhile() : await fail("failed");
   }

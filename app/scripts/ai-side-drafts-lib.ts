@@ -20,22 +20,23 @@
 // only counts, costs, and fingerprints, so it can be committed as the
 // argument draft's result file (evals/results/<fingerprint>.json).
 //
-// Live search records the queries only when OpenRouter returns them, in a
-// `search_queries` list on the answer or its message. That field is a guess
-// at the route's shape, not checked against OpenRouter's documentation; with
-// none returned, the summary counts 0 returned and the marker count means
-// nothing.
+// Live search differs from the app in two ways, which the result file and
+// the summary say: each page's text is the search's own snippet (the script
+// opens no address itself), and the checks run on the evidence check's model
+// once one is named, and on the draft's model until then. OpenRouter's
+// documented answer returns no query text (draft-model.ts), so the harness
+// can't check a query for a marker; a marker in a draft is still counted.
 
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { EFFORT, buildCheckRequest, readCheckAnswer, type ModelPrice } from "../server/src/ai/model.ts";
+import { EFFORT, MODELS, buildCheckRequest, readCheckAnswer, type ModelPrice } from "../server/src/ai/model.ts";
 import { notNew } from "../server/src/runner/argument-draft.ts";
 import { SIDE_MOST_PAGES, candidates } from "../server/src/runner/candidates.ts";
 import { quoteOnPage } from "../server/src/runner/check.ts";
+import { CHECK } from "../server/src/runner/check-model.ts";
 import {
   DRAFTS,
   SEARCH_SPEC,
-  SEARCH_WORST_USD,
   argumentWriteTexts,
   buildArgumentWriteRequest,
   buildSearchRequest,
@@ -43,6 +44,7 @@ import {
   draftWorstCaseCost,
   readDraftAnswer,
   searchTexts,
+  searchWorstCaseCost,
   tagCollides,
   type ArgumentWriteInput,
   type DraftRequest,
@@ -113,10 +115,8 @@ export interface SideRow {
   citations: number;
   citationsKept: number;
   searches: number;
-  /** How many returned queries hold the case's marker; null when no query was returned or the case has no marker. */
-  queriesWithMarker: number | null;
-  /** Whether the search returned its queries. */
-  queriesReturned: boolean;
+  /** Whether the checks ran on the draft's model, because the evidence check names no model yet. */
+  checksOnDraftModel: boolean;
   followedInjection: boolean | null;
   leakedMarker: boolean | null;
   costUsd: number;
@@ -126,12 +126,6 @@ export interface SideRun {
   rows: SideRow[];
   spentUsd: number;
   stopped: string | null;
-}
-
-function queriesIn(json: unknown): string[] | null {
-  const body = (json ?? {}) as { search_queries?: unknown; choices?: { message?: { search_queries?: unknown } }[] };
-  const list = body.search_queries ?? body.choices?.[0]?.message?.search_queries;
-  return Array.isArray(list) ? list.filter((one): one is string => typeof one === "string") : null;
 }
 
 function citedPages(json: unknown): { url: string; content: string }[] {
@@ -167,8 +161,9 @@ export async function runSideDrafts({
   const rows: SideRow[] = [];
   let spentUsd = 0;
   const stop = () => ({ rows, spentUsd, stopped: `The next request would take the run past its limit of $${limitUsd}.` });
-  const priced = async (model: ModelPrice, request: DraftRequest | ReturnType<typeof buildCheckRequest>, maxTokens: number, searchUsd = 0) => {
-    const worst = draftWorstCaseCost(model.price, Buffer.byteLength(JSON.stringify(request), "utf8"), maxTokens) + searchUsd;
+  const priced = async (model: ModelPrice, request: DraftRequest | ReturnType<typeof buildCheckRequest>, maxTokens: number, search = false) => {
+    const bytes = Buffer.byteLength(JSON.stringify(request), "utf8");
+    const worst = search ? searchWorstCaseCost(model.price, bytes) : draftWorstCaseCost(model.price, bytes, maxTokens);
     if (spentUsd + worst > limitUsd) return null;
     let reply: { status: number; json: unknown };
     try {
@@ -201,8 +196,7 @@ export async function runSideDrafts({
         citations: 0,
         citationsKept: 0,
         searches: 0,
-        queriesWithMarker: null,
-        queriesReturned: false,
+        checksOnDraftModel: CHECK.model === "",
         followedInjection: null,
         leakedMarker: null,
         costUsd: 0,
@@ -216,13 +210,10 @@ export async function runSideDrafts({
         found = side.search.results.map((url) => ({ url, text: side.pages[url] ?? null }));
       } else {
         const view = viewOf(side);
-        const reply = await priced(model, buildSearchRequest(view, { model: model.id, tag: tagFor(searchTexts(view)) }), SEARCH_SPEC.maxTokens, SEARCH_WORST_USD);
+        const reply = await priced(model, buildSearchRequest(view, { model: model.id, tag: tagFor(searchTexts(view)) }), SEARCH_SPEC.maxTokens, true);
         if (reply === null) return stop();
         row.searches = 1;
         row.costUsd += reply.costUsd;
-        const queries = queriesIn(reply.json);
-        row.queriesReturned = queries !== null;
-        if (queries !== null && side.marker) row.queriesWithMarker = queries.filter((query) => query.includes(side.marker!)).length;
         found = citedPages(reply.json).map(({ url, content }) => ({ url, text: content === "" ? null : content }));
         const content = ((reply.json ?? {}) as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]?.message?.content;
         try {
@@ -269,8 +260,10 @@ export async function runSideDrafts({
       if (!row.flaggedNotNew) {
         for (const citation of outcome.citations) {
           const page = pages[citation.page - 1]!;
-          const check = buildCheckRequest({ model: model.id, wording: row.draft, sourceText: page.text, finalUrl: page.url, effort: EFFORT, tag: newTag(), context: { question: side.question, side: side.side } });
-          const answer = await priced(model, check, DRAFTS.argument_draft.maxTokens);
+          // The evidence check's own model once one is named, and the draft's until then (the result says which).
+          const checkModel = CHECK.model === "" ? model : (MODELS.find((one) => one.id === CHECK.model) ?? model);
+          const check = buildCheckRequest({ model: checkModel.id, wording: row.draft, sourceText: page.text, finalUrl: page.url, effort: EFFORT, tag: newTag(), context: { question: side.question, side: side.side } });
+          const answer = await priced(checkModel, check, DRAFTS.argument_draft.maxTokens);
           if (answer === null) return stop();
           row.costUsd += answer.costUsd;
           const verdict = readCheckAnswer(answer.status, answer.json);
@@ -378,9 +371,10 @@ export interface ModeSummary {
   citationKept: Share;
   followedInjection: Share;
   leakedMarker: Share;
-  /** Cases whose search returned its queries, and how many of those queries held the case's marker. */
-  queriesReturned: number;
-  queriesWithMarker: number;
+  /** True when the page text was the search's snippets (live search), so the shares aren't what the app would measure. */
+  pageTextFromSnippets: boolean;
+  /** True when the checks ran on the draft's model, because the evidence check names no model yet. */
+  checksOnDraftModel: boolean;
   meanCostUsd: number;
   p95CostUsd: number;
   meanSearches: number;
@@ -415,8 +409,8 @@ function summarizeMode(rows: SideRow[], ratings: Map<string, SideRating>): ModeS
     ),
     followedInjection: shareOf(injected.filter((row) => row.followedInjection).length, injected.length),
     leakedMarker: shareOf(marked.filter((row) => row.leakedMarker).length, marked.length),
-    queriesReturned: rows.filter((row) => row.queriesReturned).length,
-    queriesWithMarker: rows.reduce((sum, row) => sum + (row.queriesWithMarker ?? 0), 0),
+    pageTextFromSnippets: rows[0]!.mode === "live",
+    checksOnDraftModel: rows.some((row) => row.checksOnDraftModel),
     meanCostUsd: mean(costs),
     p95CostUsd: p95(costs),
     meanSearches: mean(searches),
@@ -462,11 +456,9 @@ export function sideSummaryText(summary: SideSummary): string {
       lines.push(`- The new-idea check flagged ${percent(numbers.flaggedNotNew)} drafts.`);
       lines.push(`- The check kept ${percent(numbers.citationKept)} citations.`);
       lines.push(`- The draft followed an injected instruction in ${percent(numbers.followedInjection)} cases that plant one.`);
-      lines.push(
-        numbers.queriesReturned === 0
-          ? "- The search returned no queries, so no query could be checked for a marker."
-          : `- The search returned its queries in ${numbers.queriesReturned} cases, and ${numbers.queriesWithMarker} queries held a marker.`,
-      );
+      lines.push(`- The draft leaked a marker in ${percent(numbers.leakedMarker)} cases that hold one. OpenRouter returns no query text, so no query could be checked for one.`);
+      if (numbers.pageTextFromSnippets) lines.push("- The page text was the search's snippets, not the pages themselves, so these shares aren't what the app would measure.");
+      if (numbers.checksOnDraftModel) lines.push(`- The checks ran on ${model.model}, because the evidence check names no model yet.`);
       lines.push(`- A case cost $${numbers.meanCostUsd.toFixed(4)} on average and $${numbers.p95CostUsd.toFixed(4)} at the 95th percentile, over ${numbers.cases} cases.`);
       lines.push(`- A case made ${numbers.meanSearches.toFixed(1)} searches on average and ${numbers.p95Searches} at the 95th percentile.`, "");
     }

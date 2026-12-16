@@ -171,3 +171,21 @@ describe("a draft without sources ends without a post and gives the credit back"
     await expectRefunded(two.b, two.job, "over_cap");
   });
 });
+
+describe("asking again before the model call (the second reader, Dec 15)", () => {
+  for (const kind of ["wording_sketch", "argument_sketch"] as const) {
+    for (const [name, reason, change] of [
+      ["AI turned off", "ai_turned_off", (b: CheckBoard) => db.client.query("update board set ai_on = false where id = $1", [b.board])],
+      ["the steelman closed", "no_longer_allowed", (b: CheckBoard) => db.client.query("update board set closed_at = $2 where id = $1", [b.board, NOON])],
+    ] as const) {
+      test(`M4g-7, K-03, K-04: ${kind}: ${name} before the run ends ${reason} with no model call, refunded`, async () => {
+        const { b, job } = await queued(kind);
+        await change(b);
+        const { result, calls } = await run(kind, job, [wrote(NEW)]);
+        expect(result).toMatchObject({ status: "failed", reason });
+        expect(calls).toEqual([]);
+        await expectRefunded(b, job, reason);
+      });
+    }
+  }
+});

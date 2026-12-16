@@ -24,7 +24,7 @@ import { OPENROUTER_URL, type Price } from "../ai/model.ts";
 import {
   DRAFTS,
   SEARCH_SPEC,
-  SEARCH_WORST_USD,
+  searchWorstCaseCost,
   argumentWriteTexts,
   buildArgumentWriteRequest,
   buildSearchRequest,
@@ -48,7 +48,6 @@ import {
   type SearchViewInput,
   type WordingDraftRequestInput,
 } from "./draft-model.ts";
-import { plus } from "./run.ts";
 import type { Gateway, GatewayAnswer } from "./gateway.ts";
 import { MODEL_TIME_LIMIT_MS, type OpenRouterFetch } from "./openrouter.ts";
 import { PRICE_LIST, isJobKind } from "./prices.ts";
@@ -151,8 +150,8 @@ export function openRouterDraftsGateway({
       if (tagCollides(tag, step.texts)) return nothingSent("A text from the steelman held each random tag drawn, so the gateway sent nothing.");
 
       const body = JSON.stringify(step.build(route.model, tag));
-      const tokensUsd = draftWorstCaseCost(route.price, Buffer.byteLength(body, "utf8"), step.maxTokens);
-      const worstUsd = step.searchWorstUsd === 0 ? tokensUsd : plus(tokensUsd, step.searchWorstUsd);
+      const bytes = Buffer.byteLength(body, "utf8");
+      const worstUsd = step.search ? searchWorstCaseCost(route.price, bytes) : draftWorstCaseCost(route.price, bytes, step.maxTokens);
       if (worstUsd > request.maxCostUsd) return nothingSent("The draft's worst case is more than the job may still spend, so the gateway sent nothing.");
 
       let status: number;
@@ -200,8 +199,8 @@ interface Prepared {
   texts: string[];
   build: (model: string, tag: string) => DraftRequest;
   maxTokens: number;
-  /** What the web search may add to the worst case: only a search step searches. */
-  searchWorstUsd: number;
+  /** Whether it searches, so its worst case adds the results' prompt tokens and the search fee (searchWorstCaseCost). */
+  search: boolean;
   read: (status: number, json: unknown) => Read;
 }
 
@@ -216,7 +215,7 @@ function prepare(kind: DraftKind, step: string, input: unknown): Prepared | stri
       texts: wordingDraftTexts(input),
       build: (model, tag) => buildWordingDraftRequest(input, { model, effort: DRAFTS.wording_draft.effort, tag }),
       maxTokens: DRAFTS.wording_draft.maxTokens,
-      searchWorstUsd: 0,
+      search: false,
       read: (status, json) => answered(readDraftAnswer(status, json, citablePages(input)), (a): DraftOutput => ({ wording: a.wording, citations: a.citations })),
     };
   }
@@ -229,7 +228,7 @@ function prepare(kind: DraftKind, step: string, input: unknown): Prepared | stri
       texts: searchTexts(view),
       build: (model, tag) => buildSearchRequest(view, { model, tag }),
       maxTokens: SEARCH_SPEC.maxTokens,
-      searchWorstUsd: SEARCH_WORST_USD,
+      search: true,
       read: (status, json) => answered(readSearchAnswer(status, json), (a): SearchOutput => ({ reason: a.reason, citations: a.citations })),
     };
   }
@@ -239,7 +238,7 @@ function prepare(kind: DraftKind, step: string, input: unknown): Prepared | stri
       texts: argumentWriteTexts(input),
       build: (model, tag) => buildArgumentWriteRequest(input, { model, tag }),
       maxTokens: DRAFTS.argument_draft.maxTokens,
-      searchWorstUsd: 0,
+      search: false,
       read: (status, json) =>
         answered(readDraftAnswer(status, json, input.pages.map((_, index) => index + 1)), (a): ArgumentOutput => ({ wording: a.wording, context: a.context, citations: a.citations })),
     };

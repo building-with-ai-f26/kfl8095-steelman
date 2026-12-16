@@ -23,7 +23,9 @@
 // new to the side (not_new) still apply. Every ending without a post fails
 // the job and gives the credit back. The log line holds counts only.
 
+import { can, closedSince } from "@steelman/shared";
 import type { BoardSnapshot, IdSource } from "@steelman/shared";
+import { entryTo } from "../access.ts";
 import { aiOn } from "../ai-switches.ts";
 import { readSnapshot } from "../read.ts";
 import { argumentNow } from "../votes.ts";
@@ -108,6 +110,17 @@ interface Tally {
   costUsd: number;
 }
 
+/** Why the sketch may no longer post: the asker's account, their role on a steelman that isn't closed, or AI turned off. */
+async function whyStop({ db, clock }: Services, board: string, asker: string): Promise<RunFailure | null> {
+  const found = await db.selectFrom("board").select(["closed_at", "closes_at"]).where("id", "=", board).executeTakeFirst();
+  if (!found) return "no_longer_allowed";
+  if (!(await db.transaction().execute((trx) => activeAccount(trx, asker)))) return "no_longer_allowed";
+  const { role } = await entryTo(db, board, asker);
+  if (can(asker, role, "add", { closed: closedSince({ closedAt: found.closed_at, closesAt: found.closes_at }, clock.now()) !== null })) return "no_longer_allowed";
+  if (!(await aiOn(db, board, asker, "drafts")).on) return "ai_turned_off";
+  return null;
+}
+
 async function runSketch(services: Services, gateway: Gateway, ids: IdSource, job: string, tally: Tally): Promise<RunResult> {
   const { db, clock } = services;
   const fail = (reason: RunFailure) => failRun(services, job, reason, tally.costUsd);
@@ -138,7 +151,10 @@ async function runSketch(services: Services, gateway: Gateway, ids: IdSource, jo
   tally.wordingsSent = view.options.reduce((sum, option) => sum + option.arguments.length, 0) + (view.row?.length ?? 0);
   if (view.row !== undefined && view.row.length === 0) return await fail(gone);
 
-  // Write.
+  // Write, once the draft has asked again whether it may still post (the second reader, Dec 15): the steelman closed,
+  // the asker's role or account, or AI or drafts turned off stop it before the model call is paid for.
+  const stop = await whyStop(services, board, asker);
+  if (stop) return await fail(stop);
   const answer = await gateway.call({ job, kind, step: "write", promptVersion: row.prompt_version ?? "none", input: view, maxCostUsd: capUsd });
   tally.modelCalls++;
   tally.costUsd = plus(tally.costUsd, answer.costUsd);

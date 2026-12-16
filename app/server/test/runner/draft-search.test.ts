@@ -14,12 +14,14 @@ import {
   ARGUMENT_WRITE_PROMPT,
   SEARCH_MOST_RESULTS,
   SEARCH_PROMPT,
+  SEARCH_RESULT_TOKENS,
   SEARCH_SCHEMA,
   SEARCH_WORST_USD,
   argumentWriteUser,
   draftFingerprint,
   draftWorstCaseCost,
   searchUser,
+  searchWorstCaseCost,
   type ArgumentWriteInput,
   type DraftRequest,
 } from "../../src/runner/draft-model.ts";
@@ -144,7 +146,21 @@ describe("what the search answers", () => {
   test("M4g-2, K-04: a missing usage.cost counts the request's worst case, searches included", async () => {
     const fake = fakeFetch(() => searched({ cost: null }));
     const answer = await gatewayWith(fake).call(search());
-    expect(answer.costUsd).toBeCloseTo(draftWorstCaseCost(MODEL_A.price, Buffer.byteLength(fake.sent[0]!.init.body, "utf8"), 1000) + SEARCH_WORST_USD, 12);
+    expect(answer.costUsd).toBeCloseTo(searchWorstCaseCost(MODEL_A.price, Buffer.byteLength(fake.sent[0]!.init.body, "utf8")), 12);
+  });
+
+  test("M4g-2, K-04: the search's worst case adds each result's prompt tokens and the search fee to the request's own", () => {
+    expect(SEARCH_RESULT_TOKENS).toBe(4_000);
+    const bytes = 3_000;
+    expect(searchWorstCaseCost(MODEL_A.price, bytes)).toBeCloseTo(draftWorstCaseCost(MODEL_A.price, bytes + SEARCH_MOST_RESULTS * SEARCH_RESULT_TOKENS, 1000) + SEARCH_WORST_USD, 12);
+    expect(searchWorstCaseCost(MODEL_A.price, bytes)).toBeGreaterThan(draftWorstCaseCost(MODEL_A.price, bytes, 1000) + SEARCH_WORST_USD);
+  });
+
+  test("M4g-2, K-04: a search whose worst case with its results passes what's left isn't sent, though its request alone would fit", async () => {
+    const fake = fakeFetch(() => searched());
+    const room = draftWorstCaseCost(MODEL_A.price, 2_000, 1000) + SEARCH_WORST_USD + 0.0001;
+    expect(await gatewayWith(fake).call(search(SEARCH_INPUT, room))).toMatchObject({ status: "failed", costUsd: 0 });
+    expect(fake.sent).toEqual([]);
   });
 
   const OUTCOMES: [string, () => { status: number; json: unknown } | Error, object][] = [
