@@ -76,7 +76,7 @@ const ROUTES = { wording_sketch: { model: MODEL.id, price: MODEL.price }, argume
 function gatewayWith(fake: ReturnType<typeof fakeFetch>, { tags = [TAG], estimate = false, routes = ROUTES as Parameters<typeof openRouterDraftsGateway>[0]["routes"] } = {}) {
   return openRouterDraftsGateway({ key: KEY, routes, estimate: () => estimate, fetch: fake.fetch, newTag: () => tags.shift() ?? "999999999999999999" });
 }
-const call = (kind: Sketch, { input = inputOf(kind) as unknown, maxCostUsd = PRICE_LIST.kinds[kind].costCapUsd, promptVersion = draftFingerprint(kind, MODEL.id) } = {}): GatewayRequest => ({
+const call = (kind: Sketch, { input = inputOf(kind) as unknown, maxCostUsd = PRICE_LIST.kinds[kind].costCapUsd as number, promptVersion = draftFingerprint(kind, MODEL.id) } = {}): GatewayRequest => ({
   job: `job-${kind}`,
   kind,
   step: "write",
