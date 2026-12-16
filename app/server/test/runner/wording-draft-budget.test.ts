@@ -92,7 +92,7 @@ describe("the write step's limit on source text", () => {
     const result = await runJob(services, gateway, job, { wording_draft: wordingDraftRunner({ reader, ids, log: () => {} }) });
 
     expect(result).toMatchObject({ status: "done" });
-    const input = gateway.calls[0]!.input as WordingDraftInput;
+    const input = gateway.calls.find((call) => call.step === "write")!.input as WordingDraftInput;
     // The board's sources and links come in the order of the sources' IDs already (check-world.ts).
     const first = b.sources.map((source, index) => ({ source, n: firstNumbers[firstNumbers.map(link).indexOf(b.links[index]!)]! }));
     const rest = inIdOrder(second.sources, secondNumbers);
@@ -115,7 +115,7 @@ describe("the write step's limit on source text", () => {
 
     await runJob(services, gateway, job, { wording_draft: wordingDraftRunner({ reader, ids, log: () => {} }) });
 
-    expect((gateway.calls[0]!.input as WordingDraftInput).sources).toHaveLength(2);
+    expect((gateway.calls.find((call) => call.step === "write")!.input as WordingDraftInput).sources).toHaveLength(2);
     expect(await read.job(job)).toMatchObject({ state: "done", draft_counts: { wordings: 1, sources: 2, sourcesRead: 2, sourcesLeftOut: 0 } });
   });
 });

@@ -227,7 +227,7 @@ describe("a draft delivered twice, and the transactions around its calls", () =>
 
     expect(answers.map((response) => response.json().status).sort()).toEqual(["done", "skipped"]);
     expect(reader.calls).toEqual([link(1)]);
-    expect(gateway.calls).toHaveLength(1);
+    expect(gateway.calls).toHaveLength(2);
     expect(await read.posted(b.board)).toHaveLength(1);
     expect(await read.spends(job)).toBe(1);
     expect(await read.refunds(job)).toBe(0);
@@ -248,7 +248,7 @@ describe("a draft delivered twice, and the transactions around its calls", () =>
     };
 
     expect(await runJob(services, gateway, job, { wording_draft: wordingDraftRunner({ reader, ids, log: () => {} }) })).toMatchObject({ status: "done" });
-    expect(seen).toEqual({ reader: [0], gateway: [0] });
+    expect(seen).toEqual({ reader: [0], gateway: [0, 0] });
   });
 
   test("M4f-2, K-04: slow reads stop before the time cap leaves too little for the model call, and the draft is posted with what it read", async () => {

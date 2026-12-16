@@ -57,11 +57,18 @@ const FAKE_DRAFT_CHARS = 300;
  * The fake model's answer for a wording draft (M4f-2), when no answers were recorded for the kind: FAKE_DRAFT_OPENING
  * and the first 300 characters of the first wording it was given. It takes about 3 seconds and costs $0.002.
  */
-export function fakeWordingDraftAnswer(input: unknown): RecordedAnswer {
+export function fakeWordingDraftAnswer(input: unknown, step = "write"): RecordedAnswer {
+  // The search (M4f-8) "finds" the row's own cited links, as the side's fake does; the runner leaves out any address
+  // the row already cites, so the fake draft opens no new page.
+  if (step === "search") return fakeArgumentDraftAnswer("search", input);
   const wordings = typeof input === "object" && input !== null ? (input as { wordings?: unknown }).wordings : undefined;
   const first = Array.isArray(wordings) ? (wordings[0] as { wording?: unknown } | undefined)?.wording : undefined;
   const text = typeof first === "string" ? first : "";
-  return { delayMs: 3000, costUsd: 0.002, outcome: { kind: "answer", output: { wording: FAKE_DRAFT_OPENING + text.slice(0, FAKE_DRAFT_CHARS) } } };
+  // It cites the first new page, when there is one.
+  const sources = typeof input === "object" && input !== null ? (input as { sources?: unknown; pages?: unknown }) : {};
+  const newPage = Array.isArray(sources.pages) && sources.pages.length > 0 ? (Array.isArray(sources.sources) ? sources.sources.length : 0) + 1 : null;
+  const citations = newPage === null ? [] : [{ page: newPage, title: "The first page the fake search found" }];
+  return { delayMs: 3000, costUsd: 0.002, outcome: { kind: "answer", output: { wording: FAKE_DRAFT_OPENING + text.slice(0, FAKE_DRAFT_CHARS), citations } } };
 }
 
 /** The fake model's argument draft opens with this sentence, so staging's fake arguments are clearly fake. */

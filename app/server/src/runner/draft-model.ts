@@ -440,8 +440,8 @@ function emptyUser(kind: DraftKind): string {
 /** The fingerprint of a kind's request as `spec` writes it, for a model and an effort. A change to any part makes a new one. */
 export function specFingerprint(kind: DraftKind, spec: DraftSpec, model: string, effort: Effort): string {
   const template = buildDraftRequest(kind, { model, effort, user: emptyUser(kind), spec });
-  // The argument draft's fingerprint covers its search step's request too.
-  const search = kind === "argument_draft" ? [buildSearchRequest({ question: "", side: "", lines: [], note: null }, { model, tag: "" })] : [];
+  // A researched draft's fingerprint covers its search step's request too (M4g-2, M4f-8).
+  const search = kind === "argument_draft" || kind === "wording_draft" ? [buildSearchRequest({ question: "", side: "", lines: [], note: null }, { model, tag: "" })] : [];
   return `${kind.replace(/_/g, "-")}-${sha256(JSON.stringify(search.length === 0 ? template : [template, ...search])).slice(0, 16)}`;
 }
 

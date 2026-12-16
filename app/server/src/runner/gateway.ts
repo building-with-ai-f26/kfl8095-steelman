@@ -61,20 +61,29 @@ export function fakeGateway({
   const callsByJob = new Map<string, number>();
   return {
     async call(request) {
-      const key = `${request.job}\u0000${request.kind}`;
+      // A row draft's search (M4f-8) plays its own list, "wording_draft:search", so recorded writes keep their places.
+      const list = request.kind === "wording_draft" && request.step === "search" ? "wording_draft:search" : request.kind;
+      const key = `${request.job}\u0000${list}`;
       const call = (callsByJob.get(key) ?? 0) + 1;
       callsByJob.set(key, call);
       const own =
         request.kind === "check"
           ? fakeCheckAnswer
           : request.kind === "wording_draft"
-            ? fakeWordingDraftAnswer
+            ? (input: unknown) => fakeWordingDraftAnswer(input, request.step)
             : request.kind === "argument_draft"
               ? (input: unknown) => fakeArgumentDraftAnswer(request.step, input)
               : request.kind === "wording_sketch" || request.kind === "argument_sketch"
                 ? fakeSketchAnswer
                 : undefined;
-      const recorded = answers[request.kind] === undefined && own ? own(request.input) : answers[request.kind]?.[call - 1];
+      // A row's search with no recorded search answers at once and is never held, so a held write stays the step a test
+      // waits on: with recorded writes it finds nothing at no cost, and otherwise it is the fake model's own search.
+      if (list === "wording_draft:search" && answers[list] === undefined) {
+        if (answers.wording_draft !== undefined) return { status: "answered", output: { reason: "", citations: [] }, model: FAKE_MODEL, costUsd: 0 };
+        const own = fakeWordingDraftAnswer(request.input, "search");
+        return { status: "answered", output: (own.outcome as { output: unknown }).output, model: FAKE_MODEL, costUsd: own.costUsd };
+      }
+      const recorded = answers[list] === undefined && own ? own(request.input) : answers[list]?.[call - 1];
       if (!recorded) return { status: "failed", reason: `The fake model has no recorded answer for call ${call} of this job.`, costUsd: 0 };
       await wait(recorded.delayMs);
       const { outcome, costUsd } = recorded;

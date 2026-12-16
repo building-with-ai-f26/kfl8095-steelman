@@ -69,7 +69,7 @@ async function run(job: string, reader: Reader, answers?: RecordedAnswer[], wait
   const lines: DraftLine[] = [];
   const gateway = counted(fakeGateway({ ...(answers ? { answers: { wording_draft: answers } } : {}), wait }));
   const result = await runJob(services, gateway, job, { wording_draft: wordingDraftRunner({ reader, ids, log: (line) => lines.push(line) }) });
-  return { result, calls: gateway.calls, lines, input: gateway.calls[0]?.input as WordingDraftInput | undefined };
+  return { result, calls: gateway.calls, lines, input: gateway.calls.find((call) => call.step === "write")?.input as WordingDraftInput | undefined };
 }
 
 /** A failed draft: its reason, one spend, one refund, Ben's 12 credits back, no note, and nothing posted. */
@@ -82,8 +82,8 @@ async function expectFailedAndRefunded(b: CheckBoard, job: string, reason: strin
 }
 
 describe("the parts of a draft", () => {
-  test("M4f-2, K-03, K-04: a draft's steps are read, sources, and write, and it reads at most 10 sources of 20,000 characters and posts at most 500", () => {
-    expect(JOB_STEPS.wording_draft).toEqual(["read", "sources", "write"]);
+  test("M4f-2, K-03, K-04: a draft's steps are read, search, open, write, and check, and it reads at most 10 sources of 20,000 characters and posts at most 500", () => {
+    expect(JOB_STEPS.wording_draft).toEqual(["read", "search", "open", "write", "check"]);
     expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20 });
     expect([MAX_DRAFT_SOURCES, MAX_DRAFT_SOURCE_CHARS, MAX_DRAFT_CHARS]).toEqual([10, 20_000, 500]);
   });
@@ -119,7 +119,7 @@ describe("a posted draft", () => {
     const { result, calls } = await run(job, allPages(b), [wrote("  Many people   can only visit on Sunday.  ")]);
 
     expect(result).toEqual({ status: "done", costUsd: 0.002, model: "fake" });
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
     const posted = await read.posted(b.board);
     expect(posted).toHaveLength(1);
     const draft = posted[0]!;
@@ -203,7 +203,7 @@ describe("what the model reads", () => {
 
     const { input } = await run(job, savedPages({ [link(1)]: readPage(link(1), page) }), [wrote("Many people can only visit on Sunday.")]);
 
-    expect(Object.keys(input!).sort()).toEqual(["focus", "option", "question", "sources", "wordings"]);
+    expect(Object.keys(input!).sort()).toEqual(["focus", "option", "pages", "question", "sources", "wordings"]);
     expect(input).toMatchObject({ question: "Should our library open on Sundays?", option: "Yes", focus: "NOTE-MARKER: make it shorter." });
     expect(input!.wordings).toEqual([
       { wording: FIRST, context: "FIRST-CONTEXT-MARKER" },
@@ -479,7 +479,7 @@ describe("how a draft ends without a posted wording", () => {
     const { result, calls } = await run(job, reader, [wrote("Many people can only visit on Sunday.")]);
 
     expect(result).toEqual({ status: "ended_meanwhile", costUsd: 0 });
-    expect(calls).toEqual([]);
+    expect(calls.filter((call) => call.step === "write")).toEqual([]);
     expect(await read.job(job)).toMatchObject({ state: "stopped", ended_reason: "stopped_by_person", focus: null });
     expect(await read.refunds(job)).toBe(1);
     expect(await read.balance(b.ben)).toBe(12);
@@ -510,7 +510,10 @@ describe("the draft's log line", () => {
         sourcesReused: 0,
         sourcesNotRead: 0,
         sourcesCut: 0,
-        modelCalls: 1,
+        searches: 1,
+        newPagesRead: 0,
+        citationsKept: 0,
+        modelCalls: 2,
         costUsd: 0.002,
       },
     ]);

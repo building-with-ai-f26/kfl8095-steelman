@@ -136,7 +136,7 @@ test.describe("with the fake model's answer held", () => {
       await expect(aiForm(page)).toHaveCount(0);
       await expect(running(page).locator(".sm-research-title")).toHaveText("jordan_w’s AI");
       await expect(running(page)).toHaveAccessibleName("jordan_w’s AI is drafting a clearer wording.");
-      await expect(running(page).locator('[data-state="done"]')).toHaveText(["Reading the row", "Reading the sources"]);
+      await expect(running(page).locator('[data-state="done"]')).toHaveText(["Reading the wordings in this row", "Searching the web for sources on this idea", "Reading the sources and what it found"]);
       await expect(running(page).locator(".sm-research-focus")).toHaveText(`“${NOTE}”`);
       await expect(running(page).getByRole("img", { name: "Your note" })).toHaveAttribute("data-tooltip", "Your note");
       await expect(running(page).getByRole("button", { name: "Stop the AI draft" })).toBeFocused();

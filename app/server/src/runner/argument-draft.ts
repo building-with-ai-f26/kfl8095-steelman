@@ -96,7 +96,7 @@ export function inSharedOrder<T extends { id: string; createdSeq: number }>(item
 }
 
 /** The text with its runs of spaces made one, cut to at most `max` characters at the last space, or at `max` when one word is longer. */
-function cutAtWord(text: string, max: number): string {
+export function cutAtWord(text: string, max: number): string {
   const plain = text.replace(/\s+/g, " ").trim();
   if (plain.length <= max) return plain;
   const space = plain.lastIndexOf(" ", max);
@@ -183,10 +183,17 @@ export interface OpenedPage {
  * Opens the candidates through the reader, 3 at a time, and answers those it read, in the search's order. Nothing is
  * saved: a page is saved only if the draft keeps it. `fits` says whether another read still fits the job's deadline.
  */
-export async function openCandidates(_services: Pick<Services, "clock">, reader: Reader, addresses: readonly string[], fits: () => boolean = () => true): Promise<OpenedPage[]> {
+export async function openCandidates(
+  _services: Pick<Services, "clock">,
+  reader: Reader,
+  addresses: readonly string[],
+  fits: () => boolean = () => true,
+  beforeBatch: () => Promise<boolean> = async () => true,
+): Promise<OpenedPage[]> {
   const opened: (OpenedPage | null)[] = [];
   for (let start = 0; start < addresses.length; start += OPEN_AT_ONCE) {
-    if (!fits()) break;
+    // `beforeBatch` asks again whether the draft may go on, before each batch of pages (the second reader, Dec 15).
+    if (!fits() || !(await beforeBatch())) break;
     const batch = addresses.slice(start, start + OPEN_AT_ONCE);
     opened.push(
       ...(await Promise.all(
@@ -248,6 +255,65 @@ export async function checkCitations(
     kept.push({ ...citation, quote: onPage, basis: typeof said.basis === "string" ? said.basis : "", limits: typeof said.limits === "string" ? said.limits : "" });
   }
   return { status: "checked", kept, costUsd, model, calls };
+}
+
+/**
+ * Saves the citations a draft's check kept (M4g-3, and M4f-8 for a row's draft), inside the draft's save under its
+ * change number `seq`: one new source for each, added by the asker, with the fetcher's final address as its link, the
+ * model's title, and no description, cited on the wording's revision 1; a snapshot of each kept page; and the check's
+ * result with its sources under the job. The job's version and revision must be set first, which the result names.
+ */
+export async function saveCheckedCitations(
+  trx: Trx,
+  { board, version, asker, job, seq, at, kept, sourceIds, model }: { board: string; version: string; asker: string; job: string; seq: number; at: Date; kept: readonly KeptCitation[]; sourceIds: readonly string[]; model: string },
+): Promise<void> {
+  if (kept.length === 0) return;
+  const snapshots: string[] = [];
+  for (const [index, one] of kept.entries()) {
+    await trx
+      .insertInto("source")
+      .values({ id: sourceIds[index]!, board_id: board, name: one.title, locator: one.page.finalUrl, finding: "", backs_up: "", limits: "", added_by: asker, created_at: at, changed_seq: seq })
+      .execute();
+    await trx.insertInto("revision_source").values({ version_id: version, rev: 1, source_id: sourceIds[index]!, board_id: board }).execute();
+    const answer = one.page.answer;
+    snapshots.push(
+      await saveSnapshot(trx, {
+        board,
+        source: sourceIds[index]!,
+        askedUrl: one.page.address,
+        finalUrl: answer.finalUrl || null,
+        fetchedAt: at,
+        status: answer.status,
+        contentType: answer.contentType || null,
+        sizeBytes: answer.bytes,
+        read: true,
+        notReadReason: null,
+        textHash: answer.sha256,
+        text: answer.text,
+      }),
+    );
+  }
+  await trx
+    .insertInto("ai_result")
+    .values({ job_id: job, board_id: board, version_id: version, rev: 1, verdict: "supports", sources_given: kept.length, sources_unread: 0, model, prompt_fingerprint: CHECK.promptVersion, created_at: at, changed_seq: seq })
+    .execute();
+  await trx
+    .insertInto("ai_result_source")
+    .values(
+      kept.map((one, index) => ({
+        job_id: job,
+        board_id: board,
+        position: index + 1,
+        source_id: sourceIds[index]!,
+        snapshot_id: snapshots[index]!,
+        outcome: "supports",
+        not_read_reason: null,
+        quote: one.quote,
+        basis: one.basis,
+        limits: one.limits,
+      })),
+    )
+    .execute();
 }
 
 /** What an argument draft did, saved on its job (`ai_job.draft_counts`) and logged. */
@@ -446,53 +512,8 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
         if ((await finishJobIn(trx, job, { costUsd, model }, at)) !== "done") throw new EndedMeanwhile();
         await trx.insertInto("argument").values({ id: argument, board_id: board, option_id: option, created_by: asker, created_at: at, created_seq: seq, changed_seq: seq }).execute();
         await insertVersion(trx, clock, { boardId: board, argumentId: argument, person: asker, seq, id: version, wording, context, originJob: job });
-        const snapshots: string[] = [];
-        for (const [index, kept] of checked.kept.entries()) {
-          await trx
-            .insertInto("source")
-            .values({ id: sourceIds[index]!, board_id: board, name: kept.title, locator: kept.page.finalUrl, finding: "", backs_up: "", limits: "", added_by: asker, created_at: at, changed_seq: seq })
-            .execute();
-          await trx.insertInto("revision_source").values({ version_id: version, rev: 1, source_id: sourceIds[index]!, board_id: board }).execute();
-          const answer = kept.page.answer;
-          snapshots.push(
-            await saveSnapshot(trx, {
-              board,
-              source: sourceIds[index]!,
-              askedUrl: kept.page.address,
-              finalUrl: answer.finalUrl || null,
-              fetchedAt: at,
-              status: answer.status,
-              contentType: answer.contentType || null,
-              sizeBytes: answer.bytes,
-              read: true,
-              notReadReason: null,
-              textHash: answer.sha256,
-              text: answer.text,
-            }),
-          );
-        }
         await trx.updateTable("ai_job").set({ version_id: version, rev: 1, draft_counts: JSON.stringify(counts), focus: null }).where("id", "=", job).execute();
-        await trx
-          .insertInto("ai_result")
-          .values({ job_id: job, board_id: board, version_id: version, rev: 1, verdict: "supports", sources_given: checked.kept.length, sources_unread: 0, model: checked.model, prompt_fingerprint: CHECK.promptVersion, created_at: at, changed_seq: seq })
-          .execute();
-        await trx
-          .insertInto("ai_result_source")
-          .values(
-            checked.kept.map((kept, index) => ({
-              job_id: job,
-              board_id: board,
-              position: index + 1,
-              source_id: sourceIds[index]!,
-              snapshot_id: snapshots[index]!,
-              outcome: "supports",
-              not_read_reason: null,
-              quote: kept.quote,
-              basis: kept.basis,
-              limits: kept.limits,
-            })),
-          )
-          .execute();
+        await saveCheckedCitations(trx, { board, version, asker, job, seq, at, kept: checked.kept, sourceIds, model: checked.model });
         return "done";
       },
     });

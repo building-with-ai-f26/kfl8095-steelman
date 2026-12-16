@@ -170,7 +170,7 @@ test("M4f-4, K-03: the running card names whose AI it is, marks the current step
   expect(card).toMatch(/<p class="sm-research-title"><svg[^]*?<\/svg>lin_zhao’s AI<\/p>/);
   expect(card).not.toContain("is drafting.<");
   expect(card).toContain('aria-label="lin_zhao’s AI is drafting a clearer wording."');
-  expect(card).toMatch(/data-state="done"[^>]*>.*Reading the row/);
+  expect(card).toMatch(/data-state="done"[^>]*>.*Reading the wordings in this row/);
   expect(card).toMatch(/data-state="now"[^>]*aria-current="step"[^>]*>.*Writing a clearer wording/);
   // The note is the person's own text, shown as text in quotes, after an icon whose name and hover say what it is.
   expect(card).toContain(`role="img" tabindex="0" aria-label="${YOUR_NOTE}" data-tooltip="${YOUR_NOTE}"`);

@@ -220,7 +220,8 @@ function prepare(kind: DraftKind, step: string, input: unknown): Prepared | stri
       read: (status, json) => answered(readDraftAnswer(status, json, citablePages(input)), (a): DraftOutput => ({ wording: a.wording, citations: a.citations })),
     };
   }
-  if (kind === "argument_draft" && step === "search") {
+  if ((kind === "argument_draft" || kind === "wording_draft") && step === "search") {
+    // Both researched drafts search the same way (M4g-2, M4f-8): a side's with searchView, a row's with rowSearchView.
     // Only the view is sent. The side's links, which the runner hands over for the fake model, never leave.
     const view = (input as { view?: unknown } | null)?.view;
     if (!isSearchView(view)) return "The search's input isn't a search view, so the gateway sent nothing.";
