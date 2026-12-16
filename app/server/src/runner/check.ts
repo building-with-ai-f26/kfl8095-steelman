@@ -56,6 +56,7 @@ import type { NewCheckSource } from "../check-results.ts";
 import type { Db } from "../db/database.ts";
 import type { Services } from "../write-path.ts";
 import { CHECK } from "./check-model.ts";
+import { didNotFit } from "./gateway.ts";
 import type { Gateway } from "./gateway.ts";
 import { failJobIn, finishJobIn, setStep } from "./jobs.ts";
 import type { CheckInput } from "./openrouter.ts";
@@ -382,6 +383,12 @@ async function runCheck(services: Services, gateway: Gateway, reader: Reader, jo
     if (!(await stillRunning("judge"))) return endedMeanwhile();
     const input: CheckInput = { wording: wording.wording, question: wording.question, side: wording.side, sourceText: slot.page.text, address: slot.page.address };
     const answer = await gateway.call({ job, kind: "check", step: "judge", promptVersion, input, maxCostUsd: plus(capUsd, -tally.costUsd) });
+    if (didNotFit(answer)) {
+      // Nothing was sent: this page could cost more than the job has left. It gives no verdict, the verdicts so far
+      // stand, and the next page may be short enough.
+      sources.push({ source: slot.source, snapshot: slot.page.snapshot, outcome: "not_read", notReadReason: "cost" });
+      continue;
+    }
     tally.modelCalls++;
     tally.costUsd = plus(tally.costUsd, answer.costUsd);
     if (answer.status !== "answered") return await fail(answer.status);
