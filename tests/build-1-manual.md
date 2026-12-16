@@ -5037,6 +5037,35 @@ The second reader found seven things to fix in History's change (e6d13f5), and t
 | Checked by machine | Playwright: 6 specs (credits-card, buy-credits, account-credits, ai-test-job, history-five-lines, history-reader-findings), 66 tests passed. Vitest: 9 files, 61 tests passed (the two new server files, purchases-on-the-page, credit-row-kind, credit-export-kind, and the four web credit and purchase files). Typecheck, ESLint on every changed file, and `git diff --check` are clean. |
 | Not checked | The full `npm run check` (CI runs it). Staging. A screen reader by hand. When the refund expands History, nothing is announced beyond the refund's sentence and `aria-expanded`. |
 
+## December 16 — Staging: History lists money and gifts only, and shows five lines first (K-04)
+
+Pull request 226 merged as `cb80f21` and staging served revision `steelman-00271-yoj`. The coordinator opened the account page on staging in the app's browser pane, signed in as the builder, whose account holds a gift, four purchases, four refunds or reversals, one unfinished checkout, seven AI spends, and one spend given back.
+
+| Check | Observed result |
+|---|---|
+| The deploy | The deploy to staging finished green, and `/api/health` answers 200. |
+| The list from the service | `GET /api/account/credits` answers 9 rows: 1 gift, 4 purchases, and 4 reversals. It answers no spend and no spend given back, and `more` is false. The balance is still 80. |
+| Collapsed at 1280 px | History shows 5 lines and a chevron with `aria-expanded="false"`: two "Refund" lines, "Bought · $25" with "Disputed", "Bought · $10" with "Refunded · $5" and a Refund button, and "Purchase · $10" with "Not finished". |
+| Expanded | A click on the chevron shows all 10 lines, down to the "Gift" of December 14, with `aria-expanded="true"` and no "Show more". No line says "You spent", "gave … back", or "You asked AI". |
+| The disputed purchase | Its line now says "You bought 235 credits for $25. This payment is disputed with your bank. Steelman took back 235 credits." Before this merge it ended "You used all of these credits." |
+| The list's name | The list is named "Credit history", and nothing on the page is named "Credit usage". |
+| At 375 px | History starts collapsed with 5 lines, the chevron's row is 52 px tall, and the page doesn't scroll sideways. |
+| Download your data | `GET /api/account/data` still holds all 17 ledger rows, with 7 spends and 1 spend given back among them. The file itself wasn't downloaded. |
+| Found | At 375 px, on the one line that holds a tag, an amount, and a Refund button together, the tag "Refunded · $5" is cut to "R…". Only a purchase that was part refunded from Stripe's dashboard and can still be refunded has all three. |
+| Not checked | A refund pressed on the fifth line, "Refund first" in Delete account, and History with five lines or fewer weren't tried on staging. No screen reader or real phone was used. The weekly report's new kind names weren't read on staging. |
+
+## December 16 — The plan gains a first page at the address, small UI fixes, and school plans (M6, M7, M8; L-10, M-16)
+
+The builder asked for three additions to the build plan: "we need a better landing page / intro for people going directly to steelman-argument.com", "We also need to go through a cleanup a bunch of little UI things.", and "we also need a way to monetize on enterprise contracts. I think the segment will be schools - universities in particular." The builder placed the first two after the AI buildout and after invitations and email, and hasn't placed the third. `plans/build-plan.md` gains M6, M7, and M8, each with one first item that explores or collects before anything is built, and `plans/features.csv` gains L-10 and M-16. Nothing in `app/` changes.
+
+| Check | Observed result |
+|---|---|
+| What changed | The overview table gains three rows after M3e's. Three sections follow M5's. M6 has M6-1 "Explore the first page", its questions, and what a signed-out visitor sees today. M7 has M7-1 "Collect the list" and the two small things known on December 16. M8 has M8-1 "Explore selling to schools, and write the strategy", its ten questions, where a school plan departs from what the app does today, and what it probably needs. `features.csv` gains L-10, "A first page for signed-out visitors", and M-16, "School plans, paid by the seat", both "Planned only". |
+| Tests first | None. The change is to the plans only. |
+| Existing tests changed | None. |
+| Checked by machine | The tests that read the plans, the log, and the feature audit pass, and `python3 scripts/build-feature-audit.py` rebuilds the workbook with 99 features. `git diff --check` is clean. |
+| Not checked | The IDs M6, M7, and M8, and the tiers and complexities of L-10 and M-16, are the coordinator's proposals and wait for the builder. The products named for M6-1 and M8-1 are from memory, and none was read. No price, buyer, or contract term is decided, and no school was contacted. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

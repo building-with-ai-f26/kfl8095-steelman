@@ -34,6 +34,9 @@
 | **M4j. AI: prices that follow costs** | The builder gets the weekly margin report by email, with the credits each AI action needs and a warning when a model's list price moves. Then each action's price is repriced weekly within a band the builder set, with 30 days' notice of a rise, and an action that loses money switches itself off ([ai-buildout.md](ai-buildout.md) §7) | K-04 | 1 PR, after M4f and M4g | unchanged. The email goes through Resend, which the app already uses |
 | **M5. Votes on a side's whole case** | Two new votes in each side's header: a thumbs-up for "I agree with this case", and, from the people who agree, a Yes or No on whether its arguments are the strongest case for it, shown on a hexagon. Everyone sees both totals, and the votes change nothing else | B-10, B-08 | 1 exploration (finished December 12) and 3 items (built December 13) | unchanged |
 | **M3e. Invitations and email** | Invitations by email, the daily email, and notification settings | H-01, H-05, L-07, M-07 | 6 PRs | unchanged; Resend's $20 plan if email passes 100 a day |
+| **M6. A first page at the address** | A person who opens `steelman-argument.com` signed out learns what Steelman is and sees an example, before being asked to sign in. Today that address shows only the sign-in card on its map | L-10 (new); L-01, L-02 | 1 exploration, then its items | unchanged |
+| **M7. Small UI fixes** | The little things that look or read wrong across the app, collected in one list with the builder and fixed in batches | — | 1 list, then batches of about five | $0 |
+| **M8. Schools that pay by the seat** | A university, a department, or an instructor pays for a number of seats, and its people use Steelman under that plan. The strategy comes first: who buys, what a seat includes, the price, and what a school's purchasing office asks for | M-16 (new); K-04, G-03, L-01, M-11 | 1 exploration and a decision record, then its phases | not known yet |
 | *Before public communities (T4)* | *Not planned in detail* | *G-xx, A-09, H-04, I-02–I-04, …* | — | *~$100–200* |
 
 ---
@@ -825,6 +828,87 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 - **The mock-up showed a dash for the thumbs-up's count under 5 people.** The app and the mock-up now show the count from the first vote, as the builder said ("Show immediately.").
 
 **Cost:** hosting doesn't change.
+
+### M6. A first page at the address
+
+> **Asked for by the builder on December 16:** "we need a better landing page / intro for people going directly to steelman-argument.com". The builder placed it, with M7, after the AI buildout and after invitations and email: "I think those can both happen after we finish the AI buildout and then the invite / email system though." So the order is what is left of M4, then M3e, then M6 and M7. The IDs M6 and M7 wait for the builder's approval with this pull request.
+
+**Features:** L-10 (a first page for signed-out visitors, a new row), L-01 (sign-in, which the page leads to), and L-02 (the tour, which teaches the three votes after sign-in).
+
+**What a visitor sees today.** A person who opens `steelman-argument.com` signed out gets the sign-in card on a map that tours the spaces' colors (M3d-25). Nothing on it says what Steelman is or shows a steelman. The Product Page (`docs/index.html`, on GitHub Pages) explains the product for the class, and a visitor to the app's address never sees it. An invitation link is a different door and keeps its own landing (H-05).
+
+| Item | Scope | Tests / done |
+|---|---|---|
+| M6-1 | **Explore the first page** (L-10) | Compare credible products first (rule 12) and put the comparison in the questions to the builder. The products to read live: GitHub's and Figma's signed-out home pages, Wikipedia's main page (the product shown with no pitch), and Kialo's and Pol.is's first pages, as the nearest products. These five are from memory until the item reads them. Then answer the questions below with the builder, show two or three mock-ups one at a time in `docs/design/explorations/`, and write the backlog rows that build it. The item changes nothing in `app/`. | Done when the builder has answered the questions and picked a design, the rows that build it are written here, and L-10's row in `plans/features.csv` says what was decided. |
+
+**Questions the exploration answers.**
+- Is the first page a page of the app at `/` for signed-out visitors, with sign-in behind one button, or does the address send a signed-out visitor somewhere else?
+- What does a visitor see first? The builder's rule is as little text as possible, so the likely answer is one sentence and a real steelman to scroll.
+- May a visitor read an example steelman, or a public space's steelmen, without an account (public spaces exist since M3d-20)?
+- Which steelman is the example, and who keeps it current?
+- What is collected about a signed-out visitor, and does the privacy page stay true (M-07)?
+- Does a shared link to the address need its own title, description, and image?
+
+**Cost:** hosting doesn't change.
+
+### M7. Small UI fixes
+
+> **Asked for by the builder on December 16:** "We also need to go through a cleanup a bunch of little UI things." It comes after the AI buildout and after M3e, with M6.
+
+**Features:** none of its own. Each fix names the feature it touches.
+
+**Why a milestone.** Small things that look or read wrong are found a few at a time, in staging checks and by the builder, and most are too small to earn a backlog item. One list, fixed in batches, keeps them from being lost. M3f's cleanups are about checks, the audit, and the repository, and don't cover the screens.
+
+| Item | Scope | Tests / done |
+|---|---|---|
+| M7-1 | **Collect the list** | The builder walks through staging at 1280 px and on a phone and names what bothers them. The agent adds each "Found" row in `tests/build-1-manual.md` since December 10 that is still open, and reads every screen against AGENTS.md rule 13 and the builder's rule of as little text as possible. The list is written here as rows, each with its screen, what is wrong, and the feature it touches, grouped into batches of about five for one pull request each. Known on December 16: at 375 px the tag "Refunded · $5" is cut to "R…" on a History line that also holds an amount and a Refund button (K-04), and a purchase lost to a dispute shows no tag on its line (K-04). The item changes nothing in `app/`. | Done when the builder has read the list and said which rows to build. |
+
+**Marks.** An item is marked `✅ done`, the only mark the guards read. Each fix gets a test that fails first, as every item does.
+
+**Cost:** hosting doesn't change.
+
+### M8. Schools that pay by the seat
+
+> **Asked for by the builder on December 16:** "we also need a way to monetize on enterprise contracts. I think the segment will be schools - universities in particular. So that needs to be a whole section of the plan probably. Some sort of per seat pricing and all the associated payments / workflows / strategy." The builder hasn't said where it comes in the order. It is written after M7 for now, and its first item changes nothing in `app/`, so it can run whenever the builder wants it. The ID M8 waits for the builder's approval with this pull request.
+
+**Features:** M-16 (school plans paid by the seat, a new row), K-04 (credits, which a seat may or may not include), G-03 (spaces, the nearest thing the app has to an organization), L-01 (sign-in, which a school may want through its own system), and M-11 (terms, which a contract needs).
+
+**What it means.** Today the only money Steelman takes is a person buying their own AI credits. A school plan is a second way to pay: one buyer pays for many people, for a term or a year, and those people get whatever the plan includes. The buyer is a university, one of its departments, or one instructor with a course budget.
+
+**What the app has today, and where a school plan departs from it.**
+- **Each person pays for their own AI, and a space holds no credits** (architecture.md Q1, K-04). A plan that includes AI for its seats is paid by the school and changes that rule.
+- **Stripe sells one-time packs through Checkout, with no subscription and Stripe Tax off.** Decision record 008 says it is reopened when "the app sells a subscription or anything other than packs". A plan by the seat is a subscription or an invoice.
+- **A space has admins and members, and is private or public** (G-03, M3d). Nothing groups spaces under one paying organization, counts seats, or lets an admin add and remove people in bulk.
+- **Sign-in is Google or an emailed code.** Decision record 004 names school single sign-on as a reason to reopen it.
+- **There are no terms of use** (M-11), the privacy page hasn't been reviewed by someone qualified, and the security review of November 18 accepted gaps for a class project and said to review again before access widens beyond the class.
+
+| Item | Scope | Tests / done |
+|---|---|---|
+| M8-1 | **Explore selling to schools, and write the strategy** (M-16) | Compare credible products first (rule 12) and put the comparison in the questions to the builder. The products to read live, for what they sell to universities, who pays, and their public prices: Kialo Edu, Packback, Perusall, Top Hat, and Piazza, as tools sold for courses; and the education plans of Notion, Figma, and GitHub, for how a seat is counted and billed. These eight are from memory until the item reads them. Read Stripe's pages on subscriptions with a quantity, invoices paid by bank transfer or check against a purchase order, and tax-exempt customers. Then answer the questions below with the builder, and write three things: a strategy note in `plans/` (the buyer, the offer, the price, the path from a free pilot to a contract, and the first schools to approach), a draft of decision record 011 (how a school pays, and what changes in records 004 and 008), and the phases that build it, each with its own ID. The item changes nothing in `app/` and talks to no school: the builder does that. | Done when the builder has answered the questions, accepted the strategy note and record 011's draft, and the phases are written here. M-16's row in `plans/features.csv` says what was decided. |
+
+**Questions the exploration answers.**
+- **Who buys?** An instructor for one course, a department, a teaching center, or the university's purchasing office. Each has a different budget, a different size of contract, and a different list of demands.
+- **What is a seat?** A person named by the school, or anyone who joins the school's spaces, counted for a term, a course, or a year. Whether an instructor's seat costs the same as a student's.
+- **What does a seat include?** The app as it is, a number of AI credits for each seat or a pool the school shares, and anything only a school gets, such as an admin page, usage reports, or its own sign-in.
+- **What does it cost, and is the price public?** A price for each seat and term on the page, or a quote for each contract. Whether a single instructor can pay by card without talking to anyone.
+- **How does a school pay?** A card through Stripe, or an invoice against a purchase order with 30 days or more to pay. Who is tax-exempt, and whether Stripe Tax stays off.
+- **What does a school's purchasing office ask for before it signs?** A security questionnaire, an accessibility statement, a data agreement for student records, single sign-on, and a link from its learning system. Which of these the first contract can go without.
+- **Who may see a student's work?** What a school's admin and an instructor can read, export, or delete, and what the privacy page says about it.
+- **What happens when a plan ends or a seat is removed?** What the person keeps, and whether their own bought credits are untouched.
+- **How does a school start?** A free pilot for one course, its length, and what turns it into a contract.
+- **Does anyone outside a school plan keep the product as it is today,** free, with their own credits?
+
+**What it probably needs, to be sized after the exploration.** None of this is approved.
+- An organization that owns spaces, with seats, and an admin page to add and remove people.
+- Billing by the seat: a subscription or an invoice, its changes mid-term, and what the app does when a payment is late.
+- AI credits that a plan grants or pools, beside the credits a person buys.
+- Sign-in through a school's own system, and a way into a course from its learning system.
+- Terms, a data agreement, an accessibility statement, and a security review, each with someone qualified.
+- A pricing page, which M6's first page leads to.
+
+**Needs the builder throughout.** Talking to schools, any contract, any price, any new paid service or account, and any legal document are the builder's (AGENTS.md §5).
+
+**Cost:** not known yet. The exploration costs nothing. What follows may need paid services and paid legal review, and each is asked for first.
 
 ---
 
