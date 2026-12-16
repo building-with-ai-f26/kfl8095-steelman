@@ -38,11 +38,27 @@ export interface InviteEmail {
 /** What each role lets the invited person do, as the email says it. */
 const YOU_CAN = { viewer: "view", voter: "vote", contributor: "contribute", editor: "edit" } as const;
 
-/** The invitation email's subject and text (M3e-3), copied from Google's sharing email: every line a full sentence. */
+/**
+ * Whether a mail app could turn any of an owner's text into a link (the second reader's finding on M3e-3): a scheme,
+ * "www.", an email address, or a bare domain such as evil.test. Steelman's own emails then leave the text out, so no
+ * one can send a link from Steelman's address. Normalized first, so a full-width dot counts as a dot. It errs toward
+ * leaving text out: a question loses nothing but its words in the email. Usernames can't trip it, since they hold
+ * only letters, digits, and underscores (USERNAME).
+ */
+export function mayBecomeLink(text: string): boolean {
+  const plain = text.normalize("NFKC");
+  return /\b[a-z][a-z0-9+.-]*:\/\//i.test(plain) || /\b(mailto|tel|sms|javascript|data|file|ftp):/i.test(plain) || /\bwww\./i.test(plain) || /\S@\S/.test(plain) || /\b[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\b/i.test(plain);
+}
+
+/**
+ * The invitation email's subject and text (M3e-3), copied from Google's sharing email: every line a full sentence. A
+ * question a mail app could turn into a link is left out (mayBecomeLink).
+ */
 export function inviteEmail({ inviter, question, role, link }: InviteEmail): { subject: string; text: string } {
+  const what = mayBecomeLink(question) ? "a steelman" : `“${question}”`;
   return {
     subject: `${inviter} invited you to a steelman`,
-    text: `${inviter} invited you to “${question}” on Steelman. You can ${YOU_CAN[role]}.\n\n${link}\n\nSign in with this email address to open it.\n\nIf you don’t know ${inviter}, you can ignore this email.\n`,
+    text: `${inviter} invited you to ${what} on Steelman. You can ${YOU_CAN[role]}.\n\n${link}\n\nSign in with this email address to open it.\n\nIf you don’t know ${inviter}, you can ignore this email.\n`,
   };
 }
 

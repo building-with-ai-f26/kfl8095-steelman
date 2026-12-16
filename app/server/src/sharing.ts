@@ -261,6 +261,8 @@ export async function removeMember({ db, clock }: Services, boardId: string, per
     },
     async change(trx, { member }, seq) {
       if (!member) return "already_done";
+      // A pending invitation by email to their address stays, so they come back when they next open the board. Deleting
+      // it here would show the Owner which username holds that address (M3e-1, M3e-2; the second reader's note).
       await trx.deleteFrom("board_member").where("board_id", "=", boardId).where("account_id", "=", account).execute();
       await trx
         .insertInto("change")

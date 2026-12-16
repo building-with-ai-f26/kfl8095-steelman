@@ -1032,7 +1032,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (!role) return reply;
     const people = await listPeople(db, request.params.board, request.person ? { id: request.person, role } : null);
     // Pending invitations by email (M3e-1), by address, to the Owner alone: nobody else is sent an invited address.
-    return role === "owner" ? { people, invites: await listInvites(db, request.params.board) } : { people };
+    return role === "owner" ? { people, invites: await listInvites(db, clock, request.params.board) } : { people };
   });
 
   app.put<{ Params: { board: string; account: string } }>("/api/boards/:board/people/:account", async (request, reply) => {

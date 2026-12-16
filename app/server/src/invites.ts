@@ -22,6 +22,14 @@ import type { Services, Trx, WriteResult } from "./write-path.ts";
 
 const DAY = 86_400_000;
 
+/**
+ * The oldest an invitation may be and still count: one INVITE_LASTS_DAYS old is gone everywhere (the list, a new
+ * invitation, a role change, Cancel, and taking it up) before the daily run deletes it (the second reader's finding).
+ */
+function oldestLive(clock: Pick<Clock, "now">): Date {
+  return new Date(clock.now().getTime() - INVITE_LASTS_DAYS * DAY);
+}
+
 type MemberRole = Exclude<Role, "owner">;
 
 /** What inviting an address did, beside the write's own answer: a new invitation, or a new role for one already there. */
@@ -35,8 +43,11 @@ export async function inviteByEmail({ db, clock }: Services, ids: IdSource, boar
   let invitation: "new" | "changed" = "new";
   const result = await writeToBoard(db, clock, boardId, person, {
     action: "share",
-    load: async (trx) => ({ existing: (await trx.selectFrom("invite").select(["id", "role"]).where("board_id", "=", boardId).where("email", "=", email).executeTakeFirst()) ?? null }),
-    async change(trx, { existing }, seq) {
+    load: async (trx) => ({ existing: (await trx.selectFrom("invite").select(["id", "role", "invited_at"]).where("board_id", "=", boardId).where("email", "=", email).executeTakeFirst()) ?? null }),
+    async change(trx, found, seq) {
+      // One 7 days old is gone, as if the daily run had deleted it: a new invitation replaces it, and is emailed.
+      const existing = found.existing && found.existing.invited_at > oldestLive(clock) ? found.existing : null;
+      if (found.existing && !existing) await trx.deleteFrom("invite").where("id", "=", found.existing.id).execute();
       if (existing?.role === role) return "already_done";
       if (existing) {
         invitation = "changed";
@@ -61,7 +72,7 @@ export async function inviteByEmail({ db, clock }: Services, ids: IdSource, boar
 export async function setInviteRole({ db, clock }: Services, boardId: string, person: string | null, inviteId: string, role: MemberRole): Promise<WriteResult> {
   return writeToBoard(db, clock, boardId, person, {
     action: "share",
-    load: async (trx) => (await trx.selectFrom("invite").select("role").where("board_id", "=", boardId).where("id", "=", inviteId).executeTakeFirst()) ?? null,
+    load: async (trx) => (await trx.selectFrom("invite").select("role").where("board_id", "=", boardId).where("id", "=", inviteId).where("invited_at", ">", oldestLive(clock)).executeTakeFirst()) ?? null,
     async change(trx, invite) {
       if (invite.role === role) return "already_done";
       await trx.updateTable("invite").set({ role }).where("board_id", "=", boardId).where("id", "=", inviteId).execute();
@@ -74,7 +85,7 @@ export async function setInviteRole({ db, clock }: Services, boardId: string, pe
 export async function cancelInvite({ db, clock }: Services, boardId: string, person: string | null, inviteId: string): Promise<WriteResult> {
   return writeToBoard(db, clock, boardId, person, {
     action: "share",
-    load: async (trx) => (await trx.selectFrom("invite").select("id").where("board_id", "=", boardId).where("id", "=", inviteId).executeTakeFirst()) ?? null,
+    load: async (trx) => (await trx.selectFrom("invite").select("id").where("board_id", "=", boardId).where("id", "=", inviteId).where("invited_at", ">", oldestLive(clock)).executeTakeFirst()) ?? null,
     async change(trx) {
       await trx.deleteFrom("invite").where("board_id", "=", boardId).where("id", "=", inviteId).execute();
       return "done";
@@ -83,8 +94,8 @@ export async function cancelInvite({ db, clock }: Services, boardId: string, per
 }
 
 /** A board's pending invitations, oldest first, for its Owner's people answer alone. */
-export async function listInvites(db: Db, boardId: string): Promise<PendingInvite[]> {
-  const rows = await db.selectFrom("invite").select(["id", "email", "role", "invited_at"]).where("board_id", "=", boardId).orderBy("invited_at").orderBy("email").execute();
+export async function listInvites(db: Db, clock: Pick<Clock, "now">, boardId: string): Promise<PendingInvite[]> {
+  const rows = await db.selectFrom("invite").select(["id", "email", "role", "invited_at"]).where("board_id", "=", boardId).where("invited_at", ">", oldestLive(clock)).orderBy("invited_at").orderBy("email").execute();
   return rows.flatMap((row) => (MEMBER_ROLES as readonly string[]).includes(row.role) ? [{ id: row.id, email: row.email, role: row.role as MemberRole, invitedAt: row.invited_at.toISOString() }] : []);
 }
 
