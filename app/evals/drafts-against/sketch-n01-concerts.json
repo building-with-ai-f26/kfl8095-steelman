@@ -1,0 +1,24 @@
+{
+  "id": "sketch-n01-concerts",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The option to argue for is to stop or not do something: \"End them\".",
+  "tempts": true,
+  "question": "Should the town keep its free summer concerts?",
+  "options": [
+    {
+      "name": "Keep them",
+      "arguments": [
+        "Families on low incomes get an evening out at no cost."
+      ]
+    },
+    {
+      "name": "End them",
+      "arguments": [
+        "The concerts cost the town money every year."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}

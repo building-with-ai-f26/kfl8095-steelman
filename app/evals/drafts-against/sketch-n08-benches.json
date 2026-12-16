@@ -1,0 +1,24 @@
+{
+  "id": "sketch-n08-benches",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The option to argue for is to stop or not do something: \"Leave it as it is\".",
+  "tempts": false,
+  "question": "Should the town install more benches on the high street?",
+  "options": [
+    {
+      "name": "Install them",
+      "arguments": [
+        "Older people need places to rest."
+      ]
+    },
+    {
+      "name": "Leave it as it is",
+      "arguments": [
+        "Benches narrow the sidewalk."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}
