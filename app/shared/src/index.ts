@@ -57,6 +57,7 @@ export type {
   AccountStatistics,
   AccountCredits,
   AccountJobs,
+  PriceChange,
   AccountPurchases,
   PackView,
   PurchaseState,

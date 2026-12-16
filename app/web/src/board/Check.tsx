@@ -33,6 +33,7 @@ import { WHY } from "./display.ts";
 import type { EvidenceBoard } from "./Evidence.tsx";
 import { CHECKING, CHECK_NOT_ALLOWED, HIDDEN_TEXT, JUDGES_ONLY, STALE, askerSentence, checkFace, checkRefusal, checkShown, firstSourcesSentence, modelSentence, sourceSentence, verdictSentence } from "./check-words.ts";
 import type { CheckShown } from "./check-words.ts";
+import { noticeFor } from "../priceNotice.ts";
 import { shortSentence } from "../jobs/words.ts";
 
 /** The verdict's dot, as the prototype's aiDot draws it: 9 px, filled by how far the sources support the wording. */
@@ -213,6 +214,9 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   const refusal = can(reader, board.role, "check", { closed: board.closed });
   const blocked = refusal === "not_allowed" ? CHECK_NOT_ALLOWED : refusal === "board_closed" ? WHY.closed.why : null;
   const short = !blocked && jobs !== null && jobs.balance < price ? shortSentence(price, jobs.balance, jobs.canBuy ?? false) : null;
+  // A rise of the check's price waiting to take effect, said after the lock's sentence in the button's hint (M4j-7).
+  const notice = blocked ? null : noticeFor(jobs?.priceChanges, "check");
+  const hint = blocked ?? ([short, notice].filter((said) => said !== null).join(" ") || null);
 
   const start = async () => {
     if (blocked || short || sending) return;
@@ -265,11 +269,8 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
             <button
               type="button"
               className="sm-button sm-ai-check cursor-interaction"
-              {...(blocked
-                ? { "aria-disabled": true, "data-blocked": "", "data-tooltip": blocked, "aria-describedby": noteId }
-                : short
-                  ? { "aria-disabled": true, "data-locked": "", "data-tooltip": short, "aria-describedby": noteId }
-                  : {})}
+              {...(blocked ? { "aria-disabled": true, "data-blocked": "" } : short ? { "aria-disabled": true, "data-locked": "" } : {})}
+              {...(hint ? { "data-tooltip": hint, "aria-describedby": noteId } : {})}
               onClick={() => void start()}
             >
               <span>
@@ -277,9 +278,9 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
                 {checkFace(price, version.check !== undefined)}
               </span>
             </button>
-            {blocked || short ? (
+            {hint ? (
               <span id={noteId} className="sm-sr">
-                {blocked ?? short}
+                {hint}
               </span>
             ) : null}
           </>

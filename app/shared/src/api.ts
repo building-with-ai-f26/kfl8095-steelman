@@ -712,6 +712,19 @@ export interface AccountJobs {
   draftPrices?: { wording_draft: number; argument_draft: number };
   /** The prices of the drafts without sources where drafts are offered (M4g-8), which the forms start when Search is off. */
   sketchPrices?: { wording_sketch: number; argument_sketch: number };
+  /**
+   * Each raise of a price this list carries that is waiting to take effect (M4j-7): its kind, its new credits, and when
+   * it takes effect. Left out with none waiting.
+   */
+  priceChanges?: PriceChange[];
+}
+
+/** A raise of a kind's price that takes effect later (M4j-7). Until then the old price holds. */
+export interface PriceChange {
+  kind: string;
+  credits: number;
+  /** When the new price takes effect, as an ISO time. */
+  from: string;
 }
 
 /** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */

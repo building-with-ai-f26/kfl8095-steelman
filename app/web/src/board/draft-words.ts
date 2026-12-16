@@ -116,10 +116,13 @@ export interface DraftWords {
   searchAbout: string;
   runningLabel(name: string | null): string;
   refusal(answer: DraftRefused, price: number, canBuy?: boolean): string;
+  /** The job kinds the form starts, with Search off and on, whose waiting rise Start's hint says (M4j-7). */
+  kinds?: { plain: string; researched: string };
 }
 
 /** A row's wording draft (M4f-4). */
 export const ROW_DRAFT_WORDS: DraftWords = {
+  kinds: { plain: "wording_sketch", researched: "wording_draft" },
   formLabel: "AI draft of a clearer wording",
   groupLabel: "How to add the wording",
   about: draftAbout(),
@@ -144,6 +147,7 @@ export function sideDraftRefusal(answer: DraftRefused, price: number, canBuy = f
  * A side's argument draft (M4g-5). The robot's hover leaves the price to Start's face, as the row's does since M4f-9.
  */
 export const SIDE_DRAFT_WORDS: DraftWords = {
+  kinds: { plain: "argument_sketch", researched: "argument_draft" },
   formLabel: "AI draft of a new argument",
   groupLabel: "How to add the argument",
   about: "AI reads the arguments on this side, looks for a reason none of them makes, and writes it.",

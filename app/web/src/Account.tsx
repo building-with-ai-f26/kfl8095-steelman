@@ -26,6 +26,7 @@ import type { AnalyticsStatus } from "./analytics.ts";
 import type { AccountCredits, AccountPurchases, AccountStatistics } from "@steelman/shared";
 import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyCredits, readMyPurchases, readMyStatistics, setMyAi } from "./api.ts";
 import { CreditList } from "./Credits.tsx";
+import { priceChangeSentence } from "./priceNotice.ts";
 import { BuyCredits, returnSaid, useStripeReturn } from "./Purchases.tsx";
 import { boughtLeft, deletionLoss, forgetSentToStripe, historyOpens } from "./purchases.ts";
 import { useJobs } from "./jobs/store.ts";
@@ -301,7 +302,8 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
   // Back from Stripe's page (M4d-7): what the page says until the purchase is paid, then the balance read again.
   const back = useStripeReturn(purchases, setPurchases, () => void rereadCredits());
   // A job that ends while the page is open gives its credit back, so the usage list reads its first page again (M4c-5).
-  const endedJobs = useJobs()?.ended.map((job) => job.job).join(" ") ?? null;
+  const jobs = useJobs();
+  const endedJobs = jobs?.ended.map((job) => job.job).join(" ") ?? null;
   const seenEnded = useRef<string | null>(null);
   useEffect(() => {
     if (endedJobs === null) return;
@@ -343,6 +345,13 @@ function AiGroup({ onChange }: { onChange(status: string): void }) {
               {purchases?.canBuy ? <BuyCredits packs={purchases.packs} /> : null}
             </span>
           </div>
+          {/* Each rise waiting to take effect (M4j-7), one sentence with a calendar, as the button's hint says it. */}
+          {(jobs?.priceChanges ?? []).map((change) => (
+            <p key={change.kind} className="sm-price-notice">
+              <Icon name="calendar" />
+              <span>{priceChangeSentence(change)}</span>
+            </p>
+          ))}
           {purchases?.canBuy ? (
             <p className="sm-buy-said" role="status">
               {returnSaid(back)}

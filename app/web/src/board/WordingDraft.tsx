@@ -30,6 +30,7 @@ import { Icon } from "../icons.tsx";
 import { JobSteps } from "../jobs/JobCard.tsx";
 import { jobStore, runningJobs, showStepsInRow, useJobs } from "../jobs/store.ts";
 import { shortSentence, stopFailedSentence } from "../jobs/words.ts";
+import { noticeFor } from "../priceNotice.ts";
 import { ArgumentSlot, DraftCard, WORDING_CARD } from "./Forms.tsx";
 import type { DraftText } from "./Forms.tsx";
 import { DRAFT_LANDED, ROW_DRAFT_WORDS, SEARCH_ABOUT, SIDE_DRAFT_WORDS, SIDE_LANDED, YOUR_NOTE, draftChoice, draftRunningTitle } from "./draft-words.ts";
@@ -119,9 +120,30 @@ export function SearchToggle({ pressed, onToggle, about = SEARCH_ABOUT }: { pres
   );
 }
 
-/** Start, with the price on its face; faded with the lock when the credits can't cover it. */
-export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }: { price: number; balance: number; canBuy: boolean; sending: boolean; noteId: string; onStart(): void }) {
+/**
+ * Start, with the price on its face; faded with the lock when the credits can't cover it. In the 30 days before a rise
+ * of its price, its hint and its description add the rise's sentence (M4j-7), after the lock's, and the face keeps the
+ * old price until the date.
+ */
+export function DraftStart({
+  price,
+  balance,
+  canBuy,
+  sending,
+  noteId,
+  notice = null,
+  onStart,
+}: {
+  price: number;
+  balance: number;
+  canBuy: boolean;
+  sending: boolean;
+  noteId: string;
+  notice?: string | null;
+  onStart(): void;
+}) {
   const short = balance < price ? shortSentence(price, balance, canBuy) : null;
+  const hint = [short, notice].filter((said) => said !== null).join(" ") || null;
   // Its name is its face, as Check's is, so a person who says what they see can press it (WCAG 2.5.3). Its form is named
   // "AI draft of a clearer wording", so it needs no sentence of its own (the builder's decision of Dec 12); a screen
   // reader hears why it's faded when the credits are short. The face's middle dot is only for the eye, so the name is
@@ -131,8 +153,9 @@ export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }:
       <button
         type="button"
         className="sm-ai-start cursor-interaction"
-        aria-describedby={short ? noteId : undefined}
-        {...(short ? { "aria-disabled": true, "data-locked": "", "data-tooltip": short } : sending ? { "aria-disabled": true } : {})}
+        aria-describedby={hint ? noteId : undefined}
+        {...(short ? { "aria-disabled": true, "data-locked": "" } : sending ? { "aria-disabled": true } : {})}
+        {...(hint ? { "data-tooltip": hint } : {})}
         onClick={() => short || sending || onStart()}
       >
         <span>
@@ -140,9 +163,9 @@ export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }:
           Start <span aria-hidden="true">·</span> {credits(price)}
         </span>
       </button>
-      {short ? (
+      {hint ? (
         <span id={noteId} className="sm-sr">
-          {short}
+          {hint}
         </span>
       ) : null}
     </>
@@ -228,6 +251,8 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
   const jobs = useJobs();
   const [search, setSearch] = useState(false);
   const { price, research } = draftChoice({ search, price: basePrice, searchPrice, sources });
+  // The rise waiting for the kind Start would start, said in its hint (M4j-7).
+  const notice = words.kinds ? noticeFor(jobs?.priceChanges, research ? words.kinds.researched : words.kinds.plain) : null;
   const [sending, setSending] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -280,7 +305,7 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
         <button type="button" className="sm-icon-button cursor-interaction" aria-label="Close" data-tooltip="Close" onClick={onClose}>
           <Icon name="x" />
         </button>
-        <DraftStart price={price} balance={jobs?.balance ?? 0} canBuy={jobs?.canBuy ?? false} sending={sending} noteId={noteId} onStart={() => void go()} />
+        <DraftStart price={price} balance={jobs?.balance ?? 0} canBuy={jobs?.canBuy ?? false} sending={sending} noteId={noteId} notice={notice} onStart={() => void go()} />
       </div>
     </form>
   );

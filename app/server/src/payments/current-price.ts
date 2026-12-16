@@ -99,6 +99,22 @@ export async function currentPrices(db: Kysely<Database>, at: Date): Promise<Rec
   return Object.fromEntries(kinds.map((kind) => [kind, priceFrom(kind, rows.filter((row) => row.kind === kind))])) as Record<JobKind, CurrentPrice>;
 }
 
+/**
+ * Each kind's raise that is written and waiting to take effect at `at` (M4j-7), with its new credits and its date. The
+ * reprice never raises a waiting raise again (reprice.ts), so a kind has one at most; the earliest is taken.
+ */
+export async function waitingRaises(db: Kysely<Database>, at: Date): Promise<{ kind: JobKind; credits: number; from: Date }[]> {
+  const rows = await db.selectFrom("ai_price").select(["kind", "credits", "effective_at"]).where("reason", "=", "raise").where("effective_at", ">", at).orderBy("effective_at").orderBy("id").execute();
+  const seen = new Set<string>();
+  const raises: { kind: JobKind; credits: number; from: Date }[] = [];
+  for (const row of rows) {
+    if (seen.has(row.kind) || !Object.hasOwn(PRICE_LIST.kinds, row.kind)) continue;
+    seen.add(row.kind);
+    raises.push({ kind: row.kind as JobKind, credits: row.credits, from: row.effective_at });
+  }
+  return raises;
+}
+
 const usd = (value: number): string => `$${value.toFixed(4)}`;
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 

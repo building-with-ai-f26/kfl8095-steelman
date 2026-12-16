@@ -85,7 +85,7 @@ import { CHECK } from "./runner/check-model.ts";
 import { draftPromptVersion } from "./runner/draft-model.ts";
 import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
-import { currentPrices } from "./payments/current-price.ts";
+import { currentPrices, waitingRaises } from "./payments/current-price.ts";
 import { packsOnSale, purchasesOf, startPurchase } from "./payments/purchases.ts";
 import { finishUnansweredRefunds, refundPurchase } from "./payments/refunds.ts";
 import type { PaymentsDependencies } from "./payments/purchases.ts";
@@ -454,7 +454,26 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     // kind's price now in the price table (M4j-5), so a button's face and the lock's sentence say what a start charges.
     const now = clock.now();
     const prices = await currentPrices(db, now);
-    return { ...list, canTest, testPrice: prices.test.credits, balance: await balanceOf(db, person), now: now.toISOString(), canBuy: payments !== undefined, checkPrice: prices.check.credits, ...(jobs && jobs.environment !== "production" ? { draftPrices: { wording_draft: prices.wording_draft.credits, argument_draft: prices.argument_draft.credits }, sketchPrices: { wording_sketch: prices.wording_sketch.credits, argument_sketch: prices.argument_sketch.credits } } : {}) } satisfies AccountJobs;
+    const drafts = jobs !== undefined && jobs.environment !== "production";
+    // The raises waiting to take effect (M4j-7), for the kinds whose price this list carries, so a hint can say each one.
+    const offered = (kind: string) => kind === "check" || (drafts && kind !== "test");
+    const priceChanges = (await waitingRaises(db, now)).filter((raise) => offered(raise.kind)).map((raise) => ({ kind: raise.kind, credits: raise.credits, from: raise.from.toISOString() }));
+    return {
+      ...list,
+      canTest,
+      testPrice: prices.test.credits,
+      balance: await balanceOf(db, person),
+      now: now.toISOString(),
+      canBuy: payments !== undefined,
+      checkPrice: prices.check.credits,
+      ...(drafts
+        ? {
+            draftPrices: { wording_draft: prices.wording_draft.credits, argument_draft: prices.argument_draft.credits },
+            sketchPrices: { wording_sketch: prices.wording_sketch.credits, argument_sketch: prices.argument_sketch.credits },
+          }
+        : {}),
+      ...(priceChanges.length > 0 ? { priceChanges } : {}),
+    } satisfies AccountJobs;
   });
 
   // Stop (K-02, M4c-5): one of your own jobs. Another person's job, or one that doesn't exist, isn't there.
