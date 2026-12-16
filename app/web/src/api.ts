@@ -499,9 +499,9 @@ export async function startCheck(board: string, version: string, rev: number): P
  * service gave; "not_found" when the service has no such argument or offers no drafts, "invalid" when it couldn't read
  * the request, and "unreachable" when it couldn't be reached.
  */
-export async function startWordingDraft(board: string, argument: string, focus: string): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable"> {
+export async function startWordingDraft(board: string, argument: string, focus: string, research = true): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable"> {
   try {
-    const response = await call("POST", `boards/${board}/arguments/${encodeURIComponent(argument)}/drafts`, { focus });
+    const response = await call("POST", `boards/${board}/arguments/${encodeURIComponent(argument)}/drafts`, { focus, research });
     if (response.status === 404) return "not_found";
     if (response.status === 400) return "invalid";
     return ((await response.json().catch(() => null)) as DraftStartAnswer | null) ?? "invalid";
@@ -511,9 +511,9 @@ export async function startWordingDraft(board: string, argument: string, focus: 
 }
 
 /** Starts a side's argument draft (M4g-5). */
-export async function startSideDraft(board: string, option: string, focus: string): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable"> {
+export async function startSideDraft(board: string, option: string, focus: string, research = true): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable"> {
   try {
-    const response = await call("POST", `boards/${board}/options/${encodeURIComponent(option)}/drafts`, { focus });
+    const response = await call("POST", `boards/${board}/options/${encodeURIComponent(option)}/drafts`, { focus, research });
     if (response.status === 404) return "not_found";
     if (response.status === 400) return "invalid";
     return ((await response.json().catch(() => null)) as SideDraftStartAnswer | null) ?? "invalid";

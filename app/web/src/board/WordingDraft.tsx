@@ -32,18 +32,18 @@ import { jobStore, runningJobs, showStepsInRow, useJobs } from "../jobs/store.ts
 import { shortSentence, stopFailedSentence } from "../jobs/words.ts";
 import { ArgumentSlot, DraftCard, WORDING_CARD } from "./Forms.tsx";
 import type { DraftText } from "./Forms.tsx";
-import { DRAFT_LANDED, ROW_DRAFT_WORDS, SIDE_DRAFT_WORDS, SIDE_LANDED, YOUR_NOTE, draftRunningTitle } from "./draft-words.ts";
+import { DRAFT_LANDED, ROW_DRAFT_WORDS, SEARCH_ABOUT, SIDE_DRAFT_WORDS, SIDE_LANDED, YOUR_NOTE, draftChoice, draftRunningTitle } from "./draft-words.ts";
 import type { DraftRefused as Refused, DraftWords } from "./draft-words.ts";
 import type { Blocked } from "./display.ts";
 
 /** What the rows need to start a draft: present only while AI drafts are on for the reader on this board. */
 export interface RowDrafts {
   board: string;
-  start(argumentId: string, focus: string): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable">;
+  start(argumentId: string, focus: string, research?: boolean): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable">;
   /** The row an argument's wordings are in now: itself, or the one it was combined into (display.ts finalArgument). */
   rowOf(argumentId: string): string;
   /** Starting a side's argument draft (M4g-5); without it, the sides offer no AI draft. */
-  startSide?(optionId: string, focus: string): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable">;
+  startSide?(optionId: string, focus: string, research?: boolean): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable">;
 }
 
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
@@ -94,6 +94,26 @@ export function DraftToggle({ mode, onMode, words = ROW_DRAFT_WORDS }: { mode: "
       </div>
       <span id={aboutId} className="sm-sr">
         {words.about}
+      </span>
+    </>
+  );
+}
+
+/**
+ * The globe beside the note (M4g-8): one pressed-or-not button named "Search", as the message boxes of ChatGPT and
+ * Perplexity offer web search beside what is typed. Not pressed at first, so the cheaper draft is the default. Its
+ * hover says what Search adds, and a screen reader hears it as its description.
+ */
+export function SearchToggle({ pressed, onToggle }: { pressed: boolean; onToggle(): void }) {
+  const aboutId = useId();
+  return (
+    <>
+      <button type="button" className="sm-ai-search cursor-interaction" data-action="search" aria-pressed={pressed} aria-describedby={aboutId} data-tooltip={SEARCH_ABOUT} onClick={onToggle}>
+        <Icon name="globe" />
+        Search
+      </button>
+      <span id={aboutId} className="sm-sr">
+        {SEARCH_ABOUT}
       </span>
     </>
   );
@@ -189,18 +209,25 @@ export function DraftRunningCard({ words = ROW_DRAFT_WORDS, job, name, focus, st
 
 interface AiFormProps {
   words?: DraftWords;
+  /** The draft without sources' price where the globe is drawn or `sources` is false, else the researched draft's. */
   price: number;
+  /** The researched draft's price, where the service offers both kinds: the globe is drawn (M4g-8). */
+  searchPrice?: number;
+  /** False where the service offers only the draft without sources. */
+  sources?: boolean;
   /** The note, which the row keeps while its form is open, so switching to the pen and back keeps it. */
   note: string;
   onNote(note: string): void;
   onMode(mode: "write" | "ai"): void;
   onClose(): void;
-  onStart(focus: string): Promise<Refused | null>;
+  onStart(focus: string, research: boolean): Promise<Refused | null>;
 }
 
 /** The AI form: the toggle, the note under its label, Close, and Start. */
-export function DraftAiForm({ words = ROW_DRAFT_WORDS, price, note, onNote, onMode, onClose, onStart }: AiFormProps) {
+export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchPrice, sources, note, onNote, onMode, onClose, onStart }: AiFormProps) {
   const jobs = useJobs();
+  const [search, setSearch] = useState(false);
+  const { price, research } = draftChoice({ search, price: basePrice, searchPrice, sources });
   const [sending, setSending] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -210,7 +237,7 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price, note, onNote, onMo
   const go = async () => {
     setSending(true);
     setSaid(null);
-    const refused = await onStart(note.trim());
+    const refused = await onStart(note.trim(), research);
     // A start the service took closes the form, so only a refusal comes back here.
     if (refused === null) return;
     setSending(false);
@@ -228,7 +255,12 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price, note, onNote, onMo
         }
       }}
     >
-      <DraftToggle mode="ai" price={price} onMode={onMode} words={words} />
+      {/* The globe sits at the right of the form's top line, across from the pen and the robot, so the buttons below keep
+          to one line in a row's narrow card. */}
+      <div className="sm-ai-top">
+        <DraftToggle mode="ai" price={price} onMode={onMode} words={words} />
+        {searchPrice !== undefined ? <SearchToggle pressed={search} onToggle={() => setSearch((on) => !on)} /> : null}
+      </div>
       {/* Labelled above the field, as GOV.UK's text inputs are, so the label stays once the note is typed. GOV.UK's guidance
           is to use no placeholder, so the label isn't said twice. */}
       <label htmlFor={fieldId} className="sm-draft-label">{words.fieldLabel}</label>
@@ -255,6 +287,15 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price, note, onNote, onMo
   );
 }
 
+/**
+ * What a slot's AI form offers from the service's prices (M4g-8): both kinds, with the draft without sources first and
+ * the globe for the researched one; only one of them; or nothing, and then no robot.
+ */
+function draftOffer(sketch: number | undefined, researched: number | undefined): { price: number; searchPrice?: number; sources?: boolean } | undefined {
+  if (sketch !== undefined) return researched !== undefined ? { price: sketch, searchPrice: researched } : { price: sketch, sources: false };
+  return researched !== undefined ? { price: researched } : undefined;
+}
+
 interface RowDraftSlotProps {
   argumentId: string;
   drafts: RowDrafts;
@@ -277,9 +318,10 @@ export function RowDraftSlot({ argumentId, drafts, open, draft, onOpen, onChange
   /** The job whose last Stop the service didn't take, as the progress card keeps it. */
   const [stopFailed, setStopFailed] = useState<string | null>(null);
   const plus = useRef<HTMLButtonElement>(null);
-  const price = jobs?.draftPrices?.wording_draft;
+  const offer = draftOffer(jobs?.sketchPrices?.wording_sketch, jobs?.draftPrices?.wording_draft);
+  const price = offer?.price;
   // The draft's argument may have been combined into this row since it started.
-  const running = runningJobs(jobs).find((job) => job.kind === "wording_draft" && job.board === drafts.board && job.argument !== undefined && drafts.rowOf(job.argument) === argumentId);
+  const running = runningJobs(jobs).find((job) => (job.kind === "wording_draft" || job.kind === "wording_sketch") && job.board === drafts.board && job.argument !== undefined && drafts.rowOf(job.argument) === argumentId);
   const name = useMyName(running !== undefined);
 
   // A closed form opens in writing mode again, as the prototype's does, and its note starts empty.
@@ -298,8 +340,8 @@ export function RowDraftSlot({ argumentId, drafts, open, draft, onOpen, onChange
     plus.current?.focus({ preventScroll: true });
   });
 
-  const start = async (focus: string): Promise<Refused | null> => {
-    const answer = await drafts.start(argumentId, focus);
+  const start = async (focus: string, research: boolean): Promise<Refused | null> => {
+    const answer = await drafts.start(argumentId, focus, research);
     if (typeof answer === "object" && answer.status === "started") {
       // Noted before the job list is read, since the running card is drawn as soon as the list shows the job.
       startedHere.add(answer.job.job);
@@ -340,7 +382,7 @@ export function RowDraftSlot({ argumentId, drafts, open, draft, onOpen, onChange
       </button>
     );
   } else if (price !== undefined && mode === "ai") {
-    slot = <DraftAiForm price={price} note={note} onNote={setNote} onMode={setMode} onClose={onClose} onStart={start} />;
+    slot = <DraftAiForm {...offer} price={price} note={note} onNote={setNote} onMode={setMode} onClose={onClose} onStart={start} />;
   } else {
     slot = <DraftCard {...WORDING_CARD} top={price === undefined ? undefined : <DraftToggle mode="write" price={price} onMode={setMode} />} draft={draft} onChange={onChange} onClose={onClose} onAdd={onAdd} />;
   }
@@ -368,7 +410,7 @@ export function useDraftLanding({ board, argumentOf, onLanding, onLanded }: { bo
 
   useEffect(() => {
     if (!jobs) return;
-    const drafts = (kind: string) => kind === "wording_draft" || kind === "argument_draft";
+    const drafts = (kind: string) => kind === "wording_draft" || kind === "argument_draft" || kind === "wording_sketch" || kind === "argument_sketch";
     for (const job of runningJobs(jobs)) if (drafts(job.kind) && job.board === board) seen.current.add(job.job);
     for (const job of jobs.ended) {
       if (!drafts(job.kind) || job.board !== board || !(seen.current.has(job.job) || startedHere.has(job.job))) continue;
@@ -376,8 +418,9 @@ export function useDraftLanding({ board, argumentOf, onLanding, onLanded }: { bo
       startedHere.delete(job.job);
       notes.delete(job.job);
       if (job.state !== "done" || !job.revision) continue;
-      pending.current.set(job.revision.version, job.kind === "argument_draft");
-      latest.current.onLanding(job.revision.version, job.kind === "argument_draft" ? { option: job.option } : { argument: job.argument });
+      const side = job.kind === "argument_draft" || job.kind === "argument_sketch";
+      pending.current.set(job.revision.version, side);
+      latest.current.onLanding(job.revision.version, side ? { option: job.option } : { argument: job.argument });
     }
   }, [jobs, board]);
 
@@ -419,8 +462,9 @@ export function SideDraftSlot({ optionId, optionName, drafts, open, draft, onOpe
   const [note, setNote] = useState("");
   const [stopping, setStopping] = useState(false);
   const [stopFailed, setStopFailed] = useState<string | null>(null);
-  const price = blocked ? undefined : jobs?.draftPrices?.argument_draft;
-  const running = runningJobs(jobs).find((job) => job.kind === "argument_draft" && job.board === drafts.board && job.option === optionId);
+  const offer = blocked ? undefined : draftOffer(jobs?.sketchPrices?.argument_sketch, jobs?.draftPrices?.argument_draft);
+  const price = offer?.price;
+  const running = runningJobs(jobs).find((job) => (job.kind === "argument_draft" || job.kind === "argument_sketch") && job.board === drafts.board && job.option === optionId);
   const name = useMyName(running !== undefined);
 
   useEffect(() => {
@@ -437,8 +481,8 @@ export function SideDraftSlot({ optionId, optionName, drafts, open, draft, onOpe
     document.querySelector<HTMLElement>(`#sm-col-${CSS.escape(optionId)} .sm-add-idea`)?.focus({ preventScroll: true });
   });
 
-  const start = async (focus: string): Promise<Refused | null> => {
-    const answer = drafts.startSide ? await drafts.startSide(optionId, focus) : "not_found";
+  const start = async (focus: string, research: boolean): Promise<Refused | null> => {
+    const answer = drafts.startSide ? await drafts.startSide(optionId, focus, research) : "not_found";
     if (typeof answer === "object" && answer.status === "started") {
       startedHere.add(answer.job.job);
       if (focus) notes.set(answer.job.job, focus);
@@ -478,7 +522,7 @@ export function SideDraftSlot({ optionId, optionName, drafts, open, draft, onOpe
       {open && price !== undefined && mode === "ai" ? (
         <div className="sm-new-idea">
           <span aria-hidden="true" />
-          <DraftAiForm words={SIDE_DRAFT_WORDS} price={price} note={note} onNote={setNote} onMode={setMode} onClose={onClose} onStart={start} />
+          <DraftAiForm words={SIDE_DRAFT_WORDS} {...offer} price={price} note={note} onNote={setNote} onMode={setMode} onClose={onClose} onStart={start} />
         </div>
       ) : (
         <ArgumentSlot

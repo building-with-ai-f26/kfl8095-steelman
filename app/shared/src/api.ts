@@ -706,6 +706,8 @@ export interface AccountJobs {
    * a draft's model. The form's toggle is drawn only for a kind listed here, and Start's face carries its price.
    */
   draftPrices?: { wording_draft: number; argument_draft: number };
+  /** The prices of the drafts without sources where drafts are offered (M4g-8), which the forms start when Search is off. */
+  sketchPrices?: { wording_sketch: number; argument_sketch: number };
 }
 
 /** The answer to starting a test job (POST /api/boards/:board/test-jobs): the job, or a refusal with its reason and numbers. */

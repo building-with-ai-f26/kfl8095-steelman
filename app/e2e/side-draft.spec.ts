@@ -70,6 +70,7 @@ async function openPlus(page: Page, width: number): Promise<void> {
 async function toAi(page: Page, text = NOTE): Promise<void> {
   await writeForm(page).getByRole("button", { name: "AI draft", exact: true }).click();
   await expect(aiForm(page)).toBeVisible();
+  await aiForm(page).getByRole("button", { name: "Search", exact: true }).click();
   if (text) await note(page).fill(text);
 }
 

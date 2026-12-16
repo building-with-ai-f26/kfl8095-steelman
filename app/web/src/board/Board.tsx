@@ -678,7 +678,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
     },
     drafts:
       state.ai?.drafts === true
-        ? { board: boardId, start: (argumentId, focus) => startWordingDraft(boardId, argumentId, focus), rowOf: (argumentId) => finalArgument(view, argumentId), startSide: (optionId, focus) => startSideDraft(boardId, optionId, focus) }
+        ? { board: boardId, start: (argumentId, focus, research) => startWordingDraft(boardId, argumentId, focus, research), rowOf: (argumentId) => finalArgument(view, argumentId), startSide: (optionId, focus, research) => startSideDraft(boardId, optionId, focus, research) }
         : null,
   };
   // The reader's own AI draft lands (M4f-4): the board is read at once, the wording rises in at the end of its row as

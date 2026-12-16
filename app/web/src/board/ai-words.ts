@@ -26,6 +26,8 @@ export function aiHint(asker: string, ai: VersionAi): string {
   const when = shortDate(ai.at);
   // One sentence for every kind: the byline and the robot already say it is AI's (the builder's decision of Dec 12).
   const asked = `On ${when}, ${who} asked AI to write this.`;
+  // A draft without sources read the steelman's wordings and nothing else (M4g-8).
+  if (ai.kind === "wording_sketch" || ai.kind === "argument_sketch") return `${asked} It read this steelman and no sources. AI can be wrong, so check it before you vote.`;
   // An argument draft read no row: it searched, and cites only what its evidence check kept (M4g-5).
   if (ai.kind === "argument_draft") return [asked, argumentSentence(ai), "AI can be wrong, so read the sources before you vote."].join(" ");
   const { wordings, sources, sourcesRead } = ai.counts;

@@ -8,7 +8,7 @@
 import type { JobView, TestJobAnswer } from "@steelman/shared";
 import { WHY } from "../board/display.ts";
 
-const NAMES: Record<string, string> = { test: "Test job", check: "Evidence check", wording_draft: "AI wording", argument_draft: "AI argument" };
+const NAMES: Record<string, string> = { test: "Test job", check: "Evidence check", wording_draft: "AI wording", argument_draft: "AI argument", wording_sketch: "AI wording", argument_sketch: "AI argument" };
 const STEPS: Record<string, Record<string, string>> = {
   test: { first: "First step", second: "Second step", third: "Third step" },
   // The evidence check (M4e-8): its steps are things it does, so the card says "is reading the sources".
@@ -28,6 +28,9 @@ const STEPS: Record<string, Record<string, string>> = {
     write: "Writing the argument",
     check: "Checking each source against the wording",
   },
+  // A draft without sources (M4g-7, M4g-8): one step.
+  wording_sketch: { write: "Writing" },
+  argument_sketch: { write: "Writing" },
 };
 
 /** What a queued job shows in place of its steps. */
@@ -72,6 +75,8 @@ export function stopFailedSentence(kind: string): string {
 /** The card's name for a screen reader while the job runs: "The test job is on the second step.", "The evidence check is reading the sources." */
 export function cardLabel(job: JobView): string {
   if (job.state === "queued" || job.step === null) return waitingSentence(job.kind);
+  // A draft without sources has one step, so the card says what is happening to the draft.
+  if (job.kind === "wording_sketch" || job.kind === "argument_sketch") return `${opening(job.kind)} is being written.`;
   const step = stepWords(job.kind, job.step).toLowerCase();
   // The check's and the drafts' steps say what they are doing, so the card says "is reading the sources".
   return job.kind === "check" || job.kind === "wording_draft" || job.kind === "argument_draft" ? `${opening(job.kind)} is ${step}.` : `${opening(job.kind)} is on the ${step}.`;
@@ -151,8 +156,8 @@ function argumentOutcome(job: JobView): string {
 
 /** How a job ended, in one sentence. */
 export function outcomeSentence(job: JobView): string {
-  if (job.kind === "wording_draft") return draftOutcome(job);
-  if (job.kind === "argument_draft") return argumentOutcome(job);
+  if (job.kind === "wording_draft" || job.kind === "wording_sketch") return draftOutcome(job);
+  if (job.kind === "argument_draft" || job.kind === "argument_sketch") return argumentOutcome(job);
   const name = jobNamed(job.kind);
   if (job.kind === "check" && job.state === "failed") return (job.endedReason !== null && Object.hasOwn(CHECK_FAILED, job.endedReason) ? CHECK_FAILED[job.endedReason] : undefined) ?? "AI couldn’t check this wording, and your credit came back.";
   if (job.state === "done") return `${name.charAt(0).toUpperCase() + name.slice(1)} finished.`;

@@ -87,6 +87,7 @@ async function openPlus(page: Page, width: number): Promise<void> {
 async function toAi(page: Page, note = NOTE): Promise<void> {
   await writeForm(page).getByRole("button", { name: "AI draft", exact: true }).click();
   await expect(aiForm(page)).toBeVisible();
+  await aiForm(page).getByRole("button", { name: "Search", exact: true }).click();
   if (note) await aiForm(page).getByRole("textbox", { name: "What to improve (optional)" }).fill(note);
 }
 
@@ -301,6 +302,7 @@ test.describe("with the fake model's answer held", () => {
     await studentsRow(page).getByRole("button", { name: "Write another wording of this argument" }).click();
     await studentsRow(page).getByRole("button", { name: "Suggest a better version" }).click();
     await page.getByRole("form", { name: "Suggest a version" }).getByRole("button", { name: "AI draft", exact: true }).click();
+    await aiForm(page).getByRole("button", { name: "Search", exact: true }).click();
     await start(page).click();
     await expect.poll(async () => (await tick(page), await studentsRow(page).locator(".sm-research [data-state='now']").textContent())).toBe("Writing a clearer wording");
     // The Owner combines the row's only wording into the lead's row.
@@ -336,6 +338,7 @@ test.describe("with the fake model's answer held", () => {
     }
     await robot.tap();
     await expect(aiForm(phone)).toBeVisible();
+    await aiForm(phone).getByRole("button", { name: "Search", exact: true }).tap();
     for (const [name, target] of Object.entries({ pen: aiForm(phone).getByRole("button", { name: "Write it yourself" }), robot: aiForm(phone).getByRole("button", { name: "AI draft", exact: true }), start: start(phone), note: note(phone), close: aiForm(phone).getByRole("button", { name: "Close" }) })) {
       const box = await size(target);
       expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(44);

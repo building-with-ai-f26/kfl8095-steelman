@@ -25,6 +25,19 @@ export function draftAbout(): string {
   return "AI reads this row and its sources, searches the web for more, and writes a clearer wording of the same idea.";
 }
 
+/** The globe's hover and description: what a draft with Search on does besides (M4g-8). */
+export const SEARCH_ABOUT = "AI also reads the sources, searches the web for more, and checks each one it cites.";
+
+/**
+ * What Start costs and starts (M4g-8). With the globe drawn, `price` is the draft without sources' and `searchPrice`
+ * the researched draft's, and the globe chooses. With no globe, `price` is the one kind the service offers: the
+ * draft without sources when `sources` is false, and otherwise the researched draft, as before M4g-8.
+ */
+export function draftChoice({ search, price, searchPrice, sources = true }: { search: boolean; price: number; searchPrice: number | undefined; sources?: boolean }): { price: number; research: boolean } {
+  if (searchPrice !== undefined) return search ? { price: searchPrice, research: true } : { price, research: false };
+  return { price, research: sources };
+}
+
 /** The note's visible label above the field, which is also its name. */
 export const DRAFT_FOCUS_LABEL = "What to improve (optional)";
 

@@ -155,6 +155,11 @@ export function Privacy() {
           to 6 web pages the search finds. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details. The search uses queries made from the
           steelman’s question, the option’s name, the first line of each argument on that side, and your note, so the search provider receives those queries.
         </li>
+        {/* M4g-8's draft for a draft without sources. */}
+        <li>
+          When you ask AI for a draft with Search off, Steelman sends OpenRouter the steelman’s question, each option’s name, the first wording of every visible argument, the row’s visible wordings when
+          the draft is for a row, and your note if you wrote one, and it sends no source text and no search queries.
+        </li>
         <li>
           <b>Cloudflare</b> manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.
         </li>
