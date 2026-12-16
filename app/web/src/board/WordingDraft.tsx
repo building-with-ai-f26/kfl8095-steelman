@@ -23,18 +23,18 @@
 // is drawn and the form is as it was (WordingSlot).
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { DraftStartAnswer, JobView } from "@steelman/shared";
+import type { DraftStartAnswer, JobView, SideDraftStartAnswer } from "@steelman/shared";
 import { DRAFT_FOCUS_MAX } from "@steelman/shared";
 import { readMyAccount, stopMyJob } from "../api.ts";
 import { Icon } from "../icons.tsx";
 import { JobSteps } from "../jobs/JobCard.tsx";
 import { jobStore, runningJobs, showStepsInRow, useJobs } from "../jobs/store.ts";
 import { shortSentence, stopFailedSentence } from "../jobs/words.ts";
-import { DraftCard, WORDING_CARD } from "./Forms.tsx";
+import { ArgumentSlot, DraftCard, WORDING_CARD } from "./Forms.tsx";
 import type { DraftText } from "./Forms.tsx";
-import { DRAFT_FOCUS_LABEL, DRAFT_LANDED, YOUR_NOTE, draftAbout, draftRefusal, draftRunningLabel, draftRunningTitle } from "./draft-words.ts";
-
-type Refused = Exclude<DraftStartAnswer, { status: "started" }> | "not_found" | "invalid" | "unreachable";
+import { DRAFT_LANDED, ROW_DRAFT_WORDS, SIDE_DRAFT_WORDS, SIDE_LANDED, YOUR_NOTE, draftRunningTitle } from "./draft-words.ts";
+import type { DraftRefused as Refused, DraftWords } from "./draft-words.ts";
+import type { Blocked } from "./display.ts";
 
 /** What the rows need to start a draft: present only while AI drafts are on for the reader on this board. */
 export interface RowDrafts {
@@ -42,6 +42,8 @@ export interface RowDrafts {
   start(argumentId: string, focus: string): Promise<DraftStartAnswer | "not_found" | "invalid" | "unreachable">;
   /** The row an argument's wordings are in now: itself, or the one it was combined into (display.ts finalArgument). */
   rowOf(argumentId: string): string;
+  /** Starting a side's argument draft (M4g-5); without it, the sides offer no AI draft. */
+  startSide?(optionId: string, focus: string): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable">;
 }
 
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
@@ -78,20 +80,20 @@ function useMyName(on: boolean): string | null {
  * screen reader hears what an AI draft does from its description. Start's face says the price (M4f-9), and the toggle
  * is drawn only once the price is known, so it still takes one.
  */
-export function DraftToggle({ mode, onMode }: { mode: "write" | "ai"; price: number; onMode(mode: "write" | "ai"): void }) {
+export function DraftToggle({ mode, onMode, words = ROW_DRAFT_WORDS }: { mode: "write" | "ai"; price: number; onMode(mode: "write" | "ai"): void; words?: DraftWords }) {
   const aboutId = useId();
   return (
     <>
-      <div className="sm-sort sm-mode-toggle" role="group" aria-label="How to add the wording">
+      <div className="sm-sort sm-mode-toggle" role="group" aria-label={words.groupLabel}>
         <button type="button" className="cursor-interaction" data-action="compose" aria-pressed={mode === "write"} aria-label="Write it yourself" data-tooltip="Write" onClick={() => onMode("write")}>
           <Icon name="pen-line" />
         </button>
-        <button type="button" className="cursor-interaction" data-action="wording-open" aria-pressed={mode === "ai"} aria-label="AI draft" aria-describedby={aboutId} data-tooltip={draftAbout()} onClick={() => onMode("ai")}>
+        <button type="button" className="cursor-interaction" data-action="wording-open" aria-pressed={mode === "ai"} aria-label="AI draft" aria-describedby={aboutId} data-tooltip={words.about} onClick={() => onMode("ai")}>
           <Icon name="bot" />
         </button>
       </div>
       <span id={aboutId} className="sm-sr">
-        {draftAbout()}
+        {words.about}
       </span>
     </>
   );
@@ -128,6 +130,7 @@ export function DraftStart({ price, balance, canBuy, sending, noteId, onStart }:
 }
 
 interface RunningCardProps {
+  words?: DraftWords;
   job: JobView;
   name: string | null;
   focus: string | null;
@@ -139,7 +142,7 @@ interface RunningCardProps {
 }
 
 /** The running card in the row's slot: whose AI, its steps, the note as text, and Stop. */
-export function DraftRunningCard({ job, name, focus, stopping, onStop, stopFailed = false, onGone }: RunningCardProps) {
+export function DraftRunningCard({ words = ROW_DRAFT_WORDS, job, name, focus, stopping, onStop, stopFailed = false, onGone }: RunningCardProps) {
   const card = useRef<HTMLElement>(null);
   const stop = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -157,7 +160,7 @@ export function DraftRunningCard({ job, name, focus, stopping, onStop, stopFaile
     return () => gone.current?.(element !== null && element.contains(document.activeElement));
   }, []);
   return (
-    <article ref={card} className="sm-card sm-ai sm-research" aria-busy="true" aria-label={draftRunningLabel(name)}>
+    <article ref={card} className="sm-card sm-ai sm-research" aria-busy="true" aria-label={words.runningLabel(name)}>
       <p className="sm-research-title">
         <Icon name="bot" />
         {draftRunningTitle(name)}
@@ -185,6 +188,7 @@ export function DraftRunningCard({ job, name, focus, stopping, onStop, stopFaile
 }
 
 interface AiFormProps {
+  words?: DraftWords;
   price: number;
   /** The note, which the row keeps while its form is open, so switching to the pen and back keeps it. */
   note: string;
@@ -195,7 +199,7 @@ interface AiFormProps {
 }
 
 /** The AI form: the toggle, the note under its label, Close, and Start. */
-export function DraftAiForm({ price, note, onNote, onMode, onClose, onStart }: AiFormProps) {
+export function DraftAiForm({ words = ROW_DRAFT_WORDS, price, note, onNote, onMode, onClose, onStart }: AiFormProps) {
   const jobs = useJobs();
   const [sending, setSending] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -210,12 +214,12 @@ export function DraftAiForm({ price, note, onNote, onMode, onClose, onStart }: A
     // A start the service took closes the form, so only a refusal comes back here.
     if (refused === null) return;
     setSending(false);
-    setSaid(draftRefusal(refused, price, jobStore.get()?.canBuy ?? false));
+    setSaid(words.refusal(refused, price, jobStore.get()?.canBuy ?? false));
   };
   return (
     <form
       className="sm-card sm-compose-card sm-ai"
-      aria-label="AI draft of a clearer wording"
+      aria-label={words.formLabel}
       onSubmit={(event) => event.preventDefault()}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -224,13 +228,14 @@ export function DraftAiForm({ price, note, onNote, onMode, onClose, onStart }: A
         }
       }}
     >
-      <DraftToggle mode="ai" price={price} onMode={onMode} />
+      <DraftToggle mode="ai" price={price} onMode={onMode} words={words} />
       {/* Labelled above the field, as GOV.UK's text inputs are, so the label stays once the note is typed. GOV.UK's guidance
           is to use no placeholder, so the label isn't said twice. */}
-      <label htmlFor={fieldId} className="sm-draft-label">{DRAFT_FOCUS_LABEL}</label>
+      <label htmlFor={fieldId} className="sm-draft-label">{words.fieldLabel}</label>
       <textarea
         ref={field}
         id={fieldId}
+        aria-label={words.fieldName}
         className="sm-draft-claim sm-draft-solo ph-no-capture"
         maxLength={DRAFT_FOCUS_MAX}
         value={note}
@@ -352,37 +357,143 @@ export function RowDraftSlot({ argumentId, drafts, open, draft, onOpen, onChange
  * ends with a wording, `onLanding` is told at once, so the board can read it and its card can rise in, and `onLanded`
  * once the board shows it, with the sentence to say.
  */
-export function useDraftLanding({ board, argumentOf, onLanding, onLanded }: { board: string; argumentOf(versionId: string): string | null; onLanding(versionId: string, argumentId: string | undefined): void; onLanded(versionId: string, argumentId: string, said: string): void }) {
+export function useDraftLanding({ board, argumentOf, onLanding, onLanded }: { board: string; argumentOf(versionId: string): string | null; onLanding(versionId: string, where: { argument?: string; option?: string }): void; onLanded(versionId: string, argumentId: string, said: string, side: boolean): void }) {
   const jobs = useJobs();
   const seen = useRef(new Set<string>());
-  /** Wordings that landed and that the board doesn't show yet. */
-  const pending = useRef(new Set<string>());
+  /** Wordings that landed and that the board doesn't show yet, and whether each is a side's new argument (M4g-5). */
+  const pending = useRef(new Map<string, boolean>());
   // The board's callbacks are built anew on every render, so the effects reach them through a ref.
   const latest = useRef({ argumentOf, onLanding, onLanded });
   latest.current = { argumentOf, onLanding, onLanded };
 
   useEffect(() => {
     if (!jobs) return;
-    for (const job of runningJobs(jobs)) if (job.kind === "wording_draft" && job.board === board) seen.current.add(job.job);
+    const drafts = (kind: string) => kind === "wording_draft" || kind === "argument_draft";
+    for (const job of runningJobs(jobs)) if (drafts(job.kind) && job.board === board) seen.current.add(job.job);
     for (const job of jobs.ended) {
-      if (job.kind !== "wording_draft" || job.board !== board || !(seen.current.has(job.job) || startedHere.has(job.job))) continue;
+      if (!drafts(job.kind) || job.board !== board || !(seen.current.has(job.job) || startedHere.has(job.job))) continue;
       seen.current.delete(job.job);
       startedHere.delete(job.job);
       notes.delete(job.job);
       if (job.state !== "done" || !job.revision) continue;
-      pending.current.add(job.revision.version);
-      latest.current.onLanding(job.revision.version, job.argument);
+      pending.current.set(job.revision.version, job.kind === "argument_draft");
+      latest.current.onLanding(job.revision.version, job.kind === "argument_draft" ? { option: job.option } : { argument: job.argument });
     }
   }, [jobs, board]);
 
   // After each render, a landed wording the board now shows is said once. Its row is the one it's in now, which is
   // another argument's when the row was combined into it meanwhile.
   useEffect(() => {
-    for (const version of pending.current) {
+    for (const [version, side] of pending.current) {
       const argument = latest.current.argumentOf(version);
       if (argument === null) continue;
       pending.current.delete(version);
-      latest.current.onLanded(version, argument, DRAFT_LANDED);
+      latest.current.onLanded(version, argument, side ? SIDE_LANDED : DRAFT_LANDED, side);
     }
   });
+}
+
+interface SideDraftSlotProps {
+  optionId: string;
+  optionName: string;
+  drafts: RowDrafts;
+  open: boolean;
+  draft: DraftText;
+  onOpen(): void;
+  onChange(draft: DraftText): void;
+  onClose(): void;
+  onAdd(draft: DraftText): void;
+  /** Closes the form once a draft has started. */
+  onStarted(): void;
+  blocked: Blocked | null;
+  dropLabel?: string;
+}
+
+/**
+ * The bottom of a side while AI drafts are on for the reader (M4g-5): the side's running card, above the plus, and the
+ * plus's form with the pen and the robot, as the row's slot has (M4f-4). Someone who may not add sees the plus as before.
+ */
+export function SideDraftSlot({ optionId, optionName, drafts, open, draft, onOpen, onChange, onClose, onAdd, onStarted, blocked, dropLabel }: SideDraftSlotProps) {
+  const jobs = useJobs();
+  const [mode, setMode] = useState<"write" | "ai">("write");
+  const [note, setNote] = useState("");
+  const [stopping, setStopping] = useState(false);
+  const [stopFailed, setStopFailed] = useState<string | null>(null);
+  const price = blocked ? undefined : jobs?.draftPrices?.argument_draft;
+  const running = runningJobs(jobs).find((job) => job.kind === "argument_draft" && job.board === drafts.board && job.option === optionId);
+  const name = useMyName(running !== undefined);
+
+  useEffect(() => {
+    if (open) return;
+    setMode("write");
+    setNote("");
+  }, [open]);
+
+  // When the running card goes while the focus was in it, the focus goes to the side's plus, without moving the page.
+  const cardHadFocus = useRef(false);
+  useEffect(() => {
+    if (running || !cardHadFocus.current) return;
+    cardHadFocus.current = false;
+    document.querySelector<HTMLElement>(`#sm-col-${CSS.escape(optionId)} .sm-add-idea`)?.focus({ preventScroll: true });
+  });
+
+  const start = async (focus: string): Promise<Refused | null> => {
+    const answer = drafts.startSide ? await drafts.startSide(optionId, focus) : "not_found";
+    if (typeof answer === "object" && answer.status === "started") {
+      startedHere.add(answer.job.job);
+      if (focus) notes.set(answer.job.job, focus);
+      focusStopFor = answer.job.job;
+      await jobStore.refresh();
+      onStarted();
+      return null;
+    }
+    await jobStore.refresh();
+    return answer;
+  };
+  const stop = async (job: string) => {
+    setStopping(true);
+    setStopFailed(null);
+    if ((await stopMyJob(job)) === "failed") setStopFailed(job);
+    await jobStore.refresh();
+    setStopping(false);
+  };
+
+  return (
+    <>
+      {running ? (
+        <div className="sm-new-idea">
+          <span aria-hidden="true" />
+          <DraftRunningCard
+            words={SIDE_DRAFT_WORDS}
+            job={running}
+            name={name}
+            focus={notes.get(running.job) ?? null}
+            stopping={stopping}
+            stopFailed={stopFailed === running.job}
+            onStop={() => void stop(running.job)}
+            onGone={(heldFocus) => (cardHadFocus.current = heldFocus)}
+          />
+        </div>
+      ) : null}
+      {open && price !== undefined && mode === "ai" ? (
+        <div className="sm-new-idea">
+          <span aria-hidden="true" />
+          <DraftAiForm words={SIDE_DRAFT_WORDS} price={price} note={note} onNote={setNote} onMode={setMode} onClose={onClose} onStart={start} />
+        </div>
+      ) : (
+        <ArgumentSlot
+          optionName={optionName}
+          open={open}
+          draft={draft}
+          onOpen={onOpen}
+          onChange={onChange}
+          onClose={onClose}
+          onAdd={onAdd}
+          blocked={blocked}
+          dropLabel={dropLabel}
+          top={price === undefined ? undefined : <DraftToggle mode="write" price={price} onMode={setMode} words={SIDE_DRAFT_WORDS} />}
+        />
+      )}
+    </>
+  );
 }

@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -505,6 +505,18 @@ export async function startWordingDraft(board: string, argument: string, focus: 
     if (response.status === 404) return "not_found";
     if (response.status === 400) return "invalid";
     return ((await response.json().catch(() => null)) as DraftStartAnswer | null) ?? "invalid";
+  } catch {
+    return "unreachable";
+  }
+}
+
+/** Starts a side's argument draft (M4g-5). */
+export async function startSideDraft(board: string, option: string, focus: string): Promise<SideDraftStartAnswer | "not_found" | "invalid" | "unreachable"> {
+  try {
+    const response = await call("POST", `boards/${board}/options/${encodeURIComponent(option)}/drafts`, { focus });
+    if (response.status === 404) return "not_found";
+    if (response.status === 400) return "invalid";
+    return ((await response.json().catch(() => null)) as SideDraftStartAnswer | null) ?? "invalid";
   } catch {
     return "unreachable";
   }

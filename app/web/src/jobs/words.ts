@@ -118,9 +118,41 @@ function draftOutcome(job: JobView): string {
   }
 }
 
+/** How a side's argument draft ended (M4g-5), with the price it was started with: every ending but done gives it back. */
+function argumentOutcome(job: JobView): string {
+  const back = `your ${credits(job.price)} came back`;
+  const notPosted = (why: string) => `${why}, so AI’s argument wasn’t posted, and ${back}.`;
+  if (job.state === "done") return "AI added an argument at the bottom of the side.";
+  if (job.state === "cancelled") return job.endedReason === "ai_off_reader" ? `You turned your AI off before the draft started, and ${back}.` : `AI was turned off before the draft started, and ${back}.`;
+  if (job.state === "stopped") return `You stopped the AI draft, and ${back}.`;
+  switch (job.endedReason) {
+    case "nothing_found":
+      return `AI’s search found no page it could read, so it wrote no argument, and ${back}.`;
+    case "no_citation":
+      return `AI found no source that supports a new argument, so it wrote none, and ${back}.`;
+    case "not_new":
+      return `AI’s argument repeats one already on this side, so it wasn’t posted, and ${back}.`;
+    case "option_gone":
+      return notPosted("The option was deleted");
+    case "no_longer_allowed":
+      return notPosted("You can no longer add to this steelman");
+    case "ai_turned_off":
+      return notPosted("AI was turned off here");
+    case "ran_too_long":
+      return `AI took too long to write an argument, and ${back}.`;
+    case "queued_too_long":
+      return `The AI draft waited too long to start, and ${back}.`;
+    case "queue":
+      return `Steelman couldn’t start the AI draft, and ${back}.`;
+    default:
+      return `AI couldn’t write an argument, and ${back}.`;
+  }
+}
+
 /** How a job ended, in one sentence. */
 export function outcomeSentence(job: JobView): string {
   if (job.kind === "wording_draft") return draftOutcome(job);
+  if (job.kind === "argument_draft") return argumentOutcome(job);
   const name = jobNamed(job.kind);
   if (job.kind === "check" && job.state === "failed") return (job.endedReason !== null && Object.hasOwn(CHECK_FAILED, job.endedReason) ? CHECK_FAILED[job.endedReason] : undefined) ?? "AI couldn’t check this wording, and your credit came back.";
   if (job.state === "done") return `${name.charAt(0).toUpperCase() + name.slice(1)} finished.`;

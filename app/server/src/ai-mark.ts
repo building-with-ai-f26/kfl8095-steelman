@@ -44,7 +44,7 @@ export function modelName(model: string | null): string {
 }
 
 /** A count from `draft_counts`, which the database keeps as JSON: a whole number of at least 0, or 0. */
-const count = (counts: Record<string, unknown> | null, key: keyof DraftCounts): number => {
+const count = (counts: Record<string, unknown> | null, key: keyof DraftCounts | "pagesRead"): number => {
   const value = counts?.[key];
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
 };
@@ -59,9 +59,10 @@ export function aiMarkOf(job: { kind: string; model: string | null; createdAt: D
       wordings: count(job.counts, "wordings"),
       sources: count(job.counts, "sources"),
       sourcesRead: count(job.counts, "sourcesRead"),
-      // A draft that searched (M4f-8) carries its search counts; one from before keeps the counts it had (M4f-9).
+      // A draft that searched (M4f-8) carries its search counts; one from before keeps the counts it had (M4f-9). An
+      // argument draft records the pages it read as `pagesRead`, all of them new (M4g-5).
       ...(job.counts !== null && "searches" in job.counts
-        ? { searches: count(job.counts, "searches"), newPagesRead: count(job.counts, "newPagesRead"), citationsKept: count(job.counts, "citationsKept") }
+        ? { searches: count(job.counts, "searches"), newPagesRead: count(job.counts, job.kind === "argument_draft" ? "pagesRead" : "newPagesRead"), citationsKept: count(job.counts, "citationsKept") }
         : {}),
     },
   };

@@ -51,10 +51,10 @@ import { CaseVoteControls } from "./CaseVotes.tsx";
 import { Tour } from "./Tour.tsx";
 import { tourSteps } from "./tour-steps.ts";
 import type { TourStep } from "./tour-steps.ts";
-import { markTourSeen, readTour, startWordingDraft } from "../api.ts";
+import { markTourSeen, readTour, startSideDraft, startWordingDraft } from "../api.ts";
 import type { DraftText } from "./Forms.tsx";
 import { Track, TrackAxis } from "./Track.tsx";
-import { useDraftLanding } from "./WordingDraft.tsx";
+import { SideDraftSlot, useDraftLanding } from "./WordingDraft.tsx";
 import type { RowDrafts } from "./WordingDraft.tsx";
 import { VoteControl, pollRecount } from "./Vote.tsx";
 import { WHY, columns, endQuote, finalArgument, importanceShown, isLive, isLiveVersion, leadWording, moderationItem, reportItem, short, versionMenu, whyNot } from "./display.ts";
@@ -676,7 +676,10 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
       keep(`a:${optionId}`, EMPTY_DRAFT);
       setWriting(null);
     },
-    drafts: state.ai?.drafts === true ? { board: boardId, start: (argumentId, focus) => startWordingDraft(boardId, argumentId, focus), rowOf: (argumentId) => finalArgument(view, argumentId) } : null,
+    drafts:
+      state.ai?.drafts === true
+        ? { board: boardId, start: (argumentId, focus) => startWordingDraft(boardId, argumentId, focus), rowOf: (argumentId) => finalArgument(view, argumentId), startSide: (optionId, focus) => startSideDraft(boardId, optionId, focus) }
+        : null,
   };
   // The reader's own AI draft lands (M4f-4): the board is read at once, the wording rises in at the end of its row as
   // the reader's own new wording does (M3d-4), and the board adds what the progress card doesn't say. The row unfolds
@@ -684,12 +687,19 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
   useDraftLanding({
     board: boardId,
     argumentOf: (versionId) => view?.rows.versions[versionId]?.argumentId ?? null,
-    onLanding(versionId, argumentId) {
+    onLanding(versionId, { argument: argumentId, option: optionId }) {
       if (argumentId) arriving.current.set(versionId, { versionId, scope: `[data-node="${CSS.escape(argumentId)}"] .sm-track`, movers: ".sm-add-card", queued: false, before: null });
+      // A side's new argument rises in at the bottom of its side, as the reader's own new argument does (M4g-5).
+      if (optionId) arriving.current.set(versionId, { versionId, scope: `#sm-col-${CSS.escape(optionId)}`, movers: ".sm-new-idea", queued: false, before: null });
       session.draftEnded();
     },
-    onLanded(versionId, argumentId, said) {
+    onLanded(versionId, argumentId, said, side) {
       session.announce(said);
+      // A side's new argument opens for the asker, as the prototype's does, unless they're in a form or another row.
+      if (side) {
+        if (writing === null && open === null) setExpanded(versionId);
+        return;
+      }
       if (writing !== null || (open !== null && open !== argumentId)) return;
       if (open !== argumentId) setOpen(argumentId);
       // Once the card is drawn, a few frames at most after the row unfolds, the row's own track scrolls sideways to it.
@@ -1708,17 +1718,35 @@ function Column({ option, first, on, gap, open, onToggle, writer, opening, view,
             </Fragment>
           ) : null;
         })}
-        <ArgumentSlot
-          optionName={option.name}
-          open={writer.writing?.kind === "argument" && writer.writing.optionId === option.id}
-          draft={writer.draft(key)}
-          onOpen={() => writer.start({ kind: "argument", optionId: option.id })}
-          onChange={(draft) => writer.change(key, draft)}
-          onClose={writer.close}
-          onAdd={(draft) => writer.addArgument(option.id, draft)}
-          blocked={whyNot(reader, state.role, "add", state.closing?.closed)}
-          dropLabel={dragging && !dragging.last ? "Make it a separate argument" : undefined}
-        />
+        {writer.drafts?.startSide ? (
+          // With AI drafts on for the reader, the side's plus also offers an AI draft, and shows one while it runs (M4g-5).
+          <SideDraftSlot
+            optionId={option.id}
+            optionName={option.name}
+            drafts={writer.drafts}
+            open={writer.writing?.kind === "argument" && writer.writing.optionId === option.id}
+            draft={writer.draft(key)}
+            onOpen={() => writer.start({ kind: "argument", optionId: option.id })}
+            onChange={(draft) => writer.change(key, draft)}
+            onClose={writer.close}
+            onAdd={(draft) => writer.addArgument(option.id, draft)}
+            onStarted={() => writer.start(null)}
+            blocked={whyNot(reader, state.role, "add", state.closing?.closed)}
+            dropLabel={dragging && !dragging.last ? "Make it a separate argument" : undefined}
+          />
+        ) : (
+          <ArgumentSlot
+            optionName={option.name}
+            open={writer.writing?.kind === "argument" && writer.writing.optionId === option.id}
+            draft={writer.draft(key)}
+            onOpen={() => writer.start({ kind: "argument", optionId: option.id })}
+            onChange={(draft) => writer.change(key, draft)}
+            onClose={writer.close}
+            onAdd={(draft) => writer.addArgument(option.id, draft)}
+            blocked={whyNot(reader, state.role, "add", state.closing?.closed)}
+            dropLabel={dragging && !dragging.last ? "Make it a separate argument" : undefined}
+          />
+        )}
       </section>
     </>
   );

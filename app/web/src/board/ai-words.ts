@@ -26,6 +26,8 @@ export function aiHint(asker: string, ai: VersionAi): string {
   const when = shortDate(ai.at);
   // One sentence for every kind: the byline and the robot already say it is AI's (the builder's decision of Dec 12).
   const asked = `On ${when}, ${who} asked AI to write this.`;
+  // An argument draft read no row: it searched, and cites only what its evidence check kept (M4g-5).
+  if (ai.kind === "argument_draft") return [asked, argumentSentence(ai), "AI can be wrong, so read the sources before you vote."].join(" ");
   const { wordings, sources, sourcesRead } = ai.counts;
   // A draft reads the sources of the row's top three wordings (the builder's decision of Dec 12).
   const cites = wordings === 1 ? "it cites" : wordings > 3 ? "the top three cite" : "they cite";
@@ -46,6 +48,11 @@ export function aiHint(asker: string, ai: VersionAi): string {
 }
 
 const pagesWord = (n: number) => `${n} ${n === 1 ? "page" : "pages"}`;
+
+/** What an argument draft did: "Claude Haiku 5.5 searched the web, read 5 pages, and cites the 2 that …" (M4g-5). */
+function argumentSentence({ model, counts: { newPagesRead = 0, citationsKept = 0 } }: VersionAi): string {
+  return `${model} searched the web, read ${pagesWord(newPagesRead)}, and cites the ${citationsKept} that its evidence check found to support this wording.`;
+}
 
 /** The hover's sentence on a draft's search (M4f-9), or nothing for a draft from before M4f-8. */
 function searchSentence({ searches, newPagesRead = 0, citationsKept = 0 }: VersionAi["counts"]): string {

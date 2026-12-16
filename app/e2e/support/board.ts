@@ -23,6 +23,8 @@ import type { RecordedAnswer } from "../../server/src/runner/fake-answers.ts";
 import { inProcessQueue } from "../../server/src/runner/queue.ts";
 import { checkRunner } from "../../server/src/runner/check.ts";
 import { wordingDraftRunner } from "../../server/src/runner/wording-draft.ts";
+import { argumentDraftRunner } from "../../server/src/runner/argument-draft.ts";
+import { sketchRunner } from "../../server/src/runner/sketch.ts";
 import type { Reader, ReaderAnswer } from "../../server/src/runner/reader.ts";
 import { runJob } from "../../server/src/runner/run.ts";
 import type { Environment } from "../../server/src/runner/settings.ts";
@@ -92,6 +94,13 @@ export interface JobsOption {
    * of a runner.
    */
   wordingDraft?: { pages?: Record<string, ReaderAnswer>; answers?: readonly RecordedAnswer[] };
+  /**
+   * A side's argument draft (M4g-5): the runner reads each link from `pages`, as for a check, and the fake model answers
+   * the draft's search and write with `answers`, in order (recorded search results), or, without them, with its own
+   * (fakeArgumentDraftAnswer). Each citation's check gets `check`'s answers, or the fake model's own. "hold" holds each
+   * answer until releaseStep(). Either draft option also runs the drafts without sources (M4g-7).
+   */
+  argumentDraft?: { pages?: Record<string, ReaderAnswer>; answers?: readonly RecordedAnswer[] };
 }
 
 export interface OpenOptions {
@@ -249,15 +258,18 @@ function testJobs(option: JobsOption, services: { db: Db; clock: FakeClock; ids:
     test: option.script === "fail" ? [answer(1), answer(2, true)] : [answer(1), answer(2), answer(3)],
     ...(option.check ? { check: option.check.answers } : {}),
     ...(option.wordingDraft?.answers ? { wording_draft: option.wordingDraft.answers } : {}),
+    ...(option.argumentDraft?.answers ? { argument_draft: option.argumentDraft.answers } : {}),
   };
   const wait = option.script === "hold" ? () => new Promise<void>((resolve) => held.push(resolve)) : (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
   const gateway = fakeGateway({ answers, wait });
-  const pages = option.check || option.wordingDraft ? { ...option.check?.pages, ...option.wordingDraft?.pages } : undefined;
+  const pages = option.check || option.wordingDraft || option.argumentDraft ? { ...option.check?.pages, ...option.wordingDraft?.pages, ...option.argumentDraft?.pages } : undefined;
   const reader: Reader | undefined = pages ? { read: async (link) => (Object.hasOwn(pages, link) ? pages[link]! : { answered: false }) } : undefined;
   // Each kind's one log line goes nowhere, so the test's output stays clean.
   const kinds = {
     ...(reader && option.check ? { check: checkRunner({ reader, log: () => {} }) } : {}),
     ...(reader && option.wordingDraft ? { wording_draft: wordingDraftRunner({ reader, ids: services.ids, log: () => {} }) } : {}),
+    ...(reader && option.argumentDraft ? { argument_draft: argumentDraftRunner({ reader, ids: services.ids, log: () => {} }) } : {}),
+    ...(option.wordingDraft || option.argumentDraft ? { wording_sketch: sketchRunner({ ids: services.ids, log: () => {} }), argument_sketch: sketchRunner({ ids: services.ids, log: () => {} }) } : {}),
   };
   const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job, kinds)));
   return jobsWith(services, queue, option.environment);

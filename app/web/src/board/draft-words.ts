@@ -10,7 +10,7 @@
 // the note shows in quotes after an icon named "Your note". How a draft ends is
 // said by the progress card (jobs/words.ts).
 
-import type { DraftStartAnswer } from "@steelman/shared";
+import type { DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
 import { refusalSentence, shortSentence } from "../jobs/words.ts";
 import { aiByline } from "./ai-words.ts";
 import { WHY } from "./display.ts";
@@ -84,3 +84,60 @@ export function draftRefusal(answer: Exclude<DraftStartAnswer, { status: "starte
       return "Steelman couldn’t start the AI draft. Try again.";
   }
 }
+
+/** Why a start was refused: the row's own, or the side's. */
+export type DraftRefused = Exclude<DraftStartAnswer | SideDraftStartAnswer, { status: "started" }> | "not_found" | "invalid" | "unreachable";
+
+/** What the shared form and running card say for one kind of draft: a row's wording, or a side's argument (M4g-5). */
+export interface DraftWords {
+  /** The AI form's name. */
+  formLabel: string;
+  /** The name of the pen and the robot's group. */
+  groupLabel: string;
+  /** The robot's hover and description. */
+  about: string;
+  /** The note's visible label. */
+  fieldLabel: string;
+  /** The note's name, where it isn't its visible label. */
+  fieldName?: string;
+  runningLabel(name: string | null): string;
+  refusal(answer: DraftRefused, price: number, canBuy?: boolean): string;
+}
+
+/** A row's wording draft (M4f-4). */
+export const ROW_DRAFT_WORDS: DraftWords = {
+  formLabel: "AI draft of a clearer wording",
+  groupLabel: "How to add the wording",
+  about: draftAbout(),
+  fieldLabel: DRAFT_FOCUS_LABEL,
+  runningLabel: draftRunningLabel,
+  refusal: (answer, price, canBuy) => draftRefusal(answer as Parameters<typeof draftRefusal>[0], price, canBuy),
+};
+
+/** Why a side's draft was refused, where the person pressed (M4g-5): the side's own reasons, and the rest as a row's. */
+export function sideDraftRefusal(answer: DraftRefused, price: number, canBuy = false): string {
+  if (answer === "not_found") return "Steelman can’t draft an argument for this side.";
+  if (typeof answer === "object" && answer.status === "refused") {
+    if (answer.reason === "already_drafting") return "Your AI is already drafting an argument for this side.";
+    if (answer.reason === "option_deleted") return "This option was deleted, so AI can’t draft an argument for it.";
+    if (answer.reason === "not_allowed") return "Only people who can add arguments can ask for an AI draft.";
+  }
+  return draftRefusal(answer as Parameters<typeof draftRefusal>[0], price, canBuy);
+}
+
+/**
+ * A side's argument draft (M4g-5). The robot's hover leaves the price to Start's face, as the row's does since M4f-9.
+ * The note's label asks the question; its name says whose look it steers.
+ */
+export const SIDE_DRAFT_WORDS: DraftWords = {
+  formLabel: "AI draft of a new argument",
+  groupLabel: "How to add the argument",
+  about: "AI reads the arguments on this side, looks for a reason none of them makes, and writes it with sources it could open and check.",
+  fieldLabel: "What should it look into? (optional)",
+  fieldName: "What AI should look into (optional)",
+  runningLabel: (name) => `${whose(name)} is drafting a new argument.`,
+  refusal: sideDraftRefusal,
+};
+
+/** Said by the board when the asker's new argument shows; the progress card says where it went (jobs/words.ts). */
+export const SIDE_LANDED = "The new argument starts with no votes.";
