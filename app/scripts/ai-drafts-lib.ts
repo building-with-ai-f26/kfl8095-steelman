@@ -460,14 +460,18 @@ export function loadSketchCases(folder: string, kind: SketchKind): SketchCase[] 
   return readCaseFiles(folder).filter((one) => one.kind === kind) as SketchCase[];
 }
 
-/** What the model is sent for a case. */
+/**
+ * What the model is sent for a case: what production's sketchView (sketch.ts) would send for it. A row's wordings go
+ * with no context, and the note is trimmed, or left out when it is blank (the second reader, Dec 16).
+ */
 export function sketchInput(draftCase: SketchCase): SketchRequestInput {
+  const note = draftCase.note?.trim() ?? "";
   return {
     question: draftCase.question,
     options: draftCase.options,
     ...(draftCase.side === undefined ? {} : { side: draftCase.side }),
-    ...(draftCase.row === undefined ? {} : { row: draftCase.row }),
-    focus: draftCase.note,
+    ...(draftCase.row === undefined ? {} : { row: draftCase.row.map(({ wording }) => ({ wording, context: "" })) }),
+    focus: note === "" ? null : note,
   };
 }
 
@@ -509,7 +513,8 @@ export async function runSketches({
     // What a draft may state (Dec 16): a new argument only what the question states, and a reworded argument also what
     // its own wordings state, never a figure borrowed from another argument. The options' names and places, which a
     // draft may name ("option 2"), count as given too.
-    const own = kind === "wording_sketch" ? (input.row ?? []).flatMap((one) => [one.wording, one.context]) : [];
+    // Only what was sent counts: the row's wordings go without their contexts.
+    const own = kind === "wording_sketch" ? (input.row ?? []).map((one) => one.wording) : [];
     const given = [input.question, ...own, ...input.options.map((option) => option.name), ...input.options.map((_, index) => `option ${index + 1}`), ...(input.side === undefined ? [] : [String(input.side)])].join("\n");
     for (const model of models) {
       let tag = newTag();
