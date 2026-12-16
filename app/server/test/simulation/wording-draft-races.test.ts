@@ -78,7 +78,7 @@ async function expectFailedAndRefunded(b: CheckBoard, job: string, reason: strin
   expect(await read.job(job)).toMatchObject({ state: "failed", ended_reason: reason, focus: null, version_id: null, draft_counts: null });
   expect(await read.spends(job)).toBe(1);
   expect(await read.refunds(job)).toBe(1);
-  expect(await read.balance(b.ben)).toBe(5);
+  expect(await read.balance(b.ben)).toBe(12);
   expect(await read.posted(b.board)).toEqual([]);
 }
 
@@ -260,8 +260,8 @@ describe("a draft delivered twice, and the transactions around its calls", () =>
     const { result } = await run(job, noSleep, reader);
 
     expect(result).toMatchObject({ status: "done" });
-    expect(reader.calls).toEqual(b.links.slice(0, 3));
+    expect(reader.calls).toEqual(b.links.slice(0, 5));
     expect(clock.now().getTime() - started).toBeLessThan(PRICE_LIST.kinds.wording_draft.timeCapMinutes * 60_000);
-    expect(await read.job(job)).toMatchObject({ draft_counts: { wordings: 1, sources: 5, sourcesRead: 3 } });
+    expect(await read.job(job)).toMatchObject({ draft_counts: { wordings: 1, sources: 5, sourcesRead: 5 } });
   });
 });

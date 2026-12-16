@@ -64,24 +64,26 @@ const CLOSED: Record<Persona, { status: number; reason: string }> = {
 };
 
 describe("who may ask for a wording draft", () => {
-  test("M4f-1, K-03, K-04: on an open steelman, a Contributor and every role above start a draft for 3 credits, and the others are refused and spend nothing", async () => {
+  test("M4f-1, K-03, K-04: on an open steelman, a Contributor and every role above start a draft for 10 credits, and the others are refused and spend nothing", async () => {
     const { b, person } = await cast();
+    // 7 credits more than cast's 5, so a draft of 10 credits leaves 2 (M4f-6).
+    for (const persona of PERSONAS) if (person[persona]) await api.grant(person[persona]!, 7);
     for (const persona of PERSONAS) {
       const account = person[persona];
       const answer = await api.draft(b.board, b.argument, { focus: "" }, account);
       const expected = OPEN[persona];
       expect(answer.status, persona).toBe(expected.status);
       if (expected.status === 200) {
-        expect(answer.body, persona).toMatchObject({ status: "started", balance: 2, job: { kind: "wording_draft", board: b.board, argument: b.argument, revision: null, state: "queued", price: 3 } });
+        expect(answer.body, persona).toMatchObject({ status: "started", balance: 2, job: { kind: "wording_draft", board: b.board, argument: b.argument, revision: null, state: "queued", price: 10 } });
         expect(answer.body.job, persona).not.toHaveProperty("option");
         expect(api.queued, persona).toContain(answer.body.job.job);
         // Stopped at once, so the next persona's start isn't the same thing twice.
         expect((await api.call("POST", `/api/account/jobs/${answer.body.job.job}/stop`, account)).body, persona).toEqual({ status: "stopped" });
-        expect(await balance(account!), persona).toBe(5);
+        expect(await balance(account!), persona).toBe(12);
       } else {
         expect(answer.body, persona).toEqual({ status: "refused", reason: expected.reason });
         if (account) {
-          expect(await balance(account), persona).toBe(5);
+          expect(await balance(account), persona).toBe(12);
           expect(await jobsOf(account), persona).toBe(0);
         }
       }

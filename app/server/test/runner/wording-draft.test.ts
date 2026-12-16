@@ -31,7 +31,7 @@ import { draftBoard, draftReaders, link, queuedDraft, wrote } from "./draft-worl
 // wording, and posts it as the asker's ordinary write: at the end of the row,
 // at revision 1 naming the job as its origin, citing the sources it read, in
 // one change. Every way it ends without a posted
-// wording gives the 3 credits back, and the note is cleared whenever it ends.
+// wording gives the 10 credits back, and the note is cleared whenever it ends.
 //
 // Every page comes from a fake reader of saved pages and every answer from the
 // fake gateway's recorded answers, on connections that are the app's own role.
@@ -72,30 +72,30 @@ async function run(job: string, reader: Reader, answers?: RecordedAnswer[], wait
   return { result, calls: gateway.calls, lines, input: gateway.calls[0]?.input as WordingDraftInput | undefined };
 }
 
-/** A failed draft: its reason, one spend, one refund, Ben's 5 credits back, no note, and nothing posted. */
+/** A failed draft: its reason, one spend, one refund, Ben's 12 credits back, no note, and nothing posted. */
 async function expectFailedAndRefunded(b: CheckBoard, job: string, reason: string): Promise<void> {
   expect(await read.job(job)).toMatchObject({ state: "failed", ended_reason: reason, focus: null, version_id: null, rev: null, draft_counts: null });
   expect(await read.spends(job)).toBe(1);
   expect(await read.refunds(job)).toBe(1);
-  expect(await read.balance(b.ben)).toBe(5);
+  expect(await read.balance(b.ben)).toBe(12);
   expect(await read.posted(b.board)).toEqual([]);
 }
 
 describe("the parts of a draft", () => {
   test("M4f-2, K-03, K-04: a draft's steps are read, sources, and write, and it reads at most 10 sources of 20,000 characters and posts at most 500", () => {
     expect(JOB_STEPS.wording_draft).toEqual(["read", "sources", "write"]);
-    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 3, costCapUsd: 0.25, timeCapMinutes: 10 });
+    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20 });
     expect([MAX_DRAFT_SOURCES, MAX_DRAFT_SOURCE_CHARS, MAX_DRAFT_CHARS]).toEqual([10, 20_000, 500]);
   });
 
-  test("M4f-2, K-03: without the draft's runner, a draft job fails with the reason error, gives its 3 credits back, and clears the note", async () => {
+  test("M4f-2, K-03: without the draft's runner, a draft job fails with the reason error, gives its 10 credits back, and clears the note", async () => {
     const { b, job } = await queued([link(1)], "Make it shorter.");
     const gateway = counted(fakeGateway({ wait: noSleep }));
 
     expect(await runJob(services, gateway, job)).toEqual({ status: "failed", reason: "error", costUsd: 0 });
     expect(gateway.calls).toEqual([]);
     expect(await read.job(job)).toMatchObject({ state: "failed", ended_reason: "error", focus: null });
-    expect(await read.balance(b.ben)).toBe(5);
+    expect(await read.balance(b.ben)).toBe(12);
   });
 
   test("M4f-2, K-03: the fake gateway's own answer opens with a sentence that says it is fake, then the first 300 characters of the first wording", async () => {
@@ -420,12 +420,12 @@ describe("how a draft ends without a posted wording", () => {
     await expectFailedAndRefunded(b, job, "failed");
   });
 
-  test("M4f-2, K-04: a call that costs more than the 25¢ cap fails it with over_cap, refunded, with its cost recorded", async () => {
+  test("M4f-2, K-04: a call that costs more than the 75¢ cap fails it with over_cap, refunded, with its cost recorded", async () => {
     const { b, job } = await queued([link(1)]);
-    const { result } = await run(job, allPages(b), [wrote("Many people can only visit on Sunday.", 0.3)]);
-    expect(result).toEqual({ status: "failed", reason: "over_cap", costUsd: 0.3 });
+    const { result } = await run(job, allPages(b), [wrote("Many people can only visit on Sunday.", 0.8)]);
+    expect(result).toEqual({ status: "failed", reason: "over_cap", costUsd: 0.8 });
     await expectFailedAndRefunded(b, job, "over_cap");
-    expect((await read.job(job)).cost_usd).toBe("0.3");
+    expect((await read.job(job)).cost_usd).toBe("0.8");
   });
 
   test("M4f-2, K-04: an answer without a wording fails it with failed, refunded", async () => {
@@ -482,7 +482,7 @@ describe("how a draft ends without a posted wording", () => {
     expect(calls).toEqual([]);
     expect(await read.job(job)).toMatchObject({ state: "stopped", ended_reason: "stopped_by_person", focus: null });
     expect(await read.refunds(job)).toBe(1);
-    expect(await read.balance(b.ben)).toBe(5);
+    expect(await read.balance(b.ben)).toBe(12);
     expect(await read.posted(b.board)).toEqual([]);
   });
 });

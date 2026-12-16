@@ -14,15 +14,15 @@
 // marked as an estimate: the price guard accepts it, and the OpenRouter
 // gateway doesn't start on it, so no real check runs on a guessed price.
 //
-// `wording_draft` is a row's AI draft (M4f-1): 3 credits, a cost cap of 25¢,
-// and a time cap of 10 minutes. Its measured cost is the M4f backlog's
-// estimate from Haiku 5.5's prices until the evaluation, so, as for the
-// check, no real model is asked to write one on a guessed price (M4f-3).
-//
-// `argument_draft` is a side's AI draft (M4g-1): 10 credits, a cost cap of
-// 75¢, and a time cap of 20 minutes, inside Cloud Tasks' 30. Its measured
-// cost is the M4g backlog's estimate until the evaluation: searches are most
-// of it, and many drafts end with no citation and give their credits back.
+// `wording_draft` is a row's AI draft (M4f-1) and `argument_draft` a side's
+// (M4g-1). Both prices are the builder's of December 15 (ai-buildout.md §13,
+// answer 25; M4f-6): 10 credits, a cost cap of 75¢, and a time cap of 20
+// minutes, inside Cloud Tasks' 30, because each draft searches the web, opens
+// pages, and checks them. The wording draft rose from 3 credits and 25¢, and
+// the rise needs no 30 days' notice, because no one holds credits while
+// payments are off everywhere. Their measured costs are the pricing analysis's
+// estimates on Gemini 4 Hydrogen until the evaluation, so, as for the check,
+// no real model is asked to write one on a guessed price (M4f-3).
 //
 // `wording_sketch` and `argument_sketch` are the drafts without sources
 // (M4g-7, the builder's decision of December 15): 1 credit each, a cost cap
@@ -73,21 +73,22 @@ const KINDS = {
     timeCapMinutes: 10,
     measured: { meanUsd: 0.0025, p95Usd: 0.005, notChargedShare: 0.15, source: "plans/ai-buildout.md §7", estimate: true },
   },
-  // About 30,000 tokens in and 2,000 out on Haiku 5.5 is 0.4¢ on average and 0.8¢ at the 95th percentile, with 10% of
-  // jobs not charged for (a draft that couldn't be written or matched the row gives its credits back).
+  // The pricing analysis's figure for a draft that researches on Gemini 4 Hydrogen: 10.4¢ on average and 33.1¢ at its
+  // worst case, with 15% of jobs not charged for (a draft that couldn't be written or matched the row gives its credits
+  // back).
   wording_draft: {
-    credits: 3,
-    costCapUsd: 0.25,
-    timeCapMinutes: 10,
-    measured: { meanUsd: 0.004, p95Usd: 0.008, notChargedShare: 0.1, source: "plans/build-plan.md, M4f", estimate: true },
+    credits: 10,
+    costCapUsd: 0.75,
+    timeCapMinutes: 20,
+    measured: { meanUsd: 0.104, p95Usd: 0.331, notChargedShare: 0.15, source: "plans/reviews/ai-pricing-2026-12-12.md", estimate: true },
   },
-  // About five searches at 1¢ and Haiku 5.5's tokens at about 1¢ is 6¢ on average and 10¢ at the 95th percentile, with
+  // The analysis's figure for an argument draft on Gemini 4 Hydrogen: 14.0¢ on average and 35.6¢ at its worst case, with
   // 30% of jobs not charged for (a draft with no citation the check kept gives its credits back).
   argument_draft: {
     credits: 10,
     costCapUsd: 0.75,
     timeCapMinutes: 20,
-    measured: { meanUsd: 0.06, p95Usd: 0.1, notChargedShare: 0.3, source: "plans/build-plan.md, M4g", estimate: true },
+    measured: { meanUsd: 0.14, p95Usd: 0.356, notChargedShare: 0.3, source: "plans/reviews/ai-pricing-2026-12-12.md", estimate: true },
   },
   // One call with the steelman's first wordings and no source: about 1¢, with 10% not charged for (a duplicate).
   wording_sketch: {
@@ -106,7 +107,7 @@ const KINDS = {
 } as const;
 
 export const PRICE_LIST = {
-  version: "2026-12-15-wording-draft-estimate-and-drafts-without-sources",
+  version: "2026-12-15-wording-draft-ten-credits-and-drafts-without-sources",
   kinds: KINDS satisfies PriceKinds<typeof KINDS>,
 } as const satisfies { version: string; kinds: Record<string, Price> };
 

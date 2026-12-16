@@ -45,11 +45,11 @@
 // asks the same questions as the save (whyStop) and stops before any read or
 // model call when it may no longer post.
 //
-// How it ends. Every failure fails the job and refunds its 3 credits, and
+// How it ends. Every failure fails the job and refunds its credits, and
 // failJob clears the note. A stop, the sweep, or a switch that ends it
 // meanwhile ends it with no wording. The draft keeps the check's deadline:
 // a read starts only when it and the model call still fit before 30 s ahead
-// of the 10-minute time cap, so the write always has its time. A read's worst
+// of its time cap on the price list, so the write always has its time. A read's worst
 // case is 140 s and the call's 90 s, so a read starts only by 340 s after the
 // claim: at worst 3 reads that each hit their time limit, while ten reads of a
 // few seconds each fit easily. A source with no time left isn't read or cited.

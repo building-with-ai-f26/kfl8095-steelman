@@ -34,7 +34,7 @@ const plus = (page: Page): Locator => track(page).getByRole("button", { name: "S
 const writeForm = (page: Page): Locator => page.getByRole("form", { name: "Suggest a version" });
 const aiForm = (page: Page): Locator => page.getByRole("form", { name: "AI draft of a clearer wording" });
 // The middle dot on its face is hidden from a screen reader (M4f-4, K-03: the second reader's fix), so its name is this.
-const start = (page: Page): Locator => aiForm(page).getByRole("button", { name: "Start 3 credits", exact: true });
+const start = (page: Page): Locator => aiForm(page).getByRole("button", { name: "Start 10 credits", exact: true });
 const note = (page: Page): Locator => aiForm(page).getByRole("textbox", { name: "What to improve (optional)" });
 const running = (page: Page): Locator => track(page).locator(".sm-research");
 const progress = (page: Page): Locator => page.getByRole("region", { name: "AI wording" });
@@ -70,7 +70,7 @@ const STUDENTS = "Students need a quiet place to study before Monday exams.";
 const studentsRow = (page: Page): Locator => page.locator(".sm-idea").filter({ has: page.locator(".sm-claim", { hasText: STUDENTS }) }).first();
 
 /** AI on for the demo board, and `credits` for jordan_w, a Contributor. */
-async function ready(board: TestBoard, credits = 5): Promise<void> {
+async function ready(board: TestBoard, credits = 12): Promise<void> {
   await board.api("maya.chen").put("ai", { on: true });
   if (credits > 0) await board.inDatabase((db) => db.transaction().execute((trx) => grantCredits(trx, { account: board.demo.people.jordan_w, amount: credits, causedBy: null, at: board.clock.now() })));
 }
@@ -118,12 +118,12 @@ test.describe("with the fake model's answer held", () => {
       // The toggle, with writing pressed.
       await expect(writeForm(page).getByRole("group", { name: "How to add the wording" })).toBeVisible();
       await expect(writeForm(page).getByRole("button", { name: "Write it yourself" })).toHaveAttribute("aria-pressed", "true");
-      await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI reads the wordings in this row and writes a clearer one of the same idea. It costs 3 credits.");
+      await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI reads the wordings in this row and writes a clearer one of the same idea. It costs 10 credits.");
       await toAi(page);
       await expect(aiForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("aria-pressed", "true");
       await expect(note(page)).not.toHaveAttribute("placeholder");
       await expect(note(page)).toHaveAttribute("maxlength", "200");
-      await expect(start(page)).toHaveText("Start · 3 credits");
+      await expect(start(page)).toHaveText("Start · 10 credits");
       await expect(start(page)).toHaveAccessibleDescription("");
       // The scan's label-in-name rule, which isn't on by default, still passes with the face's dot hidden.
       expect((await new AxeBuilder({ page }).withRules(["label-content-name-mismatch"]).analyze()).violations).toEqual([]);
@@ -200,10 +200,10 @@ test.describe("with the fake model's answer held", () => {
     // No note, no line for one.
     await expect(running(page).getByRole("img", { name: "Your note" })).toHaveCount(0);
     await running(page).getByRole("button", { name: "Stop the AI draft" }).click();
-    await expect(progress(page)).toContainText("You stopped the AI draft, and your 3 credits came back.");
+    await expect(progress(page)).toContainText("You stopped the AI draft, and your 10 credits came back.");
     await expect(running(page)).toHaveCount(0);
     await expect(plus(page)).toBeFocused();
-    expect(await balanceOf(board)).toBe(5);
+    expect(await balanceOf(board)).toBe(12);
     board.releaseStep();
   });
 
@@ -273,7 +273,7 @@ test.describe("with the fake model's answer held", () => {
   });
 
   test("M4f-4, K-03: a Stop the service didn't take is said only on that draft's card, not on the next draft in the row", async ({ board }) => {
-    await ready(board, 10);
+    await ready(board, 20);
     const page = await board.open("jordan_w");
     await openPlus(page, 1280);
     await toAi(page, "");
@@ -357,10 +357,10 @@ test.describe("with a failing model", () => {
     test(`M4f-4, K-04: at ${width} px, a draft the model fails says so, and the credits come back`, async ({ board }) => {
       await ready(board);
       const page = await board.open("jordan_w", { width });
-      await draftAndWait(page, width, "AI couldn’t write a wording, and your 3 credits came back.");
+      await draftAndWait(page, width, "AI couldn’t write a wording, and your 10 credits came back.");
       await expect(running(page)).toHaveCount(0);
       await expect(drafted(page)).toHaveCount(0);
-      expect(await balanceOf(board)).toBe(5);
+      expect(await balanceOf(board)).toBe(12);
       await shot(page, "failed", width);
     });
   }
@@ -372,8 +372,8 @@ test.describe("with a model that repeats the row's lead", () => {
   test("M4f-4, K-04: a draft equal to a wording in the row isn't posted, says so, and the credits come back", async ({ board }) => {
     await ready(board);
     const page = await board.open("jordan_w");
-    await draftAndWait(page, 1280, "AI’s wording matched one already in the row, so it wasn’t posted, and your 3 credits came back.");
-    expect(await balanceOf(board)).toBe(5);
+    await draftAndWait(page, 1280, "AI’s wording matched one already in the row, so it wasn’t posted, and your 10 credits came back.");
+    expect(await balanceOf(board)).toBe(12);
     expect(await track(page).locator(".sm-card").count()).toBe(2);
   });
 });
@@ -389,8 +389,8 @@ test.describe("with the fake model", () => {
       await toAi(page);
       await expect(start(page)).toHaveAttribute("data-locked", "");
       await expect(start(page)).toHaveAttribute("aria-disabled", "true");
-      await expect(start(page)).toHaveAttribute("data-tooltip", "This costs 3 credits, and you have 1.");
-      await expect(start(page)).toHaveAccessibleDescription("This costs 3 credits, and you have 1.");
+      await expect(start(page)).toHaveAttribute("data-tooltip", "This costs 10 credits, and you have 1.");
+      await expect(start(page)).toHaveAccessibleDescription("This costs 10 credits, and you have 1.");
       // Hovered or focused, the lock takes the robot's place and the price stays readable (M4f-4, K-03: the second
       // reader's fix).
       if (width === 1280) {

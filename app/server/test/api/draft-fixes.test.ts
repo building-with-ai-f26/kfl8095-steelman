@@ -28,7 +28,7 @@ const combine = (b: SeededBoard, from: string, into: string) =>
 
 describe("already_drafting after a combination", () => {
   test("M4f-1, K-03, K-04: a running draft of argument A, after A is combined into B, refuses a new draft of B with already_drafting and spends nothing", async () => {
-    const b = await draftBoard(db.client, api, ids, 10);
+    const b = await draftBoard(db.client, api, ids, 17);
     const a = await secondArgument(b);
     const first = await api.draft(b.board, a, { focus: "" }, b.ben);
     expect(first.status).toBe(200);
@@ -52,7 +52,7 @@ describe("already_drafting after a combination", () => {
   });
 
   test("M4f-1, K-03: a running draft of another row that was never combined doesn't refuse a draft of B", async () => {
-    const b = await draftBoard(db.client, api, ids, 10);
+    const b = await draftBoard(db.client, api, ids, 20);
     const a = await secondArgument(b);
     expect((await api.draft(b.board, a, { focus: "" }, b.ben)).status).toBe(200);
 
