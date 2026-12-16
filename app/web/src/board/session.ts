@@ -4,9 +4,9 @@
 // (`openView`, `receive`, `pressUpdate`, `pillCount`, `enqueue`); this only
 // runs them at the right moments and tells React when something changed.
 
-import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
-import type { CaseVotePress, Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
-import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
+import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage, isEmailAddress } from "@steelman/shared";
+import type { EmailInviteDone, PendingInvite, CaseVotePress, Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
+import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, readSharing, invite, inviteByEmail, setInviteRole, cancelInvite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
 import { browserIds } from "../system.ts";
 import { accessAnnouncement } from "./spaceAccess.ts";
@@ -975,6 +975,63 @@ export class BoardSession {
   /** Everyone on the board, for Share's people list, or null when it can't be read now. */
   people(): Promise<Person[] | null> {
     return readPeople(this.board);
+  }
+
+  /** Everyone on the board, and for the Owner the pending invitations by email (M3e-4), or null when they can't be read now. */
+  peopleAndInvites(): Promise<{ people: Person[]; invites?: PendingInvite[] } | null> {
+    return readSharing(this.board);
+  }
+
+  /**
+   * Invites an email address (M3e-4, H-01). Not queued: it's sent now. Answers the sentence Share shows under the field,
+   * as a problem or as what happened. No sentence names the address, so none reaches PostHog.
+   */
+  async inviteEmail(email: string, role: Exclude<Role, "owner">): Promise<{ problem: string } | { said: string }> {
+    // Checked here too, as GOV.UK's email field is, so a slip is said at once; the service checks it again.
+    if (!isEmailAddress(email)) return { problem: "That email address doesn’t look right. Check it and try again." };
+    let answer: Answer | EmailInviteDone;
+    try {
+      answer = await inviteByEmail(this.board, email.trim(), role);
+    } catch (error) {
+      if (!(error instanceof Unreachable)) throw error;
+      return { problem: "Couldn’t reach Steelman. Try again." };
+    }
+    if (answer.status === "invalid") return { problem: "That email address doesn’t look right. Check it and try again." };
+    if (answer.status === "already_done") return { problem: "That address already has an invitation." };
+    if (answer.status === "refused" && answer.reason === "too_many" && answer.retryAfter !== undefined) return { problem: tooManyMessage(answer.retryAfter) };
+    if (answer.status !== "done") return { problem: answer.status === "refused" ? refusalNote(answer) : "Type a username or an email address." };
+    if ("invitation" in answer && answer.invitation === "changed") return { said: `The invitation now says they can ${CAN[role]}.` };
+    if ("email" in answer && answer.email === "not_sent") return { said: "The invitation is saved, but the email wasn’t sent. Copy the link and send it yourself." };
+    return { said: `An invitation was sent. They can ${CAN[role]} once they sign in with that address.` };
+  }
+
+  /** The Owner changes a pending invitation's role (M3e-4). Answers the sentence Share shows, or null when nothing changed. */
+  async setInviteRole(invite: PendingInvite, role: Exclude<Role, "owner">): Promise<{ problem: string } | { said: string } | null> {
+    let answer: Answer;
+    try {
+      answer = await setInviteRole(this.board, invite.id, role);
+    } catch (error) {
+      if (!(error instanceof Unreachable)) throw error;
+      return { problem: "Couldn’t reach Steelman. Try again." };
+    }
+    if (answer.status === "already_done") return null;
+    if (answer.status === "not_found") return { problem: "That invitation is no longer pending." };
+    if (answer.status !== "done") return { problem: refusalNote(answer) };
+    return { said: `The invitation now says they can ${CAN[role]}.` };
+  }
+
+  /** The Owner cancels a pending invitation (M3e-4), at once, as Remove is. Answers the sentence Share shows. */
+  async cancelInvite(invite: PendingInvite): Promise<{ problem: string } | { said: string }> {
+    let answer: Answer;
+    try {
+      answer = await cancelInvite(this.board, invite.id);
+    } catch (error) {
+      if (!(error instanceof Unreachable)) throw error;
+      return { problem: "Couldn’t reach Steelman. Try again." };
+    }
+    if (answer.status === "done") return { said: "The invitation was cancelled." };
+    if (answer.status === "not_found") return { said: "That invitation is no longer pending." };
+    return { problem: refusalNote(answer) };
   }
 
   /** The owner sets someone's role (M2-2b). Answers whether the service took it. */

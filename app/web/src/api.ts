@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { EmailInviteDone, PendingInvite, AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -176,13 +176,36 @@ async function answerOf(response: Response): Promise<Answer> {
 
 /** Everyone on the board, for Share's people list (M2-2b), or null when it can't be read now. */
 export async function readPeople(board: string): Promise<Person[] | null> {
+  return (await readSharing(board))?.people ?? null;
+}
+
+/**
+ * Everyone on the board, and, for its Owner alone, the invitations by email nobody has taken up yet (M3e-4), or null
+ * when they can't be read now.
+ */
+export async function readSharing(board: string): Promise<{ people: Person[]; invites?: PendingInvite[] } | null> {
   try {
     const response = await call("GET", `boards/${board}/people`);
-    return response.ok ? ((await response.json()) as { people: Person[] }).people : null;
+    return response.ok ? ((await response.json()) as { people: Person[]; invites?: PendingInvite[] }) : null;
   } catch (error) {
     if (error instanceof Unreachable) return null;
     throw error;
   }
+}
+
+/** The Owner invites an email address at a role (M3e-4, H-01). Not queued: it's sent now. */
+export async function inviteByEmail(board: string, email: string, role: Exclude<Person["role"], "owner">): Promise<Answer | EmailInviteDone> {
+  return answerOf(await call("POST", `boards/${board}/invites`, { email, role }));
+}
+
+/** The Owner changes a pending invitation's role (M3e-4). Not queued, like setRole. */
+export async function setInviteRole(board: string, invite: string, role: Exclude<Person["role"], "owner">): Promise<Answer> {
+  return answerOf(await call("PUT", `boards/${board}/invites/${encodeURIComponent(invite)}`, { role }));
+}
+
+/** The Owner cancels a pending invitation (M3e-4). Not queued, like Remove. */
+export async function cancelInvite(board: string, invite: string): Promise<Answer> {
+  return answerOf(await call("DELETE", `boards/${board}/invites/${encodeURIComponent(invite)}`));
 }
 
 /** The board's History (M3a-4, J-03), newest first, or null when it can't be read now. */

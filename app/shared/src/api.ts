@@ -159,6 +159,12 @@ export const EMAIL_MAX = 254;
  */
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Whether typed text is shaped like an email address the service takes for an invitation (M3e-4), so Share can say so before sending. */
+export function isEmailAddress(typed: string): boolean {
+  const address = emailAddress(typed);
+  return address.length <= EMAIL_MAX && EMAIL_SHAPE.test(address);
+}
+
 /**
  * Inviting an email address to a board, at a role (M3e-1, H-01). The address is kept in its one form (emailAddress), so
  * capitals and a full-width @ make no second invitation.

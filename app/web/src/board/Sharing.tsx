@@ -2,7 +2,11 @@
 // opens, in the prototype's markup (shareMarkup in
 // docs/prototype/source/steelman-refined.html): People with access, General
 // access, and the link. The Owner adds people by username and removes them
-// (H-01, M3b-7); invitations by email and Preview (H-05) come later. Everyone
+// (H-01, M3b-7), and invites an email address (M3e-4): a pending invitation
+// is the prototype's row, a mail icon in a dashed avatar, the address, and
+// "Invited", as Notion labels one, with its role menu and Cancel invitation at
+// the row's end, as Remove is. The whole row is kept out of analytics and
+// replays, and no sentence names an address. Preview (H-05) isn't built. Everyone
 // sees the panel; only the owner can change it, and in the people list the
 // owner sets each member's role, from Viewer to Editor
 // (M2-2b, Q27), with a menu by each name, as Google Drive and Figma do.
@@ -26,7 +30,7 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
 import { useExit } from "./drawer.ts";
 import { MEMBER_ROLES, can } from "@steelman/shared";
-import type { Access, BoardSpace, Closing, Person, Role } from "@steelman/shared";
+import type { Access, BoardSpace, Closing, PendingInvite, Person, Role } from "@steelman/shared";
 import { Icon } from "../icons.tsx";
 import { closedDay, momentWithZone } from "../when.ts";
 import { WHY, blockedProps } from "./display.ts";
@@ -73,12 +77,19 @@ export function Sharing({ access, role, space = null, me, session, asked = 0, cl
   }, [asked]);
   /** Everyone on the board; undefined while it's first read, null if it couldn't be. */
   const [people, setPeople] = useState<Person[] | null | undefined>(undefined);
+  /** The pending invitations by email, which only the Owner is sent (M3e-4). */
+  const [invites, setInvites] = useState<PendingInvite[]>([]);
+  /** What the last invitation by email, or a change to one, did, said under the field (M3e-4); n makes a repeat a new note. */
+  const [note, setNote] = useState<{ text: string; n: number } | null>(null);
+  const say = (text: string) => setNote((last) => ({ text, n: (last?.n ?? 0) + 1 }));
   /** Each read of the list is numbered, so an older answer can't replace a newer one. */
   const reads = useRef(0);
   const readPeople = async () => {
     const read = ++reads.current;
-    const list = await session.people();
-    if (read === reads.current) setPeople((shown) => list ?? shown ?? null);
+    const list = await session.peopleAndInvites();
+    if (read !== reads.current) return;
+    setPeople((shown) => list?.people ?? shown ?? null);
+    if (list) setInvites(list.invites ?? []);
   };
   const [copied, setCopied] = useState(false);
   const pill = useRef<HTMLButtonElement>(null);
@@ -139,6 +150,29 @@ export function Sharing({ access, role, space = null, me, session, asked = 0, cl
       void readPeople();
     }
     panel.current?.querySelector<HTMLInputElement>("#sm-invite-field")?.focus();
+  }
+
+  /** The keyboard goes back to Add people, as after Remove. */
+  const toField = () => panel.current?.querySelector<HTMLInputElement>("#sm-invite-field")?.focus();
+
+  /** Cancels a pending invitation at once (M3e-4), as Remove takes someone off. */
+  async function cancel(invite: PendingInvite) {
+    if (lockedBy) return;
+    const answer = await session.cancelInvite(invite);
+    if ("said" in answer) setInvites((list) => list.filter((each) => each.id !== invite.id));
+    say("said" in answer ? answer.said : answer.problem);
+    void readPeople();
+    toField();
+  }
+
+  async function setInviteRole(invite: PendingInvite, next: Exclude<Role, "owner">) {
+    if (lockedBy) return;
+    const shown = (role: Exclude<Role, "owner">) => setInvites((list) => list.map((each) => (each.id === invite.id ? { ...each, role } : each)));
+    shown(next);
+    const answer = await session.setInviteRole(invite, next);
+    if (answer && "problem" in answer) shown(invite.role);
+    if (answer) say("said" in answer ? answer.said : answer.problem);
+    await readPeople();
   }
 
   async function setRole(person: Person, next: Exclude<Role, "owner">) {
@@ -212,7 +246,7 @@ export function Sharing({ access, role, space = null, me, session, asked = 0, cl
               </button>
             </div>
             <div className="sm-share-body">
-              {owner ? <InviteRow session={session} lockedBy={lockedBy} onAdded={() => void readPeople()} /> : null}
+              {owner ? <InviteRow session={session} lockedBy={lockedBy} note={note} onNote={(text) => (text === null ? setNote(null) : say(text))} onAdded={() => void readPeople()} /> : null}
               <section aria-labelledby="sm-people-title">
                 <h3 id="sm-people-title">People with access</h3>
                 {people ? (
@@ -229,6 +263,18 @@ export function Sharing({ access, role, space = null, me, session, asked = 0, cl
                         onRemove={() => void remove(person)}
                       />
                     ))}
+                    {owner
+                      ? invites.map((invite) => (
+                          <PendingRow
+                            key={invite.id}
+                            invite={invite}
+                            locked={locked}
+                            lockedBy={lockedBy}
+                            onRole={(next) => lockedBy || void setInviteRole(invite, next)}
+                            onCancel={() => void cancel(invite)}
+                          />
+                        ))
+                      : null}
                   </ul>
                 ) : (
                   <p className="sm-access-hint">{people === null ? "Couldn’t load who has access. Close and open Share to try again." : "Loading…"}</p>
@@ -409,12 +455,62 @@ function PersonRow({ person, you, owner, locked, lockedBy, onRole, onRemove }: P
 }
 
 /**
+ * A pending invitation by email (M3e-4, H-01), the prototype's row: a mail icon in a dashed avatar, the address, and
+ * "Invited", as Notion labels one, with the role menu and a button to cancel it at the row's end, as Remove is. The
+ * whole row carries ph-no-capture, so the address never reaches PostHog's replays or its clicks.
+ */
+function PendingRow({ invite, locked, lockedBy, onRole, onCancel }: { invite: PendingInvite; locked: object; lockedBy: Blocked | null; onRole(role: Exclude<Role, "owner">): void; onCancel(): void }) {
+  return (
+    <li className="sm-person sm-invited ph-no-capture">
+      <span className="sm-avatar sm-pending" aria-hidden="true">
+        <Icon name="mail" />
+      </span>
+      <span>
+        {invite.email} <small>Invited</small>
+      </span>
+      <select aria-label={`Access level for ${invite.email}`} value={invite.role} {...locked} onChange={(event) => onRole(event.target.value as Exclude<Role, "owner">)}>
+        {MEMBER_ROLES.map((each) => (
+          <option key={each} value={each}>
+            {MEMBER_ROLE[each]}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        className="sm-person-remove cursor-interaction"
+        aria-label={`Cancel invitation to ${invite.email}`}
+        data-tooltip={lockedBy?.why ?? "Cancel invitation"}
+        {...(lockedBy ? { "aria-disabled": true, "data-blocked": "", "aria-describedby": lockedBy.noteId } : {})}
+        onClick={() => lockedBy || onCancel()}
+      >
+        <Icon name="x" />
+      </button>
+    </li>
+  );
+}
+
+/** Whether what was typed in Add people is an email address rather than a username: an @ after its first character. */
+const looksLikeEmail = (typed: string) => /.@/.test(typed.trim());
+
+/**
  * The prototype's invite row, above People with access, as Google Drive's Add people is (M3b-7, H-01): a field for a
  * username, the role they'll have (it starts at "can contribute"), and Invite. Enter invites too. A problem shows
  * under the field and is read out, as GOV.UK's error message is. No names are suggested while typing: that would make
  * a directory of every account, and Google suggests only your own contacts.
  */
-function InviteRow({ session, lockedBy, onAdded }: { session: BoardSession; lockedBy: Blocked | null; onAdded(): void }) {
+function InviteRow({
+  session,
+  lockedBy,
+  note,
+  onNote,
+  onAdded,
+}: {
+  session: BoardSession;
+  lockedBy: Blocked | null;
+  note: { text: string; n: number } | null;
+  onNote(text: string | null): void;
+  onAdded(): void;
+}) {
   const [typed, setTyped] = useState("");
   const [role, setRole] = useState<Exclude<Role, "owner">>("contributor");
   const [problem, setProblem] = useState<string | null>(null);
@@ -435,7 +531,14 @@ function InviteRow({ session, lockedBy, onAdded }: { session: BoardSession; lock
     setBusy(true);
     let refused: string | null;
     try {
-      refused = await session.invite(typed, role);
+      if (looksLikeEmail(typed)) {
+        // An email address (M3e-4): what happened is said under the field, and never names the address.
+        const answer = await session.inviteEmail(typed, role);
+        refused = "problem" in answer ? answer.problem : null;
+        if ("said" in answer) onNote(answer.said);
+      } else {
+        refused = await session.invite(typed, role);
+      }
     } finally {
       setBusy(false);
     }
@@ -455,7 +558,7 @@ function InviteRow({ session, lockedBy, onAdded }: { session: BoardSession; lock
           type="text"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Username"
+          placeholder="Username or email"
           aria-label="Add people"
           aria-invalid={problem ? true : undefined}
           aria-describedby={[problem ? "sm-invite-error" : "", lockedBy?.noteId ?? ""].filter(Boolean).join(" ") || undefined}
@@ -465,6 +568,7 @@ function InviteRow({ session, lockedBy, onAdded }: { session: BoardSession; lock
           onChange={(event) => {
             setTyped(event.target.value);
             setProblem(null);
+            onNote(null);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
@@ -493,6 +597,10 @@ function InviteRow({ session, lockedBy, onAdded }: { session: BoardSession; lock
       {problem ? (
         <p key={attempt} className="sm-field-error" id="sm-invite-error" role="alert">
           {problem}
+        </p>
+      ) : note ? (
+        <p key={`note-${note.n}`} className="sm-access-hint sm-invite-note" role="status">
+          {note.text}
         </p>
       ) : null}
     </div>
