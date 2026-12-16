@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
-import { filesToMutate, planShards, shardConfig, topLevelBlocks } from "../scripts/mutation/shards.ts";
+import { filesToMutate, planShards, shardConfig, staticRecord, topLevelBlocks } from "../scripts/mutation/shards.ts";
 import { MISSED_EXIT_CODE, mergeReports, readReport, readReports } from "../scripts/mutation/survivors.ts";
 
 // The nightly mutation run, split into parts that run side by side (M3f-2). On one runner it needed about 95
@@ -82,6 +82,37 @@ describe("the mutation run's parts", () => {
     const sources = { "a.ts": SOURCE, "b.ts": SOURCE.repeat(3) };
 
     expect(planShards(sources, 4)).toEqual(planShards(sources, 4));
+  });
+
+  // The first trial (run 49914160612, December 16) took 50, 27, 54, 22, 17, and 36 minutes. A part's time
+  // follows its static breaks, and two thirds of those sit in functions the tests' setup calls, such as
+  // setAssessment, which no reading of the source can tell apart. Stryker's own report says which they were.
+  test("M3f-2: a statement keeps its name when lines move, so last night's record still finds it", () => {
+    const moved = ["// Two new lines above.", "", SOURCE].join("\n");
+
+    expect(topLevelBlocks(SOURCE).map((block) => block.key)).toEqual(["LIMIT", "under", "a+b", "Kind"]);
+    expect(topLevelBlocks(moved).map((block) => block.key)).toEqual(topLevelBlocks(SOURCE).map((block) => block.key));
+  });
+
+  test("M3f-2: last night's record counts, for each statement, the breaks Stryker judged by running every test", () => {
+    const at = (line: number, isStatic: boolean) => ({ id: String(line), mutatorName: "X", replacement: "y", status: "Killed", static: isStatic, location: { start: { line, column: 1 }, end: { line, column: 2 } } });
+    const report = { schemaVersion: "2", files: { "a.ts": { source: SOURCE, mutants: [at(2, true), at(5, true), at(5, true), at(5, false), at(7, false)] } } };
+
+    expect(staticRecord([report])).toEqual({ "a.ts": { LIMIT: 1, under: 2 } });
+  });
+
+  test("M3f-2: with last night's record, the statements whose breaks run every test are spread evenly, functions included", () => {
+    const functions = Array.from({ length: 6 }, (_, n) => `export function f${n}(x: number) {\n  return x > ${n} ? x * ${n} : x - ${n};\n}`).join("\n");
+    const sources = { "functions.ts": functions, "loads.ts": "export const A = { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 };\n" };
+    const record = { "functions.ts": { f0: 10, f1: 10, f2: 10 }, "loads.ts": { A: 1 } };
+    const parts = planShards(sources, 3, record);
+
+    const slow = ["functions.ts:1-3", "functions.ts:4-6", "functions.ts:7-9"];
+    expect(parts.map((part) => part.mutate.filter((range) => slow.includes(range)).length)).toEqual([1, 1, 1]);
+    expect(parts.map((part) => part.slow).sort()).toEqual([10, 10, 11]);
+    // Still every statement exactly once.
+    const all = Object.entries(sources).flatMap(([file, source]) => topLevelBlocks(source).map(({ start, end }) => `${file}:${start}-${end}`));
+    expect(parts.flatMap((part) => part.mutate).sort()).toEqual(all.sort());
   });
 
   test("M3f-2: a part's settings are the run's own, with only what to break narrowed to that part", () => {

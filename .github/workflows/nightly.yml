@@ -63,13 +63,20 @@ jobs:
   # On one runner the run took about 95 minutes by December 16 and was
   # cancelled at its 60-minute limit every night from December 6 (issues 132
   # and 193). The log of December 16's run says where the time went: 2,176
-  # breaks, of which 714 were "static" (code that runs as a module loads),
-  # which Stryker can only judge by running all 2,214 tests, and those took
-  # about 70 of the 95 minutes. So the run is split into six parts that run
-  # side by side (M3f-2). Each part breaks whole top-level statements of the
-  # same files, dealt out so the parts hold about the same amount of code
-  # (scripts/mutation/shards.ts); together they make exactly the breaks one
-  # run made. A last job adds up their reports into the one score and list.
+  # breaks, of which 714 were "static" (run outside any one test), which
+  # Stryker can only judge by running all 2,214 tests, and those took about 70
+  # of the 95 minutes. So the run is split into six parts that run side by
+  # side (M3f-2). Each part breaks whole top-level statements of the same
+  # files (scripts/mutation/shards.ts); together they make exactly the breaks
+  # one run made. A last job adds up their reports into the one score and list.
+  #
+  # The first trial split by the code that runs as a module loads, and its
+  # parts took 50, 27, 54, 22, 17, and 36 minutes: two thirds of the static
+  # breaks were in functions the tests' setup calls. So the last full run's
+  # reports now say which statements were slow, in a record kept in the
+  # Actions cache, and each part gets the same share of them: about 35
+  # minutes each by the trial's rate. With no record, the split falls back to
+  # the code that runs as a module loads.
   mutation:
     name: mutation testing ${{ matrix.part }}/6
     runs-on: ubuntu-24.04
@@ -90,8 +97,15 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
 
+      - name: The last full run's record of the slow statements
+        uses: actions/cache/restore@v6
+        with:
+          path: app/reports/static-record.json
+          key: mutation-static-record-${{ github.run_id }}
+          restore-keys: mutation-static-record-
+
       - name: This part's statements
-        run: npx tsx scripts/mutation/shards.ts ${{ matrix.part }} 6 stryker.part.json
+        run: npx tsx scripts/mutation/shards.ts ${{ matrix.part }} 6 stryker.part.json reports/static-record.json
 
       - name: Mutation run, part ${{ matrix.part }} of 6
         run: npm run test:mutation -- stryker.part.json
@@ -166,6 +180,19 @@ jobs:
           else
             gh issue create --title "$title" --body "$body"
           fi
+
+      # Which statements held static breaks, for the next run's split. Kept
+      # only from a run whose six parts all finished.
+      - name: Record the slow statements for the next run
+        if: needs.mutation.result == 'success'
+        run: npx tsx scripts/mutation/shards.ts record reports/static-record.json reports/parts/mutation-report-{1..6}-of-6/mutation.json
+
+      - name: Keep the record
+        if: needs.mutation.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: app/reports/static-record.json
+          key: mutation-static-record-${{ github.run_id }}
 
       - name: Open an issue if the run itself failed
         if: needs.mutation.result != 'success' || failure()
