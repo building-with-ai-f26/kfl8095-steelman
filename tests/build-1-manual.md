@@ -5211,6 +5211,22 @@ Build plan M3e-5 and M3e-6, one commit each, and one commit for the second reade
 | G-04, H-04, L-06 | G-04's gap named inviting by email as M3e's, but M3e left space invitations by email out, so the row now says that. H-04 and L-06 stay Simulated: M3e added no way to request access and no in-app inbox. |
 | Checked by machine | The workbook rebuilds with 99 features: 49 Built, 25 Partly built, 17 Simulated, 6 Planned only, and 2 Prototype tool. The web unit tests (469), the tooling tests (237), typecheck, and lint pass on the merged tree. |
 
+### H-01, L-07, M-07 (M3e) on staging: invitations by email, the email settings, and the unsubscribe page, December 16
+
+Checked by the agent in the built-in browser, signed in as the builder, on revision `steelman-00275-col` (pull request 230, merged as `72d0722`).
+
+| Check | Result |
+|---|---|
+| **Email settings** | Replies and Closing soon were both on. Turning Replies off said "Reply emails are off.", and turning it back on held after a reload. Both were left on |
+| **Inviting by email** | `delivered+steelman-staging@resend.dev`, Resend's own test address, was invited to the "kids below 13" steelman as a contributor. Share said "An invitation was sent. They can contribute once they sign in with that address." and showed the pending row, so Resend accepted the email |
+| **At 375 px** | The address was cut short with "…", the role menu and × were in view, and the page didn't scroll sideways |
+| **Cancelling** | Share said "The invitation was cancelled.", the row went, and the focus returned to Add people. The steelman's History keeps "kieran_lamee invited someone by email as a contributor.", without the address |
+| **Unsubscribe page** | A made-up link said "This link doesn’t work", and the page took the value out of the address. A made-up one-click request answered 200 and a GET answered 404 |
+| **Privacy page** | The new sentences are there |
+| **Logs** | The invited address isn't in the service's log, and the new revision logged no errors |
+
+**Not checked:** the email in a real inbox, taking up an invitation on staging (the browser tests do it with two people), and the daily email, which staging doesn't send (the builder agreed on December 16).
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
