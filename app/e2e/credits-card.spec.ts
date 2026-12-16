@@ -23,7 +23,7 @@ const buyButton = (page: Page): Locator => aiGroup(page).getByRole("button", { n
 const dialog = (page: Page): Locator => page.getByRole("dialog", { name: "Buy credits" });
 const priceButton = (page: Page, name: string): Locator => dialog(page).getByRole("button", { name, exact: true });
 const historyButton = (page: Page): Locator => aiGroup(page).getByRole("button", { name: "History" });
-const usage = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit usage" });
+const usage = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit history" });
 const entry = (page: Page, label: string): Locator => usage(page).getByRole("listitem").filter({ has: page.locator(".sm-credit-label", { hasText: new RegExp(`^${label}`) }) });
 /** Since M4d-13 a purchase lives on its line in History's one list. */
 const purchaseLine = (page: Page): Locator => usage(page).locator("li[data-purchase]");
@@ -349,10 +349,20 @@ test.describe("with buying on", () => {
     });
   }
 
-  test("M4d-10, K-04: with no History lines, the card passes an accessibility scan at 375 px, and the History row doesn't wrap", async ({ board }) => {
+  test("M4d-10, K-04: with History collapsed and expanded, the card passes an accessibility scan at 375 px, and the History row doesn't wrap", async ({ board }) => {
+    // Six lines, so History has its chevron (since Dec 16 it shows 5 lines and expands only with more).
+    await board.inDatabase((db) =>
+      db.transaction().execute(async (trx) => {
+        for (let n = 0; n < 6; n++) await grantCredits(trx, { account: board.demo.people.omar_h, amount: 1, causedBy: null, at: board.clock.now() });
+      }),
+    );
     const page = await board.open("omar_h", { width: 375, at: "/account" });
-    await expect(historyButton(page)).toHaveCount(0);
-    await expectOneLine(aiGroup(page).locator(".sm-history-toggle"));
+    await expect(historyButton(page)).toHaveAttribute("aria-expanded", "false");
+    await expectOneLine(historyButton(page));
+    await expectCleanScan(page);
+    await historyButton(page).click();
+    await expect(historyButton(page)).toHaveAttribute("aria-expanded", "true");
+    await expectOneLine(historyButton(page));
     await expectCleanScan(page);
   });
 

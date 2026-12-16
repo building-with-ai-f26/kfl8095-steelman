@@ -48,7 +48,7 @@
 #steelman-study .sm-account .sm-stat > span { min-width:0; overflow-wrap:break-word; }
 #steelman-study .sm-account .sm-stat[data-zero] { color:var(--sm-quiet); }
 
-/* Your credits (K-04, M4b-4), under the AI row: the balance as a row, then the usage list, one line a movement, ruled
+/* Your credits (K-04, M4b-4), under the AI row: the balance as a row, then History, one line a movement, ruled
    as the rows are: the date, the sentence (a refund's reason under it, quieter), and the signed amount at the right.
    On a phone the sentence wraps, so nothing scrolls sideways. */
 #steelman-study .sm-account .sm-credits > .sm-rrow { min-height:56px; padding:12px 0; border-top:1px solid var(--sm-soft); font-size:14px; }
@@ -136,7 +136,7 @@
 #steelman-study .sm-account .sm-history-toggle > svg { flex:none; color:var(--sm-muted); }
 #steelman-study .sm-account .sm-history-toggle .sm-history-chevron { margin-left:auto; transition:transform var(--sm-fast) var(--sm-ease); }
 #steelman-study .sm-account .sm-history-toggle[aria-expanded="true"] .sm-history-chevron { transform:rotate(180deg); }
-#steelman-study .sm-account .sm-history-toggle:hover { color:var(--sm-ink); }
+#steelman-study .sm-account .sm-history-toggle:not(.sm-history-still):hover { color:var(--sm-ink); }
 #steelman-study .sm-account .sm-history-toggle:focus-visible { outline:2px solid var(--sm-ink); outline-offset:2px; }
 #steelman-study .sm-account .sm-history-toggle.sm-history-still { cursor:default; }
 #steelman-study .sm-account .sm-history-fold { padding-bottom:4px; }

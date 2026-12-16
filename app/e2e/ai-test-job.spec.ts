@@ -20,9 +20,8 @@ const testRow = (page: Page) => drawer(page).locator(".sm-test-job");
 const startButton = (page: Page) => testRow(page).getByRole("button", { name: "Start · 1 credit for the test job" });
 const card = (page: Page) => page.getByRole("region", { name: "Test job" });
 const step = (page: Page, state: "done" | "now" | "next") => card(page).locator(`.sm-research-steps [data-state="${state}"]`);
-const usage = (page: Page): Locator => page.getByRole("list", { name: "Credit usage" });
-/** Since M4d-10 the usage list is in the account page's folded History. */
-// Since Dec 16 History shows 5 lines and expands only with more.
+const usage = (page: Page): Locator => page.getByRole("list", { name: "Credit history" });
+/** Since M4d-10 the list is in the account page's History, which since Dec 16 shows 5 lines and expands only with more. */
 async function openHistory(page: Page): Promise<void> {
   await expect(page.getByRole("region", { name: "AI", exact: true }).getByText("History", { exact: true })).toBeVisible();
   const button = page.getByRole("region", { name: "AI", exact: true }).getByRole("button", { name: "History" });

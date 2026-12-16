@@ -196,7 +196,8 @@ function asCreditRow(row: { id: string; reason: string; amount: number; at: Date
     at: row.at.toISOString(),
     // Only a refund's note is sent, since it says why the credits came back. A grant's is the builder's own.
     ...(row.reason === "refund" && row.note !== null ? { note: row.note } : {}),
-    // The kind of the person's own AI job a spend or its refund was for (M4f-4), only when the row names a job.
+    // The kind of the person's own AI job a spend or its refund was for (M4f-4), only when the row names a job. Only the
+    // export joins it, since the account page's read sends no spend and no refund (Dec 16).
     ...(row.kind ? { kind: row.kind } : {}),
     // The person's own purchase a row moved credits for (M4d-13), so the account page's History can join them. Only the
     // account page's read selects it, so Download your data stays as it was.
@@ -212,8 +213,9 @@ const AI_USE: readonly CreditReason[] = ["spend", "refund"];
  * a page at a time, starting before the row numbered `before` when it's given. Since Dec 16 History lists purchases,
  * refunds, and gifts, and no AI use, so the rows leave out each spend and each spend given back, and a page and `more`
  * count only the rows History shows; the balance still counts them, and Download your data still holds them
- * (exportCredits). Null when there's no such account, or it was deleted. The ledger's index on (account_id, id) keeps
- * each page a short read.
+ * (exportCredits). Null when there's no such account, or it was deleted. The ledger's index on (account_id, id) finds the
+ * person's rows, but a page may walk past many spend rows to find 50 to show, so a person with many AI uses and few
+ * purchases or gifts makes a longer read.
  */
 export async function readOwnCredits(db: Kysely<Database>, account: string, before: string | null): Promise<AccountCredits | null> {
   const person = await db.selectFrom("account").select("id").where("id", "=", account).where("deleted_at", "is", null).executeTakeFirst();

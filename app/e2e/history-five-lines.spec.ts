@@ -13,7 +13,7 @@ import type { TestBoard } from "./support/board.ts";
 
 const aiGroup = (page: Page): Locator => page.getByRole("region", { name: "Your account" }).getByRole("region", { name: "AI", exact: true });
 const historyButton = (page: Page): Locator => aiGroup(page).getByRole("button", { name: "History" });
-const lines = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit usage" }).getByRole("listitem");
+const lines = (page: Page): Locator => aiGroup(page).getByRole("list", { name: "Credit history" }).getByRole("listitem");
 const showMore = (page: Page): Locator => aiGroup(page).getByRole("button", { name: "Show more" });
 
 /** `gifts` grants of 1 to 50 credits, a minute apart, then `spends` AI spends of 1 credit. */

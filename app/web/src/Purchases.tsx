@@ -247,8 +247,10 @@ const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
  * as the Purchases list had them. `onChanged` reads the purchases and the balance again, before the question opens (so
  * its dollars are fresh) and after a refund, and answers the purchases, or null when they couldn't be read. Afterwards
  * the keyboard's place goes back to the purchase's Refund button, or to its line once the button is gone, inside `list`.
+ * When that line isn't shown because History is collapsed, `expand` is called first, and the place is taken once the
+ * line is there (the second reader's finding of Dec 16).
  */
-export function useRefunds(list: RefObject<HTMLElement | null>, onChanged: () => Promise<AccountPurchases | null>) {
+export function useRefunds(list: RefObject<HTMLElement | null>, onChanged: () => Promise<AccountPurchases | null>, history: { collapsed: boolean; expand(): void } = { collapsed: false, expand: () => {} }) {
   const [asking, setAsking] = useState<PurchaseView | null>(null);
   const [said, setSaid] = useState("");
   const [sending, setSending] = useState(false);
@@ -260,9 +262,11 @@ export function useRefunds(list: RefObject<HTMLElement | null>, onChanged: () =>
   useEffect(() => {
     if (focusOn === null) return;
     const row = list.current?.querySelector<HTMLElement>(`[data-purchase="${CSS.escape(focusOn.purchase)}"]`);
+    // Not among the lines shown: expand History, and this runs again once it has.
+    if (!row && history.collapsed) return history.expand();
     (row?.querySelector<HTMLElement>(".sm-refund") ?? row)?.focus();
     setFocusOn(null);
-  }, [focusOn, list]);
+  }, [focusOn, list, history]);
 
   const refund = async (purchase: PurchaseView) => {
     if (sending) return;

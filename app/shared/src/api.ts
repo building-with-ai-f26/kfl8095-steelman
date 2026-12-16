@@ -639,7 +639,7 @@ export interface AccountStatistics {
 }
 
 /**
- * One movement of your own credits (K-04, M4b-4), for the usage list on the account page and the export. It names no
+ * One movement of your own credits (K-04, M4b-4), for History on the account page and the export. It names no
  * one: not who gave the credits, and no note but a refund's, which says why the credits came back.
  */
 export interface CreditRow {
@@ -652,13 +652,19 @@ export interface CreditRow {
   at: string;
   /** Why a refund came back, when it says. */
   note?: string;
-  /** The kind of AI job a spend or its refund was for, such as "wording_draft" (M4f-4), when it was for one. */
+  /**
+   * The kind of AI job a spend or its refund was for, such as "wording_draft" (M4f-4), when it was for one. Only the
+   * export sends it: since Dec 16 the account page's read sends no spend and no refund.
+   */
   kind?: string;
   /** The person's own purchase a purchase, reversal, expiry, or adjustment row moved credits for (M4d-13). Not exported. */
   purchase?: string;
 }
 
-/** Your credits (K-04, M4b-4): the balance, and your ledger rows newest first, 50 at a time, with whether there are more. */
+/**
+ * Your credits (K-04, M4b-4): the balance, and your ledger rows newest first, 50 at a time, with whether there are more.
+ * Since Dec 16 the rows leave out AI use (each spend, and each spend given back); the balance still counts it.
+ */
 export interface AccountCredits {
   balance: number;
   rows: CreditRow[];

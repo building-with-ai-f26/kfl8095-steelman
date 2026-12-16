@@ -1,8 +1,9 @@
-// The usage list under Credits on the account page (K-04, M4b-4;
+// History under Credits on the account page (K-04, M4b-4;
 // plans/ai-buildout.md §5, "Afterwards"): each ledger row said in one plain
 // sentence (rule 13), and its amount signed as a statement signs it, "+50"
-// or "−1" with a real minus sign, as the prototype's Recent usage writes a
-// spend. A screen reader hears the amount as a sentence instead.
+// or "−1" with a real minus sign. A screen reader hears the amount as a
+// sentence instead. Since Dec 16 the service sends no AI use (no spend and
+// no spend given back), so the words for those rows below go unused.
 
 import type { AccountPurchases, CreditRow, PurchaseView } from "@steelman/shared";
 import type { IconName } from "./icons.tsx";

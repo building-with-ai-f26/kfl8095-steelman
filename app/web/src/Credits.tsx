@@ -1,5 +1,7 @@
-// The usage list on the account page (K-04, M4b-4; plans/ai-buildout.md §5,
-// "Afterwards"), inside the AI card's folded History since M4d-10. Each entry
+// History's list on the account page (K-04, M4b-4; plans/ai-buildout.md §5,
+// "Afterwards"), in the AI card since M4d-10; since Dec 16 it holds
+// purchases, refunds, and gifts, no AI use, and shows five lines until
+// expanded. Each entry
 // is one line: the date, an icon, a label of one to three words, and the
 // signed amount, newest first, as a bank statement and Anthropic's Console
 // billing page lay one out; GitHub's usage table puts the date first and the
@@ -9,9 +11,9 @@
 // "Bought" line, with its price, a tag for a state no other entry shows, and
 // Refund at the line's right while it can be refunded; a purchase with no
 // credit entry yet has its own line at its date. With more than 50 rows, Show
-// more reads the next 50.
+// more reads the next 50, while History is expanded.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { AccountPurchases, CreditRow } from "@steelman/shared";
 import { HISTORY_FIRST, NO_CREDITS_YET, historyEntries, signedAmount, spokenAmount } from "./credits.ts";
 import { RefundButton, useRefunds } from "./Purchases.tsx";
@@ -35,13 +37,17 @@ interface CreditListProps {
   now?: Date;
   /** Collapsed, the list shows its newest lines only, and no Show more (Dec 16). */
   collapsed?: boolean;
+  /** Expands the list, for a refund whose purchase's line isn't among those shown. */
+  onExpand?: () => void;
 }
 
 const NOTHING_NEW = async () => null;
+const NO_EXPAND = () => {};
 
-export function CreditList({ rows, more, busy, onMore, focusId = null, purchases = null, onChanged = NOTHING_NEW, now, collapsed = false }: CreditListProps) {
+export function CreditList({ rows, more, busy, onMore, focusId = null, purchases = null, onChanged = NOTHING_NEW, now, collapsed = false, onExpand = NO_EXPAND }: CreditListProps) {
   const list = useRef<HTMLUListElement>(null);
-  const refunds = useRefunds(list, onChanged);
+  const history = useMemo(() => ({ collapsed, expand: onExpand }), [collapsed, onExpand]);
+  const refunds = useRefunds(list, onChanged, history);
   // Show more is disabled while it waits, and may then be gone, so the keyboard moves to the first row it added.
   useEffect(() => {
     if (focusId !== null) list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(focusId)}"]`)?.focus();
@@ -51,7 +57,7 @@ export function CreditList({ rows, more, busy, onMore, focusId = null, purchases
   if (entries.length === 0) return <p className="sm-credit-empty">{NO_CREDITS_YET}</p>;
   return (
     <>
-      <ul ref={list} className="sm-credit-list" aria-label="Credit usage">
+      <ul ref={list} className="sm-credit-list" aria-label="Credit history">
         {entries.map((entry) => (
           // The sentence is heard once, from the hidden span; the visible label, which the tree leaves out, shows it
           // in the app's tooltip on hover and tap. The date keeps its own title, the full date, as before.
