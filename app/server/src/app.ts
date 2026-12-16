@@ -82,6 +82,7 @@ import { setAgreement, setArticulation, setAssessment, setImportance, setStronge
 import { addArgument, addWording, deleteWording, editWording } from "./writing.ts";
 import type { WriteResult } from "./write-path.ts";
 import { CHECK } from "./runner/check-model.ts";
+import { draftPromptVersion } from "./runner/draft-model.ts";
 import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
 import { priceOf } from "./runner/prices.ts";
@@ -493,7 +494,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(argument).success) return reply.code(404).send({ reason: "not_found" });
     const body = draftInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
-    return jobStartReply(reply, await jobs.startAndQueue({ kind: "wording_draft", board, person: request.person, argument, focus: body.data.focus }));
+    // The job records the row draft's prompt version, which the drafts' OpenRouter gateway checks (M4f-3).
+    return jobStartReply(reply, await jobs.startAndQueue({ kind: "wording_draft", board, person: request.person, argument, focus: body.data.focus, promptVersion: draftPromptVersion("wording_draft") }));
   });
 
   // Asking AI for a new argument at the bottom of a side (K-03, K-04, M4g-1): as a row's draft, by whoever may add, with

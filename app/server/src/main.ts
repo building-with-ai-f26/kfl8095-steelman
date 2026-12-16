@@ -11,6 +11,7 @@ import { localReader } from "./runner/reader.ts";
 import { runJob } from "./runner/run.ts";
 import { readEnvironment, readQueueSettings } from "./runner/settings.ts";
 import { jobsWith } from "./runner/start.ts";
+import { wordingDraftRunner } from "./runner/wording-draft.ts";
 import { systemClock, systemIds, throwawaySecret } from "./system.ts";
 
 // PORT is set by `npm run dev` locally and by the host when deployed.
@@ -115,7 +116,9 @@ function jobsFor(): AppDependencies["jobs"] {
     const gateway = fakeGateway();
     // The evidence check reads its sources through the dev fetcher on this machine (scripts/dev.mjs), with no token.
     const check = checkRunner({ reader: localReader() });
-    const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job, { check })));
+    // A row's wording draft reads the sources its row cites through the same dev fetcher (M4f-3).
+    const wording_draft = wordingDraftRunner({ reader: localReader(), ids: systemIds });
+    const queue = inProcessQueue(async (job) => void (await runJob(services, gateway, job, { check, wording_draft })));
     return jobsWith(services, queue, environmentName ?? "local");
   }
   if (queueSetUp && environmentName) return jobsWith(services, cloudTasksQueue(queueSetUp), environmentName);

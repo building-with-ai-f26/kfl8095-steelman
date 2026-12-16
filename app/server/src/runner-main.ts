@@ -14,11 +14,13 @@ import { fakeGateway, type Gateway } from "./runner/gateway.ts";
 import { openRouterGateway } from "./runner/openrouter.ts";
 import { buildRunner } from "./runner/server.ts";
 import { readEnvironment, readGateway } from "./runner/settings.ts";
-import { systemClock } from "./system.ts";
+import { systemClock, systemIds } from "./system.ts";
 import { checkRunner } from "./runner/check.ts";
 import { PRICE_LIST } from "./runner/prices.ts";
 import { cloudRunReader, localReader } from "./runner/reader.ts";
 import { readFetcherUrl } from "./runner/settings.ts";
+import { draftRoutes, openRouterDraftsGateway, routedGateway } from "./runner/openrouter-drafts.ts";
+import { wordingDraftRunner } from "./runner/wording-draft.ts";
 
 function refuse(sentence: string): never {
   console.error(sentence);
@@ -45,14 +47,22 @@ if (!fetcherUrl.ok) refuse(fetcherUrl.sentence);
 const fetcherAddress = fetcherUrl.value;
 const reader = deployed && fetcherAddress ? cloudRunReader({ fetcherUrl: fetcherAddress }) : localReader(fetcherAddress ? { fetcherUrl: fetcherAddress } : {});
 
-/** The fake gateway, or OpenRouter's for the check's model at its price in model.ts's table (M4e-4). */
+/**
+ * The fake gateway, or OpenRouter's: the check's gateway for the check's model at its price in model.ts's table
+ * (M4e-4), and the drafts' gateway for each draft whose model is named (M4f-3), which sends nothing for a draft with no
+ * model or a price that is still an estimate.
+ */
 function chosenGateway(name: "fake" | "openrouter"): Gateway {
   if (name === "fake") return fakeGateway();
   const priced = MODELS.find((model) => model.id === CHECK.model);
   // The guard (test/eval-fingerprint.test.ts) refuses a named model with no price, so this is a second net.
   if (!priced) return refuse("The evidence check's model has no price in the table, so the runner doesn't start with AI_GATEWAY set to openrouter.");
   // readGateway has checked the key's shape, so it is set here.
-  return openRouterGateway({ key: (process.env.OPENROUTER_API_KEY ?? "").trim(), model: priced.id, price: priced.price, effort: CHECK.effort });
+  const key = (process.env.OPENROUTER_API_KEY ?? "").trim();
+  return routedGateway({
+    check: openRouterGateway({ key, model: priced.id, price: priced.price, effort: CHECK.effort }),
+    drafts: openRouterDraftsGateway({ key, routes: draftRoutes(MODELS) }),
+  });
 }
 const chosen = chosenGateway(gateway.value);
 
@@ -63,8 +73,9 @@ const db = createDatabase(databaseUrl);
 const runner = buildRunner({
   services: { db, clock: systemClock },
   gateway: chosen,
-  // The evidence check, which reads its sources through the fetcher and logs one line of counts for each check.
-  kinds: { check: checkRunner({ reader }) },
+  // The evidence check, which reads its sources through the fetcher and logs one line of counts for each check, and a
+  // row's wording draft, which reads the sources its row cites through the same fetcher (M4f-3).
+  kinds: { check: checkRunner({ reader }), wording_draft: wordingDraftRunner({ reader, ids: systemIds }) },
   // One JSON line for each run, as Cloud Logging reads them. It names the job and what happened, and no person.
   report: (job, result) => console.log(JSON.stringify({ severity: result.status === "failed" || result.status === "unreachable" ? "WARNING" : "INFO", message: "The runner ran a job.", job, ...result })),
 });

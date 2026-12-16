@@ -8,3 +8,6 @@ reports/
 # The builder's file of pairs for the AI slice (M4a-2): real wordings and
 # sources from the class boards, which stay on the builder's machine.
 eval/private/
+
+# Real rows for the drafts' evaluation (M4f-3), which stay on the builder's machine.
+evals/private/
