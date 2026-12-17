@@ -61,7 +61,7 @@ export async function createBoard(db: Db, clock: Clock, ids: IdSource, person: s
         // UPDATE) is waited for and the visibility it leaves is what's checked. This takes the space before the board
         // exists, so it holds no board that Make public could wait on. A Make public that starts afterwards waits for
         // this write to commit, and then stops sharing the new board as it does every other member's board. The rule,
-        // and the two circles it leaves, are at spaces.ts's boardsAfter (M3d-43).
+        // and the one circle it leaves, are at spaces.ts's boardsAfter (M3d-43).
         .forShare("s")
         .executeTakeFirst();
       if (!mine || canInSpace(person, asSpaceRole(mine.role), "space_read") !== null) throw new NoSpace();

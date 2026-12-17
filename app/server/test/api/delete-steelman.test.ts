@@ -210,6 +210,19 @@ describe("while a steelman is deleted", () => {
     expect((await api.get("/api/account/statistics", { as: b.ana })).body).toEqual(before.statistics);
   });
 
+  test("I-08, G-05, H-01: restoring brings back its space and an invitation that nobody has taken up yet", async () => {
+    const lead = await addAccount(db.client, ids, "lead", { confirmed: true });
+    const invitee = await addAccount(db.client, ids, "invitee", { confirmed: true });
+    const space = await addSpace(db.client, ids, lead);
+    await addSpaceMember(db.client, space, b.ana, "member");
+    await db.client.query("update board set space_id = $2, general_access = 'space' where id = $1", [b.board, space]);
+    await api.post(`/api/boards/${b.board}/invites`, { as: b.ana, body: { email: `${await usernameOf(invitee)}@example.test`, role: "voter" } });
+    await remove();
+    await restore();
+    expect((await list(lead)).boards).toMatchObject([{ id: b.board, space }]);
+    expect((await api.get(`/api/boards/${b.board}`, { as: invitee })).body).toMatchObject({ role: "voter" });
+  });
+
   test("I-08, E-03: a restored steelman keeps its place in everyone's list, between one changed after it and one changed before it", async () => {
     const older = await seedBoard(db.client, ids);
     const newer = await seedBoard(db.client, ids);
