@@ -496,10 +496,11 @@ such as "AI couldn’t check this wording, and your credit came back." You get o
 AI jobs are failing" or "OpenRouter's key or account is out of money, so AI jobs are failing", and at most one a day for
 each. If the key fails again within that day, no second email comes. These calls cost nothing and count as nothing.
 
-To replace a key, run steps 5 to 7 with a new one, and then start a new version of the runner so that it reads it:
+To replace a key, run steps 5 to 7 with a new one, and then deploy staging again. The runner reads the key when it
+starts, and the deploy starts a new version of it:
 
 ```bash
-gcloud run services update steelman-runner --project steelman-staging --region us-central1 --update-env-vars AI_GATEWAY=openrouter --update-labels key-changed=$(date +%s)
+gh workflow run deploy-staging.yml --repo building-with-ai-f26/kfl8095-steelman
 ```
 
 **When OpenRouter itself is down,** jobs fail in the same way, and no email comes. A call that may have run, such as one
