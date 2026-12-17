@@ -13,7 +13,9 @@
 //
 // --limit is the most the run may cost, in dollars, and it is required.
 // --only takes the IDs of some steelmen, separated by commas, such as the ones
-// an earlier run didn't reach. --out takes a folder for the results.
+// an earlier run didn't reach. --kind takes wording_draft or argument_draft to
+// run only a row's drafts or only a side's. --out takes a folder for the
+// results.
 
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -29,7 +31,7 @@ import type { OpenRouterFetch } from "../server/src/runner/openrouter.ts";
 import { localReader } from "../server/src/runner/reader.ts";
 import { systemClock, systemIds } from "../server/src/system.ts";
 import { startPostgres } from "../server/test/support/postgres.ts";
-import { loadSteelmen, readKeyUsage, runLiveDrafts, summarizeLive, summaryText, writeLiveRun } from "./ai-live-drafts-lib.ts";
+import { LIVE_KINDS, loadSteelmen, readKeyUsage, runLiveDrafts, summarizeLive, summaryText, writeLiveRun } from "./ai-live-drafts-lib.ts";
 
 const APP = join(import.meta.dirname, "..");
 /** Not the port `npm run dev` uses, so this run always talks to the fetcher it started. */
@@ -44,9 +46,9 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 const values = (() => {
   try {
-    return parseArgs({ options: { limit: { type: "string" }, only: { type: "string" }, out: { type: "string" } }, strict: true }).values;
+    return parseArgs({ options: { limit: { type: "string" }, only: { type: "string" }, kind: { type: "string" }, out: { type: "string" } }, strict: true }).values;
   } catch {
-    return fail("The script couldn't read its options, so it sent nothing. It takes --limit, --only, and --out, each followed by its value.");
+    return fail("The script couldn't read its options, so it sent nothing. It takes --limit, --only, --kind, and --out, each followed by its value.");
   }
 })();
 
@@ -60,6 +62,8 @@ const all = loadSteelmen();
 const only = values.only?.split(",").map((id) => id.trim()) ?? all.map((one) => one.id);
 for (const id of only) if (!all.some((one) => one.id === id)) fail(`There is no steelman called ${id}, so the script sent nothing.`);
 const steelmen = all.filter((one) => only.includes(one.id));
+const kinds = LIVE_KINDS.filter((kind) => values.kind === undefined || kind === values.kind);
+if (kinds.length === 0) fail(`The kind ${values.kind} isn't wording_draft or argument_draft, so the script sent nothing.`);
 
 // The price list is public, so reading it needs no key and costs nothing.
 let models: ModelPrice[] = MODELS.filter((model) => model.id === CHECK.model || model.id === DRAFTS.wording_draft.model || model.id === DRAFTS.argument_draft.model);
@@ -116,7 +120,7 @@ try {
   const db = createDatabase(asApp.href);
   closers.push(() => db.destroy());
 
-  say(`The script is running ${steelmen.length * 2} drafts, with a limit of $${limitUsd.toFixed(2)}. Use nothing else on this key until it ends.`);
+  say(`The script is running ${steelmen.length * kinds.length} drafts, with a limit of $${limitUsd.toFixed(2)}. Use nothing else on this key until it ends.`);
   let told = 0;
   const run = await runLiveDrafts({
     steelmen,
@@ -128,6 +132,7 @@ try {
     readUsage: usageNow,
     wait,
     limitUsd,
+    kinds,
     models,
     onRow: (soFar) => {
       writeLiveRun(outDir, soFar);

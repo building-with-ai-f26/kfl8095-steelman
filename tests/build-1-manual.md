@@ -5699,6 +5699,22 @@ Measured in Chromium with a hardware GPU on the builder's Mac at 1280×900, on t
 | Checked by machine | 68 browser tests about drafts and prices passed at 1280 and 375 px, with the full Vitest suite, typecheck, and ESLint |
 | Not checked | Staging, which has the old holds |
 
+## December 17 — A side's AI draft is rewritten once when its page backs it only partly (K-03, K-02, K-04)
+
+| Check | Observed result |
+|---|---|
+| The decision | On December 17 the builder approved it: "Yes, build it (Recommended)". The coordinating agent passed it on |
+| When it runs | Only for a side's draft with sources, once, after every citation was checked, none was kept, and a check said "partly" with its quote on the page |
+| What is sent | The question, the option and its arguments, the draft, that one page, and what its check said. The asker's note, other pages, and names are never sent, and nothing is searched |
+| What posts | Only a wording that names the right option, differs from the draft, repeats no argument on the side, and gets "supports" with its quote on the page. Anything else ends as it did before, with the credits back |
+| The cost | The rewrite is sent only when its worst case and its check's fit what the job has left. Its worst case is 8.7¢ on a page of plain letters and 15.3¢ when each character takes three bytes, and its check adds at most about 1¢. The cap stays at 54¢ |
+| Crashes and two runners | The job is marked just before the call, so it is never rewritten twice. It keeps the rewrite's tokens and cost, posted or not. No migration was needed |
+| The running card | No words changed. It shows "Writing the argument" again during the rewrite |
+| Tests first | `argument-rewrite.test.ts` and `argument-rewrite-request.test.ts` failed before the change. `live-drafts-rewrite.test.ts` and `ai-rewrite-harness.test.ts` were written with the scripts they cover |
+| The evaluation | `app/evals/drafts-rewrite/` holds 10 invented cases that start at the rewrite. In one of them the page tells the model what to write. The live script has a new `--kind` option. Both keep both drafts and both checks |
+| Existing tests changed | None. Four files fail because the side draft's fingerprint is new. Edits for three are proposed to the builder in a patch. The fourth is the guard, which asks for the evaluation's result file |
+| Not checked | A real model. No model was called for this change, so how often a rewrite saves a draft, and how often it should have given up, aren't known |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

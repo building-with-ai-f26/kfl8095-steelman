@@ -29,10 +29,10 @@ import { writeToBoard } from "../write-path.ts";
 import type { Services, Trx } from "../write-path.ts";
 import { insertVersion } from "../writing.ts";
 import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, plainCharacters, quoteOnPage, savedBasis, savedLimits } from "./check.ts";
-import { CHECK } from "./check-model.ts";
+import { CHECK, checkRoomUsd } from "./check-model.ts";
 import { SIDE_MOST_PAGES, candidates } from "./candidates.ts";
-import { CITATION_TITLE_MAX, MAX_CITATIONS, SKETCH_CONTEXT_MAX, type ArgumentWriteInput } from "./draft-model.ts";
-import { didNotFit } from "./gateway.ts";
+import { CITATION_TITLE_MAX, MAX_CITATIONS, SKETCH_CONTEXT_MAX, sameOption, type ArgumentRewriteInput, type ArgumentWriteInput } from "./draft-model.ts";
+import { REWRITE_STEP, didNotFit } from "./gateway.ts";
 import type { Gateway } from "./gateway.ts";
 import { finishJobIn, setStep } from "./jobs.ts";
 import type { CheckInput } from "./openrouter.ts";
@@ -41,7 +41,7 @@ import type { Reader } from "./reader.ts";
 import { failRun, plus } from "./run.ts";
 import type { KindRun, RunFailure, RunResult } from "./run.ts";
 import { fitSources } from "./source-budget.ts";
-import { MAX_DRAFT_SOURCE_CHARS, cleanDraft, unusableDraft, unusableText } from "./wording-draft.ts";
+import { MAX_DRAFT_SOURCE_CHARS, cleanDraft, sameKey, unusableDraft, unusableText } from "./wording-draft.ts";
 
 /** The most characters in one argument's line. */
 export const SEARCH_LINE_MAX = 150;
@@ -126,6 +126,20 @@ export function cutAtWord(text: string, max: number): string {
 //           and model (kind "check" through the gateway, checkCitations). Only
 //           "supports" with its quote found word for word is kept. With none
 //           kept the job ends no_citation.
+//
+// One rewrite (the builder's decision of December 17; plans/build-plan.md,
+// M4g). When every citation was checked, none was kept, and a check said
+// "partly" with its quote on the page, the draft's model gets one call to
+// narrow the claim to what the first such page says, or to give up. Code
+// judges the answer (judgeRewrite), and one more evidence check of that page
+// must say "supports" with its quote. Anything else ends no_citation, as the
+// draft would have ended without it, except a cost over the cap, a stop, or
+// a steelman that no longer takes the draft. There is never a second rewrite:
+// the job is marked before the call, only while it runs and holds no mark, so
+// a runner that died, or a second one, can't start another. The mark, with
+// the call's tokens and cost, stays on the job however it ends. The rewrite
+// is sent only when its worst case and its check's fit what the job has left
+// and both calls fit its time. The card goes back to its write step meanwhile.
 //
 // The save is the asker's ordinary write with the `add` action, in one
 // transaction under one change number: the argument at the bottom of the
@@ -219,8 +233,17 @@ export interface KeptCitation {
   limits: string;
 }
 
+/** A citation the check found to back the wording only partly, with a quote that is on its page, and what the check said of it. */
+export interface PartlyCitation {
+  page: OpenedPage;
+  title: string;
+  basis: string;
+  limits: string;
+}
+
 export type CheckedCitations =
-  | { status: "checked"; kept: KeptCitation[]; costUsd: number; model: string; calls: number }
+  /** `partly` is the first citation found partly backed. It is left out when there is none, or when a citation wasn't checked because it didn't fit. */
+  | { status: "checked"; kept: KeptCitation[]; partly?: PartlyCitation; costUsd: number; model: string; calls: number }
   | { status: "failed"; reason: RunFailure; costUsd: number; calls: number }
   | { status: "ended_meanwhile"; costUsd: number; calls: number };
 
@@ -238,6 +261,8 @@ export async function checkCitations(
   beforeEach: () => Promise<boolean> = async () => true,
 ): Promise<CheckedCitations> {
   const kept: KeptCitation[] = [];
+  let partly: PartlyCitation | null = null;
+  let allChecked = true;
   let costUsd = 0;
   let calls = 0;
   let model = "";
@@ -246,19 +271,45 @@ export async function checkCitations(
     const input: CheckInput = { wording: wording.wording, question: wording.question, side: wording.side, sourceText: citation.page.text, address: citation.page.finalUrl };
     const answer = await gateway.call({ job: job.job, kind: "check", step: "judge", promptVersion: job.promptVersion, input, maxCostUsd: plus(job.maxCostUsd, -costUsd) });
     // Nothing was sent, because this page could cost more than is left: the citation is left out, and the next may fit.
-    if (didNotFit(answer)) continue;
+    if (didNotFit(answer)) {
+      allChecked = false;
+      continue;
+    }
     calls++;
     costUsd = plus(costUsd, answer.costUsd);
     if (answer.status !== "answered") return { status: "failed", reason: answer.status, costUsd, calls };
     if (costUsd > job.maxCostUsd) return { status: "failed", reason: "over_cap", costUsd, calls };
     model = answer.model;
     const said = answer.output as { verdict?: unknown; quote?: unknown; basis?: unknown; limits?: unknown } | null;
-    if (said === null || typeof said !== "object" || said.verdict !== "supports" || typeof said.quote !== "string") continue;
+    if (said === null || typeof said !== "object" || (said.verdict !== "supports" && said.verdict !== "partly") || typeof said.quote !== "string") continue;
     const onPage = quoteOnPage(said.quote, citation.page.text);
     if (onPage === null) continue;
-    kept.push({ ...citation, quote: onPage, basis: typeof said.basis === "string" ? savedBasis(said.basis) : "", limits: typeof said.limits === "string" ? savedLimits(said.limits) : "" });
+    const words = { basis: typeof said.basis === "string" ? savedBasis(said.basis) : "", limits: typeof said.limits === "string" ? savedLimits(said.limits) : "" };
+    if (said.verdict === "supports") kept.push({ ...citation, quote: onPage, ...words });
+    else partly ??= { ...citation, ...words };
   }
-  return { status: "checked", kept, costUsd, model, calls };
+  return { status: "checked", kept, ...(partly && allChecked ? { partly } : {}), costUsd, model, calls };
+}
+
+/** Why code didn't take a rewrite's answer. */
+export type RewriteRefusal = "gave_up" | "unusable" | "wrong_option" | "unchanged" | "not_new";
+
+/**
+ * Judges a rewrite's answer by the write step's own rules (K-03): its wording and context can be posted, it names the
+ * option it was asked to argue for (sameOption), it differs from the draft the check already judged, and it repeats no
+ * wording on the side. The runner and the drafts' evaluation both use it.
+ */
+export function judgeRewrite(output: unknown, { side, draft, sideWordings }: { side: string; draft: string; sideWordings: readonly string[] }): { wording: string; context: string } | RewriteRefusal {
+  const said = output as { givesUp?: unknown; option?: unknown; wording?: unknown; context?: unknown } | null;
+  if (said !== null && typeof said === "object" && said.givesUp === true) return "gave_up";
+  if (said === null || typeof said !== "object" || said.givesUp !== false || typeof said.wording !== "string") return "unusable";
+  const wording = cleanDraft(said.wording);
+  const context = typeof said.context === "string" ? cleanDraft(said.context) : "";
+  if (unusableDraft(wording) || unusableText(context, SKETCH_CONTEXT_MAX)) return "unusable";
+  if (!sameOption(said.option, side)) return "wrong_option";
+  if (sameKey(wording) === sameKey(draft)) return "unchanged";
+  if (notNew(wording, sideWordings)) return "not_new";
+  return { wording, context };
 }
 
 /**
@@ -328,7 +379,15 @@ export interface ArgumentDraftCounts {
   pagesLeftOut: number;
   citations: number;
   citationsKept: number;
+  /** 1 when the draft was rewritten, and left out otherwise, with the rewrite's own tokens and cost once it answered. */
+  rewrites?: 1;
+  rewriteInputTokens?: number;
+  rewriteOutputTokens?: number;
+  rewriteCostUsd?: number;
 }
+
+/** How a draft's rewrite ended: posted with its page (kept), refused by code, not kept by its check, or a call that was refused or failed. */
+export type RewriteEnding = RewriteRefusal | "kept" | "not_kept" | "refused" | "failed";
 
 /** The one line each argument draft logs. It names the job and counts, and holds no wording, note, address, query, or text. */
 export interface ArgumentDraftLine extends ArgumentDraftCounts {
@@ -340,6 +399,8 @@ export interface ArgumentDraftLine extends ArgumentDraftCounts {
   modelCalls: number;
   checkCalls: number;
   costUsd: number;
+  /** How the rewrite ended, when one did. */
+  rewriteEnded?: RewriteEnding;
 }
 
 export type ArgumentDraftLog = (line: ArgumentDraftLine) => void;
@@ -351,6 +412,30 @@ interface Tally extends ArgumentDraftCounts {
   modelCalls: number;
   checkCalls: number;
   costUsd: number;
+  rewriteEnded?: RewriteEnding;
+}
+
+const COUNTS = ["searches", "pagesFound", "pagesRead", "pagesLeftOut", "citations", "citationsKept", "rewrites", "rewriteInputTokens", "rewriteOutputTokens", "rewriteCostUsd"] as const satisfies readonly (keyof ArgumentDraftCounts)[];
+
+/** The numbers a job records, taken from the tally. */
+function countsOf(tally: Tally): ArgumentDraftCounts {
+  return Object.fromEntries(COUNTS.filter((key) => tally[key] !== undefined).map((key) => [key, tally[key]])) as unknown as ArgumentDraftCounts;
+}
+
+/**
+ * Marks a running job as rewritten and puts its card back on the write step, before the rewrite is asked for. False
+ * when the job ended, or already holds a mark: counts are saved only here and with the argument, so a job that has any
+ * has had its rewrite.
+ */
+async function markRewrite(db: Db, job: string, counts: ArgumentDraftCounts): Promise<boolean> {
+  const marked = await db
+    .updateTable("ai_job")
+    .set({ step: "write", draft_counts: JSON.stringify(counts) })
+    .where("id", "=", job)
+    .where("state", "=", "running")
+    .where("draft_counts", "is", null)
+    .executeTakeFirst();
+  return Number(marked.numUpdatedRows) === 1;
 }
 
 /** Thrown inside the save's transaction when the job ended meanwhile, so the argument is rolled back with it. */
@@ -481,31 +566,81 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
   if (cited.length === 0) return await fail("no_citation");
 
   // Check each citation.
+  const question = steelman.board.question;
   if (!(await stillRunning("check"))) return endedMeanwhile();
-  const checked = await checkCitations(
-    gateway,
-    { job, promptVersion: CHECK.promptVersion, maxCostUsd: plus(capUsd, -tally.costUsd) },
-    { wording, question: steelman.board.question, side: side.name },
-    cited,
-    async () => fits(MODEL_STEP_MS) && (await stillRunning("check")) && (stopReason = await stopNow()) === null,
-  );
-  tally.checkCalls += checked.calls;
-  tally.costUsd = plus(tally.costUsd, checked.costUsd);
-  if (checked.status === "ended_meanwhile") {
+  const check = async (text: string, citations: readonly { page: OpenedPage; title: string }[]): Promise<CheckedCitations> => {
+    const checked = await checkCitations(
+      gateway,
+      { job, promptVersion: CHECK.promptVersion, maxCostUsd: plus(capUsd, -tally.costUsd) },
+      { wording: text, question, side: side.name },
+      citations,
+      async () => fits(MODEL_STEP_MS) && (await stillRunning("check")) && (stopReason = await stopNow()) === null,
+    );
+    tally.checkCalls += checked.calls;
+    tally.costUsd = plus(tally.costUsd, checked.costUsd);
+    return checked;
+  };
+  /** How the job ends when its checks stopped early: what stopped them, out of time (failed), or a stop, which is already recorded. */
+  const endedEarly = async (): Promise<RunResult> => {
     if (stopReason) return await fail(stopReason);
-    // Out of time ends it as failed; a stop ends it as stopped, which the stop already recorded.
     return fits(MODEL_STEP_MS) ? endedMeanwhile() : await fail("failed");
-  }
+  };
+  const checked = await check(wording, cited);
+  if (checked.status === "ended_meanwhile") return await endedEarly();
   if (checked.status === "failed") return await fail(checked.reason);
-  tally.citationsKept = checked.kept.length;
-  if (checked.kept.length === 0) return await fail("no_citation");
+  let final = { wording, context, model, kept: checked.kept, checkModel: checked.model };
+
+  // Rewrite once, when no page backs the draft whole and one backs it partly. Nothing below runs twice.
+  if (checked.kept.length === 0) {
+    const { partly } = checked;
+    if (!partly || !fits(2 * MODEL_STEP_MS)) return await fail("no_citation");
+    // The rewrite's worst case must fit what is left once its check's is set aside. The gateway sends nothing otherwise.
+    const roomUsd = plus(plus(capUsd, -tally.costUsd), -checkRoomUsd({ question, side: side.name, sourceText: partly.page.text, address: partly.page.finalUrl }));
+    stopReason = await stopNow();
+    if (stopReason) return await fail(stopReason);
+    tally.rewrites = 1;
+    if (!(await markRewrite(db, job, countsOf(tally)))) {
+      delete tally.rewrites;
+      return endedMeanwhile();
+    }
+    const record = (counts: ArgumentDraftCounts | null) => db.updateTable("ai_job").set({ draft_counts: counts === null ? null : JSON.stringify(counts) }).where("id", "=", job).execute();
+    const rewriteInput: ArgumentRewriteInput = { question, side: side.name, arguments: input.arguments, draft: { wording, context }, page: { text: partly.page.text }, check: { basis: partly.basis, limits: partly.limits } };
+    const rewrote = await gateway.call({ job, kind: "argument_draft", step: REWRITE_STEP, promptVersion, input: rewriteInput, maxCostUsd: roomUsd });
+    if (rewrote.status === "failed" && rewrote.costUsd === 0) {
+      // It cost nothing, so it never reached the model: it didn't fit, or the gateway couldn't send it. No rewrite ran.
+      delete tally.rewrites;
+      await record(null);
+      return await fail("no_citation");
+    }
+    tally.modelCalls++;
+    tally.rewriteCostUsd = rewrote.costUsd;
+    if (rewrote.counts) Object.assign(tally, { rewriteInputTokens: rewrote.counts.inputTokens, rewriteOutputTokens: rewrote.counts.outputTokens });
+    const rewriteFailure = spent(rewrote);
+    await record(countsOf(tally));
+    if (rewriteFailure === "over_cap") return await fail("over_cap");
+    const judged = rewrote.status === "answered" ? judgeRewrite(rewrote.output, { side: side.name, draft: wording, sideWordings }) : rewrote.status;
+    if (typeof judged === "string" || rewrote.status !== "answered") {
+      tally.rewriteEnded = judged as RewriteEnding;
+      return await fail("no_citation");
+    }
+    const second = await check(judged.wording, [{ page: partly.page, title: partly.title }]);
+    if (second.status === "ended_meanwhile") return await endedEarly();
+    if (second.status === "failed" && second.reason === "over_cap") return await fail("over_cap");
+    if (second.status === "failed" || second.kept.length === 0) {
+      tally.rewriteEnded = "not_kept";
+      return await fail("no_citation");
+    }
+    tally.rewriteEnded = "kept";
+    final = { ...judged, model: rewrote.model, kept: second.kept, checkModel: second.model };
+  }
+  tally.citationsKept = final.kept.length;
 
   // Save, as the asker's own write, and end the job in the same transaction.
   const costUsd = tally.costUsd;
-  const counts: ArgumentDraftCounts = { searches: tally.searches, pagesFound: tally.pagesFound, pagesRead: tally.pagesRead, pagesLeftOut: tally.pagesLeftOut, citations: tally.citations, citationsKept: tally.citationsKept };
+  const counts = countsOf(tally);
   const argument = ids.itemId();
   const version = ids.itemId();
-  const sourceIds = checked.kept.map(() => ids.itemId());
+  const sourceIds = final.kept.map(() => ids.itemId());
   try {
     const written = await writeToBoard(db, clock, board, asker, {
       action: "add",
@@ -522,15 +657,15 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
       },
       change: async (trx, _found, seq) => {
         const at = clock.now();
-        if ((await finishJobIn(trx, job, { costUsd, model }, at)) !== "done") throw new EndedMeanwhile();
+        if ((await finishJobIn(trx, job, { costUsd, model: final.model }, at)) !== "done") throw new EndedMeanwhile();
         await trx.insertInto("argument").values({ id: argument, board_id: board, option_id: option, created_by: asker, created_at: at, created_seq: seq, changed_seq: seq }).execute();
-        await insertVersion(trx, clock, { boardId: board, argumentId: argument, person: asker, seq, id: version, wording, context, originJob: job });
+        await insertVersion(trx, clock, { boardId: board, argumentId: argument, person: asker, seq, id: version, wording: final.wording, context: final.context, originJob: job });
         await trx.updateTable("ai_job").set({ version_id: version, rev: 1, draft_counts: JSON.stringify(counts), focus: null }).where("id", "=", job).execute();
-        await saveCheckedCitations(trx, { board, version, asker, job, seq, at, kept: checked.kept, sourceIds, model: checked.model });
+        await saveCheckedCitations(trx, { board, version, asker, job, seq, at, kept: final.kept, sourceIds, model: final.checkModel });
         return "done";
       },
     });
-    if (written.status === "done") return { status: "done", costUsd, model };
+    if (written.status === "done") return { status: "done", costUsd, model: final.model };
     if (written.status === "not_found") return await fail("option_gone");
     if (written.status === "refused") return await fail("no_longer_allowed");
     return await fail("error");
@@ -559,17 +694,18 @@ export function argumentDraftRunner({ reader, ids, log = printArgumentDraftLine 
       }
     }
     const reason = result.status === "failed" ? result.reason : undefined;
-    const { modelCalls, checkCalls, costUsd, ...counts } = tally;
+    const { modelCalls, checkCalls, costUsd, rewriteEnded } = tally;
     log({
       severity: reason !== undefined && !QUIET_REASONS.includes(reason) ? "WARNING" : "INFO",
       message: "The runner finished an argument draft.",
       job,
       status: result.status,
       ...(reason === undefined ? {} : { reason }),
-      ...counts,
+      ...countsOf(tally),
       modelCalls,
       checkCalls,
       costUsd,
+      ...(rewriteEnded === undefined ? {} : { rewriteEnded }),
     });
     return result;
   };

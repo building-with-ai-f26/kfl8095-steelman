@@ -35,7 +35,10 @@
 // (the default) replays each case's saved search answer, and live searches
 // the web, which costs searches. Its sheet asks whether each draft repeats an
 // argument on the side and whether it is a reason for the side, and --ratings
-// reads it back as for the row draft.
+// reads it back as for the row draft. Without --cases it runs evals/drafts/
+// and then evals/drafts-rewrite/, whose cases start at the draft's one rewrite
+// (Dec 17), so one summary covers the whole of the side draft's prompts. It
+// lists every rewrite beside its first draft in rewrites.csv.
 //
 // It sends invented rows and pages to OpenRouter and each model's maker. Real
 // rows go in evals/private/, which git leaves out, and only the builder runs
@@ -122,9 +125,10 @@ const side = kind === "argument_draft";
 const sketch = kind === "wording_draft" || side ? null : (kind as SketchKind);
 
 const casesFolder = resolve(values.cases ?? join(APP, "evals", "drafts"));
+const sideCases = () => [...loadSideCases(casesFolder), ...(values.cases === undefined && mode === "recorded" ? loadSideCases(join(APP, "evals", "drafts-rewrite")) : [])];
 const cases = (() => {
   try {
-    return side ? loadSideCases(casesFolder) : sketch === null ? loadCases(casesFolder) : loadSketchCases(casesFolder, sketch);
+    return side ? sideCases() : sketch === null ? loadCases(casesFolder) : loadSketchCases(casesFolder, sketch);
   } catch {
     return fail(`The folder of cases ${casesFolder} can't be read, so the script sent nothing.`);
   }
@@ -156,7 +160,7 @@ const outDir = resolve(values.out ?? join(APP, "reports", "ai-drafts", runId));
 process.stderr.write(`Drafting ${cases.length} cases on ${models.length} models, with a limit of $${limitUsd}.\n`);
 const newTag = () => randomBytes(9).toString("hex");
 if (side) {
-  const run = await runSideDrafts({ cases: loadSideCases(casesFolder), models, mode, send, newTag, limitUsd, onProgress: (line) => process.stderr.write(`${line}\n`) });
+  const run = await runSideDrafts({ cases: sideCases(), models, mode, send, newTag, limitUsd, onProgress: (line) => process.stderr.write(`${line}\n`) });
   writeSideRun(outDir, run);
   const spent = `$${run.spentUsd.toFixed(4)}`;
   process.stdout.write(

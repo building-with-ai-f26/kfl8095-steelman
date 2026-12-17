@@ -159,7 +159,7 @@ export interface Database {
     argument_id: ColumnType<string | null, string | null | undefined, never>;
     option_id: ColumnType<string | null, string | null | undefined, never>;
     focus: ColumnType<string | null, string | null | undefined, null>;
-    draft_counts: ColumnType<Record<string, number> | null, never, string>;
+    draft_counts: ColumnType<Record<string, number> | null, never, string | null>;
     asked_by: ColumnType<string, string, never>;
     price: ColumnType<number, number, never>;
     price_version: ColumnType<string, string, never>;

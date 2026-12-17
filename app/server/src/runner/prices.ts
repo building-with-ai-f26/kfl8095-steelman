@@ -98,6 +98,8 @@ const KINDS = {
   // The same runs' 12 drafts for a side cost 4.89¢ on average and 6.05¢ at most, and the 95th percentile is the same
   // kind of bound. In the first run 4 of 8 kept no citation, so their credits would have come back: 50%. The second run
   // isn't counted in that share, because its 4 steelmen were chosen for having failed.
+  // Both runs came before the one rewrite of a side's draft (argument-draft.ts). It adds about 2¢ to a draft that would
+  // otherwise fail, by estimate, so the next live run measures this kind again.
   argument_draft: {
     credits: 6,
     costCapUsd: 0.54,

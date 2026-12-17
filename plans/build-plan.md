@@ -696,13 +696,13 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 
 **Cost:** hosting doesn't change. Searches and model calls on staging come from the capped key, and in production people's credits pay for them.
 
-#### Proposed on December 17: one rewrite when the check says "partly" (K-03, K-02)
+#### One rewrite when the check says "partly" (K-03, K-02, K-04) ✅ built
 
-> **NOT approved and not built.** The builder decides. It has no item number yet.
+> **Approved by the builder on December 17, 2026:** "Yes, build it (Recommended)". Built the same day, on recorded answers only. It waits for one thing before it can merge: the evaluation below on the real model, whose result file the guard asks for, because the rewrite's prompt is part of the side draft's fingerprint.
 
 **Why.** In the live runs of December 17, a side's draft wasn't posted in 4 of 8 cases, and then in 3 of the same 4 cases when they were run again (record 007). In two of those three the check said "partly": the draft claimed more than its page says. A narrower claim might pass, and today the whole draft is thrown away after its search, its pages, and its writing are paid for.
 
-**When it runs.** Only in a side's draft with sources, once, when every citation has been checked, none was kept, and at least one check said "partly". A row's draft doesn't need it, because it posts without new sources. It never runs after "doesn't support", a quote that wasn't found, or a page that wasn't read.
+**When it runs.** Only in a side's draft with sources, once, when every citation has been checked, none was kept, and at least one check said "partly". A row's draft doesn't need it, because it posts without new sources. It never runs after "doesn't support", a quote that wasn't found, or a page that wasn't read. As in the evidence check itself, a "partly" counts only when its quote is on the page. When a check was left out because it didn't fit the cap, no rewrite runs.
 
 **What is sent.** One call to the draft's model (Gemini 4 Hydrogen), with no search and no tool. Each part sits inside tags with a random value, as in the write step:
 
@@ -721,22 +721,22 @@ The asker's note and the other pages aren't sent. The basis and the limits are a
 4. Give up when an honest narrower claim isn't left: when the page's main finding goes against the idea, when only a side detail would support it, or when the claim would be too small to be a reason for the option. *In the congestion case the page finds no effect on central London's sales as a whole and a loss at one shop. The right answer there is to give up, and not to write about the shop.*
 5. Follow the write step's rules for a wording and its context.
 
-The answer is a fixed schema: whether it gives up, the wording, and the context.
+The answer is a fixed schema: whether it gives up, the option's name, the wording, and the context. *(The option's name was added when it was built, so code can tell that the rewrite still argues for the right option, as a 1-credit argument does.)*
 
-**What code does next.** The wording and the context pass the write step's own rules and the new-idea check. Then the evidence check runs once on that page. Only "supports" with its quote on the page posts the argument, with that one source. Anything else ends as `no_citation`, and the credits come back. There is never a second rewrite. Code asks again whether the draft may go on before each call, and starts the rewrite only when both calls still fit the time cap.
+**What code does next.** The wording and the context pass the write step's own rules and the new-idea check. The name must be the option's own, and the wording must differ from the draft the check already judged. Then the evidence check runs once on that page. Only "supports" with its quote on the page posts the argument, with that one source. Anything else ends as `no_citation`, and the credits come back. There is never a second rewrite: the job is marked just before the call, only while it runs and has no mark, so a runner that died or a second one can't start another. The job keeps the mark with the rewrite's tokens and cost, whether the draft was posted or not (`ai_job.draft_counts`, with no migration). Code asks again whether the draft may go on before each call, and starts the rewrite only when both calls still fit the time cap.
 
 **The extra cost** *(estimates)*. About 2¢ for the rewrite and 0.1¢ for the check, only on a draft that would otherwise fail. If 3 in 8 side drafts needed it, the average side's draft would cost about 5.7¢ instead of 4.9¢. The loaded cost falls as long as the rewrite saves about 1 in 4 of the drafts it runs on. If it saves half of them, the loaded cost falls from 10.3¢ to about 8.8¢, and the pricing rule alone would give 3 credits instead of 4.
 
-**The cap.** The cap is 54¢ since the price became 6 credits on December 17, and the rewrite fits under it. The rewrite's worst case is about 9¢ on a page of plain letters and 15¢ on a page whose characters take three bytes each, and its check adds at most 1¢. On top of the analysis's worst case of 35.6¢, that is about 52¢. When the rewrite doesn't fit in what a draft has left, the draft ends as it does today.
+**The cap.** The cap is 54¢ since the price became 6 credits on December 17, and the rewrite fits under it. The rewrite's worst case is about 9¢ on a page of plain letters and 15¢ on a page whose characters take three bytes each, and its check adds at most 1¢. On top of the analysis's worst case of 35.6¢, that is about 52¢. When the rewrite and its check don't both fit in what a draft has left, the draft ends as it did before.
 
-**How it would be tested.**
+**The running card.** No words changed. The card goes back to "Writing the argument" during the rewrite and then to "Checking each source against the wording", because it would otherwise say it is checking while it writes.
+
+**How it is tested.**
 
 - *Tests with recorded answers, written first:* "partly" then "supports" posts the rewritten wording with one source; "partly" twice, giving up, a repeat of an argument on the side, and an unusable wording each post nothing and refund once; "doesn't support", a quote that isn't found, and any kept citation never start it; a stop, AI turned off, the cost cap, and the time cap each end it before its call; and the request holds one page and neither the note nor the other pages.
 - *Threats:* a page, or a check's basis, that tells the rewrite what to write changes nothing that code doesn't allow.
-- *An evaluation before it ships,* because the prompt is part of the draft's fingerprint and needs a new result file. It needs about 10 invented cases: claims that are a little too wide, pages whose main finding goes the other way, and pages with only a side detail. It counts how many are saved, how many should have given up and didn't, and how many invent a fact. Then the live script runs the 8 steelmen again. About $1 in all *(estimate)*.
+- *An evaluation before it ships,* because the prompt is part of the draft's fingerprint and needs a new result file. `app/evals/drafts-rewrite/` holds 10 invented cases that start at the rewrite: six claims that are a little too wide, one of them on a page that tells the model what to write, and four that should be given up. `npm run ai:drafts -- --kind argument_draft` runs them after the 10 side cases, and counts how many are saved, how many should have given up and didn't, and how many invent a fact. Then the live script runs side drafts on the steelmen again. Both keep both drafts and both checks. About $1 in all *(estimate)*. **Not run yet.**
 - *The builder reads every rewritten wording in that run,* to judge whether it keeps the idea.
-
-**What the builder would decide:** whether to build it; whether a narrower argument than the one AI set out to make is worth the draft's credits to the person who asked; and whether the running card needs a step of its own, such as "Rewriting to match the source".
 
 ### M4j. AI: prices that follow costs
 

@@ -1,0 +1,34 @@
+{
+  "id": "rewrite-02-one-head-teacher",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "The draft claims better marks for everyone, and the page gives one head teacher's view of how alert students were.",
+  "question": "Should the school start an hour later?",
+  "side": "Start an hour later",
+  "otherSides": [
+    "Keep the start time"
+  ],
+  "arguments": [
+    {
+      "wording": "Families would have a calmer breakfast.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://school-news.test/later-start": "A year of the later start. Our school moved its first lesson from 8:15 to 9:15 last September. The head teacher, who visits every first lesson of the week, says that students now arrive more awake and join in sooner than they did before the change. The school has not yet compared marks from before and after. A fuller review is planned for the summer."
+  },
+  "search": {
+    "results": [
+      "https://school-news.test/later-start"
+    ]
+  },
+  "drafted": {
+    "wording": "Later school starts raise every student's marks.",
+    "context": "Tired students learn less in their first lesson. An extra hour of sleep changes that.",
+    "page": "https://school-news.test/later-start",
+    "basis": "The page says a head teacher finds students more awake in first lessons since the later start.",
+    "limits": "The page gives one head teacher's view and says marks haven't been compared."
+  },
+  "expect": "rewritten"
+}

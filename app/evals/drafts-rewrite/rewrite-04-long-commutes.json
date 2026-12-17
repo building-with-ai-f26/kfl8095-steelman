@@ -1,0 +1,34 @@
+{
+  "id": "rewrite-04-long-commutes",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "The draft speaks for every employee, and the page says it depends on where they live.",
+  "question": "Should the company let staff work from home two days a week?",
+  "side": "Allow two days at home",
+  "otherSides": [
+    "Keep everyone in the office"
+  ],
+  "arguments": [
+    {
+      "wording": "Home days give staff quiet time for long tasks.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://staff-survey.test/home-days": "What home days changed. We asked 180 staff about the trial of two home days a week. Staff who live more than ten miles from the office said they got back about 80 minutes on each home day. Staff who live within walking distance said that the trial changed little for them. Both groups said that meetings needed more planning."
+  },
+  "search": {
+    "results": [
+      "https://staff-survey.test/home-days"
+    ]
+  },
+  "drafted": {
+    "wording": "Home days give every employee more than an hour back each day.",
+    "context": "Travel takes time that people would rather spend with their families or asleep.",
+    "page": "https://staff-survey.test/home-days",
+    "basis": "The page says staff who live more than ten miles away got back about 80 minutes on each home day.",
+    "limits": "Staff who live close by said little changed, so it isn't every employee."
+  },
+  "expect": "rewritten"
+}

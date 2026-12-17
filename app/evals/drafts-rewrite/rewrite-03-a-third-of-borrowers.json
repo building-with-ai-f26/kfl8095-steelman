@@ -1,0 +1,34 @@
+{
+  "id": "rewrite-03-a-third-of-borrowers",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "The draft says people stop buying tools, and the page says a third put off a purchase.",
+  "question": "Should the council open a tool library?",
+  "side": "Open a tool library",
+  "otherSides": [
+    "Leave it to shops"
+  ],
+  "arguments": [
+    {
+      "wording": "A tool library gives neighbours a place to meet.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://tool-library.test/first-year": "Our first year. The tool library in Marsh End has 240 members, who borrowed a tool 1,900 times in its first year. Drills, ladders, and hedge trimmers went out most often. In our survey of members, a third said that they had put off buying a tool because they could borrow one. We did not ask how much money they saved."
+  },
+  "search": {
+    "results": [
+      "https://tool-library.test/first-year"
+    ]
+  },
+  "drafted": {
+    "wording": "Tool libraries save households hundreds of pounds because people stop buying tools.",
+    "context": "Most tools sit unused for most of the year. Borrowing one costs a household nothing.",
+    "page": "https://tool-library.test/first-year",
+    "basis": "The page says a third of surveyed members put off buying a tool because they could borrow one.",
+    "limits": "The page gives no amount saved, and it doesn't say that people stop buying tools."
+  },
+  "expect": "rewritten"
+}
