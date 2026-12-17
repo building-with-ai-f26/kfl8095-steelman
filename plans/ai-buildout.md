@@ -592,8 +592,10 @@ The main line is about 37 items in 5 pull requests, and the agents' track is abo
 
 ### Agents A1. Connected agents that read (M4h)
 
+> **Backlogged by the builder on December 16, and not approved to build:** "Let's backlog the Claude & ChatGPT plan, for now." Its draft backlog is M4h in [build-plan.md](build-plan.md), and [record 009](decisions/009-agent-sign-in.md) is a draft.
+
 - Decision record 009 (agent sign-in), everything §6 lists under "What the app needs before agents can sign in", the MCP endpoint, OAuth and consent, the account page's agent list, Disconnect, the `read` scope, and the scope as a second axis of the rule book and its matrix.
-- **Before it starts:** check which Claude and ChatGPT plans let a person add a connector by address, because that decides how many classmates this reaches (*not checked*).
+- **Before it starts:** check which Claude and ChatGPT plans let a person add a connector by address, because that decides how many classmates this reaches. *(Checked December 16: every Claude plan can, and Free allows one. ChatGPT Free can't, and OpenAI's pages disagree about Plus and Pro. [Record 009](decisions/009-agent-sign-in.md) has the details.)*
 - **Done when (machine):** the permission matrix has agent columns; a token for another resource is refused; a revoked token stops working at once; the endpoint refuses a cookie; a registration document is fetched only through the fetcher; **(person):** the builder connects Claude and one other MCP client on staging.
 - **Gate to production:** a security review of the endpoint, focused on the threats in §6, and the privacy page's sentence about other people's agents.
 - **Size:** ~9 items in one pull request. The second draft said ~6 items, before the audit read how sign-in is wired.
@@ -690,7 +692,8 @@ From AGENTS.md's Ask first list and architecture.md §8:
 **Not checked, and needed before the phase that depends on it:**
 
 - OpenRouter: fixed output schemas on each model, routing only to providers that don't train on inputs, and what its web search costs (Phase 0, record 007).
-- Which Claude and ChatGPT plans let a person add a connector by address (Agents A1).
+- ~~Which Claude and ChatGPT plans let a person add a connector by address (Agents A1).~~ Answered December 16 in [record 009](decisions/009-agent-sign-in.md).
+- Whether only known apps may connect at first, and what an agent may read (record 009's draft, for the builder).
 - How mature Better Auth's OAuth provider is, and whether it stores tokens hashed (record 009).
 - The law on prepaid credits that expire, and sales tax on credits (Phase 2).
 - That Cloud Run checks Cloud Tasks' token for a private service, and that the deploy's account can smoke-test a private service (record 010).
