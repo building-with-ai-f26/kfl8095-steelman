@@ -14,7 +14,8 @@
 // adds nothing. The alert line stripe_payment_recovered says the webhook
 // missed one. A session that ended unpaid marks its purchase expired, so it
 // isn't asked about again. An open one, or a lookup that fails, is left for
-// the next time.
+// the next time, and one log line a look, stripe_lookup_failed, gives the
+// reason, such as a key that may not read sessions.
 //
 // The payment counts from when its charge was made. One made under a minute
 // ago is left to the webhook, so a person slow on Stripe's page sets off no
@@ -53,6 +54,18 @@ export type RecoveredAlertLog = (line: RecoveredAlert) => void;
 /** Prints the alert as one JSON line, which Cloud Logging reads by its `event` (infra: ai_log alerts). */
 export const printRecoveredAlert: RecoveredAlertLog = (line) => console.log(JSON.stringify({ severity: "WARNING", ...line }));
 
+/** The line for a look in which Stripe couldn't be asked: how many purchases, and the first reason. It names none of them. */
+export interface LookupFailure {
+  event: "stripe_lookup_failed";
+  purchases: number;
+  reason: string;
+  message: string;
+}
+export type LookupFailureLog = (line: LookupFailure) => void;
+
+/** Prints the line as one JSON line in the service's log. */
+export const printLookupFailure: LookupFailureLog = (line) => console.log(JSON.stringify({ severity: "WARNING", ...line }));
+
 /** What one look did: payments recorded, purchases expired, and those left for later. */
 export interface FinishedPurchases {
   paid: number;
@@ -63,7 +76,7 @@ export interface FinishedPurchases {
 /** Asks Stripe about started purchases more than a minute old: one person's, or everyone's, and records what it says. */
 export async function finishStartedPurchases(
   services: Services & { ids: IdSource },
-  payments: { stripe: Payments; alerts?: WebhookAlertLog; refundAlerts?: RefundAlertLog; recoveredAlerts?: RecoveredAlertLog },
+  payments: { stripe: Payments; alerts?: WebhookAlertLog; refundAlerts?: RefundAlertLog; recoveredAlerts?: RecoveredAlertLog; lookupFailures?: LookupFailureLog },
   options: { person?: string } = {},
 ): Promise<FinishedPurchases> {
   const { db, clock } = services;
@@ -85,9 +98,25 @@ export async function finishStartedPurchases(
     .limit(options.person === undefined ? MOST_FOR_ALL : MOST_FOR_ONE)
     .execute();
 
+  const failures: string[] = [];
   for (let start = 0; start < rows.length; start += AT_ONCE) {
-    const outcomes = await Promise.all(rows.slice(start, start + AT_ONCE).map(async (row) => finishOne(services, payments, row.id, await lookUp(row.stripe_session!))));
+    const outcomes = await Promise.all(
+      rows.slice(start, start + AT_ONCE).map(async (row) => {
+        const found = await lookUp(row.stripe_session!);
+        if (found.status === "failed") failures.push(found.reason);
+        return finishOne(services, payments, row.id, found);
+      }),
+    );
     for (const outcome of outcomes) finished[outcome] += 1;
+  }
+  if (failures.length > 0) {
+    const reason = failures[0]!;
+    (payments.lookupFailures ?? printLookupFailure)({
+      event: "stripe_lookup_failed",
+      purchases: failures.length,
+      reason,
+      message: `Steelman couldn't ask Stripe about ${failures.length} ${failures.length === 1 ? "purchase" : "purchases"} left started (${reason}). It asks again when the buyer next opens their purchases and at the service's next start.`,
+    });
   }
   return finished;
 }
