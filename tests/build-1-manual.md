@@ -5699,6 +5699,15 @@ Measured in Chromium with a hardware GPU on the builder's Mac at 1280×900, on t
 | Checked by machine | 68 browser tests about drafts and prices passed at 1280 and 375 px, with the full Vitest suite, typecheck, and ESLint |
 | Not checked | Staging, which has the old holds |
 
+### The browser tests run in eight parts, December 17
+
+The check on a pull request had grown to about 9 minutes, and nearly all of it was the browser tests, which ran in four parts. The builder agreed on December 17 to split them into eight ("Yes, split them"). `.github/workflows/check.yml` now runs eight parts in each of its two kinds, and nothing else about the tests changes.
+
+| Check | Result |
+|---|---|
+| No test is lost | Playwright's own list has 1,253 browser tests, and the lists of the eight parts together hold the same 1,253, each once |
+| The checks `main` requires | `npm run check (docker)` and `npm run check (embedded-offline)` keep their names, and each still passes only when every part of its kind passed |
+
 ## December 17 — Real AI on staging is prepared, and not applied (K-02, K-03, K-04)
 
 | Check | Observed result |
