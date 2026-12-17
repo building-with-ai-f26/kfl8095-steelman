@@ -7,12 +7,16 @@ import { COPIES, EXAMPLES } from "./questions.ts";
 import { wheel, type Wheel } from "./wheel.ts";
 
 const TITLE = "asks-title";
+/** The labels take turns with this many tints (firstPage.css). */
+const TINTS = 4;
 
 const rows = (copies: number) =>
   Array.from({ length: copies }, (_, copy) =>
-    EXAMPLES.map(({ who, question }) => (
+    EXAMPLES.map(({ who, question }, i) => (
       <li key={`${copy} ${who}`}>
-        <span className="who">{who}</span>
+        <span className="who" data-tint={i % TINTS}>
+          {who}
+        </span>
         <span className="serif">{question}</span>
       </li>
     )),
@@ -29,7 +33,7 @@ export function Questions({ section }: { section: RefObject<HTMLElement | null> 
   }, []);
   return (
     <section className="asks" id="questions" aria-labelledby={TITLE} ref={section}>
-      <h2 className="serif" id={TITLE}>
+      <h2 className="sr" id={TITLE}>
         What would you steelman?
       </h2>
       {/* Before the questions, so that the way to stop them is met first (W3C's carousel pattern). */}

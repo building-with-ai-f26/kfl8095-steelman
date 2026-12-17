@@ -79,6 +79,8 @@ test("M6-5, L-10: with reduced motion, every question stands still on the page, 
     const box = await section(page).getByRole("listitem").getByText(question, { exact: true }).boundingBox();
     expect(box!.height, question).toBeGreaterThan(15);
   }
+  const results = await new AxeBuilder({ page }).include(".asks").analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 });
 
 for (const width of [1280, 375, 320]) {
@@ -103,7 +105,7 @@ for (const width of [1280, 375, 320]) {
         const below = whole.bottom - top! - Math.max(...lines.map((line) => line.bottom));
         const left = Math.min(...lines.map((line) => line.left)) - (whole.left + side!);
         const right = whole.right - side! - Math.max(...lines.map((line) => line.right));
-        return [above, below].every((gap) => gap >= 8 && gap <= 24) && [left, right].every((gap) => gap >= 12 && gap <= 40) && side! >= 0;
+        return [above, below].every((gap) => gap >= 16 && gap <= 32) && [left, right].every((gap) => gap >= 12 && gap <= 40) && side! >= 0;
       });
     await expect.poll(fits).toBe(true);
     const results = await new AxeBuilder({ page }).analyze();

@@ -10,7 +10,7 @@ const TURN = 480;
 /** The first time it comes into sight, it runs past this many questions and slows to a stop. */
 const RUN = { rows: 8, takes: 1700 };
 /** The space between a question and the edge of its box, in pixels. */
-const PAD = { x: 26, y: 15 };
+const PAD = { x: 34, y: 24 };
 
 export interface Wheel {
   play(on: boolean): void;
