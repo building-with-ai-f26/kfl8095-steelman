@@ -14,7 +14,8 @@
 // is still an estimate (none is since December 17; record 007), for a job started for another prompt version, and for a request whose worst case is more than the
 // job may still spend. The drafts without sources (M4g-7) go through the same
 // gates, with one write step each (Dec 16). An answer's cost is its usage.cost, or the request's
-// worst case when that is missing.
+// worst case when that is missing, or nothing when OpenRouter turned the call
+// away before any work (openrouter-failures.ts).
 //
 // Reasons are fixed sentences. They never hold the key, the model's words,
 // OpenRouter's message, or any text from the steelman, so a reason is safe to log.
@@ -53,6 +54,7 @@ import {
 } from "./draft-model.ts";
 import { addCounts, callCounts, readCallCounts } from "./counts.ts";
 import type { Gateway, GatewayAnswer } from "./gateway.ts";
+import { billedNothing, keyTrouble, neverConnected, printKeyAlert, type KeyAlertLog } from "./openrouter-failures.ts";
 import { MODEL_TIME_LIMIT_MS, type OpenRouterFetch } from "./openrouter.ts";
 import { isJobKind, priceOf } from "./prices.ts";
 
@@ -129,6 +131,7 @@ export function openRouterDraftsGateway({
   fetch = globalThis.fetch as unknown as OpenRouterFetch,
   newTag = () => randomBytes(9).toString("hex"),
   timeLimitMs = MODEL_TIME_LIMIT_MS,
+  log = printKeyAlert,
 }: {
   key: string;
   routes: Partial<Record<DraftKind, DraftRoute>>;
@@ -136,6 +139,8 @@ export function openRouterDraftsGateway({
   fetch?: OpenRouterFetch;
   newTag?: () => string;
   timeLimitMs?: number;
+  /** Hears when the key is refused or out of money. */
+  log?: KeyAlertLog;
 }): Gateway {
   // Each job's token and search counts from OpenRouter's usage, which the runner takes when the job's run ends (M4j-4).
   const counts = callCounts();
@@ -161,8 +166,14 @@ export function openRouterDraftsGateway({
       const worstUsd = step.search ? searchWorstCaseCost(route.price, bytes) : draftWorstCaseCost(route.price, bytes, step.maxTokens);
       if (worstUsd > request.maxCostUsd) return nothingSent("The draft's worst case is more than the job may still spend, so the gateway sent nothing.");
 
-      let status: number;
+      let status: number | undefined;
       let text: string;
+      /** What the call cost when OpenRouter reported none: nothing when it turned the call away before any work. */
+      const unreported = () => (status !== undefined && billedNothing(status) ? 0 : worstUsd);
+      const noteKey = (json?: unknown) => {
+        const event = status === undefined ? null : keyTrouble(status, json);
+        if (status !== undefined && event) log({ event, job: request.job, status });
+      };
       try {
         const response = await fetch(OPENROUTER_URL, {
           method: "POST",
@@ -175,21 +186,24 @@ export function openRouterDraftsGateway({
         text = await response.text();
       } catch (error) {
         // An error's message can hold the key (fetch puts a header it refuses in it), so only its name is read.
+        noteKey();
         const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-        return { status: "failed", reason: timedOut ? FAILURES.aborted : FAILURES.thrown, costUsd: worstUsd };
+        return { status: "failed", reason: timedOut ? FAILURES.aborted : FAILURES.thrown, costUsd: neverConnected(error) ? 0 : unreported() };
       }
 
       let json: unknown;
       try {
         json = JSON.parse(text);
       } catch {
-        return { status: "failed", reason: FAILURES.unreadable, costUsd: worstUsd };
+        noteKey();
+        return { status: "failed", reason: FAILURES.unreadable, costUsd: unreported() };
       }
+      noteKey(json);
       counts.add(request.job, readCallCounts(json, { search: step.search }));
 
       const outcome = step.read(status, json);
-      if (outcome.kind === "stop") return { status: "failed", reason: FAILURES.stop, costUsd: worstUsd };
-      const costUsd = outcome.reportedUsd ?? worstUsd;
+      if (outcome.kind === "stop") return { status: "failed", reason: FAILURES.stop, costUsd: unreported() };
+      const costUsd = outcome.reportedUsd ?? unreported();
       const answeredBy = outcome.responseModel === "" ? route.model : outcome.responseModel;
       if (outcome.kind === "failed") {
         if (outcome.failure === "refused") return { status: "refused", model: answeredBy, costUsd };

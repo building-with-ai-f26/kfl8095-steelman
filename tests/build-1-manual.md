@@ -5699,6 +5699,22 @@ Measured in Chromium with a hardware GPU on the builder's Mac at 1280×900, on t
 | Checked by machine | 68 browser tests about drafts and prices passed at 1280 and 375 px, with the full Vitest suite, typecheck, and ESLint |
 | Not checked | Staging, which has the old holds |
 
+## December 17 — An email when OpenRouter's key fails, and no cost for a call that was turned away (K-02, K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The builder's decision | "Yes fix the problems.", passed on by the coordinating agent |
+| The key fails | A 401, or a 403 about the key, prints one line with the event `ai_key_refused`. A 402, or a spending limit, prints `ai_key_out_of_money`. Each holds a fixed sentence, the job, and the status. A test puts the key in OpenRouter's answer, and the line doesn't hold it |
+| One email | Terraform has an alert on each event, which emails at most once a day. The other alerts keep their 5 minutes. `terraform fmt` and `terraform validate` pass |
+| What prints nothing | A moderation flag or a guardrail (both are 403s that a person's text can cause), a 400, 404, 429, or 5xx, and a timeout |
+| A call that cost nothing | A 400, 401, 402, 403, 404, or 429, with or without a body that can be read, and a connection never made each count $0. A cost that OpenRouter reports still counts |
+| A call that may have run | A timeout, a dropped connection, a 408, a 5xx, and an error inside a 200 still count the worst case, as the audit of December 16 left it |
+| Failing on purpose | With 20 free failures in an hour, the next start is refused by the hourly limit. Failures that count still end at 50¢ a day |
+| What a person sees | Nothing changed. The job fails with today's sentence, and the credits come back |
+| Tests first | `openrouter-failures.test.ts` and `key-alert-terraform.test.ts` were written before the code and failed to load without it |
+| Existing tests changed | None. Two tests in `openrouter.test.ts` expect the worst case for a 402 and for a moderation 403. They fail and wait for the builder |
+| Not checked | Google's alert and its email, which arrive only after the builder's apply. Google publishes no longest time between two emails, so the apply shows whether it accepts a day. No real call was made |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

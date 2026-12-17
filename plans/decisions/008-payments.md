@@ -41,6 +41,16 @@ A cold read of this plan against the code found four gaps in payments. The build
 
 *Not confirmed:* that Stripe sends `charge.dispute.closed` for `warning_closed`, what it sends when a closed inquiry becomes a dispute, and that the restricted key's write permission for Checkout Sessions also reads them (it already needs read access to Charges). All three need a test in Stripe's sandbox.
 
+## What a failed AI call counts as (December 17)
+The audit of December 16 also limited one person's unpaid AI jobs to 50¢ a day, and left one thing open: an outage records each call at its worst case, so a few failed jobs could use up that limit though nothing was spent. The builder asked for the fix on December 17 ("Yes fix the problems.").
+
+- **It counts as nothing** when OpenRouter turned the call away before any work (400, 401, 402, 403, 404, and 429), or when no connection was made. If such an answer does report a cost, that cost counts.
+- **It still counts its worst case** when the call may have run: a timeout, a connection dropped after sending, a 408, a 5xx, and an error inside a 200. So an outage that answers with a 5xx still uses up a person's 50¢.
+- **Someone who makes calls fail on purpose is still limited.** A person may start 20 jobs an hour, 5 of them drafts, whatever becomes of them. Each start needs the credits, and each running job counts at its cap toward the $5 a day. A draft that fails after a paid search still counts the search.
+- **The builder hears when the key fails.** A 401, or a 403 about the key, and a key or account out of money each print one line with a fixed sentence, the job, and the status. An alert on each emails the builder at most once a day. A moderation flag or a guardrail, which a person's own text can cause, prints nothing.
+
+*Read on December 17:* OpenRouter's page says that requests that fail before processing return a status other than 200, and that a model that writes nothing may still be billed for its prompt ([errors](https://openrouter.ai/docs/api/reference/errors-and-debugging)). *Not confirmed:* the page doesn't say in so many words that each of these six statuses is free, so compare the key's usage with the jobs' costs after the first one.
+
 ## What Stripe is told about a person
 The app sends Stripe the pack's name, its price in cents, the currency, the purchase's random ID, and the two addresses to come back to. It sends no username, email, account ID, or IP address of ours. Stripe's own page asks the buyer for an email (Checkout asks for one when the app supplies none) and the card details, and Stripe may ask for billing details and gather its own fraud signals (which fields it asks for was not checked). With guest checkout Stripe creates no Customer object for the buyer. The app stores Stripe's session and payment IDs on the purchase, and nothing Stripe collected.
 
