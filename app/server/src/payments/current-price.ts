@@ -2,14 +2,17 @@
 // price lives", "The bands", and "The cap above the floor"; plans/ai-buildout.md
 // §7, "Prices that follow costs").
 //
-// A kind's price is its latest ai_price row in effect (the row with the latest
-// effective_at that has come, the newest of them on a tie), or its floor in
-// prices.ts when it has none. Whether the kind is paused (M4j-8) is read from
+// A kind's price is its latest ai_price row in effect that moved it, a raise or
+// a fall (the row with the latest effective_at that has come, the newest of
+// them on a tie), or its floor in prices.ts when none has. A hold, a pause, or
+// a resume keeps the price in effect and never sets one, so when the builder
+// changes a floor, the weekly holds written at the old floor don't keep the old
+// price (December 17). Whether the kind is paused (M4j-8) is read from
 // the newest row written that is in effect, so a pause written while a raise
 // waits still holds once the raise's date comes. The test job has no band and
 // is always its floor.
 //
-// The cost cap. At the floor a kind keeps its decided cap (75¢ for a draft,
+// The cost cap. At the floor a kind keeps its decided cap (54¢ for a draft,
 // 9.5¢ for a check, 9¢ for a draft without sources). Above the floor the cap
 // grows in proportion to the price and stops at the break-even cap: what the
 // credits bring in at the cheapest credit's net value, after OpenRouter's fee.
@@ -77,24 +80,31 @@ function floorPrice(kind: JobKind): CurrentPrice {
   return { kind, credits: listed.credits, costCapUsd: listed.costCapUsd, version: PRICE_LIST.version, row: null, paused: false };
 }
 
-type Row = { id: string; kind: string; credits: number; cost_cap_usd: string; effective_at: Date; paused: boolean };
+type Row = { id: string; kind: string; credits: number; cost_cap_usd: string; effective_at: Date; reason: string; paused: boolean };
+
+/** The reasons that set a price. Every other row keeps the price in effect. */
+const MOVES: readonly string[] = ["raise", "lower"] satisfies PriceReason[];
 
 /** Credits held inside the kind's band in prices.ts: never under its floor or over its ceiling. */
 export function inBand(kind: BandedKind, credits: number): number {
   return Math.min(Math.max(credits, PRICE_LIST.kinds[kind].credits), PRICE_BANDS[kind].ceiling);
 }
 
-/** The price from a kind's rows in effect, or its floor: the row's credits held inside the band, and the bands' cap for them. */
+/** The price from a kind's rows in effect, or its floor: the credits of the last row that moved it, held inside the band, and the bands' cap for them. */
 function priceFrom(kind: JobKind, rows: readonly Row[]): CurrentPrice {
   if (!hasBand(kind) || rows.length === 0) return floorPrice(kind);
   const byId = (a: Row, b: Row) => (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0);
-  const setter = [...rows].sort((a, b) => a.effective_at.getTime() - b.effective_at.getTime() || byId(a, b)).at(-1)!;
   const newest = [...rows].sort(byId).at(-1)!;
+  const setter = rows
+    .filter((row) => MOVES.includes(row.reason))
+    .sort((a, b) => a.effective_at.getTime() - b.effective_at.getTime() || byId(a, b))
+    .at(-1);
+  if (!setter) return { ...floorPrice(kind), paused: newest.paused };
   const credits = inBand(kind, setter.credits);
   return { kind, credits, costCapUsd: capFor(kind, credits), version: `${PRICE_LIST.version}+ai_price-${setter.id}`, row: setter.id, paused: newest.paused };
 }
 
-const ROW_COLUMNS = ["id", "kind", "credits", "cost_cap_usd", "effective_at", "paused"] as const;
+const ROW_COLUMNS = ["id", "kind", "credits", "cost_cap_usd", "effective_at", "reason", "paused"] as const;
 
 /** A kind's price at `at`. Pass a transaction to read it inside one. */
 export async function currentPrice(db: Kysely<Database>, kind: JobKind, at: Date): Promise<CurrentPrice> {

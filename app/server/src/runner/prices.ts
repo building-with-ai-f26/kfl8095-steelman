@@ -16,12 +16,13 @@
 // openrouter.
 //
 // `wording_draft` is a row's AI draft (M4f-1) and `argument_draft` a side's
-// (M4g-1). Both prices are the builder's of December 15 (ai-buildout.md §13,
-// answer 25; M4f-6): 10 credits, a cost cap of 75¢, and a time cap of 20
-// minutes, inside Cloud Tasks' 30, because each draft searches the web, opens
-// pages, and checks them. The wording draft rose from 3 credits and 25¢, and
-// the rise needs no 30 days' notice, because no one holds credits while
-// payments are off everywhere. Their measured costs come from the run of
+// (M4g-1). Both prices are the builder's of December 17 (ai-buildout.md §13,
+// answer 25): 6 credits, down from the 10 of December 15. A fall needs no
+// notice. The cost cap is 54¢, down from 75¢: the most the bands' guard allows
+// at 6 credits, which bring in 54.3¢ after OpenRouter's fee, and more than the
+// worst case of about 52¢ for a side's draft that is rewritten once. The time
+// cap is 20 minutes, inside Cloud Tasks' 30, because each draft searches the
+// web, opens pages, and checks them. Their measured costs come from the run of
 // December 17, which ran 8 whole drafts of each kind with a live search on
 // Gemini 4 Hydrogen (scripts/ai-live-drafts.ts; record 007), so the gateway
 // may send them once real AI is on.
@@ -89,8 +90,8 @@ const KINDS = {
   // 8 steelmen. They were small and invented, so a long one can cost more. Every draft was posted, which can't show a
   // share of failures this small, so the analysis's 15% stays as the cautious figure.
   wording_draft: {
-    credits: 10,
-    costCapUsd: 0.75,
+    credits: 6,
+    costCapUsd: 0.54,
     timeCapMinutes: 20,
     measured: { meanUsd: 0.0405, p95Usd: 0.0695, notChargedShare: 0.15, source: "evals/results/wording-draft-300c03d7ced0821b-live.json", estimate: false },
   },
@@ -98,8 +99,8 @@ const KINDS = {
   // kind of bound. In the first run 4 of 8 kept no citation, so their credits would have come back: 50%. The second run
   // isn't counted in that share, because its 4 steelmen were chosen for having failed.
   argument_draft: {
-    credits: 10,
-    costCapUsd: 0.75,
+    credits: 6,
+    costCapUsd: 0.54,
     timeCapMinutes: 20,
     measured: { meanUsd: 0.0489, p95Usd: 0.073, notChargedShare: 0.5, source: "evals/results/argument-draft-bded194f173d4d65-live.json", estimate: false },
   },
@@ -124,7 +125,7 @@ const KINDS = {
 } as const;
 
 export const PRICE_LIST = {
-  version: "2026-12-15-wording-draft-ten-credits-and-drafts-without-sources",
+  version: "2026-12-17-wording-draft-and-argument-draft-six-credits",
   kinds: KINDS satisfies PriceKinds<typeof KINDS>,
 } as const satisfies { version: string; kinds: Record<string, Price> };
 
@@ -133,7 +134,7 @@ export type JobKind = keyof typeof PRICE_LIST.kinds;
 /**
  * Each kind's band (K-04, M4j-5; plans/build-plan.md, M4j, "The bands"): its floor is its price on the list above, and
  * the weekly reprice (payments/reprice.ts) moves it by one step at a time, never under the floor or over the ceiling.
- * Both researched drafts run from 10 to 20 credits by 2. The evidence check's ceiling is its floor, because 1 credit is
+ * Both researched drafts run from 6 to 20 credits by 2. The evidence check's ceiling is its floor, because 1 credit is
  * one check of up to 10 sources (ai-buildout.md §13, answers 5 and 27), so its price never moves. The drafts without
  * sources run from 1 to 2 credits by 1 (M4g-7). The test job has no band. The price guard checks each band
  * (current-price.ts, checkPriceBands).
