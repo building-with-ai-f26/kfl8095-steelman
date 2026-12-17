@@ -5768,6 +5768,12 @@ It says "voters" because some people who agree haven't voted, and the number bes
 | Existing tests changed | None. Two tests in `openrouter.test.ts` expect the worst case for a 402 and for a moderation 403. They fail and wait for the builder |
 | Not checked | Google's alert and its email, which arrive only after the builder's apply. Google publishes no longest time between two emails, so the apply shows whether it accepts a day. No real call was made |
 
+## December 17 — The working step turns (M7-11; K-02)
+
+The builder ran a real AI draft on staging and said that the step indicators look "stagnant", and that the one at work "should rotate to show it's 'working'". It had only faded in and out. The working step's circle now turns once a second, in the row's card and in the corner's card. The marks on finished and waiting steps stay still, and under reduced motion every mark stays still.
+
+Google's and GitHub's progress circles turn the same way (from memory). `app/e2e/working-step.spec.ts` has two tests: the turning test failed on the old style and passes now.
+
 ## December 17 — The rewrite ran on real AI, and the search step's output cap is 2,000 tokens (K-03, K-04, K-02)
 
 | Check | Observed result |
