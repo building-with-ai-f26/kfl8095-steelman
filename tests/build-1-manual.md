@@ -5315,6 +5315,18 @@ The builder's note 3 of December 16: "Note options as positions, not Yes or No."
 | Existing tests | Two tests in `web/test/question-hints.test.ts` and four in `e2e/question-hints.spec.ts` expect the old hint. They are not changed; the exact edits wait for the builder. |
 | Not checked | Staging. |
 
+## December 16 — An option's menu without text under its items (M7-7; A-07, A-08)
+The builder's note 7 of December 16: Hide this column, Show only this column, and Delete "don't need description / explanations below them". A version's ⋯ menu had no such text, so only the option's menu changed.
+
+| Check | Observed result |
+|---|---|
+| The items | Rename, Delete, Hide this column, and Show only this column show their icon and name only. |
+| An item that can't be used | Delete with two options left, or Hide this column with one column left, stays faded. Its reason ("A question needs at least two options.", "At least one column stays visible.") is its hint, on hover and when the arrow keys reach it, and its description for a screen reader. Usable items have no hint. |
+| Products compared | GitHub's and Google Docs' menus keep an item to its name and explain a disabled one on hover (from memory). |
+| Tests first | `e2e/option-menu-plain.spec.ts` (2 tests) failed before the change and passes now. |
+| Existing tests | Four tests in `e2e/hide-columns.spec.ts` and two in `e2e/options.spec.ts` expect the old text under the items. They are not changed; the exact edits wait for the builder. Three motion and layout tests in `hide-columns.spec.ts` failed once with four workers and pass when run alone. |
+| Not checked | Staging, and a screen reader. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
