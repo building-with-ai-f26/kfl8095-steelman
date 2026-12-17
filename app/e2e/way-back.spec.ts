@@ -30,6 +30,7 @@ test("M3a-1, M-13: from a board, Your account leads back to that board, at the v
 test("M3a-1, M-13: a reload of Your account keeps where it leads back to", async ({ board }) => {
   const page = await board.open("maya.chen");
   await page.getByRole("link", { name: "Your account" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your account");
   await page.reload();
   await expect(back(page)).toHaveText(`Back to ${QUESTION}`);
 });

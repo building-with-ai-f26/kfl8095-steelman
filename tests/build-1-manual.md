@@ -5066,6 +5066,105 @@ The builder asked for three additions to the build plan: "we need a better landi
 | Checked by machine | The tests that read the plans, the log, and the feature audit pass, and `python3 scripts/build-feature-audit.py` rebuilds the workbook with 99 features. `git diff --check` is clean. |
 | Not checked | The IDs M6, M7, and M8, and the tiers and complexities of L-10 and M-16, are the coordinator's proposals and wait for the builder. The products named for M6-1 and M8-1 are from memory, and none was read. No price, buyer, or contract term is decided, and no school was contacted. |
 
+## December 16 — Browser tests that don't fail at random (M3f-1; M-02, M-13)
+
+On December 7, a pull request that changed only the Product Page failed "a reload of Your account keeps where it leads back to" (`e2e/way-back.spec.ts:30`) in the Docker job and "an answer to a question asked before your Undo was sent doesn't bring your earlier assessment back" (`e2e/card-details.spec.ts:638`) in the offline job.
+
+| Check | Observed result |
+|---|---|
+| Fixed since? | No. Neither test file, the shared test setup, nor the code each test exercises changed for this after December 7. Of the 31 failed check runs listed by `gh run list` since November 30, these two tests failed only in run 47853667732 (December 7). |
+| How it was run | Linux in Docker (`mcr.microsoft.com/playwright:v1.65.0-noble`, arm64, Node 22.24), `--repeat-each=30` on the two tests. The Docker setup gives the tests a Postgres 17 in its own container. The offline setup has no network at all and uses the embedded Postgres. Each setup ran on 4 CPUs with 2 workers, as a CI runner has, and again on 2 CPUs with 4 workers, to make races likelier. |
+| Before the fix | `card-details.spec.ts:638` failed 3 of 30 in the offline setup and 2 of 30 in the Docker setup, on 4 CPUs. On 2 CPUs it failed 8 of 30 in the Docker setup. Each failure was "Expected: 1, Received: 2" at line 654: two questions for changes were held where the test expects one. `way-back.spec.ts:30` passed 30 of 30 in both setups on 4 CPUs. |
+| Cause of the card-details failure | The board asks for changes every three seconds. After the reader's own write, it asks again at once (`flush` in `web/src/board/session.ts`). When the regular question came due while the vote was on its way, both went out together. The trace shows a PUT of the assessment and then two GETs of changes 100 ms apart. A reader never sees this, but the test holds each answer back to control their order, so it counted two. |
+| Fix | In `session.ts`, a regular question that comes due while a write is on its way sets its timer again instead of going out. The write's own question follows as soon as the service takes the write. A write that can't reach the service ends the wait, so polling goes on and the board learns when the service is back. |
+| Tests first | `app/web/test/session-poll-while-sending.test.ts` has three tests (M-02). In the first, the regular poll comes due twice while a vote is on its way, and no question may go out until the vote's answer. It failed before the fix: two questions went out. The second and third check that, with nothing on its way, the board still asks every three seconds, and that it goes on asking after a write that couldn't be sent. |
+| After the fix | `card-details.spec.ts:638` and `way-back.spec.ts:30` pass 30 of 30 each, in both setups, on 4 CPUs. On 2 CPUs with 4 workers, `card-details.spec.ts:638` passes 30 of 30 in the Docker setup, where it had failed 8 of 30. The web unit tests pass, 463 of 463. |
+| The way-back failure | It failed with "Protocol error (Page.reload): Not attached to an active page" on the line after the click on Your account. That link loads a new page, and the test reloads without waiting for it. When the reload reaches Chrome as the new page replaces the board, Chrome refuses it, because the board's page is no longer the active one. It did not happen in 60 runs on 4 CPUs, nor in 100 runs on 2 CPUs with 4 workers. In those 100 runs the test failed twice, both times in the shared setup's board.open, where the board took more than its 5 seconds to load on the overloaded machine. Nothing in the app or the shared setup decides when the test reloads, so the fix is a change to the test: wait for Your account's heading before the reload. That changes an existing test, so it waits for the builder. |
+| Existing tests changed | None. |
+| Not checked | The December 7 card-details failure timed out at the Undo click (line 655), not at line 654. Its trace (the run's `browser-tests-embedded-offline` artifact, 26 MB) wasn't downloaded, so whether it had the same cause is not shown. A full `npm run check` wasn't run locally; CI runs it. |
+
+## December 16 — A nightly mutation run that finishes (M3f-2)
+
+The nightly mutation job had been cancelled at its 60-minute limit every night since December 6 (issues 132 and 193).
+
+| Check | Observed result |
+|---|---|
+| Where the time went | December 16's log (run 49703650993): 2,176 breaks in 23 files, an initial run of 2,214 tests in 2 minutes 42 seconds, and "714 static mutants (33% of total) that are estimated to take 96% of the time". About 1,490 breaks were tested in the first 15 minutes. The other 15 minutes to 56 minutes tested about 400 static breaks, and the job was cancelled at 1,885 of 2,176 with Stryker's own estimate at 36 minutes still to go. On November 24, the last run to finish, there were 1,509 breaks and 966 tests, and it took 49 minutes. The tests have more than doubled since. |
+| Fix | `nightly.yml` runs the mutation job as six parts side by side, and a last job adds up their reports. `app/scripts/mutation/shards.ts` gives each part whole top-level statements of the files `stryker.config.json` names, dealt out biggest first to the part with the least code so far. Each part runs `npm run test:mutation` with its own copy of the settings, in which only `mutate` differs. `survivors-cli.ts` now accepts several reports and adds them up (`mergeReports` in `survivors.ts`). The 60-minute limit and the settings in `stryker.config.json` are unchanged, and there is no score threshold to change: as before, any missed break opens or updates the issue. |
+| Tests first | `app/test/mutation-shards.test.ts` has seven tests (M3f-2). They failed before the change because the script didn't exist. They check that a file splits into whole-line top-level statements, that the parts together hold every statement once and are about the same size, that the split is the same each night, that a part's settings differ only in `mutate`, and that the parts' reports add up to the same score and missed breaks as one report. |
+| Same breaks as before | Stryker's own instrumenter, run on each part's ranges, makes 411, 345, 365, 379, 331, and 347 breaks: 2,178 together, with none twice. That equals the 2,178 it makes for the whole run on this branch. After the second reader's review (below), the parts make 427, 370, 378, 325, 327, and 351, still 2,178 with none twice. |
+| Checked by machine | `actionlint` passes on `nightly.yml`, and the old "useless cat" warning in its summary step is gone. Typecheck and lint pass on the new and changed files. On this Mac, part 1 of 6 run through `npm run test:mutation` with `--dryRunOnly` finds 21 files, makes 411 breaks, and its initial run of 2,378 tests succeeds in 3 minutes 40 seconds. A first try, made while 30 browser tests ran in Docker beside it, hit Stryker's 5-minute limit for the initial run. |
+| Not checked | No part has run in GitHub Actions yet. With six parts, each part should take about 5 minutes to set up and run the tests once, and then about a sixth of the old run's 95 minutes, if the slow breaks spread evenly. The parts are balanced by the amount of code, not by time, so one part may take longer. The manual run that the build plan asks for is the check, and it closes issues 132 and 193. |
+
+## December 16 — The feature audit checked against the app (M3f-3; E-03, F-01, H-02, H-03, K-07, L-01, M-01, M-02, M-04)
+
+Every row of `plans/features.csv` that isn't Built was compared with the app on this branch, except K-02, K-03, K-04, K-08, H-01, H-05, L-07, M-07, L-10, M-15, and M-16, which other branches are changing.
+
+| Check | Observed result |
+|---|---|
+| Now Built | H-02, H-03, L-01, and M-01 have nothing missing that their description asks for. What their gaps still named belongs to other rows: the invite landing is H-05's, and asking the Owner for access is H-04's. F-01 was first marked Built here too; the entry below puts it back. |
+| Changed to Partly built | K-07, "AI suggest a clearer wording", was Planned only. It is built as K-03's row draft (M4f), which adds an AI-marked wording of the same idea that competes in articulation votes. It has no ⋯ menu entry, and the real model waits for the builder. |
+| Still Partly built, with gaps updated | E-03 now shows each post's space and owner, and still lacks who's here and the activity score. M-02 still lacks the analytics event for leaving with actions waiting and a refused offline addition returning as a draft. M-04 still lacks scans of four states (the board's signed-out message, the "Couldn't reach Steelman" page, the deleted-account page, and the pill's offline states), phone-width scans of wording moderation, and a real screen-reader pass. |
+| Unchanged | B-08 (still Partly built), H-04, I-07, and L-08 (Simulated), H-07 and M-10 (Prototype tool), and H-06, K-05, K-06, and M-11 (Planned only) match the app as their rows say. |
+| Not changed, proposed to the builder | K-07's tier, T5 Later, no longer fits, since it shipped with K-03 (T4). E-03's T2 tier covers a list that is built, while who's here and the activity score are T4–T5 work. F-03, Drafts, is marked Built from the prototype audit, but the app has no drafts. |
+| Checked by machine | `python3 scripts/build-feature-audit.py` rebuilds the workbook with 99 features. The tests that read the audit pass. |
+| Not checked | The comparison reads the code and its tests. No screen was opened for it. |
+
+## December 16 — Branches that never merged (M3f-4)
+
+Nothing was deleted. `git cherry` lists a branch's commits that have no copy in `main`, and pull requests merged by squash leave none, so each branch was also compared with what reached `main`.
+
+| Branch | What reached `main` | What would be lost | Recommendation |
+|---|---|---|---|
+| `class-resubmit` | All of it, squashed as pull request 196 (`978d370`). Its three files match `main`'s squash commit exactly. | Nothing. Its remote branch is already gone. | Delete the local branch. |
+| `product-page-calm` | All of it, squashed as pull request 198 (`f904e6e`). Its six files match. | Nothing. Its remote branch is already gone. | Delete the local branch. |
+| `space-canvas-polish` | All of it, squashed as pull request 195 (`07d029f`). Its 17 files match. | Nothing. Its remote branch is already gone. | Delete the local branch. |
+| `m1-11-strongest-case` | Its one commit, `ccba65e` (M1-11, Strongest case), is in `main`. Pull request 49 was closed. | Only `93015d2`, a merge of `main` into the branch that git would have made the same way by itself. | Delete it, locally and on GitHub. |
+| `m3d-39-deleted-space-members` | Its one commit, `bf03812` (M3d-39), is in `main`, through batch pull request 186. Pull request 175 was closed. | Only `9fccbfd`, a merge of `main` that resolved a conflict on the G-04 row of `features.csv`. `main` has had a later G-04 row since. | Delete it, locally and on GitHub. |
+
+## December 16 — The prototype says what it only simulates (M3f-5; H-04, I-07, L-08)
+
+| Check | Observed result |
+|---|---|
+| What changed | Request access in the question box, Who's weighed in in Settings, and who's here, both the faces in a board's top bar and "here now" on the list, each carry a small dashed "Simulated" tag. The dashed outline is the one the prototype's own tool, Preview as, already uses. The tag hides with the faces on a narrow screen. Nothing else changes. |
+| Compared with | GitHub's "Beta" label and GOV.UK's phase tag, which mark a feature's state with one word in a small outlined box. This is from memory. Neither was read. |
+| Checked in a browser | `python3 scripts/sync-prototype.py` runs clean. On the served prototype, the list shows the tag after "here now", the open-weights board shows it after the faces, Preview as Viewer shows it after Request access, and Settings shows it beside Who's weighed in. The console shows no errors. |
+| Not checked | The rest of the prototype's manual checks weren't run again, since nothing else changed. |
+
+## December 16 — F-03 checked against the app, and a write that hangs no longer stops the board's polling (M3f-1, M3f-3; F-03, M-02)
+
+| Check | Observed result |
+|---|---|
+| A write that hangs | `send` in `web/src/api.ts` sets no time limit, and M3f-1's fix held the regular poll back for as long as a write was on its way. So a write hanging on a bad connection would have kept the reader from seeing anyone else's changes. Now the regular poll waits at most three times in a row, about nine seconds, and then goes out every three seconds as before until the write ends. A write on a test's own service is answered within a few hundred milliseconds, so `card-details.spec.ts:638` still sees one question. |
+| A hidden tab | A hidden tab asks twenty times, every thirty seconds, and then stops. A poll held back for a write now doesn't count as one of the twenty, so a hidden tab doesn't stop asking earlier than it did before M3f-1. |
+| Coming back to the tab | Coming back asks at once, even while a write is on its way, so that question can still go out beside the write's own. It does no harm: each answer drops only what was sent before it was asked, and an answer older than the rows held changes nothing. The comment in `session.ts` now says so. The M3f-1 entry above describes only the regular poll. |
+| Tests first | `web/test/session-poll-while-sending.test.ts` gains two tests (M-02). In the first, a write never answers, and the regular poll must go out after three waits and then every three seconds. It failed before the change: no question went out. In the second, in a hidden tab, two polls are held back for a write, and the tab must still ask twenty times. It failed with 18. |
+| Checked by machine | The web unit tests pass, 465 of 465. On Linux in Docker, `card-details.spec.ts:638` passes 30 of 30 in the Docker setup on 2 CPUs with 4 workers, where it had failed 8 of 30 before M3f-1, and 30 of 30 on 4 CPUs with 2 workers. In an earlier run of 30 in the 2-CPU setup, one run failed in the shared setup's `board.open`, where the board took more than 5 seconds to load. That isn't the race. |
+| F-03 | The row said Built from the prototype audit, but only the prototype has drafts. In the app, New steelman starts empty each time, Cancel and the back arrow keep nothing, and Home has no Your drafts. It is now Simulated, which is what the audit calls a feature only the prototype has. Its tier and complexity are unchanged. |
+| F-01 | Back to Partly built. The sheet shows a "Collaboration rules" row whose only control is a grey "Later" tag, so it promises How it runs (I-02), which the app doesn't have. I-02, I-03, and I-04 are marked Built from the prototype audit too, but the app has none of them: Settings says How it runs is left out. They were outside this review and are left for the builder. |
+
+## December 16 — A second reader reviewed the M3f branch (M3f-1, M3f-2, M3f-3, M3f-5)
+
+| Check | Observed result |
+|---|---|
+| What it found | It found nothing serious. It found that a stalled write stopped the board's polling, and that coming back to the tab can still send a second question (the entry above). It found that a crash in the nightly report step looked like missed breaks: `survivors-cli.ts` exited 1 for both, so a crash would have emptied the issue's list and left the job green. Nothing checked that all six parts' reports were there. F-01 promised Collaboration rules, F-03 was marked Built, the prototype's tags had no space before them, and a test's name in `mutation-shards.test.ts` said it read `stryker.config.json` when it used its own list. It also estimated that part 2 held far more of the code that runs as a module loads. |
+| What changed | `survivors-cli.ts` exits 3 when breaks went unnoticed and 1 on anything else. It names any missing report and refuses to add up the rest (`readReports`). The workflow passes the six parts' paths by name. Only exit code 3 updates the issue. Any other failure leaves the issue alone, fails the step, and goes through "Open an issue if the run itself failed". `planShards` now deals out code that runs as a module loads first, so each part holds about 2,384 characters of it, and then deals out the functions. The tags have a space before them, so a screen reader reads "2 here now Simulated". The test reads the files from `stryker.config.json`. F-01 and F-03 are corrected (above). |
+| Tests first | `app/test/mutation-shards.test.ts` gains three tests (M3f-2): a missing report is named; missed breaks exit 3, while a missing report exits otherwise and names the file; and code that runs at load is spread one statement to each part. All three failed before the change. The tooling tests pass. `actionlint` passes on `nightly.yml`. |
+| Not checked | The load-time balance is by amount of code, not by time measured, and part of the slow code is functions that the tests call as they load, which this can't see. The manual nightly run is still the check. |
+
+## December 16 — Every Built row checked against the app (M3f-3)
+
+F-03, I-02, I-03, and I-04 showed that "Built" sometimes came from the prototype audit, not the app. So every row marked Built was checked against what a person can reach in `app/web` and the service behind it, apart from H-01 and H-05, which other branches are changing. Four read-only reviewers read the rows, and each row changed here was checked again in the code. A row's own description counted, with later decisions in its `design_gaps`: a part the builder decided to leave out isn't missing.
+
+| Check | Observed result |
+|---|---|
+| Now Simulated: only the prototype has them | A-09 (at-scale folding), A-11 (combine suggestions), B-09 (vote switches), E-02 (highlight New and Hot), G-06 (community rules), G-08 (a space's default mode), I-02 (How it runs modes), I-03 (the review queue), I-04 (reorganize permissions), I-06 (the decision record), L-05 (points), and L-06 (notifications). |
+| Now Partly built, with what is missing named | A-12 (no AI actions in the ⋯ menu), C-03 (no note on why the meter reads Unreviewed after a reset), E-04 (no Hot or Top sort), E-07 (Escape doesn't go back to the list), E-08 (Home has no rail), G-04 (no Moderator, email invites, or join requests), G-05 (no rules or moderators on the space card), I-01 (Settings can't choose the board's space), J-01 (a comment can't be reported), L-03 (no spaces on a profile, and not every username is a link), M-03 (switching sides doesn't keep your place), and M-09 (the example boards are only in a developer's local database, with no reset). |
+| Still Built | The other 48 rows that were marked Built. M-14 is read as Built: the bar at the foot of the window is on the board, while other pages say a refusal in place. |
+| Left alone, but they look wrong | H-01 says Built, but inviting by email isn't built; its own gaps move it to M3e. H-05 says Built, but there is no invite landing; `Sharing.tsx` says Preview comes later. |
+| Checked by machine | `python3 scripts/build-feature-audit.py` rebuilds the workbook with 99 features: 50 Built, 23 Partly built, 17 Simulated, 7 Planned only, and 2 Prototype tool. The feature-to-test guard and the other tooling tests pass. |
+| Not checked | No screen was opened for this; the reading is of the code. Tiers and complexities are unchanged. |
+
 ## December 16 — Invitations by email, taken up on opening, emailed, and on Share (M3e-1 to M3e-4; H-01, H-05, L-07, M-07)
 
 Build plan M3e-1 to M3e-4, one commit each, for one pull request with M3e-5 and M3e-6 still to come. The Owner invites an email address at a role on Share. The address is kept as a pending invitation for 7 days and never looked up, so an address with an account and one without get the same answer. Only the Owner sees pending addresses. The invitation is emailed once, with who invited, the question, the role, and the board's link, as Google's sharing email carries them, and it becomes a membership when that confirmed address opens the board.
@@ -5099,11 +5198,74 @@ Build plan M3e-5 and M3e-6, one commit each, and one commit for the second reade
 
 **The builder's decisions on pull request 230 (December 16).** The builder said "Yes, all five" to: adding `"invite"` to the table list in `schema-shape.test.ts`, which M3e-1's row named in advance; the new privacy sentences and the wording of both emails; one link that turns off both kinds of email; no check of the daily email on staging, where the daily job has no email settings; and the label and the merge. The older phone pictures `share-375` and `share-people-375` still show the Invite button with its text. Their tests pass, so they stay as they are.
 
+## December 16 — The M3e rows checked after merging main (M3f-3; H-01, H-05, L-07, G-04)
+
+`m3f-cleanups` merges `main` at `72d0722`, which brings M3e (pull request 230). The rows M3e changed keep M3e's text, and were then checked against the merged app.
+
+| Check | Observed result |
+|---|---|
+| H-01 | Built. Share invites by username or by email, with a role; a pending invitation has its role menu and Cancel invitation, and people with access have role menus and Remove. |
+| H-05 | Partly built, from Built. The invitation email carries who invited you, the question, your role, and the link, but the landing the row describes isn't in the app: no canvas, options, count of people, or way to look around first. M3e's plan leaves the landing out because the email carries what it showed. If the builder counts the email as the landing, the row is Built. |
+| L-07 | Partly built, from Built. Emails for invitations, replies, and closing soon are built. An email about a decision isn't, because the decision record (I-06) isn't built. |
+| M-07 | Stays Partly built. Its new privacy lines wait for the builder's approval, as its row says. |
+| G-04, H-04, L-06 | G-04's gap named inviting by email as M3e's, but M3e left space invitations by email out, so the row now says that. H-04 and L-06 stay Simulated: M3e added no way to request access and no in-app inbox. |
+| Checked by machine | The workbook rebuilds with 99 features: 49 Built, 25 Partly built, 17 Simulated, 6 Planned only, and 2 Prototype tool. The web unit tests (469), the tooling tests (237), typecheck, and lint pass on the merged tree. |
+
+### H-01, L-07, M-07 (M3e) on staging: invitations by email, the email settings, and the unsubscribe page, December 16
+
+Checked by the agent in the built-in browser, signed in as the builder, on revision `steelman-00275-col` (pull request 230, merged as `72d0722`).
+
+| Check | Result |
+|---|---|
+| **Email settings** | Replies and Closing soon were both on. Turning Replies off said "Reply emails are off.", and turning it back on held after a reload. Both were left on |
+| **Inviting by email** | `delivered+steelman-staging@resend.dev`, Resend's own test address, was invited to the "kids below 13" steelman as a contributor. Share said "An invitation was sent. They can contribute once they sign in with that address." and showed the pending row, so Resend accepted the email |
+| **At 375 px** | The address was cut short with "…", the role menu and × were in view, and the page didn't scroll sideways |
+| **Cancelling** | Share said "The invitation was cancelled.", the row went, and the focus returned to Add people. The steelman's History keeps "kieran_lamee invited someone by email as a contributor.", without the address |
+| **Unsubscribe page** | A made-up link said "This link doesn’t work", and the page took the value out of the address. A made-up one-click request answered 200 and a GET answered 404 |
+| **Privacy page** | The new sentences are there |
+| **Logs** | The invited address isn't in the service's log, and the new revision logged no errors |
+
+**Not checked:** the email in a real inbox, taking up an invitation on staging (the browser tests do it with two people), and the daily email, which staging doesn't send (the builder agreed on December 16).
+
+## December 16 — Twelve nightly parts, and a report that checks they fit together (M3f-2)
+
+The first trial of the six-part nightly run (run 49914160612, on `65b0197`) passed, with a score of 90.4% and 210 missed breaks (issue 232). Its parts were uneven, so the run now has twelve parts.
+
+| Check | Observed result |
+|---|---|
+| The trial's parts | Parts 1 to 6 took 50, 27, 54, 22, 17, and 36 minutes. Part 3 finished six minutes short of the 60-minute limit. |
+| What predicts a part's time | Each part's log gives its breaks and its static breaks: 427 and 171, 370 and 67, 378 and 214, 325 and 52, 327 and 77, and 351 and 135. A part's time follows its static breaks, at about a quarter of a minute each; the other breaks add little. |
+| Why the split was uneven | The split spreads the code that runs as a module loads. A local Stryker plan of today's code (2,208 breaks, 732 static) puts 484 of the static breaks in functions that the tests' setup calls, such as `setAssessment` (76), `setImportance` (57), `boardCounts` (47), and `writeToBoard` (36). Nothing in the source marks those out. |
+| A record that was dropped | A first fix kept a record of each statement's static breaks from the last run in the Actions cache, and each part restored it by itself. The coordinator turned it down: if one part missed the cache, or a new record landed while a part waited, the parts would split by different plans, so some breaks would run twice and others never, and every part would still pass. Every part now works out the same split from the checked-out code alone. |
+| Predicted times | By the dry run's static breaks, at a quarter of a minute each plus 5 minutes of setup, the slowest part takes about 55 minutes with 6 parts, 45 with 8, 46 with 10, 32 with 12, 32 with 14, and 28 with 16. Twelve is the smallest count under 35 minutes. `setAssessment` alone takes about 24 minutes, so more parts gain little. |
+| One count | The number of parts is the workflow's matrix. The job names, the planner's argument, and the artifact names use `strategy.job-total`, and the report finds the parts by their folders. A test checks that no other count is written out. |
+| The report checks the parts | Before adding up, the report refuses a missing part, parts split for different counts, a break outside the statements the planner gives its part, and a break in two parts. It exits 1, so the issue of missed breaks is left alone and the failed-run issue opens. Every planned statement is covered when all parts are there and each break is in its own part's statements. |
+| Every break once | Stryker's instrumenter makes 2,208 breaks across the twelve parts, none twice, the same as one run. Reports made from the dry run for the twelve parts pass the check, and the same reports with one folder relabelled for 11 parts are refused. |
+| Checked by machine | Six new tests cover the check, the folders, and the workflow's one count. The tooling tests, typecheck, lint, and `actionlint` pass. |
+
+**Not checked:** a nightly run with twelve parts. The second trial is one dispatch.
+
+## December 16 — The builder's four decisions on pull request 231 (M3f-1, M3f-4, M3f-5; M-13, I-07)
+
+The builder said yes to all four choices on pull request 231.
+
+| Decision | What follows |
+|---|---|
+| The `builder-approved` label | The builder approves the change to `.github/workflows/nightly.yml`, a protected file. |
+| The way-back test edit | "a reload of Your account keeps where it leads back to" in `e2e/way-back.spec.ts` now waits for the Your account heading before it reloads. Nothing else in the file changes. It passed 30 of 30 times in each of CI's two Linux setups: with the database in Docker, and with the embedded database and no network. |
+| Deleting the five branches | The builder approved deleting `class-resubmit`, `m1-11-strongest-case`, `m3d-39-deleted-space-members`, `product-page-calm`, and `space-canvas-polish`, which lose nothing. The coordinator deletes them. |
+| The prototype's simulated features | Who's weighed in (I-07) is gone from the prototype's Settings, with its function and styles. The voted list stays, because the list's filter for boards you took part in reads it. The other simulated features keep their tags. I-07 is now Planned only. |
+| The prototype in a browser | `python3 scripts/sync-prototype.py` runs clean. At 1280 px and at 375 px, Settings goes from Timing to Sharing and access, the page doesn't scroll sideways, and the console shows no errors. A document saved by the previous version opens in the new one, with its edited question. |
+| Checked by machine | The workbook rebuilds with 99 features: 49 Built, 25 Partly built, 16 Simulated, 7 Planned only, and 2 Prototype tool. |
+
+The saved-document check raised the host page's storage limit in a test copy, because of the limit below.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
 - No claim of full screen-reader, cross-browser, or device coverage.
-- Standalone state persists in browser local storage when available; it does not sync with other users or devices. Fonts and icons need internet access.
+- The standalone prototype's state doesn't sync with other users or devices. Fonts and icons need internet access.
+- Found December 16: the prototype's saved state is about 60 KB, and the page that hosts it keeps at most 16 KB, so the standalone prototype keeps no edits after a reload.
 - Material revision history and shared collaboration are not implemented. Presence, other viewers, spaces, and invitations are simulated.
 - Live changes from other people are simulated (Simulate others); they don't validate an aggregation algorithm or a realtime backend.
 
