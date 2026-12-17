@@ -5381,6 +5381,21 @@ The builder decided on December 16: "Use Haiku for checks." `check-model.ts` nam
 | Checked by machine | All of Vitest after merging `main`: 3,959 of 3,987 passed on a busy laptop. The other 28 were the four above, one new test whose files were being edited during the run, 20 that timed out, and 3 others outside this change, one of them a limit for each minute that a slow run outlasts. All 17 files with a failure then passed in a separate copy that has the four edits (176 tests). Typecheck, ESLint, and `git diff --check` pass |
 | Not checked | The browser suite (CI runs it), staging, and any real check from Cloud Run. This change made no model call |
 
+## December 17 — Gemini 4 Hydrogen writes every AI draft (K-03, K-04)
+
+The builder decided on December 16: "Stick with Gemini for now." `draft-model.ts` names `google/gemini-4-hydrogen` for all four kinds of draft, and Claude Haiku 5.5 stays on the checks. Nothing real runs until the builder turns `ai_model_on` on.
+
+| Check | Observed result |
+|---|---|
+| The runs | Five runs on invented cases, $0.81 in all. With Haiku checking the citations, Gemini would post 7 of 10 new arguments with sources, against 2 for Haiku and 1 for Sonnet 5.5, and it kept 8 of 12 new citations on a row's drafts. Haiku wrote 6 of 20 quick arguments for the wrong option, or for none, and the other two wrote none. Record 007 has the table |
+| The result files | Each kind's summary is committed under the fingerprint the code computes. Two runs of the quick argument share one fingerprint and the guard reads one file, so the run on the cases against is committed and both are in record 007 |
+| The prices | The quick drafts carry their measured costs: 0.62¢ and 0.94¢ on average. The drafts with sources replayed saved search answers, so their prices stay estimates. A test shows that the gateway sends a quick draft and sends nothing for a draft with sources |
+| The privacy pages | They name Google for drafts. They also say that a check may go to Microsoft or Google instead of Anthropic, because the evaluation's rows show 17 of Haiku's 36 requests at Anthropic, 14 at Microsoft's Azure, and 5 at Google. The entry above said only Anthropic |
+| The weekly email | It watches the list prices of both named models |
+| Existing tests changed | None. Ten tests in nine files fail because of the two decisions, the four in the entry above among them, and they wait for the builder. The pull request gives each edit |
+| Checked by machine | In a separate copy with the ten edits: all 753 tooling and web tests, and the seven server files that failed or had failed. One test in `wording-draft-races.test.ts` timed out under load and passed when its file ran alone. Of the 93 server files that mention drafts or prices, 87 passed without the edits, five hold tests that wait for the builder, and the sixth was that same file, whose setup timed out. Typecheck, ESLint, and `git diff --check` pass |
+| Not checked | The whole server suite and the browser suite (CI runs them), staging, and a live search. The builder hasn't rated the drafts. This change made no model call |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
