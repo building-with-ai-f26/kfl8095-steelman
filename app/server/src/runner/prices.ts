@@ -20,7 +20,7 @@
 // answer 25): 6 credits, down from the 10 of December 15. A fall needs no
 // notice. The cost cap is 54¢, down from 75¢: the most the bands' guard allows
 // at 6 credits, which bring in 54.3¢ after OpenRouter's fee, and more than the
-// worst case of about 52¢ for a side's draft that is rewritten once. The time
+// worst case of about 53¢ for a side's draft that is rewritten once. The time
 // cap is 20 minutes, inside Cloud Tasks' 30, because each draft searches the
 // web, opens pages, and checks them. Their measured costs come from the run of
 // December 17, which ran 8 whole drafts of each kind with a live search on

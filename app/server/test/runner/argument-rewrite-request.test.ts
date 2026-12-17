@@ -125,13 +125,13 @@ describe("the rewrite's worst case", () => {
   const longest: ArgumentRewriteInput = { ...INPUT, page: { text: "界".repeat(20_000) } };
   const bytes = Buffer.byteLength(JSON.stringify(buildArgumentRewriteRequest(longest, { model: GEMINI.id, tag: TAG })), "utf8");
 
-  test("K-04: the rewrite and its check on the longest page add about 16¢, which fits the cap on top of the analysis's 35.6¢", () => {
+  test("K-04: the rewrite and its check on the longest page add about 16¢, which fits the cap on top of the analysis's 35.6¢ and the 0.825¢ of the search's larger cap", () => {
     const rewriteUsd = draftWorstCaseCost(GEMINI.price, bytes, REWRITE_SPEC.maxTokens);
     const checkUsd = checkRoomUsd({ question: INPUT.question, side: INPUT.side, sourceText: longest.page.text, address: "https://a.test/page" });
     expect(rewriteUsd).toBeLessThan(0.17);
     expect(checkUsd).toBeGreaterThan(0.005);
     expect(checkUsd).toBeLessThan(0.015);
-    expect(0.356 + rewriteUsd + checkUsd).toBeLessThan(priceOf("argument_draft").costCapUsd);
+    expect(0.356 + 0.00825 + rewriteUsd + checkUsd).toBeLessThan(priceOf("argument_draft").costCapUsd);
   });
 
   test("K-04: the room kept for the check is at least the check's own worst case for the longest wording", () => {

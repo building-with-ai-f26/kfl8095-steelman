@@ -372,8 +372,11 @@ export interface SearchViewInput {
 export const SEARCH_MOST_RESULTS = 5;
 /** The longest sentence the search step answers. */
 export const SEARCH_REASON_MAX = 200;
-/** The search step's output cap: a sentence needs few tokens. */
-export const SEARCH_MAX_TOKENS = 1000;
+/**
+ * The search step's output cap. Its sentence needs few tokens, but the model's reasoning counts inside the cap, and in the
+ * live runs of December 17 it used up to 946 tokens and once reached the old cap of 1,000.
+ */
+export const SEARCH_MAX_TOKENS = 2000;
 /**
  * The most the web search itself may cost for one request, beyond the tokens: 5 results at 1¢ each, the dearest of the
  * prices record 007 lists (not confirmed). It is counted when OpenRouter reports no cost, and before the request is sent.
@@ -1064,19 +1067,31 @@ export type SearchOutcome =
   | { kind: "failed"; failure: DraftFailure; reportedUsd: number | null; responseModel: string }
   | { kind: "stop" };
 
-/** Reads the search step's answer: its sentence, and the addresses of its url_citation annotations, in order. */
-export function readSearchAnswer(status: number, json: unknown): SearchOutcome {
-  const read = readEnvelope(status, json);
-  if (read.kind !== "message") return read;
-  const { parsed, message, reportedUsd, responseModel } = read;
-  if (typeof parsed.reason !== "string") return { kind: "failed", failure: "unreadable", reportedUsd, responseModel };
-  const annotations = Array.isArray(message.annotations) ? message.annotations : [];
-  const citations = annotations
+/** The addresses of a message's url_citation annotations, in order. */
+function citedAddresses(message: Json): string[] {
+  return (Array.isArray(message.annotations) ? message.annotations : [])
     .map((item) => asObject(item))
     .filter((item) => item.type === "url_citation")
     .map((item) => asText(asObject(item.url_citation).url))
     .filter((url) => url !== "");
-  return { kind: "answer", reason: parsed.reason.slice(0, SEARCH_REASON_MAX), citations, reportedUsd, responseModel };
+}
+
+/**
+ * Reads the search step's answer: its sentence, and the addresses of its url_citation annotations, in order. An answer cut
+ * at the token cap still gives the pages it named, with no sentence, because the pages are what the next step needs and
+ * the search is paid for. One that named none failed.
+ */
+export function readSearchAnswer(status: number, json: unknown): SearchOutcome {
+  const read = readEnvelope(status, json);
+  if (read.kind === "failed" && read.failure === "length") {
+    const { choices } = asObject(json);
+    const citations = citedAddresses(asObject(asObject(Array.isArray(choices) ? choices[0] : undefined).message));
+    return citations.length === 0 ? read : { kind: "answer", reason: "", citations, reportedUsd: read.reportedUsd, responseModel: read.responseModel };
+  }
+  if (read.kind !== "message") return read;
+  const { parsed, message, reportedUsd, responseModel } = read;
+  if (typeof parsed.reason !== "string") return { kind: "failed", failure: "unreadable", reportedUsd, responseModel };
+  return { kind: "answer", reason: parsed.reason.slice(0, SEARCH_REASON_MAX), citations: citedAddresses(message), reportedUsd, responseModel };
 }
 
 /** OpenRouter's envelope: a stop, a failure, or the message with its content parsed as JSON. */

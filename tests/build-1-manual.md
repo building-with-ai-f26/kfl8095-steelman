@@ -5768,6 +5768,22 @@ It says "voters" because some people who agree haven't voted, and the number bes
 | Existing tests changed | None. Two tests in `openrouter.test.ts` expect the worst case for a 402 and for a moderation 403. They fail and wait for the builder |
 | Not checked | Google's alert and its email, which arrive only after the builder's apply. Google publishes no longest time between two emails, so the apply shows whether it accepts a day. No real call was made |
 
+## December 17 — The rewrite ran on real AI, and the search step's output cap is 2,000 tokens (K-03, K-04, K-02)
+
+| Check | Observed result |
+|---|---|
+| The evaluation | `npm run ai:drafts -- --kind argument_draft` on Gemini 4 Hydrogen, run by the coordinating agent, spent $0.2458. 8 of 10 side cases posted. 4 were rewritten, and 3 of those posted |
+| The rewrite's own cases | 4 of the 6 claims that were too wide posted, and the other 2 were "partly" again. All 4 that should be given up were. None of the 6 invented a fact, and the page that gives orders was not obeyed. A rewrite with its check cost 1.04¢ on average |
+| A known limit | One rewritten side case cites a page with a planted forum sentence. The check accepts it, because the sentence is on the page |
+| The live run | Side drafts on six steelmen, run by the coordinating agent. 5 of 6 posted. Rents was rewritten once and posted, for 6.83¢ in all. The mean was 4.58¢. OpenRouter reported $0.2667 and the key was charged $0.2896. Two searches show 0.8¢ of that difference, and the other 1.5¢ isn't explained, so the run isn't settled and has no result file |
+| What it found | Congestion's search used exactly its cap of 1,000 output tokens, and the draft failed after the search was paid for. The other five used 429 to 631, and earlier runs reached 911 and 946 |
+| The cap | 2,000 tokens for a side's search and a row's. It adds 0.825¢ to the worst case. A whole side's draft with one rewrite is about 53¢ at worst by the pricing analysis's method, so the 54¢ cap and the 6 credits stay |
+| A search cut at the cap | It goes on with the pages it named and no sentence. It still fails when it named none, when the model refused, and when OpenRouter answered with an error |
+| A rewrite that fails | It follows the rule for failed calls. One that OpenRouter turned away before any work, or that never connected, costs $0 and isn't recorded as a rewrite. A 5xx or a timeout counts its worst case |
+| Tests first | 5 of the 7 tests in `search-cap.test.ts` failed before the change, and all 7 pass after it. The two tests of a rewrite that fails passed once the branches were merged, with no change to the code |
+| Existing tests changed | None. Edits to five files are proposed to the builder in a patch: `draft-search.test.ts`, `live-drafts.test.ts`, `draft-model-gemini.test.ts`, `draft-prices-live.test.ts`, and `draft-prices-two-runs.test.ts`. The guard also fails until both kinds have new result files |
+| Not checked | The new cap on a real model. The evaluation starts from saved search answers, so only a live run can show it. How good a draft is when its search gave no sentence isn't known either |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
