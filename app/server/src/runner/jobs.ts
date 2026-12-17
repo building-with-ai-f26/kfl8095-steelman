@@ -15,7 +15,7 @@
 //   claim   moves a queued job to running, which only one caller can do.
 //   step    names the step a running job is on.
 //   finish  records what a running job cost and which model ran it.
-//   fail, stop, and cancel end a job that is still queued or running and give
+//   fail, stop, and cancel (a switch, or the steelman's deletion) end a job that is still queued or running and give
 //           its credit back through refundSpend, which refunds a spend once.
 //   sweep   fails and refunds a job that ran past its kind's time cap or
 //           waited in the queue too long. Nothing runs it on a timer: it runs
@@ -669,6 +669,18 @@ export async function cancelQueuedJobs(trx: Trx, scope: SwitchScope, at: Date, k
     if ((await endJob(trx, id, { state: "cancelled", reason: `ai_off_${offBy}`, at, from: ["queued"] })) === "ended") cancelled++;
   }
   return cancelled;
+}
+
+/**
+ * Deleting a steelman (I-08) ends every queued and running job on it, whoever asked, and gives each one's credits back,
+ * inside the deletion's transaction, which already holds the board. The locks are cancelQueuedJobs's: the jobs in ID
+ * order, then every asker's credit account in account order. A run still on its way finds its job ended and saves
+ * nothing, and its cost is recorded when it ends (recordLateCost).
+ */
+export async function cancelJobsOfDeletedBoard(trx: Trx, board: string, at: Date): Promise<void> {
+  const active = await trx.selectFrom("ai_job").select(["id", "asked_by"]).where("board_id", "=", board).where("state", "in", ACTIVE).orderBy("id").forUpdate().execute();
+  for (const asker of [...new Set(active.map((job) => job.asked_by))].sort()) await lockCredits(trx, asker, at);
+  for (const { id } of active) await endJob(trx, id, { state: "cancelled", reason: "steelman_deleted", at, from: ACTIVE });
 }
 
 /**

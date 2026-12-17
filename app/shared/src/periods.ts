@@ -28,3 +28,6 @@ export const SOURCE_TEXT_KEPT_DAYS = 30;
 
 /** How long a pending invitation by email lasts before the daily run deletes it, in days (H-01, M3e-2), as GitHub's invitations do. */
 export const INVITE_LASTS_DAYS = 7;
+
+/** How long its Owner can restore a deleted steelman, in days, before the daily run erases it (I-08), as Google Drive's and Notion's trash keep a file. */
+export const DELETED_STEELMAN_KEPT_DAYS = 30;

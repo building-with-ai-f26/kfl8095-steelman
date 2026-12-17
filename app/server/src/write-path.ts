@@ -35,6 +35,11 @@ export type Outcome = "done" | "already_done" | { refused: RefusalReason; curren
 
 export interface WriteSteps<Loaded> {
   action: Action;
+  /**
+   * For deleting, restoring, and erasing a steelman (I-08), which act on a deleted one: `load` then says which it may be.
+   * For every other write, a deleted steelman isn't there.
+   */
+  onDeleted?: true;
   /** Step 2. Null when the thing isn't on this board. */
   load(trx: Trx): Promise<Loaded | null>;
   /** For actions only an author may take: who counts as its author. */
@@ -64,7 +69,7 @@ export async function writeToBoard<Loaded>(db: Db, clock: Clock, boardId: string
       const taken = await sql<{ seq: string }>`select take_change_number(${boardId}) as seq`.execute(trx);
       const seq = Number(taken.rows[0]!.seq);
       const board = await trx.selectFrom("board").select(["closed_at", "closes_at", "deleted_at"]).where("id", "=", boardId).executeTakeFirstOrThrow();
-      if (board.deleted_at) throw new RollBack({ status: "not_found" });
+      if (board.deleted_at && !steps.onDeleted) throw new RollBack({ status: "not_found" });
 
       // 2. Load.
       const loaded = await steps.load(trx);
@@ -75,7 +80,8 @@ export async function writeToBoard<Loaded>(db: Db, clock: Clock, boardId: string
       // Closed by hand, or its closing time has passed by the service's clock: nothing is written when that happens.
       const closed = closedSince({ closedAt: board.closed_at, closesAt: board.closes_at }, clock.now()) !== null;
       const refusal = can(person, role, steps.action, { closed }, steps.authorOf?.(loaded));
-      if (refusal) throw new RollBack({ status: "refused", reason: refusal });
+      // Only its Owner is told anything about a deleted one: to anyone else it isn't there.
+      if (refusal) throw new RollBack(board.deleted_at ? { status: "not_found" } : { status: "refused", reason: refusal });
 
       // 4. Stale?
       const stale = await steps.stale?.(trx, loaded);

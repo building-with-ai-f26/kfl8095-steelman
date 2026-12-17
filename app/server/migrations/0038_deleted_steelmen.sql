@@ -1,0 +1,22 @@
+-- Deleting a steelman, and 30 days to restore it (I-08; plans/architecture.md
+-- §2, "Deleting a steelman"; the builder, December 17, 2026).
+--
+-- board.deleted_at (migration 0009) already means that a steelman is gone:
+-- every read, every write, and the version of the service that is running
+-- leaves such a steelman out. Deleting one sets it, so nothing has to learn a
+-- second way for a steelman to be gone.
+--
+-- trashed_at says that its Owner deleted it, and when, so the Owner can
+-- restore it until the daily run erases it. A steelman erased by an account's
+-- deletion never had one. Erasing empties the question and leaves trashed_at
+-- as it was, so the role that erases needs no right to change this column: a
+-- steelman can be restored only while it has both a trashed_at and a question
+-- (server/src/deleted-boards.ts, restorable).
+--
+-- No new grants. The service may already update the board table (0006), and
+-- steelman_account_deletion may already read it and erase what is on it
+-- (0009, 0010, 0014, 0029, 0031, 0033).
+--
+-- Additive, so the code already running keeps working (AGENTS.md rule 7).
+
+alter table board add column trashed_at timestamptz;

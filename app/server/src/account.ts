@@ -10,7 +10,8 @@
 //
 // The builder's decisions (Nov 15): a board its owner leaves passes to its
 // longest-standing editor, else contributor; with neither, it is deleted with
-// the account. A board in a space passes first to the space's Owner, else its
+// the account. One they had deleted themselves (I-08) is erased with the
+// account and passes to nobody. A board in a space passes first to the space's Owner, else its
 // longest-standing Admin, as they were before the deletion (M3d-18, M3d-33;
 // architecture §2's deletion table). A space its Owner leaves passes to the
 // longest-standing Admin, else the longest-standing Member who was invited;
@@ -26,6 +27,7 @@ import { sql } from "kysely";
 import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
 import type { Clock, EmailNotifications } from "@steelman/shared";
 import { exportCredits, writeOffCredits } from "./credits.ts";
+import { eraseBoard, erasedAfter, isRestorable } from "./deleted-boards.ts";
 import { exportInvitations } from "./invites.ts";
 import type { Db } from "./db/database.ts";
 import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
@@ -225,7 +227,15 @@ export async function exportData(db: Db, clock: Clock, person: string) {
 
   const boardIds = [...new Set([...memberships.map((m) => m.board_id), ...wrote.map((w) => w.board_id), ...sources.map((s) => s.board_id)])];
   const boards = boardIds.length
-    ? await db.selectFrom("board").select(["id", "question", "created_by", "created_at", "space_id"]).where("id", "in", boardIds).where("deleted_at", "is", null).orderBy("created_at").orderBy("id").execute()
+    ? await db
+        .selectFrom("board")
+        .select(["id", "question", "created_by", "created_at", "space_id", "trashed_at"])
+        .where("id", "in", boardIds)
+        // One its Owner deleted (I-08) still holds what they wrote until it is erased, so it is here, and says so.
+        .where((eb) => eb.or([eb("deleted_at", "is", null), eb.and([eb("trashed_at", "is not", null), eb("question", "<>", "")])]))
+        .orderBy("created_at")
+        .orderBy("id")
+        .execute()
     : [];
   const options = boardIds.length ? await db.selectFrom("option").select(["board_id", "name"]).where("board_id", "in", boardIds).where("deleted_at", "is", null).orderBy("position").execute() : [];
 
@@ -398,6 +408,8 @@ export async function exportData(db: Db, clock: Clock, person: string) {
       board: board.id,
       link: `/b/${board.id}`,
       role: memberships.find((m) => m.board_id === board.id)?.role ?? null,
+      // Only for one its Owner deleted (I-08): when, and the moment after which it is erased.
+      ...(board.trashed_at ? { deleted: board.trashed_at.toISOString(), erasedAfter: erasedAfter(board.trashed_at).toISOString() } : {}),
       // The space it's in (M3d-18), by ID, for a space they're in, as their memberships list it; no key otherwise.
       ...(board.space_id && spaces.some((space) => space.space_id === board.space_id) ? { space: board.space_id } : {}),
       ...(board.created_by === person ? { asked: { question: board.question, options: options.filter((o) => o.board_id === board.id).map((o) => o.name) } } : {}),
@@ -465,7 +477,7 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
       await eraseComments(trx, boardId, person, now, seq);
       await credit(trx, boardId, person, seq);
       const stays = await handOver(trx, boardId, person, now, spaceHeirs);
-      if (!stays) await deleteBoard(trx, boardId, now, seq);
+      if (!stays) await eraseBoard(trx, boardId, now, seq);
     }
 
     // The change log: what they did stays, done by the stand-in, with their ID scrubbed from what it recorded.
@@ -706,12 +718,14 @@ function spaceBoardHeir(trx: Trx, spaceId: string, person: string) {
  * this deletion changes nothing there. Without such an heir, the board passes to its longest-standing editor, else
  * contributor, unless it has another owner.
  *
- * @returns Whether the board stays: false when they owned it and nobody can take it.
+ * @returns Whether the board stays: false when they owned it and nobody can take it, or they had deleted it.
  */
 async function handOver(trx: Trx, boardId: string, person: string, now: Date, spaceHeirs: SpaceBoardHeirs): Promise<boolean> {
   const mine = await trx.selectFrom("board_member").select("role").where("board_id", "=", boardId).where("account_id", "=", person).executeTakeFirst();
   await trx.deleteFrom("board_member").where("board_id", "=", boardId).where("account_id", "=", person).execute();
   if (mine?.role !== "owner") return true;
+  // One they deleted (I-08) is erased now, and handed to nobody: they meant it to go, and only they could restore it.
+  if (await isRestorable(trx, boardId)) return false;
   const { space_id: spaceId } = await trx.selectFrom("board").select("space_id").where("id", "=", boardId).executeTakeFirstOrThrow();
   const fromSpace = spaceId === null ? null : spaceHeirs.has(spaceId) ? spaceHeirs.get(spaceId)! : ((await spaceBoardHeir(trx, spaceId, person))?.account_id ?? null);
   if (fromSpace) {
@@ -735,33 +749,6 @@ async function handOver(trx: Trx, boardId: string, person: string, now: Date, sp
   if (!heir) return false;
   if (heir.role !== "owner") await trx.updateTable("board_member").set({ role: "owner" }).where("board_id", "=", boardId).where("account_id", "=", heir.account_id).execute();
   return true;
-}
-
-/**
- * A board nobody else can take is deleted with the account (Q11). Like a
- * deleted wording, its rows stay with every text erased (invariant 6), so the
- * change log stays as it is (invariant 8); its link answers that it doesn't
- * exist. The votes on it go too.
- */
-async function deleteBoard(trx: Trx, boardId: string, now: Date, seq: number): Promise<void> {
-  await trx.updateTable("board").set({ question: "", deleted_at: now }).where("id", "=", boardId).execute();
-  await trx.updateTable("option").set({ name: "", agree_voters: 0, strongest_yes: 0, strongest_no: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
-  await trx.updateTable("version_revision").set({ wording: null, context: null }).where("board_id", "=", boardId).execute();
-  await trx.updateTable("source").set({ name: "", locator: "", finding: "", backs_up: "", limits: "", changed_seq: seq }).where("board_id", "=", boardId).execute();
-  await trx.updateTable("comment").set({ body: null, deleted_at: sql`coalesce(deleted_at, ${now})`, changed_seq: seq } as never).where("board_id", "=", boardId).execute();
-  // Its evidence checks, each result's sources with it, and then what the fetcher saved of its sources (K-02, M4e-2).
-  await trx.deleteFrom("ai_result").where("board_id", "=", boardId).execute();
-  await trx.deleteFrom("source_snapshot").where("board_id", "=", boardId).execute();
-  await trx.deleteFrom("importance_vote").where("board_id", "=", boardId).execute();
-  await trx.deleteFrom("combine_vote").where("board_id", "=", boardId).execute();
-  await trx.deleteFrom("articulation_vote").where("board_id", "=", boardId).execute();
-  await trx.deleteFrom("assessment").where("board_id", "=", boardId).execute();
-  await trx.deleteFrom("case_vote").where("board_id", "=", boardId).execute();
-  await trx.updateTable("argument").set({ importance: 0, importance_voters: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
-  await trx.updateTable("version").set({ articulation: 0, articulation_voters: 0, yes: 0, no: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
-  await trx.deleteFrom("board_member").where("board_id", "=", boardId).execute();
-  // Its pending invitations by email (M3e-1), which would otherwise let no one in to a board that's gone.
-  await trx.deleteFrom("invite").where("board_id", "=", boardId).execute();
 }
 
 /**
