@@ -5923,6 +5923,24 @@ On pull request 249, "a card closed and opened again while its check runs" faile
 
 The builder approved the new privacy sentences on both pages. The app's page also said that the record of changes is kept "for as long as the steelman exists", which deleting makes untrue, since the record outlasts an erased steelman. It now says "We keep what you write for as long as the steelman exists." Two existing tests were edited with the builder's approval: `app/web/test/privacy-case-votes.test.ts` expects both pages' new date, and `app/e2e/privacy-steelmen.spec.ts` expects the shorter sentence.
 
+## December 17 — AI and credits show only where AI can be started (K-04, K-02, K-03)
+
+The builder approved it: "Yes, hide them". Production has no AI queue, so its app would have shown AI switches, Check and draft buttons, and 25 credits, and none of them could do anything. The service now says in `GET /api/config` which AI it would accept a start of, and the app draws AI's controls from that. No setting, Terraform, or migration was added.
+
+| Checked | Result |
+|---|---|
+| What the service says | `app/server/test/api/ai-starts.test.ts`: with no queue it says nothing about AI; in production with a queue it says checks and no drafts; on staging and locally it says both. In each, the four routes that start a job take a start exactly where the page is told they would. Three of the eight tests failed before the change |
+| As production runs it | `app/e2e/ai-hidden.spec.ts` starts `main.ts` as a process of its own with production's settings and no queue, with every AI switch on in the database. At 1280 and 375 px it reads every word, name, hint, and field on Home, New steelman, a space, its settings, New space, Find spaces, Recently deleted, a profile, Your account, Delete account, and a steelman: its cards, a card's menu, both forms, Settings, History, and each step of the tour. None says AI or credits, and there is no robot. With the gate taken out, the reading failed in each of the nine places that have something of AI's |
+| Production with checks and no drafts | Credits, the switches, and Check show. The drafts' robot, the space's AI drafts switch, and the hints' words about drafts don't |
+| Where AI is on | Every control shows as before. With the service's answer held back, no page is drawn until it comes, so nothing appears late or moves |
+| An answer that can't be read | An error, no connection, a page that isn't the answer, an answer in the wrong shape, and no answer for 5 seconds each give the page with no AI |
+| What a person already has | An earlier check's result still opens and reads, with no Check button. A wording that AI wrote keeps its mark, and History keeps its entries. Someone with a purchase sees their balance and History under "Purchases" on Your account, and refunded it from there and from Delete account |
+| A new control that forgets this | `app/test/ai-places.test.ts` reads the code and lists each component that says AI, credits, or purchases, with what hides it. It fails on one that isn't listed |
+| Existing tests | None was edited. Two of their helpers were (`app/e2e/support/board.ts` and `sign-in.ts`): most browser tests about the AI switches and credits ran on a service with no queue, which now hides them. Those services tell the page that AI is on, unless a test says `aiShown: false` |
+| All tests | 4,375 of 4,377 server, database, web, shared, and repository tests passed in 472 files. The other 2 (`invite-second-read.test.ts:28` and `sign-in-network-limit.test.ts:91`) ran out of their 5 seconds in the full run on a busy machine, and then passed 4 times out of 4 by themselves. 852 of 854 browser tests passed in the 93 files about AI, credits, accounts, settings, spaces, forms, the tour, and first load. `history.spec.ts:119` and `sign-in-methods.spec.ts:31` failed once and then passed 15 times out of 15 each. The first counts History's entries before they have loaded. The second got `unable_to_create_user` back from sign-in, and its cause wasn't found |
+| On screen | Looked at in Chromium at 1280 and 375 px, with AI off and on: Your account, a steelman's settings, a space's settings, a new argument's form, and an opened card, and Your account with a purchase |
+| Not checked | Staging, production, a real phone, and a screen reader. The privacy pages weren't changed: they describe AI and payments as if both were on, and new wording is proposed to the builder |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
