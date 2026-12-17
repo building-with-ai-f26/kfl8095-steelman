@@ -5,7 +5,7 @@
 > **This record is a draft.** The agent wrote what can be known before a Stripe account exists: the context, the options, the builder's two choices of December 11, and what Stripe's documentation and library said that day. Nothing here was tried against Stripe, because the agent creates no account and reads no key. The sections marked *for the builder* stay open until the builder buys and refunds a pack in test mode on staging.
 
 ## Context
-The builder funds no trial, so a person needs credits of their own before the evidence check reaches them (ai-buildout.md §7). M4d sells three one-time packs ($10, $25, and $50), with no subscription. Each paid purchase must add its credits exactly once, however many times Stripe sends the news. A refund or a dispute at Stripe must take the credits back. A person can refund their own unused credits within 14 days with a Refund button in the app. No card number, expiry, or security code ever reaches our servers, so the card form must be Stripe's and not ours.
+The builder funded no trial when this was written, so a person needed credits of their own before the evidence check reached them. Since December 17 every account starts with 25 free credits (below). M4d sells three one-time packs ($10, $25, and $50), with no subscription. Each paid purchase must add its credits exactly once, however many times Stripe sends the news. A refund or a dispute at Stripe must take the credits back. A person can refund their own unused credits within 14 days with a Refund button in the app. No card number, expiry, or security code ever reaches our servers, so the card form must be Stripe's and not ours.
 
 The app is one Fastify service whose every route parses its body as JSON today, with a strict Content Security Policy (`form-action 'self'`, scripts only from its own site and PostHog). It has its own clock, which tests replace.
 
@@ -50,6 +50,48 @@ The audit of December 16 also limited one person's unpaid AI jobs to 50¢ a day,
 - **The builder hears when the key fails.** A 401, or a 403 about the key, and a key or account out of money each print one line with a fixed sentence, the job, and the status. An alert on each emails the builder at most once a day. A moderation flag or a guardrail, which a person's own text can cause, prints nothing.
 
 *Read on December 17:* OpenRouter's page says that requests that fail before processing return a status other than 200, and that a model that writes nothing may still be billed for its prompt ([errors](https://openrouter.ai/docs/api/reference/errors-and-debugging)). *Not confirmed:* the page doesn't say in so many words that each of these six statuses is free, so compare the key's usage with the jobs' costs after the first one.
+
+## Every account starts with 25 free credits (December 17)
+The builder decided on December 17: "I think we should give everyone like 25 credits by default on account creation." This replaces their choice of no free credits on December 10.
+
+**How an account gets them.** Sign-in gives them just before it makes a session, for an emailed code and for Google. Nobody can use an account without a session, so a sign-up that stops halfway gets them at the next try. The database holds an index that allows one starting row for each account, so two requests at once can't double them. Migration 0036 gave the same 25 to each account that was there, except suspended ones, which get them at their first sign-in once they are unsuspended. Deleted accounts, test accounts with no email, and the two stand-ins get none. An account that the old version makes while the new one is being deployed gets them at its next sign-in, or when its session is renewed, which happens once a day while the person uses the site.
+
+**The row.** It is a `grant` that the account's own person caused. The builder's grants name the operator stand-in or nobody. It is not a new reason, because the version already running can't work out whose credits are left when it meets a reason it doesn't know.
+
+**The rule: free credits are spent first, they don't expire, and they are never money.** The ledger already worked this way for the builder's grants, so nothing about refunds, expiry, or disputes changed.
+
+- A refund sends back the unused share of one purchase, so free credits are never in it, and they stay after it.
+- A failed job gives each credit back to where it came from.
+- A dispute takes the purchase's own credits first. It takes free credits only for bought ones that were already spent.
+
+| Product | What it does | Read or from memory |
+|---|---|---|
+| Stripe's billing credits | When priority and expiry are equal, promotional grants are used before paid ones | Read on December 17 ([billing credits](https://docs.stripe.com/billing/subscriptions/usage-based/billing-credits)) |
+| OpenAI's API | Free credits are used before bought ones, and a disputed or refunded payment removes the matching credits | Read on December 17 ([prepaid billing](https://help.openai.com/en/articles/8264644-setting-up-and-managing-prepaid-api-billing)) |
+| Anthropic's API | Free credits may come at sign-up, have no cash value, aren't refundable, and expire after a year unless they say otherwise. The page doesn't say which are used first | Read on December 17 ([credit terms](https://www.anthropic.com/legal/credit-terms)) |
+
+Steelman's differ in one way: they don't expire. An expiry would need a new rule in the ledger and another sentence on the account page.
+
+**What 25 credits cost the builder,** from the costs in `prices.ts`, before OpenRouter's 5.5%:
+
+| Spent on | On average | At the caps |
+|---|---|---|
+| 25 evidence checks | About 6¢ with 2 sources each, and 32¢ with 10 each | $2.38 (25 × 9.5¢) |
+| 25 drafts without sources | 16¢ to 24¢ | $2.25 (25 × 9¢) |
+| 4 drafts with sources and 1 check | 17¢ to 21¢ | $2.26 (4 × 54¢ and 9.5¢) |
+
+Jobs that fail or are stopped give their credits back, so they aren't in that table. They can cost 50¢ a day for each account, day after day, without using the credits up. Before December 17 only someone with credits could do that.
+
+**Someone who makes many accounts.** Nothing stops a person from having two accounts. What limits it today:
+
+- Each account needs an address that receives a code, or a Google account. One address has one account, but Gmail's dotted and plus-tagged forms count as different addresses.
+- One network may ask for 30 codes an hour on each running copy of the service, and Resend's free plan sends 100 emails a day. Google sign-ups have no such limit.
+- An account may start 20 jobs an hour, 5 of them drafts.
+- All models together may cost $5 a day, about $158 a month with OpenRouter's fee. This is the real limit on the money. Two accounts at the caps, or ten accounts failing on purpose, could use up a day, and then AI stops until the next day for everyone, people who paid included.
+
+**Deleting an account and signing up again gives 25 more,** because deletion erases the address and nothing remembers it. The simplest fix is to keep a keyed hash of a deleted account's address and give that address no second grant. It changes what is kept about people, so the builder decides, and the privacy page would have to say it.
+
+**Not built, and listed for the builder:** that hash, one grant for all forms of a Gmail address, a most for the free credits given in a day, and a smaller daily ceiling for jobs paid with free credits, so that they can't stop the people who paid.
 
 ## What Stripe is told about a person
 The app sends Stripe the pack's name, its price in cents, the currency, the purchase's random ID, and the two addresses to come back to. It sends no username, email, account ID, or IP address of ours. Stripe's own page asks the buyer for an email (Checkout asks for one when the app supplies none) and the card details, and Stripe may ask for billing details and gather its own fraud signals (which fields it asks for was not checked). With guest checkout Stripe creates no Customer object for the buyer. The app stores Stripe's session and payment IDs on the purchase, and nothing Stripe collected.

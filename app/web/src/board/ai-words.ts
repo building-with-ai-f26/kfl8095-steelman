@@ -45,25 +45,35 @@ export function aiHint(asker: string, ai: VersionAi): string {
   const theWordings = wordings === 0 ? "the wordings" : wordings === 1 ? "the only wording" : `the ${wordings} wordings`;
   const what = `${ai.model} read ${theWordings} in this row${read}.`;
   const searched = searchSentence(ai.counts);
-  const caution = sources === 0 ? "AI can be wrong, so read it closely before you vote." : "AI can be wrong, so read the sources before you vote.";
+  // Since Dec 17 a draft with no sources of the row's own has the pages its search added.
+  const caution = sources === 0 && !ai.counts.citationsKept ? "AI can be wrong, so read it closely before you vote." : "AI can be wrong, so read the sources before you vote.";
   return [asked, what, searched, caution].filter((one) => one !== "").join(" ");
 }
 
 const pagesWord = (n: number) => `${n} ${n === 1 ? "page" : "pages"}`;
 
+/** What the evidence check found of the pages a draft added: "found to support this wording", and how many of them only partly do (Dec 17). */
+function found({ citationsKept = 0, citationsPartly = 0 }: VersionAi["counts"]): string {
+  if (citationsPartly === 0) return "found to support this wording";
+  if (citationsPartly >= citationsKept) return "found to partly support this wording";
+  return `found to support this wording, and ${citationsPartly} of them ${citationsPartly === 1 ? "supports" : "support"} it only partly`;
+}
+
 /** What an argument draft did: "Claude Haiku 5.5 searched the web, read 5 pages, and cites the 2 that …" (M4g-5). */
-function argumentSentence({ model, counts: { newPagesRead = 0, citationsKept = 0 } }: VersionAi): string {
-  return `${model} searched the web, read ${pagesWord(newPagesRead)}, and cites the ${citationsKept} that its evidence check found to support this wording.`;
+function argumentSentence({ model, counts }: VersionAi): string {
+  const { newPagesRead = 0, citationsKept = 0 } = counts;
+  return `${model} searched the web, read ${pagesWord(newPagesRead)}, and cites the ${citationsKept} that its evidence check ${found(counts)}.`;
 }
 
 /** The hover's sentence on a draft's search (M4f-9), or nothing for a draft from before M4f-8. */
-function searchSentence({ searches, newPagesRead = 0, citations, citationsKept = 0 }: VersionAi["counts"]): string {
+function searchSentence(counts: VersionAi["counts"]): string {
+  const { searches, newPagesRead = 0, citations, citationsKept = 0 } = counts;
   if (searches === undefined) return "";
   if (newPagesRead === 0) return "It searched the web and found no page it could read.";
   // The model cited none of the pages, so no check ran.
   if (citations === 0) return `It searched the web and read ${pagesWord(newPagesRead)}, but cited none of them.`;
   if (citationsKept === 0) return `It searched the web and read ${pagesWord(newPagesRead)}, but its evidence check found none that supports this wording.`;
-  return `It searched the web, read ${pagesWord(newPagesRead)}, and added the ${citationsKept} that its evidence check found to support this wording.`;
+  return `It searched the web, read ${pagesWord(newPagesRead)}, and added the ${citationsKept} that its evidence check ${found(counts)}.`;
 }
 
 /** The hide reason only a wording with the AI mark offers, with the robot (J-02, M4f-5). */

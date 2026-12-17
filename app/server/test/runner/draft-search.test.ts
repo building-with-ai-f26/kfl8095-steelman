@@ -152,13 +152,13 @@ describe("what the search answers", () => {
   test("M4g-2, K-04: the search's worst case adds each result's prompt tokens and the search fee to the request's own", () => {
     expect(SEARCH_RESULT_TOKENS).toBe(4_000);
     const bytes = 3_000;
-    expect(searchWorstCaseCost(MODEL_A.price, bytes)).toBeCloseTo(draftWorstCaseCost(MODEL_A.price, bytes + SEARCH_MOST_RESULTS * SEARCH_RESULT_TOKENS, 1000) + SEARCH_WORST_USD, 12);
-    expect(searchWorstCaseCost(MODEL_A.price, bytes)).toBeGreaterThan(draftWorstCaseCost(MODEL_A.price, bytes, 1000) + SEARCH_WORST_USD);
+    expect(searchWorstCaseCost(MODEL_A.price, bytes)).toBeCloseTo(draftWorstCaseCost(MODEL_A.price, bytes + SEARCH_MOST_RESULTS * SEARCH_RESULT_TOKENS, 2000) + SEARCH_WORST_USD, 12);
+    expect(searchWorstCaseCost(MODEL_A.price, bytes)).toBeGreaterThan(draftWorstCaseCost(MODEL_A.price, bytes, 2000) + SEARCH_WORST_USD);
   });
 
   test("M4g-2, K-04: a search whose worst case with its results passes what's left isn't sent, though its request alone would fit", async () => {
     const fake = fakeFetch(() => searched());
-    const room = draftWorstCaseCost(MODEL_A.price, 2_000, 1000) + SEARCH_WORST_USD + 0.0001;
+    const room = draftWorstCaseCost(MODEL_A.price, 2_000, 2000) + SEARCH_WORST_USD + 0.0001;
     expect(await gatewayWith(fake).call(search(SEARCH_INPUT, room))).toMatchObject({ status: "failed", costUsd: 0 });
     expect(fake.sent).toEqual([]);
   });

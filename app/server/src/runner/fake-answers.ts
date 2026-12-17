@@ -88,6 +88,8 @@ export function fakeArgumentDraftAnswer(step: string, input: unknown): RecordedA
     const citations = Array.isArray(links) ? links.filter((link): link is string => typeof link === "string") : [];
     return { delayMs: 3000, costUsd: 0.002, outcome: { kind: "answer", output: { reason: "The fake model looked for nothing and returns the side's own links.", citations } } };
   }
+  // The fake check always says "supports", so a rewrite is asked for only beside recorded checks, and then it gives up.
+  if (step === "rewrite") return { delayMs: 3000, costUsd: 0.002, outcome: { kind: "answer", output: { givesUp: true, option: "", wording: "", context: "" } } };
   return {
     delayMs: 3000,
     costUsd: 0.002,

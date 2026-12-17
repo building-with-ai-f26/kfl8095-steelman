@@ -11,6 +11,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { grantCredits } from "../server/src/credits.ts";
+import { readPage } from "../server/test/runner/check-world.ts";
 import { POLL_MS, expect, test } from "./support/board.ts";
 import type { JobsOption, TestBoard } from "./support/board.ts";
 import { find, poll } from "./support/screen.ts";
@@ -24,7 +25,10 @@ const NO_SOURCES = "It read this steelman and no sources. AI can be wrong, so ch
 const PRIVACY =
   "When you ask AI for a draft with Search off, Steelman sends OpenRouter the steelman’s question, each option’s name, the first wording of every visible argument, the row’s visible wordings when the draft is for a row, and your note if you wrote one, and it sends no source text and no search queries.";
 
-const drafts = (script?: JobsOption["script"]): JobsOption => ({ environment: "staging", ...(script ? { script } : {}), wordingDraft: {}, argumentDraft: {} });
+/** The source the row's first wording cites, for the draft that spends 6 credits: without one it posts nothing and the credits come back (Dec 17). */
+const SURVEY = "https://example.org/survey";
+
+const drafts = (script?: JobsOption["script"]): JobsOption => ({ environment: "staging", ...(script ? { script } : {}), wordingDraft: { pages: { [SURVEY]: readPage(SURVEY) } }, argumentDraft: {} });
 
 const leadRow = (page: Page): Locator => page.locator(".sm-idea").filter({ has: page.locator(".sm-claim", { hasText: LEAD }) }).first();
 const track = (page: Page): Locator => leadRow(page).locator(".sm-track");
@@ -167,6 +171,8 @@ test.describe("with the fake model", () => {
 
   test("M4g-8, K-04: a row's draft with Search on spends 6 credits", async ({ board }) => {
     await ready(board);
+    const { version } = await find(board, LEAD);
+    await board.api("maya.chen").post(`versions/${version}/sources`, { id: board.ids.itemId(), name: "The survey", locator: SURVEY, finding: "", backsUp: "", limits: "" });
     const page = await board.open("jordan_w");
     await openAi(page, "row", 1280);
     await globe(page, "row").click();

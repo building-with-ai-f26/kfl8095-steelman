@@ -114,7 +114,7 @@ describe("a live draft runs the app's own job", () => {
   });
 
   test("K-03: a quote that isn't on the page keeps no citation, and a side's draft with none isn't posted", async () => {
-    const result = await run(pretend({ verdict: "partly" }));
+    const result = await run(pretend({ verdict: "doesn't support" }));
     expect(result.rows.map((row) => [row.kind, row.posted, row.reason, row.citationsKept])).toEqual([["wording_draft", true, null, 0], ["argument_draft", false, "no_citation", 0]]);
   });
 
@@ -195,7 +195,7 @@ describe("the limits", () => {
     await run(sample);
     const price = MODELS.find((model) => model.id === DRAFTS.wording_draft.model)!.price;
     const limitUsd = searchWorstCaseCost(price, Buffer.byteLength(sample.sent[0]!.body)) + 1e-6;
-    const one = pretend({ fee: SEARCH_WORST_USD });
+    const one = pretend({ fee: SEARCH_WORST_USD + 0.01 });
     const second = await run(one, { limitUsd });
     expect(one.sent.map((call) => call.step)).toEqual(["search"]);
     expect(second.stopped).toMatch(/past its limit/);

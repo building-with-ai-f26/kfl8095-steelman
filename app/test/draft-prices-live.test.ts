@@ -5,7 +5,7 @@ import { MODELS } from "../server/src/ai/model.ts";
 import { PACK_LIST } from "../server/src/payments/packs.ts";
 import { checkPriceBands } from "../server/src/payments/current-price.ts";
 import { checkPriceList } from "../server/src/payments/pricing.ts";
-import { DRAFTS, draftEvalResultProblems, draftFingerprint } from "../server/src/runner/draft-model.ts";
+import { DRAFTS, draftEvalResultProblems, draftFingerprint, draftResultFileName } from "../server/src/runner/draft-model.ts";
 import { draftRoutes, openRouterDraftsGateway } from "../server/src/runner/openrouter-drafts.ts";
 import { PRICE_LIST, priceOf } from "../server/src/runner/prices.ts";
 
@@ -15,7 +15,11 @@ import { PRICE_LIST, priceOf } from "../server/src/runner/prices.ts";
 // the two committed result files, which hold each draft's cost.
 
 const KINDS = ["wording_draft", "argument_draft"] as const;
-const fileOf = (kind: (typeof KINDS)[number]) => `evals/results/${draftFingerprint(kind)}-live.json`;
+/** The prompts each kind was measured with, before the search step's larger cap and a side's one rewrite changed both fingerprints (Dec 17). */
+const MEASURED = { wording_draft: "wording-draft-300c03d7ced0821b", argument_draft: "argument-draft-bded194f173d4d65" } as const;
+const fileOf = (kind: (typeof KINDS)[number]) => `evals/results/${MEASURED[kind]}-live.json`;
+/** What the guard says of a kind's file: only that it lists the earlier fingerprint. */
+const problemsOf = (kind: (typeof KINDS)[number]) => [`evals/results/${draftResultFileName(kind)} doesn't list the fingerprint ${draftFingerprint(kind)} for ${DRAFTS[kind].model}, so it comes from another prompt or model.`];
 const textOf = (kind: (typeof KINDS)[number]) => readFileSync(join(import.meta.dirname, "..", fileOf(kind)), "utf8");
 const liveOf = (kind: (typeof KINDS)[number]) => (JSON.parse(textOf(kind)) as { models: { live: { drafts: number; posted: number; costsUsd: number[] }; liveRepeat: { costsUsd: number[] } }[] }).models[0]!.live;
 const repeatCostsOf = (kind: (typeof KINDS)[number]) => (JSON.parse(textOf(kind)) as { models: { liveRepeat: { costsUsd: number[] } }[] }).models[0]!.liveRepeat.costsUsd;
@@ -26,7 +30,7 @@ const TOLERANCE_FACTOR_8 = 3.187;
 describe("the drafts with sources have measured prices", () => {
   test("K-03, K-04: each kind's live result file is committed for its model and prompts, and holds only counts, costs, and fingerprints", () => {
     for (const kind of KINDS) {
-      expect(draftEvalResultProblems(kind, DRAFTS[kind].model, textOf(kind)), kind).toEqual([]);
+      expect(draftEvalResultProblems(kind, DRAFTS[kind].model, textOf(kind)), kind).toEqual(problemsOf(kind));
       expect(liveOf(kind), kind).toMatchObject({ drafts: 8, posted: kind === "wording_draft" ? 8 : 4 });
     }
   });

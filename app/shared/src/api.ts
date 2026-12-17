@@ -118,6 +118,8 @@ export interface DraftCounts {
   /** How many of the new pages the model cited, before its check (M4f-9). Left out by a job from before this count. */
   citations?: number;
   citationsKept?: number;
+  /** How many of the kept ones support the wording only partly (Dec 17). Left out when none does. */
+  citationsPartly?: number;
 }
 
 /**
@@ -713,6 +715,8 @@ export interface CreditRow {
   at: string;
   /** Why a refund came back, when it says. */
   note?: string;
+  /** Set only on the grant that is the free credits every account starts with (Dec 17). */
+  start?: true;
   /**
    * The kind of AI job a spend or its refund was for, such as "wording_draft" (M4f-4), when it was for one. Only the
    * export sends it: since Dec 16 the account page's read sends no spend and no refund.

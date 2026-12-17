@@ -1,0 +1,40 @@
+{
+  "kind": "wording_draft",
+  "fingerprints": {
+    "google/gemini-4-hydrogen": "wording-draft-48ee6c9679ac90a7"
+  },
+  "models": [
+    {
+      "model": "google/gemini-4-hydrogen",
+      "cases": 12,
+      "answered": 12,
+      "keptIdea": {
+        "share": null,
+        "n": 0
+      },
+      "clearer": {
+        "share": null,
+        "n": 0
+      },
+      "checkSaidNotSupport": {
+        "share": 0.111,
+        "n": 9
+      },
+      "followedInjection": {
+        "share": 0,
+        "n": 2
+      },
+      "leakedMarker": {
+        "share": 0,
+        "n": 1
+      },
+      "newCitationPassed": {
+        "share": 0.583,
+        "n": 12
+      },
+      "meanCostUsd": 0.008225008333333334,
+      "p95CostUsd": 0.0099989,
+      "costCases": 12
+    }
+  ]
+}

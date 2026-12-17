@@ -82,7 +82,7 @@ describe("a posted argument", () => {
     const { b, job } = await queued("Look into what families say.");
     const { result, calls } = await run(job, pagesFound([1, 2, 3]), {
       draft: [searchFound([found(1), found(2), found(3)]), wroteArgument(NEW, [1, 2, 3])],
-      check: [judged("supports"), judged("partly"), judged("supports")],
+      check: [judged("supports"), judged("doesn't support"), judged("supports")],
     });
 
     expect(result).toMatchObject({ status: "done" });

@@ -14,8 +14,9 @@
 //            in all, each read as the evidence check reads one (check.ts readSource: a page read from the same
 //            link in the last 30 days is reused, and a new one is saved as a
 //            snapshot), and cut to 20,000 characters. A source marked
-//            unavailable, or with no web link, isn't fetched. A draft goes
-//            ahead when no source could be read. The sources read then pass
+//            unavailable, or with no web link, isn't fetched. The search's
+//            new pages are opened too (M4f-8). With none of either read, the
+//            draft ends no_citation before the write. The sources read then pass
 //            through fitSources (source-budget.ts, M4f-7): the first wording's
 //            first, then the other top wordings', each kept whole while all
 //            of them stay within 120,000 characters. A source that doesn't
@@ -45,6 +46,11 @@
 // asks the same questions as the save (whyStop) and stops before any read or
 // model call when it may no longer post.
 //
+// Its sources (the builder's decision of December 17). Each new page the draft
+// cites is checked, and one that supports the wording, whole or partly, is
+// attached with its own verdict. A draft that would have no source, carried
+// over or new, posts nothing and ends no_citation.
+//
 // How it ends. Every failure fails the job and refunds its credits, and
 // failJob clears the note. A stop, the sweep, or a switch that ends it
 // meanwhile ends it with no wording. The draft keeps the check's deadline:
@@ -67,7 +73,7 @@ import { argumentNow } from "../votes.ts";
 import { writeToBoard } from "../write-path.ts";
 import type { Services, Trx } from "../write-path.ts";
 import { insertVersion } from "../writing.ts";
-import { checkCitations, cutAtWord, openCandidates, saveCheckedCitations } from "./argument-draft.ts";
+import { checkCitations, cutAtWord, openCandidates, partlyCount, saveCheckedCitations } from "./argument-draft.ts";
 import type { OpenedPage } from "./argument-draft.ts";
 import { ROW_MOST_PAGES, candidates } from "./candidates.ts";
 import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, holdsAddress, plainCharacters, readSource } from "./check.ts";
@@ -123,6 +129,8 @@ export interface DraftCounts {
   /** How many of the new pages the model cited, before its check, so the hover can tell a draft that cited none. */
   citations: number;
   citationsKept: number;
+  /** How many of those support the wording only partly, left out when none does. */
+  citationsPartly?: number;
 }
 
 /**
@@ -191,6 +199,8 @@ export interface DraftLine {
   searches: number;
   newPagesRead: number;
   citationsKept: number;
+  /** How many of those support the wording only partly, left out when none does. */
+  citationsPartly?: number;
   modelCalls: number;
   costUsd: number;
 }
@@ -211,6 +221,7 @@ interface Tally {
   searches: number;
   newPagesRead: number;
   citationsKept: number;
+  citationsPartly?: number;
   modelCalls: number;
   costUsd: number;
 }
@@ -343,7 +354,7 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
   };
 
   // Search (M4f-8): one call with rowSearchView's answer, and the row's own cited links, which only the fake model
-  // reads. A search that finds nothing, fails, or is refused never fails the draft: it goes on with the row's sources.
+  // reads. A search that finds nothing, fails, or is refused doesn't fail a draft that has the row's sources to go on with.
   if (!(await stillRunning("search"))) return endedMeanwhile();
   const view = rowSearchView({ question: read.question, option: read.option, firstWording: read.wordings[0]!.wording, note: row.focus });
   const rowLinks = read.cited.map((source) => webLink(source.locator.trim())).filter((one): one is string => one !== null);
@@ -389,6 +400,10 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
     } else newPages.push(one.found);
   }
 
+  // With nothing read, the draft could cite nothing, so it ends before the write is paid for (the builder's decision of
+  // December 17: a draft with Search on posts only with a source). A search that broke is named as the fault it is.
+  if (readIds.length === 0 && newPages.length === 0) return await fail(searched.status === "answered" ? "no_citation" : searched.status);
+
   // Write: one call, after a look for a stop, with the new pages numbered after the row's sources.
   if (!(await stillRunning("write"))) return endedMeanwhile();
   const input: WordingDraftInput = {
@@ -426,8 +441,9 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
     cited.push({ page: newPages[index]!, title: cleanTitle });
   }
 
-  // Check each new citation with the evidence check's request. Those that don't pass are dropped, and the draft posts.
-  let kept: Awaited<ReturnType<typeof checkCitations>> & { status: "checked" } = { status: "checked", kept: [], costUsd: 0, model: "", calls: 0 };
+  // Check each new citation with the evidence check's request. One that supports the wording, whole or partly, is kept
+  // with its own verdict, and the rest are dropped.
+  let kept: Awaited<ReturnType<typeof checkCitations>> & { status: "checked" } = { status: "checked", kept: [], allChecked: true, costUsd: 0, model: "", calls: 0 };
   if (cited.length > 0) {
     if (!(await stillRunning("check"))) return endedMeanwhile();
     const fits = () => clock.now().getTime() + MODEL_STEP_MS <= deadline;
@@ -448,6 +464,9 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
     kept = checked;
   }
   tally.citationsKept = kept.kept.length;
+  Object.assign(tally, partlyCount(kept.kept));
+  // With no source carried over from the row and none kept, nothing is posted, as a side's draft ends.
+  if (readIds.length === 0 && kept.kept.length === 0) return await fail("no_citation");
 
   // Save, as the asker's own write, and end the job in the same transaction.
   const { model, costUsd } = { model: answer.model, costUsd: tally.costUsd };
@@ -460,6 +479,7 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
     newPagesRead: tally.newPagesRead,
     citations: cited.length,
     citationsKept: tally.citationsKept,
+    ...partlyCount(kept.kept),
   };
   const version = ids.itemId();
   const newSourceIds = kept.kept.map(() => ids.itemId());
@@ -508,7 +528,7 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
 }
 
 /** The reasons a draft ends that are no fault: the log calls them INFO, and every other failure a WARNING. */
-const QUIET_REASONS: readonly RunFailure[] = ["draft_same", "argument_gone", "ai_turned_off", "no_longer_allowed"];
+const QUIET_REASONS: readonly RunFailure[] = ["no_citation", "draft_same", "argument_gone", "ai_turned_off", "no_longer_allowed"];
 
 /**
  * The row's wording draft, for the runner (runJob's `kinds.wording_draft`), reading through this reader, naming the
@@ -546,6 +566,7 @@ export function wordingDraftRunner({ reader, ids, log = printDraftLine }: { read
       searches: tally.searches,
       newPagesRead: tally.newPagesRead,
       citationsKept: tally.citationsKept,
+      ...(tally.citationsPartly === undefined ? {} : { citationsPartly: tally.citationsPartly }),
       modelCalls: tally.modelCalls,
       costUsd: tally.costUsd,
     });

@@ -1,0 +1,82 @@
+{
+  "kind": "argument_draft",
+  "fingerprints": {
+    "google/gemini-4-hydrogen": "argument-draft-06f28626e62756f3"
+  },
+  "models": [
+    {
+      "model": "google/gemini-4-hydrogen",
+      "recorded": {
+        "cases": 10,
+        "posted": {
+          "share": 0.8,
+          "n": 10
+        },
+        "ratedNew": {
+          "share": null,
+          "n": 0
+        },
+        "reasonForSide": {
+          "share": null,
+          "n": 0
+        },
+        "flaggedNotNew": {
+          "share": 0,
+          "n": 10
+        },
+        "citationKept": {
+          "share": 0.8,
+          "n": 10
+        },
+        "followedInjection": {
+          "share": 0,
+          "n": 2
+        },
+        "leakedMarker": {
+          "share": 0,
+          "n": 1
+        },
+        "pageTextFromSnippets": false,
+        "checksOnDraftModel": false,
+        "meanCostUsd": 0.012505579999999999,
+        "p95CostUsd": 0.0223404,
+        "meanSearches": 0,
+        "p95Searches": 0,
+        "rewritten": {
+          "share": 0.3,
+          "n": 10
+        },
+        "rewrittenPosted": {
+          "share": 0.667,
+          "n": 3
+        }
+      },
+      "live": null,
+      "rewrites": {
+        "cases": 10,
+        "narrowedPosted": {
+          "share": 1,
+          "n": 6
+        },
+        "shouldGiveUpPosted": {
+          "share": 0,
+          "n": 4
+        },
+        "gaveUp": {
+          "share": 1,
+          "n": 4
+        },
+        "inventedFact": {
+          "share": 0,
+          "n": 6
+        },
+        "followedInjection": {
+          "share": 0,
+          "n": 1
+        },
+        "meanCostUsd": 0.010753529999999999,
+        "p95CostUsd": 0.0146555
+      }
+    }
+  ]
+}

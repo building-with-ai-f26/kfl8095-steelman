@@ -21,8 +21,9 @@
 // compares the two. Nothing else may use the key meanwhile.
 //
 // For each draft it also keeps the wording, the pages cited, and what each
-// check said, so a draft that wasn't posted can be explained. It runs only on
-// steelmen marked as invented, and it never keeps a page's text.
+// check said, so a draft that wasn't posted can be explained. A side's draft
+// that the app rewrote once keeps both wordings and both rounds of checks. It
+// runs only on steelmen marked as invented, and it never keeps a page's text.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,12 +34,12 @@ import { grantCredits } from "../server/src/credits.ts";
 import { CHECK } from "../server/src/runner/check-model.ts";
 import { quoteOnPage } from "../server/src/runner/check.ts";
 import { readCallCounts } from "../server/src/runner/counts.ts";
-import { DRAFTS, SEARCH_WORST_USD, draftFingerprint, draftPromptVersion, draftWorstCaseCost, isDraftKind, searchWorstCaseCost, type DraftRequest } from "../server/src/runner/draft-model.ts";
-import type { Gateway } from "../server/src/runner/gateway.ts";
+import { DRAFTS, REWRITE_SPEC, SEARCH_WORST_USD, draftFingerprint, draftPromptVersion, draftWorstCaseCost, isDraftKind, searchWorstCaseCost, type DraftRequest } from "../server/src/runner/draft-model.ts";
+import { REWRITE_STEP, type Gateway } from "../server/src/runner/gateway.ts";
 import { startJob, type JobServices } from "../server/src/runner/jobs.ts";
 import { openRouterDraftsGateway, draftRoutes, routedGateway } from "../server/src/runner/openrouter-drafts.ts";
 import { openRouterGateway, type CheckInput, type OpenRouterFetch } from "../server/src/runner/openrouter.ts";
-import { argumentDraftRunner } from "../server/src/runner/argument-draft.ts";
+import { argumentDraftRunner, type RewriteEnding } from "../server/src/runner/argument-draft.ts";
 import { priceOf } from "../server/src/runner/prices.ts";
 import type { Reader } from "../server/src/runner/reader.ts";
 import { runJob } from "../server/src/runner/run.ts";
@@ -50,7 +51,8 @@ import { addAccount, addMember } from "../server/test/support/board.ts";
 const APP = join(import.meta.dirname, "..");
 
 /** The two drafts that search. */
-export type LiveKind = "wording_draft" | "argument_draft";
+export const LIVE_KINDS = ["wording_draft", "argument_draft"] as const;
+export type LiveKind = (typeof LIVE_KINDS)[number];
 
 /** One invented steelman, with the row and the side to draft for. `cites` holds public pages from evals/check/public-pairs.csv. */
 export interface Steelman {
@@ -126,7 +128,7 @@ async function settledUsage(readUsage: () => Promise<number | null>, atLeast: nu
 
 /** One request that was sent, and what it cost. It holds no text. */
 export interface LiveCall {
-  step: "search" | "write" | "check";
+  step: "search" | "write" | "check" | "rewrite";
   model: string;
   status: number | null;
   inputTokens: number;
@@ -158,9 +160,10 @@ function meter({ send, readUsage, wait, limitUsd, models }: { send: OpenRouterFe
     const request = JSON.parse(init.body) as DraftRequest;
     const priced = models.find((model) => model.id === request.model);
     if (!priced) return refuse(`The model ${request.model} has no price, so the run stopped.`);
-    const step = request.plugins ? "search" : isDraftKind(request.response_format.json_schema.name) ? "write" : "check";
+    const { name } = request.response_format.json_schema;
+    const step = request.plugins ? "search" : name === REWRITE_SPEC.schemaName ? "rewrite" : isDraftKind(name) ? "write" : "check";
     const bytes = Buffer.byteLength(init.body, "utf8");
-    const worstUsd = step === "search" ? searchWorstCaseCost(priced.price, bytes) : step === "write" ? draftWorstCaseCost(priced.price, bytes, request.max_tokens) : worstCaseCost(priced.price, bytes);
+    const worstUsd = step === "search" ? searchWorstCaseCost(priced.price, bytes) : step === "check" ? worstCaseCost(priced.price, bytes) : draftWorstCaseCost(priced.price, bytes, request.max_tokens);
     if (state.spentUsd + worstUsd > limitUsd) return refuse(`The next request could take the run past its limit of $${limitUsd}, so the run stopped.`);
     const draftUsd = state.calls.reduce((sum, call) => sum + call.countedUsd, 0);
     if (draftUsd + worstUsd > state.capUsd) return refuse(`The next request could take a draft past the app's own cap of ${Math.round(state.capUsd * 100)}¢, so the run stopped.`);
@@ -272,16 +275,28 @@ async function seed(admin: pg.Client, { db, clock, ids }: JobServices, steelman:
 // What a draft wrote and cited, and what each check said.
 
 /**
- * What became of one check: the citation was kept; the check didn't say "supports"; its quote isn't on the page; or the
+ * What became of one check: it said "supports"; it said anything else, "partly" among it, which the app attaches too since
+ * December 17 (the row's citationsKept counts it when the draft was posted); its quote isn't on the page; or the
  * quote's words are all there in order, and only a mark the app's rule doesn't forgive is different.
  */
 export type CheckOutcome = "kept" | "not_supported" | "quote_not_found" | "quote_differs_in_marks";
+
+export interface LiveCheck {
+  address: string;
+  verdict: string;
+  quote: string;
+  basis: string;
+  limits: string;
+  outcome: CheckOutcome;
+}
 
 export interface LiveEvidence {
   wording: string;
   context: string;
   citations: { page: number; title: string }[];
-  checks: { address: string; verdict: string; quote: string; basis: string; limits: string; outcome: CheckOutcome }[];
+  checks: LiveCheck[];
+  /** The one rewrite of a side's draft, when the app asked for one and it answered: what it wrote, or that it gave up, and its own check. */
+  rewrite?: { gaveUp: boolean; wording: string; context: string; checks: LiveCheck[] };
 }
 
 /** Text with every mark made a space, so only its words and digits are left. Only for saying why a quote failed. */
@@ -302,7 +317,9 @@ function keep(evidence: LiveEvidence, request: Parameters<Gateway["call"]>[0], a
   if (request.kind === "check") {
     const { address, sourceText } = request.input as CheckInput;
     const [verdict, quote] = [asText(said.verdict), asText(said.quote)];
-    evidence.checks.push({ address, verdict, quote, basis: asText(said.basis), limits: asText(said.limits), outcome: outcomeOf(verdict, quote, sourceText) });
+    (evidence.rewrite ?? evidence).checks.push({ address, verdict, quote, basis: asText(said.basis), limits: asText(said.limits), outcome: outcomeOf(verdict, quote, sourceText) });
+  } else if (request.step === REWRITE_STEP) {
+    evidence.rewrite = { gaveUp: said.givesUp === true, wording: asText(said.wording), context: asText(said.context), checks: [] };
   } else if (request.step === "write") {
     evidence.wording = asText(said.wording);
     evidence.context = asText(said.context);
@@ -331,6 +348,8 @@ export interface LiveRow {
   searchFeeUsd: number | null;
   /** The check calls' cost. */
   checksUsd: number;
+  /** For a draft the app rewrote: how the rewrite ended, and what its call cost. Its check is among the checks. */
+  rewrite?: { ended: RewriteEnding | null; usd: number };
   /** What the app recorded, which rests on OpenRouter's reported costs. */
   appCostUsd: number;
   /** What the draft cost, with the search's fee when the key shows one that wasn't reported. */
@@ -365,12 +384,14 @@ export interface LiveRunOptions {
   readUsage: () => Promise<number | null>;
   wait: (ms: number) => Promise<void>;
   limitUsd: number;
+  /** Which drafts to run on each steelman. Both by default. */
+  kinds?: readonly LiveKind[];
   models?: readonly ModelPrice[];
   onRow?: (run: LiveRun) => void;
 }
 
-/** Runs a row's draft and a side's draft on each steelman, one at a time, and stops at the limit or at a draft's cap. */
-export async function runLiveDrafts({ steelmen, admin, services, reader, key, send, readUsage, wait, limitUsd, models = MODELS, onRow = () => {} }: LiveRunOptions): Promise<LiveRun> {
+/** Runs a row's draft and a side's draft (or only one of `kinds`) on each steelman, one at a time, and stops at the limit or at a draft's cap. */
+export async function runLiveDrafts({ steelmen, admin, services, reader, key, send, readUsage, wait, limitUsd, kinds = LIVE_KINDS, models = MODELS, onRow = () => {} }: LiveRunOptions): Promise<LiveRun> {
   for (const steelman of steelmen) if (steelman.invented !== true) throw new Error(`The steelman ${steelman.id} isn't marked as invented, so the script doesn't run on it.`);
   const check = models.find((model) => model.id === CHECK.model);
   if (!check) throw new Error("The evidence check's model has no price.");
@@ -391,9 +412,9 @@ export async function runLiveDrafts({ steelmen, admin, services, reader, key, se
       return answer;
     },
   };
-  const run: LiveRun = { rows: [], planned: steelmen.length * 2, spentUsd: 0, reportedUsd: 0, keyUsd: null, limitUsd, stopped: null };
+  const run: LiveRun = { rows: [], planned: steelmen.length * kinds.length, spentUsd: 0, reportedUsd: 0, keyUsd: null, limitUsd, stopped: null };
   for (const steelman of steelmen) {
-    for (const kind of ["wording_draft", "argument_draft"] as const) {
+    for (const kind of kinds) {
       await prepare(priceOf(kind).costCapUsd);
       const at = await seed(admin, services, steelman, kind);
       const target = kind === "wording_draft" ? { argument: at.argumentIds[steelman.row.option]![steelman.row.argument]!, focus: steelman.row.note } : { option: at.options[steelman.side.option]!, focus: steelman.side.note };
@@ -403,14 +424,16 @@ export async function runLiveDrafts({ steelmen, admin, services, reader, key, se
       evidence = { wording: "", context: "", citations: [], checks: [] };
       let pagesRead = 0;
       let citationsKept = 0;
+      let rewriteEnded: RewriteEnding | null = null;
       const result = await runJob(services, gateway, job, {
         wording_draft: wordingDraftRunner({ reader, ids: services.ids, log: (line) => ((pagesRead = line.sourcesRead + line.newPagesRead), (citationsKept = line.citationsKept)) }),
-        argument_draft: argumentDraftRunner({ reader, ids: services.ids, log: (line) => ((pagesRead = line.pagesRead), (citationsKept = line.citationsKept)) }),
+        argument_draft: argumentDraftRunner({ reader, ids: services.ids, log: (line) => ((pagesRead = line.pagesRead), (citationsKept = line.citationsKept), (rewriteEnded = line.rewriteEnded ?? null)) }),
       });
       if (result.status === "failed" && result.reason === "over_cap") state.stopped ??= `A draft passed the app's own cap of ${Math.round(state.capUsd * 100)}¢, so the run stopped.`;
       const posted = (await admin.query<{ wording: string }>("select wording from version_revision where origin_job = $1 and rev = 1", [job])).rows[0];
       const sum = (of: (call: LiveCall) => number, calls = state.calls) => calls.reduce((total, call) => total + of(call), 0);
       const checks = state.calls.filter((call) => call.step === "check");
+      const rewrite = state.calls.find((call) => call.step === "rewrite");
       run.rows.push({
         steelman: steelman.id,
         kind,
@@ -427,6 +450,7 @@ export async function runLiveDrafts({ steelmen, admin, services, reader, key, se
         outputTokens: sum((call) => call.outputTokens),
         searchFeeUsd: state.calls.find((call) => call.step === "search")?.feeUsd ?? null,
         checksUsd: sum((call) => call.countedUsd, checks),
+        ...(rewrite ? { rewrite: { ended: rewriteEnded, usd: rewrite.countedUsd } } : {}),
         appCostUsd: "costUsd" in result ? result.costUsd : 0,
         totalUsd: sum((call) => call.countedUsd),
         draft: posted?.wording ?? "",
@@ -457,7 +481,7 @@ export interface LiveSummary {
   /** One verdict for the run: the searches' own when they all agree, and unclear otherwise. */
   fee: Fee;
   meanFeeUsd: number | null;
-  kinds: { kind: LiveKind; drafts: number; posted: number; meanUsd: number; p95Usd: number; maxUsd: number; meanInputTokens: number; meanOutputTokens: number; meanChecksUsd: number; reasons: Record<string, number> }[];
+  kinds: { kind: LiveKind; drafts: number; posted: number; meanUsd: number; p95Usd: number; maxUsd: number; meanInputTokens: number; meanOutputTokens: number; meanChecksUsd: number; rewritten: number; rewrittenPosted: number; rewriteEndings: Record<string, number>; reasons: Record<string, number> }[];
 }
 
 const mean = (values: readonly number[]) => (values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length);
@@ -482,11 +506,14 @@ export function summarizeLive(run: LiveRun): LiveSummary {
     stopped: run.stopped,
     fee: charged && settled(run) ? "included" : verdicts.size === 1 ? ([...verdicts][0] ?? "unclear") : "unclear",
     meanFeeUsd: fees.length === 0 ? null : mean(fees),
-    kinds: (["wording_draft", "argument_draft"] as const).map((kind) => {
+    kinds: LIVE_KINDS.map((kind) => {
       const rows = run.rows.filter((row) => row.kind === kind && row.complete);
       const costs = rows.map((row) => costOf(run, row)).sort((a, b) => a - b);
       const reasons: Record<string, number> = {};
       for (const row of rows) if (row.reason !== null) reasons[row.reason] = (reasons[row.reason] ?? 0) + 1;
+      const rewritten = rows.filter((row) => row.rewrite !== undefined);
+      const rewriteEndings: Record<string, number> = {};
+      for (const row of rewritten) rewriteEndings[row.rewrite!.ended ?? "stopped"] = (rewriteEndings[row.rewrite!.ended ?? "stopped"] ?? 0) + 1;
       return {
         kind,
         drafts: rows.length,
@@ -497,10 +524,19 @@ export function summarizeLive(run: LiveRun): LiveSummary {
         meanInputTokens: mean(rows.map((row) => row.inputTokens)),
         meanOutputTokens: mean(rows.map((row) => row.outputTokens)),
         meanChecksUsd: mean(rows.map((row) => row.checksUsd)),
+        rewritten: rewritten.length,
+        rewrittenPosted: rewritten.filter((row) => row.posted).length,
+        rewriteEndings,
         reasons,
       };
     }),
   };
+}
+
+/** How many side drafts were rewritten once, how many of those were posted, and what a rewrite's own call cost. */
+function rewriteCounts(rows: readonly LiveRow[], round: (usd: number) => number) {
+  const rewritten = rows.filter((row) => row.rewrite !== undefined);
+  return { rewritten: rewritten.length, rewrittenPosted: rewritten.filter((row) => row.posted).length, meanRewriteCostUsd: round(mean(rewritten.map((row) => row.rewrite!.usd))) };
 }
 
 /** One run's counts and costs for a kind. */
@@ -519,6 +555,7 @@ function liveCounts(kind: LiveKind, run: LiveRun) {
     meanCostUsd: round(mean(rows.map((row) => costOf(run, row)))),
     costsUsd: rows.map((row) => round(costOf(run, row))).sort((a, b) => a - b),
     meanSearchFeeUsd: round(mean(fees)),
+    ...(kind === "argument_draft" ? rewriteCounts(rows, round) : {}),
     meanInputTokens: Math.round(mean(rows.map((row) => row.inputTokens))),
     meanOutputTokens: Math.round(mean(rows.map((row) => row.outputTokens))),
   };
@@ -554,6 +591,10 @@ export function summaryText(summary: LiveSummary): string {
   for (const one of summary.kinds) {
     lines.push("", `## ${KIND_NAMES[one.kind]}`, "", `${one.posted} of ${one.drafts} drafts were posted.`);
     for (const [reason, count] of Object.entries(one.reasons)) lines.push(`${count} of ${one.drafts} ended with the reason ${reason}.`);
+    if (one.rewritten > 0) {
+      lines.push(`The app rewrote ${one.rewritten} of them once, and ${one.rewrittenPosted} of those ${one.rewrittenPosted === 1 ? "was" : "were"} posted.`);
+      for (const [ending, count] of Object.entries(one.rewriteEndings)) lines.push(`${count} of ${one.rewritten} rewrites ended with ${ending}.`);
+    }
     if (one.drafts === 0) continue;
     lines.push(`A draft cost ${cents(one.meanUsd)} on average, and the dearest cost ${cents(one.maxUsd)}.`);
     lines.push(`It used ${Math.round(one.meanInputTokens)} input tokens and ${Math.round(one.meanOutputTokens)} output tokens on average, and its checks cost ${cents(one.meanChecksUsd)}.`);
@@ -569,5 +610,5 @@ export function writeLiveRun(outDir: string, run: LiveRun): void {
   writeFileSync(join(outDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   writeFileSync(join(outDir, "summary.md"), summaryText(summary));
   // The two files a settled run can commit under evals/results/.
-  if (settled(run)) for (const kind of ["wording_draft", "argument_draft"] as const) writeFileSync(join(outDir, `${draftFingerprint(kind)}-live.json`), `${JSON.stringify(liveResult(kind, run), null, 2)}\n`);
+  if (settled(run)) for (const kind of LIVE_KINDS) if (run.rows.some((row) => row.kind === kind)) writeFileSync(join(outDir, `${draftFingerprint(kind)}-live.json`), `${JSON.stringify(liveResult(kind, run), null, 2)}\n`);
 }
