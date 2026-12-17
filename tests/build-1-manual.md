@@ -5879,6 +5879,30 @@ A second reader reviewed the rewrite, found no serious bug, and confirmed three 
 
 On pull request 249, "a card closed and opened again while its check runs" failed once with "response.text: Target page, context or browser has been closed". Its listener was still reading a poll's answer when the test ended, after every assertion had passed. A throwaway test reproduced the error. The two listeners in `app/e2e/evidence-check.spec.ts` now ignore an answer cut off that way, as the builder approved. The assertions are unchanged, and the file's 24 tests passed twice in a row.
 
+## December 17 — Deleting a steelman (I-08, E-03, I-01, M-06, M-07, K-04)
+
+| Check | Observed result |
+|---|---|
+| The builder's decision | "Build deleting a steelman next" |
+| Who | Only its Owner, open or closed. An Editor, a Contributor, a Voter, a Viewer, a person who isn't on it, and a space's Owner who doesn't own the steelman are refused, and aren't offered it |
+| Where | A ⋯ menu on the card on Your steelmen, and Delete steelman at the bottom of Settings. One small question names the steelman. The keyboard starts on Cancel |
+| Getting it back | Undo for ten seconds, where the card was. For 30 days it is in Recently deleted, which the sidebar shows only while something is in it. Restoring brings back the same people, votes, space, and invitations, and the same place in the list |
+| While it is deleted | Its link says "This steelman was deleted." to the people who could open it, and what a missing one says to everyone else. An open tab learns of it at its next poll. 18 kinds of write are refused and change nothing. It leaves the list, profiles, statistics, and the daily email. A closing time that passes writes nothing |
+| AI jobs | A queued and a running job end with the deletion, and each person's credit comes back once. A run that ends later saves nothing. A start and a deletion sent together, six times over, never left a job or a spent credit behind |
+| After 30 days | The daily run erases it, and not a millisecond sooner: the question, options, wordings, sources, comments, reports, invitations, AI results, saved source text, votes, and people. The Owner can also erase one sooner, after a question that says it can't be undone |
+| Accounts | Deleting the Owner's account erases it at once and hands it to nobody, though an Editor and a space's Owner are there. Deleting another member's account takes their part off it, and it can still be restored. Download your data lists it, with when it was deleted and when it will be erased, until it is erased |
+| A space made public meanwhile | A deleted steelman that another member shared with the space comes back open to invited people only |
+| The example steelman | Deleting it never brings another |
+| The database | Migration 0038 adds one column. No role gained a right. The service's own login deletes, restores, and erases in a test, and the erasing role is refused when it tries to mark a steelman as one that can be restored |
+| Found on the way | A steelman erased with its Owner's account kept its reports, whose notes are people's words. Erasing now deletes them |
+| Tests first | The first server, shared, web, and browser tests were written and failed before the code. Two came after it: a start and a deletion sent together, and where the Undo bar stands |
+| Every query that reads steelmen | Searched. Changed: the write path, the link's answer, the list's count and its time, the export, the hand-over, Make public, and the stop rule of a draft without sources. The rest already left out a deleted steelman |
+| Older tests | All 4,323 server, database, web, shared, and repository tests ran once, and 1 failed: a planted fault in Make public looks for an exact line, which had changed. The line was put back as it was, and all of them passed run again. 696 of 698 browser tests in 74 files passed. The other 2 press Tab from Sort and expect the first question, and reached the new ⋯ first. The ⋯ now comes after its question, and those files pass |
+| Existing tests changed | None |
+| On screen | Looked at in Chromium at 1280 and 375 px: Settings, the question, the ⋯ menu, Undo, Recently deleted, deleting forever, and the link. The accessibility scans of the question, Recently deleted, and the link's page are clean |
+| Credible products | Google Drive, Notion, Figma, GitHub, and Trello, read on December 17 and compared in `plans/build-plan.md` (M6-8) |
+| Not checked | Staging, a real phone, and a screen reader. Nobody is told that a steelman they are on was deleted, other than by its link. One whose closing time passed while it was deleted comes back closed |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
