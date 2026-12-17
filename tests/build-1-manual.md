@@ -5365,6 +5365,22 @@ After the builder looked at the demo, three things changed in it before it was b
 
 **Not checked:** a real phone, Firefox, and a screen reader. On a phone held sideways, the board in the example is drawn at about a third of its size.
 
+## December 16 — Claude Haiku 5.5 runs the evidence check (M4a-3; K-02, K-04)
+
+The builder decided on December 16: "Use Haiku for checks." `check-model.ts` names `anthropic/claude-haiku-5.5`, for the evidence check and for the checks that AI drafts run on the sources they cite. The drafts' models aren't decided. The check still runs on the fake model everywhere until the builder turns `ai_model_on` on.
+
+| Check | Observed result |
+|---|---|
+| The evaluation | The run of December 16 was recounted from its `table.csv`: 46 pairs, 36 sent to each model, and 32 of Haiku's first answers match the label. No model said "supports" on a pair labeled "doesn't support". Its summary is committed as `app/evals/results/check-e6c5b014f7161a0d.json`, the fingerprint the code computes. Every label is the agent's, and the builder hasn't confirmed them |
+| The price | The run measured one source at 0.126¢ on average and 0.233¢ at the 95th percentile, over 25 real pages. The list assumes 10 sources a check, so it holds 1.26¢ and 2.34¢, with 20% of checks not charged for. A credit brings in about 5.7 times that loaded cost, and the rule asks for 3. The price stays 1 credit and the cost cap 9.5¢ |
+| Nothing starts by itself | A test shows that the runner keeps the fake model locally and with `AI_GATEWAY=fake`, and that both Terraform roots keep `ai_model_on` off |
+| The files of pairs | They moved from `app/eval/` to `app/evals/check/`, so `server/test/ai/hard-pairs.test.ts` passes again without an edit |
+| The privacy pages | Both name Anthropic as the company that makes the check's model, and say that drafts' checks go there too. The date at the top is unchanged |
+| The drafts' evaluations | The row drafts' script checked each draft on the draft's own model. It now uses Haiku, as the side drafts' script and the app do, and both summaries say so |
+| Existing tests changed | None. Four fail because a model is now named and its price is measured, and they wait for the builder: one each in `server/test/runner/check.test.ts`, `server/test/runner/check-startup.test.ts`, `server/test/runner/runner-process.test.ts`, and `test/ai-side-drafts-harness.test.ts`. The pull request gives each edit |
+| Checked by machine | All of Vitest after merging `main`: 3,959 of 3,987 passed on a busy laptop. The other 28 were the four above, one new test whose files were being edited during the run, 20 that timed out, and 3 others outside this change, one of them a limit for each minute that a slow run outlasts. All 17 files with a failure then passed in a separate copy that has the four edits (176 tests). Typecheck, ESLint, and `git diff --check` pass |
+| Not checked | The browser suite (CI runs it), staging, and any real check from Cloud Run. This change made no model call |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
