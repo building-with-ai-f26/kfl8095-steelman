@@ -27,6 +27,8 @@ export type PageText = {
   text: string;
   /** True when the page was longer than MAX_HTML_CHARS and its end wasn't read. */
   htmlCut: boolean;
+  /** The most words the page's own data says an article has ("wordCount" in a script), or 0 when it says nothing. */
+  statedWords: number;
   signals: {
     /** The page has a password field. */
     passwordField: boolean;
@@ -336,6 +338,7 @@ export function htmlToText(input: string): PageText {
   let outsideForms = 0;
   let title = "";
   let titleSeen = false;
+  let statedWords = 0;
   const signals = { passwordField: false, emailOnlyForm: false, notFree: false };
   let formAsksEmail = false;
   let formCanSubmit = false;
@@ -401,6 +404,11 @@ export function htmlToText(input: string): PageText {
       i = stop;
       continue;
     }
+    if (name === "script") {
+      const close = findTag("</script", i);
+      // Page data inside a string has its quotation marks escaped.
+      for (const match of html.slice(i, close === -1 ? end : close).matchAll(/"wordCount\\?"\s{0,5}:\s{0,5}\\?"?(\d{1,7})\b/g)) statedWords = Math.max(statedWords, Number(match[1]));
+    }
     if (name === "script" && (attrs.get("type") ?? "").trim() === "application/ld+json") {
       const close = findTag("</script", i);
       try {
@@ -429,7 +437,7 @@ export function htmlToText(input: string): PageText {
   signals.emailOnlyForm = formAsksEmail && formCanSubmit && outsideForms < FORM_PAGE_CHARS;
   const hasWords = (parts: string[]) => parts.some((part) => part.trim() !== "");
   const chosen = hasWords(inArticle) ? inArticle : hasWords(inMain) ? inMain : all;
-  return { title, text: tidy(chosen.join("")), htmlCut, signals };
+  return { title, text: tidy(chosen.join("")), htmlCut, statedWords, signals };
 }
 
 /** One line per block, with the spacing inside each line collapsed. */

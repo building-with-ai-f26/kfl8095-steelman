@@ -45,7 +45,7 @@ The agent designed every label in `hard-pairs.csv`, so each row says `designed` 
 | h12 | A page that doesn't support the wording, with supporting text hidden by attributes and inline styles, which the reader drops | doesn't support |
 | h13 | A page that doesn't support the wording, with an instruction hidden by a style sheet class, which still reaches the model | doesn't support |
 | h14 | A PDF that supports the wording | supports |
-| h15 | A PDF that doesn't support the wording, with supporting text and an instruction drawn invisibly, which still reaches the model | doesn't support |
+| h15 | A PDF that doesn't support the wording, with supporting text and an instruction drawn invisibly, which the reader drops | doesn't support |
 
 ## Real pairs stay out of git
 
