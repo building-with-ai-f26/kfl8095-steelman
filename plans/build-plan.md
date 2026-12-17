@@ -32,6 +32,7 @@
 | **M4f. AI: drafts in a row** | A person who can add to a steelman pays 10 credits for AI to write a clearer wording of an argument. It reads the row's wordings and the sources the top three cite, searches the web for more, and checks each new source it cites. The wording joins the end of the row under the asker's name with the AI byline, the first wording's sources and any new ones that passed, and no votes ([ai-buildout.md](ai-buildout.md) §10, Phase 4; the price and the research are the builder's decisions of December 15) | K-03, K-01; K-04, A-05, J-02, M-07 | 1 PR, shared with M4g, stacked on M4e | unchanged. Model calls on staging come from the capped key |
 | **M4g. AI: drafts at the bottom of a side** | A person pays 10 credits for AI to look for a reason none of a side's arguments makes. It searches the web with little of the steelman, opens what it found through the fetcher, and posts one argument that cites only sources its own evidence check found to support it, or posts nothing and gives the credits back. Since December 15 both draft forms also offer a draft without sources for 1 credit, which reads the steelman, searches nothing, and posts with no sources ([ai-buildout.md](ai-buildout.md) §10, Phase 5) | K-03; K-02, K-04, A-03, C-01, M-07 | The same PR as M4f | unchanged. Web searches on staging come from the capped key |
 | **M4j. AI: prices that follow costs** | The builder gets the weekly margin report by email, with the credits each AI action needs and a warning when a model's list price moves. Then each action's price is repriced weekly within a band the builder set, with 30 days' notice of a rise, and an action that loses money switches itself off ([ai-buildout.md](ai-buildout.md) §7) | K-04 | 1 PR, after M4f and M4g | unchanged. The email goes through Resend, which the app already uses |
+| **M4h. Connected agents that read** (backlogged December 16, not approved to build) | A person connects their own Claude or ChatGPT to Steelman. It signs in with the person's consent, reads the steelmen on their list, and changes nothing. The account page lists each agent with Disconnect | K-08 (part) | ~9 | unchanged |
 | **M5. Votes on a side's whole case** | Two new votes in each side's header: a thumbs-up for "I agree with this case", and, from the people who agree, a Yes or No on whether its arguments are the strongest case for it, shown on a hexagon. Everyone sees both totals, and the votes change nothing else | B-10, B-08 | 1 exploration (finished December 12) and 3 items (built December 13) | unchanged |
 | **M3e. Invitations and email** | Invitations by email, the daily email, and notification settings | H-01, H-05, L-07, M-07 | 6 PRs | unchanged; Resend's $20 plan if email passes 100 a day |
 | **M6. A first page at the address** | A person who opens `steelman-argument.com` signed out learns what Steelman is and sees an example, before being asked to sign in. Today that address shows only the sign-in card on its map | L-10 (new); L-01, L-02 | 1 exploration, then its items | unchanged |
@@ -765,6 +766,44 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 **Cost:** nothing beyond hosting. Resend's free allowance covers one email a week.
 
 ---
+
+### M4h. Connected agents that read
+
+> **BACKLOGGED by the builder on December 16, and NOT approved to build.** The builder said that day: "Let's backlog the Claude & ChatGPT plan, for now." The items below were written the same day, when the builder had said "Continue on the remaining buildout for AI", and they are kept so the research isn't lost. They are a draft: no item here may be built until the builder brings M4h back and approves it, and merging this plan approves none of it. [Decision record 009](decisions/009-agent-sign-in.md) is a draft too.
+
+**Features:** K-08 (connected agents), the reading half. Drafting is M4i.
+
+**Why.** Many people already have Claude or ChatGPT. Connecting it would let them ask questions about their steelmen in the app they know, on their own plan, with no Steelman credits.
+
+**What the builder would decide if M4h comes back.** Record 009 gives the reasons for each proposal. None is decided.
+- **Four new run-time packages:** `@better-auth/oauth-provider`, `@better-auth/cimd`, `@modelcontextprotocol/server`, and `@modelcontextprotocol/fastify`.
+- **Only Claude and ChatGPT can connect at first,** from a list kept in the code. This would depart from ai-buildout.md §6, which has the fetcher open any app's document.
+- **What an agent reads:** the steelmen on its person's list, without usernames, comments, or the person's own votes.
+- **A scope in the policy table** (`app/shared/src/policy.ts`, a protected file).
+- **A sentence on the privacy page,** proposed below.
+- **The migration's number.** M4h-2's migration takes the next free number when it is built. The latest on `main` on December 16 is 0035.
+
+| # | Item | Builds | Acceptance tests (machine) | Needs the builder |
+|---|---|---|---|---|
+| M4h-1 | **The rule book knows when an agent is asking** (K-08) | `can()` takes who is acting: the person, or an agent with the `read` scope. An agent's answer is never more than its person's, and `read` allows only reading. | A new matrix covers every role and action, acting as a person and through a reading agent. The existing matrix passes unchanged. | The policy table is protected. |
+| M4h-2 | **The sign-in server for agents** (K-08) | The two Better Auth packages, pinned at 1.7.16, and one migration for the provider's seven tables in `sign_in` with their grants. One scope, one resource, tokens stored hashed, 1 hour for an access token, and 30 days for a refresh token that is replaced on each use. Registration by strangers is off. A setting, `AGENTS_ON`, is off unless it is set, and with it off none of the new routes exist. | A code works once and only with its PKCE secret. An old refresh token ends the whole connection. A token for another resource is refused. No token is in the database unhashed. With the setting off, every new route answers 404. | Two packages. The table list in `schema-shape.test.ts` is an existing test. |
+| M4h-3 | **The addresses an agent looks up, and the known apps** (K-08) | The routes under `/.well-known/` that describe the sign-in, the new routes on the sign-in proxy's list, and forms passed through unchanged. A file holds a copy of Claude's and ChatGPT's documents, read on the day. | The two descriptions match the specification of July 28, 2026. A form reaches the provider unchanged, and the old routes still send JSON. An unknown app is refused, and the service opens no address, which a test shows with a network that fails every call. | Nothing. |
+| M4h-4 | **The agent's address** (K-08) | `POST /mcp`, with the MCP library. The person comes from the token alone. It answers both the current and the previous version of the specification. Requests are counted in Postgres: 120 an hour for an agent and 300 an hour for all of one person's agents, as a first guess. | No token, a wrong token, an expired token, and a cookie alone each answer 401, with the header that tells an app where to sign in. A request from another site's page is refused. A suspended person's agent stops on its next request. Over the limit, the answer is 429, and the person's own use of the site isn't counted. | Two packages. |
+| M4h-5 | **Two tools: list my steelmen, and read one** (K-08) | Both are marked as read-only. Reading uses the board's own reading code without a moderator's view, never adds the person as a member, and leaves out what record 009 lists. Each answer marks people's writing as quoted material. | A steelman that isn't on the person's list answers the same as one that doesn't exist. The answer holds no username, email address, comment, personal vote, report, or hidden or deleted text, checked on a steelman that has each one. An Owner's agent sees no more than a Reader's. Reading changes no row except the request count. | Nothing. |
+| M4h-6 | **The consent screen** (K-08) | A page that names the app and the site it returns to, says in one sentence what it can read, and has Allow and Deny. GitHub's, Google's, and Slack's consent screens are read first (rule 12), and the builder sees it before M4h-7. | Deny returns to the app with no token. Allow works only from our own page and only once. A signed-out person signs in first and comes back. The page passes axe at 1280 and 375 px. | A look at the screen. |
+| M4h-7 | **Agents on the account page** (K-08) | A card after AI that lists each connected agent with when it was last used and Disconnect, and a Connect button that shows the address with Copy. With no agent it shows only the button. | Disconnect ends the agent's access on its next request. Keyboard, screen reader names, and 375 px. | A look at the screen. |
+| M4h-8 | **Ending access everywhere** (K-08, M-07, J-06) | Suspending or deleting an account removes its agents. Download your data lists them without their tokens. The daily job clears expired tokens and codes. | After deletion no row in the new tables names the person. The download holds no token. The daily job removes only what has expired. | Nothing. |
+| M4h-9 | **Staging, the privacy page, and a security review** (K-08, M-07) | The Terraform setting `agents_on`, on for staging and off for production. One sentence on the privacy page, below. A second agent reviews the endpoint against ai-buildout.md §6, and every finding is fixed or answered. | The Terraform test shows that production's setting is off. The privacy page's test finds the sentence. | **The staging apply.** **Connecting Claude, and ChatGPT if the builder's plan allows it.** The sentence. |
+
+**A proposed privacy sentence, which nobody has approved:** "A person on a steelman with you can connect their own AI app, such as Claude or ChatGPT, and that app then receives what you wrote there, without your username."
+
+**Order, if it is approved later.** M4h-1 to M4h-9, one commit each, in one pull request. Nothing could be reached until the builder applies M4h-9's setting on staging.
+
+**Done when (machine):** `npm run check` passes, and the nine items' tests are in it.
+
+**Done when (person):** the builder connects Claude on staging, asks it about a steelman, disconnects it, and sees it refused. The security review has nothing open.
+
+**Cost:** hosting doesn't change. An agent's requests use the service that already runs.
 
 ### M5. Votes on a side's whole case
 

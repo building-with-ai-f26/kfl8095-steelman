@@ -5296,6 +5296,21 @@ Pull request 233 merged and deployed to staging. The builder applied staging's T
 
 [Run 49929874585](https://github.com/building-with-ai-f26/kfl8095-steelman/actions/runs/49929874585) on `95c0fd7` passed with every job green. The twelve parts took 39, 7, 8, 28, 29, 19, 26, 18, 16, 13, 21, and 15 minutes, against a limit of 60. The prediction for the slowest was 32. The report job checked that the parts fit together and gave a score of 90.2%, with 216 breaks that no test noticed, listed in issue 232. Issues 132 and 193 are closed with a link to the run.
 
+## December 16 — Connected agents wait in the backlog, and record 009 stays a draft (M4h; K-08)
+
+The builder said on December 16: "Let's backlog the Claude & ChatGPT plan, for now." Pull request 228 had proposed M4h's nine items and a draft of decision record 009 for approval. Its work comes over here so it isn't lost, marked as backlogged and not approved to build. Two research agents had read the vendors' pages, the MCP specification, the packages' published source, and our own sign-in code for it. Nothing in `app/` changes.
+
+| Check | Observed result |
+|---|---|
+| What changed | `plans/decisions/009-agent-sign-in.md` is new, with the status "draft, backlogged". `plans/build-plan.md` gains M4h's row and its nine items, M4h-1 to M4h-9, under a note that the builder backlogged them on December 16 and that nothing is approved to build. `plans/ai-buildout.md` marks the question about which plans can add a connector as answered. |
+| What was taken out | Pull request 228 said that approving it approved four run-time packages, a scope in the policy table, and a privacy sentence. Those sentences are gone. Each is now listed as something the builder would decide if M4h comes back. Its migration takes the next free number when it is built, and the latest on `main` is 0035. |
+| Who can connect | By the vendors' pages on December 16, every Claude plan can add a connector by its address, and Free allows one. ChatGPT Free can't. OpenAI's pages disagree about Plus and Pro. |
+| Feature audit | K-08 stays Simulated. Its design gap now says that M4h is backlogged. |
+| Tests first | None. The change is to the plans only. |
+| Existing tests changed | None. |
+| Checked by machine | See the entry for organization plans below, which ran the tests that read the plans on this branch. |
+| Not checked | No app was connected to anything, and no package was installed or run. The estimate that 15 to 20 of 20 classmates could connect is an inference. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
