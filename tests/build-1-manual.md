@@ -5875,6 +5875,10 @@ A second reader reviewed the rewrite, found no serious bug, and confirmed three 
 | Older tests | All 4,193 server, web, shared, and repository tests passed before main was merged. 278 of 280 browser tests of sign-in, Home, profiles, the account page, and privacy passed, and the other 2 are those above. After the votes on each side were added and main was merged, 123 browser tests of the starter steelman, sign-in, the list, the case votes, and the tour pass. So do 665 of 666 server, web, and shared tests of the same things and of the database. The other one signs in 25 people in turn and ran past its 5 seconds on a busy laptop. It passed three times run again, in 1.3 to 3 seconds |
 | Not checked | The rest of the browser tests, staging, and real Cloud SQL times. Nobody new to Steelman has seen it |
 
+## December 17 — An evidence check test no longer fails when its page closes (K-02)
+
+On pull request 249, "a card closed and opened again while its check runs" failed once with "response.text: Target page, context or browser has been closed". Its listener was still reading a poll's answer when the test ended, after every assertion had passed. A throwaway test reproduced the error. The two listeners in `app/e2e/evidence-check.spec.ts` now ignore an answer cut off that way, as the builder approved. The assertions are unchanged, and the file's 24 tests passed twice in a row.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

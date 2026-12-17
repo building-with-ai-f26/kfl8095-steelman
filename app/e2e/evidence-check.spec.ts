@@ -193,9 +193,13 @@ test.describe("with the fake model's answers held", () => {
     let resultSeen = false;
     page.on("response", (response) => {
       if (!response.url().includes("/changes?")) return;
-      void response.text().then((text) => {
-        if (text.includes('"verdict":"supports"')) resultSeen = true;
-      });
+      void response.text().then(
+        (text) => {
+          if (text.includes('"verdict":"supports"')) resultSeen = true;
+        },
+        // The test ended and its page closed while a poll's answer was still being read.
+        () => undefined,
+      );
     });
     await openCard(page, 1280);
     await checkButton(page).click();
@@ -228,9 +232,13 @@ test.describe("with the fake model's answers held", () => {
       let resultSeen = false;
       page.on("response", (response) => {
         if (!response.url().includes("/changes?")) return;
-        void response.text().then((text) => {
-          if (text.includes('"verdict":"supports"')) resultSeen = true;
-        });
+        void response.text().then(
+          (text) => {
+            if (text.includes('"verdict":"supports"')) resultSeen = true;
+          },
+          // The test ended and its page closed while a poll's answer was still being read.
+          () => undefined,
+        );
       });
       await openCard(page, 1280);
       await checkButton(page).click();
