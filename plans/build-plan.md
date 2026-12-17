@@ -37,7 +37,7 @@
 | **M3e. Invitations and email** | Invitations by email, the daily email, and notification settings | H-01, H-05, L-07, M-07 | 6 PRs | unchanged; Resend's $20 plan if email passes 100 a day |
 | **M6. A first page at the address** | A person who opens `steelman-argument.com` signed out learns what Steelman is and sees an example, before being asked to sign in. Today that address shows only the sign-in card on its map | L-10 (new); L-01, L-02 | 1 exploration, then its items | unchanged |
 | **M7. Small UI fixes** | The little things that look or read wrong across the app, collected in one list with the builder and fixed in batches | — | 1 list, then batches of about five | $0 |
-| **M8. Schools that pay by the seat** | A university, a department, or an instructor pays for a number of seats, and its people use Steelman under that plan. The strategy comes first: who buys, what a seat includes, the price, and what a school's purchasing office asks for | M-16 (new); K-04, G-03, L-01, M-11 | 1 exploration and a decision record, then its phases | not known yet |
+| **M8. Seats for an organization** | One buyer, such as a company team, a school or class, a law firm, or a nonprofit, pays for several seats in a private space, and its people share a pool of AI credits. The strategy note and record 011 are drafts, and the first slice's rows are drafts that wait for the builder's answers | M-16; K-04, G-03, H-01, L-01, M-07, M-11 | 1 exploration and a decision record, then a first slice of about 6 items (drafts) | Stripe Billing's fee on plan payments when live; nothing on staging, which uses Stripe's test mode |
 | *Before public communities (T4)* | *Not planned in detail* | *G-xx, A-09, H-04, I-02–I-04, …* | — | *~$100–200* |
 
 ---
@@ -906,48 +906,36 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 
 **Cost:** hosting doesn't change.
 
-### M8. Schools that pay by the seat
+### M8. Seats for an organization
 
-> **Asked for by the builder on December 16:** "we also need a way to monetize on enterprise contracts. I think the segment will be schools - universities in particular. So that needs to be a whole section of the plan probably. Some sort of per seat pricing and all the associated payments / workflows / strategy." The builder hasn't said where it comes in the order. It is written after M7 for now, and its first item changes nothing in `app/`, so it can run whenever the builder wants it. The ID M8 waits for the builder's approval with this pull request.
+> **Asked for by the builder on December 16:** "we also need a way to monetize on enterprise contracts. I think the segment will be schools - universities in particular. So that needs to be a whole section of the plan probably. Some sort of per seat pricing and all the associated payments / workflows / strategy." **Recast the same day:** "Don't think of it as a school plan, think of it as an enterprise client plan. It could be a company or a school or a law firm or a whatever. Someone who wants several seats in a private space." The builder hasn't said where it comes in the order.
 
-**Features:** M-16 (school plans paid by the seat, a new row), K-04 (credits, which a seat may or may not include), G-03 (spaces, the nearest thing the app has to an organization), L-01 (sign-in, which a school may want through its own system), and M-11 (terms, which a contract needs).
+**Features:** M-16 (seats for an organization), K-04 (credits, which a plan pools), G-03 (spaces, which a plan belongs to), H-01 (invitations, which a seat list would send by email), L-01 (sign-in, which a contract may want through its own system), M-07 (the privacy page), and M-11 (terms, which a plan needs).
 
-**What it means.** Today the only money Steelman takes is a person buying their own AI credits. A school plan is a second way to pay: one buyer pays for many people, for a term or a year, and those people get whatever the plan includes. The buyer is a university, one of its departments, or one instructor with a course budget.
-
-**What the app has today, and where a school plan departs from it.**
-- **Each person pays for their own AI, and a space holds no credits** (architecture.md Q1, K-04). A plan that includes AI for its seats is paid by the school and changes that rule.
-- **Stripe sells one-time packs through Checkout, with no subscription and Stripe Tax off.** Decision record 008 says it is reopened when "the app sells a subscription or anything other than packs". A plan by the seat is a subscription or an invoice.
-- **A space has admins and members, and is private or public** (G-03, M3d). Nothing groups spaces under one paying organization, counts seats, or lets an admin add and remove people in bulk.
-- **Sign-in is Google or an emailed code.** Decision record 004 names school single sign-on as a reason to reopen it.
-- **There are no terms of use** (M-11), the privacy page hasn't been reviewed by someone qualified, and the security review of November 18 accepted gaps for a class project and said to review again before access widens beyond the class.
+**The idea.** One buyer pays for several seats in a private space, and the people in it share a pool of AI credits. The strategy is [organization-plans.md](organization-plans.md), and the payment design is the draft of [decision record 011](decisions/011-organization-plans.md). Both are drafts the builder hasn't accepted.
 
 | Item | Scope | Tests / done |
 |---|---|---|
-| M8-1 | **Explore selling to schools, and write the strategy** (M-16) | Compare credible products first (rule 12) and put the comparison in the questions to the builder. The products to read live, for what they sell to universities, who pays, and their public prices: Kialo Edu, Packback, Perusall, Top Hat, and Piazza, as tools sold for courses; and the education plans of Notion, Figma, and GitHub, for how a seat is counted and billed. These eight are from memory until the item reads them. Read Stripe's pages on subscriptions with a quantity, invoices paid by bank transfer or check against a purchase order, and tax-exempt customers. Then answer the questions below with the builder, and write three things: a strategy note in `plans/` (the buyer, the offer, the price, the path from a free pilot to a contract, and the first schools to approach), a draft of decision record 011 (how a school pays, and what changes in records 004 and 008), and the phases that build it, each with its own ID. The item changes nothing in `app/` and talks to no school: the builder does that. | Done when the builder has answered the questions, accepted the strategy note and record 011's draft, and the phases are written here. M-16's row in `plans/features.csv` says what was decided. |
+| M8-1 | **Explore selling seats to an organization, and write the strategy** (M-16) | Done on December 16 as drafts: the strategy note, record 011, the comparison read live (rule 12), one recommended price, and the first slice's draft rows below. It changes nothing in `app/` and talks to no one. | Done when the builder has answered the four decisions at the end of organization-plans.md and accepted the note and record 011. M-16's row in `plans/features.csv` then says what was decided. |
 
-**Questions the exploration answers.**
-- **Who buys?** An instructor for one course, a department, a teaching center, or the university's purchasing office. Each has a different budget, a different size of contract, and a different list of demands.
-- **What is a seat?** A person named by the school, or anyone who joins the school's spaces, counted for a term, a course, or a year. Whether an instructor's seat costs the same as a student's.
-- **What does a seat include?** The app as it is, a number of AI credits for each seat or a pool the school shares, and anything only a school gets, such as an admin page, usage reports, or its own sign-in.
-- **What does it cost, and is the price public?** A price for each seat and term on the page, or a quote for each contract. Whether a single instructor can pay by card without talking to anyone.
-- **How does a school pay?** A card through Stripe, or an invoice against a purchase order with 30 days or more to pay. Who is tax-exempt, and whether Stripe Tax stays off.
-- **What does a school's purchasing office ask for before it signs?** A security questionnaire, an accessibility statement, a data agreement for student records, single sign-on, and a link from its learning system. Which of these the first contract can go without.
-- **Who may see a student's work?** What a school's admin and an instructor can read, export, or delete, and what the privacy page says about it.
-- **What happens when a plan ends or a seat is removed?** What the person keeps, and whether their own bought credits are untouched.
-- **How does a school start?** A free pilot for one course, its length, and what turns it into a contract.
-- **Does anyone outside a school plan keep the product as it is today,** free, with their own credits?
+**The first slice, as drafts.** These rows are **drafts that wait for the builder's answers** to the four decisions. **They are not approved to build, and merging this plan approves none of them.** Once the builder answers, the rows are rewritten to match, and each gets its acceptance tests. The slice runs only on staging, with Stripe's test mode and test cards, and widens nobody's access.
 
-**What it probably needs, to be sized after the exploration.** None of this is approved.
-- An organization that owns spaces, with seats, and an admin page to add and remove people.
-- Billing by the seat: a subscription or an invoice, its changes mid-term, and what the app does when a payment is late.
-- AI credits that a plan grants or pools, beside the credits a person buys.
-- Sign-in through a school's own system, and a way into a course from its learning system.
-- Terms, a data agreement, an accessibility statement, and a security review, each with someone qualified.
-- A pricing page, which M6's first page leads to.
+| # (draft) | Item | Builds | Acceptance tests (machine) | Needs the builder |
+|---|---|---|---|---|
+| M8-2 (draft) | **A plan belongs to a space** (M-16, G-03) | One migration, at the next free number, for a plan with its space, buyer, seats, state, and Stripe IDs, and a plan's own credit account beside each person's. | A space has at most one live plan. A plan's credits can't be spent outside its space. The existing ledger tests pass unchanged. | Record 011's answers |
+| M8-3 (draft) | **Buy a plan with a test card** (M-16, K-04) | The Owner of a private space opens Stripe Checkout in subscription mode with a quantity of seats, at least 5. The webhook starts the plan and puts the month's credits in its pool. Each later bill does the same. | A plan starts once for one payment, even if Stripe sends the event twice. A bill that fails leaves the pool as it is and marks the plan past due. Fewer than 5 seats is refused. | A new Stripe price in test mode, and the key's new permissions |
+| M8-4 (draft) | **Spend from the pool first** (K-04) | A member's AI action in the plan's space takes credits from the pool before their own, and a refund goes back where it came from. | A member with no credits of their own can run a check in the space and not outside it. A person's own credits are untouched while the pool has enough. | Nothing |
+| M8-5 (draft) | **The seat list** (M-16, H-01) | A page for the Owner and Admins with each seat, its credits spent this month, Add by username or email, and Remove. Seats are capped at the plan's count. | A full plan refuses a new member with a sentence that says why. A removal frees the seat at the next bill. Keyboard, screen reader names, and 375 px. | A look at the screen. Products compared first (rule 12) |
+| M8-6 (draft) | **Cancel, and nothing is held hostage** (M-16, M-07) | The Owner cancels through Stripe's customer portal. At the period's end the plan stops refilling the pool, and the space, its boards, and the pool's remaining credits stay. | After cancelling, every board still opens and downloads as before. No member loses their own credits. | Nothing |
+| M8-7 (draft) | **The privacy page and the receipts** (M-07, M-16) | The privacy page says the buyer sees the seat list and credits spent, never anyone's writing. The Owner sees the plan's bills through Stripe's portal. | The privacy page's test finds the sentence. | **The sentence** |
 
-**Needs the builder throughout.** Talking to schools, any contract, any price, any new paid service or account, and any legal document are the builder's (AGENTS.md §5).
+**Before a real customer.** A new security review, because a paying organization widens access beyond the class (see organization-plans.md, "The security level"); terms of use and an order form (M-11), **for a lawyer**; record 007's measured prices; and the builder's release to production.
 
-**Cost:** not known yet. The exploration costs nothing. What follows may need paid services and paid legal review, and each is asked for first.
+**Not in the first slice.** Invoices against a purchase order, a whole-space export, handing a departing member's boards or the Owner's role to someone else, an audit log an Admin can read, single sign-on, SCIM, and a data agreement. organization-plans.md, "What different buyers ask for", says which come when.
+
+**Needs the builder throughout.** Talking to any buyer, any contract, any price, any new paid service or account, and any legal document are the builder's (AGENTS.md §5).
+
+**Cost:** the exploration cost nothing. The slice costs nothing on staging. Live, Stripe Billing takes 0.7% of plan payments (read December 16 by the earlier school draft), on top of the card fee.
 
 ---
 
