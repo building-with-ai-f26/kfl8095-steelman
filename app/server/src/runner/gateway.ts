@@ -27,11 +27,20 @@ export interface GatewayRequest {
   maxCostUsd: number;
 }
 
-/** What came back, with what it cost in dollars. A failure names no model, since one may not have answered. */
-export type GatewayAnswer =
+/**
+ * What came back, with what it cost in dollars. A failure names no model, since one may not have answered. `counts` is
+ * the call's own tokens, which only a rewrite's answer carries (REWRITE_STEP), and only when the call reported them.
+ * `nothingSent` is on a rewrite's failed answer when no request went out, so its job can say that no rewrite ran. A cost
+ * of $0 doesn't say so: a call that OpenRouter turned away costs nothing too (openrouter-failures.ts).
+ */
+export type GatewayAnswer = (
   | { status: "answered"; output: unknown; model: string; costUsd: number }
   | { status: "refused"; model: string; costUsd: number }
-  | { status: "failed"; reason: string; costUsd: number };
+  | { status: "failed"; reason: string; costUsd: number }
+) & { counts?: CallCounts; nothingSent?: true };
+
+/** The step that narrows a side's draft once (argument-draft.ts), whose tokens its job records apart from the rest. */
+export const REWRITE_STEP = "rewrite";
 
 /**
  * The reason a gateway gives when it sent nothing because a check's worst case doesn't fit what the job may still
@@ -104,13 +113,14 @@ export function fakeGateway({
         return { status: "answered", output: (own.outcome as { output: unknown }).output, model: FAKE_MODEL, costUsd: own.costUsd };
       }
       const recorded = answers[list] === undefined && own ? own(request.input) : answers[list]?.[call - 1];
-      if (!recorded) return { status: "failed", reason: `The fake model has no recorded answer for call ${call} of this job.`, costUsd: 0 };
+      if (!recorded) return { status: "failed", reason: `The fake model has no recorded answer for call ${call} of this job.`, costUsd: 0, ...(request.step === REWRITE_STEP ? { nothingSent: true } : {}) };
       await wait(recorded.delayMs);
       const { outcome, costUsd } = recorded;
       counts.add(request.job, recorded.counts ?? null);
-      if (outcome.kind === "answer") return { status: "answered", output: outcome.output, model: FAKE_MODEL, costUsd };
-      if (outcome.kind === "refusal") return { status: "refused", model: FAKE_MODEL, costUsd };
-      return { status: "failed", reason: outcome.reason, costUsd };
+      const rewriteCounts = request.step === REWRITE_STEP && recorded.counts ? { counts: recorded.counts } : {};
+      if (outcome.kind === "answer") return { status: "answered", output: outcome.output, model: FAKE_MODEL, costUsd, ...rewriteCounts };
+      if (outcome.kind === "refusal") return { status: "refused", model: FAKE_MODEL, costUsd, ...rewriteCounts };
+      return { status: "failed", reason: outcome.reason, costUsd, ...rewriteCounts };
     },
   };
 }

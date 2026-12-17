@@ -132,3 +132,15 @@ export function capProblems(model: string, capUsd: number, effort: Effort = EFFO
   if (worstUsd <= capUsd) return [];
   return [`The evidence check names ${model}, whose worst case for one 30 KB page is $${worstUsd.toFixed(3)}, over the check's cost cap of $${capUsd}. Name a cheaper model, or raise the cap in server/src/runner/prices.ts.`];
 }
+
+/**
+ * The most one check of this page could cost, whatever wording it is given: a JSON string spends at most 6 bytes on a
+ * character. A side's draft keeps this much free before it asks for its one rewrite, so the rewrite can be checked
+ * (argument-draft.ts). With no price for the model it is 0, and the gateway then sends no check anyway.
+ */
+export function checkRoomUsd({ question, side, sourceText, address }: { question: string; side: string; sourceText: string; address: string }): number {
+  const priced = MODELS.find((one) => one.id === CHECK.model);
+  if (!priced) return 0;
+  const request = buildCheckRequest({ model: CHECK.model, wording: "", sourceText, finalUrl: address, effort: CHECK.effort, tag: "a".repeat(18), context: { question, side } });
+  return worstCaseCost(priced.price, Buffer.byteLength(JSON.stringify(request), "utf8") + 6 * LIMITS.wording);
+}

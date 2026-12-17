@@ -20,7 +20,7 @@
 
 import type { Kysely } from "kysely";
 import type { AccountCredits, CreditRow } from "@steelman/shared";
-import type { Database } from "./db/database.ts";
+import type { Database, Db } from "./db/database.ts";
 import type { Trx } from "./write-path.ts";
 
 /**
@@ -28,6 +28,13 @@ import type { Trx } from "./write-path.ts";
  * Stripe, and an adjustment gives back what a reversal took (a dispute won). M4d-5 adds expiry.
  */
 export type CreditReason = "grant" | "spend" | "refund" | "write_off" | "purchase" | "reversal" | "adjustment";
+
+/**
+ * How many free credits every account starts with, once (the builder's decision of December 17: "I think we should give
+ * everyone like 25 credits by default on account creation."). Migration 0036 gave the accounts that were already there
+ * the same number. A change here reaches only accounts that haven't had theirs.
+ */
+export const START_CREDITS = 25;
 
 /** A ledger row that was added, by ID, and the balance after it. */
 export interface Movement {
@@ -98,6 +105,32 @@ export async function grantCredits(trx: Trx, grant: { account: string; amount: n
   const before = await lockCredits(trx, grant.account, grant.at);
   const entry = await addRow(trx, { account: grant.account, amount: grant.amount, reason: "grant", causedBy: grant.causedBy, note: grant.note ?? null, refundOf: null, at: grant.at });
   return { entry, balance: before + grant.amount };
+}
+
+/** Whether a ledger row is an account's starting credits: a grant its own person caused, by making the account (migration 0036). */
+export function isStartGrant(row: { reason: string; account_id: string; caused_by: string | null }): boolean {
+  return row.reason === "grant" && row.caused_by === row.account_id;
+}
+
+/**
+ * Gives an account its starting credits, unless it has had them. Sign-in calls it before each session is made
+ * (sign-in.ts), and nobody can use an account without a session, so a sign-up that stops halfway gets them at the next
+ * try. Calls at once take turns at the credit account row, and the database refuses a second starting row
+ * (credit_ledger_one_start). A deleted or suspended account gets none. The account row is locked first, as a deletion
+ * locks it.
+ */
+export async function giveStartCredits(db: Db, account: string, at: Date): Promise<void> {
+  const given = (from: Kysely<Database>) =>
+    from.selectFrom("credit_ledger").select("id").where("account_id", "=", account).where("caused_by", "=", account).where("reason", "=", "grant").executeTakeFirst();
+  // A ledger row never goes away, so every sign-in after the first stops here and locks nothing.
+  if (await given(db)) return;
+  await db.transaction().execute(async (trx) => {
+    const live = await trx.selectFrom("account").select("id").where("id", "=", account).where("deleted_at", "is", null).where("suspended_at", "is", null).forShare().executeTakeFirst();
+    if (!live) return;
+    await lockCredits(trx, account, at);
+    if (await given(trx)) return;
+    await grantCredits(trx, { account, amount: START_CREDITS, causedBy: account, at });
+  });
 }
 
 /**
@@ -188,7 +221,7 @@ export async function writeOffCredits(trx: Trx, account: string, at: Date): Prom
 export const CREDIT_PAGE = 50;
 
 /** A ledger row as its person reads it: what happened, by how much, and when, naming no one. */
-function asCreditRow(row: { id: string; reason: string; amount: number; at: Date; note: string | null; kind?: string | null; purchase_id?: string | null }): CreditRow {
+function asCreditRow(row: { id: string; account_id: string; caused_by: string | null; reason: string; amount: number; at: Date; note: string | null; kind?: string | null; purchase_id?: string | null }): CreditRow {
   return {
     id: String(row.id),
     reason: row.reason as CreditRow["reason"],
@@ -196,6 +229,8 @@ function asCreditRow(row: { id: string; reason: string; amount: number; at: Date
     at: row.at.toISOString(),
     // Only a refund's note is sent, since it says why the credits came back. A grant's is the builder's own.
     ...(row.reason === "refund" && row.note !== null ? { note: row.note } : {}),
+    // The credits every account starts with, so the page says Steelman gave them and not the builder.
+    ...(isStartGrant(row) ? { start: true as const } : {}),
     // The kind of the person's own AI job a spend or its refund was for (M4f-4), only when the row names a job. Only the
     // export joins it, since the account page's read sends no spend and no refund (Dec 16).
     ...(row.kind ? { kind: row.kind } : {}),
@@ -222,7 +257,7 @@ export async function readOwnCredits(db: Kysely<Database>, account: string, befo
   if (!person) return null;
   let query = db
     .selectFrom("credit_ledger")
-    .select(["id", "reason", "amount", "at", "note", "purchase_id"])
+    .select(["id", "account_id", "caused_by", "reason", "amount", "at", "note", "purchase_id"])
     .where("account_id", "=", account)
     .where("reason", "not in", AI_USE);
   if (before !== null) query = query.where("id", "<", before);
@@ -239,7 +274,7 @@ export async function exportCredits(db: Kysely<Database>, account: string): Prom
   const rows = await db
     .selectFrom("credit_ledger")
     .leftJoin("ai_job", "ai_job.id", "credit_ledger.job_id")
-    .select(["credit_ledger.id", "credit_ledger.reason", "credit_ledger.amount", "credit_ledger.at", "credit_ledger.note", "ai_job.kind"])
+    .select(["credit_ledger.id", "credit_ledger.account_id", "credit_ledger.caused_by", "credit_ledger.reason", "credit_ledger.amount", "credit_ledger.at", "credit_ledger.note", "ai_job.kind"])
     .where("credit_ledger.account_id", "=", account)
     .orderBy("credit_ledger.id", "desc")
     .execute();

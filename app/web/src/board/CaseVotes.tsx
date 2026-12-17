@@ -45,21 +45,29 @@ function countSentence({ yes, no }: CaseVotes): string | null {
   return `${ofThem(yes, n)}.`;
 }
 /**
+ * What the votes mean, for a reader who hasn't voted (M7-10; the builder, Dec 17: the hint must explain the vote before
+ * you vote). Only people who agree with a case vote on it, and some who agree haven't, so it counts voters. Null when
+ * nobody has voted.
+ */
+function meaning({ yes, no }: CaseVotes): string | null {
+  const n = yes + no;
+  if (n === 0) return null;
+  if (n === 1) return `1 voter who agrees says the strongest arguments are ${yes ? "below" : "not below yet"}.`;
+  if (yes === 0) return `None of the ${n} voters who agree say the strongest arguments are below.`;
+  return `${yes} of ${n} voters who agree ${yes === 1 ? "says" : "say"} the strongest arguments are below.`;
+}
+/**
  * The hexagon's one short hint (M7-2), the same in the hint box and for a screen reader: the reader's own answer with
- * the count, or what stands in their way, or the question, then the count.
+ * the count; or the question, then the count, once they agree; or what the votes mean, with what stands in their way.
  */
 function hexHint(votes: CaseVotes, why: string | null, question: string): string {
   const n = votes.yes + votes.no;
-  const count = countSentence(votes);
-  const mine = why === null && votes.myAgree ? votes.myStrongest : null;
-  if (mine !== null) {
-    const said = mine ? "You said yes." : "You said no.";
-    if (n === 1) return said;
-    const of = ofThem(votes.yes, n);
-    return mine ? `${of}, including you.` : `${of}. You said no.`;
-  }
-  const first = why ?? (votes.myAgree ? question : "Agree with this case first.");
-  return count ? `${first} ${count}` : first;
+  if (why !== null) return [why, meaning(votes)].filter(Boolean).join(" ");
+  if (!votes.myAgree) return n === 0 ? "People who agree can vote on whether the strongest arguments are below." : `${meaning(votes)} Agree first to vote.`;
+  const mine = votes.myStrongest;
+  if (mine === null) return [question, countSentence(votes)].filter(Boolean).join(" ");
+  if (n === 1) return mine ? "You said yes." : "You said no.";
+  return mine ? `${ofThem(votes.yes, n)}, including you.` : `${ofThem(votes.yes, n)}. You said no.`;
 }
 
 /** The thumbs-up and the hexagon for one side, before its comments button. */

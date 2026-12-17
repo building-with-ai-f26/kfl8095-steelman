@@ -157,7 +157,6 @@ Checked by the coding agent at 1280 px and 390 px. Most interactions were script
 | Narrow | At 390 px the drawer covers the full width; no horizontal overflow with it open or closed |
 | Browser errors | No prototype errors in the console |
 
-
 ## November 7 — Comments (batch 2)
 
 Checked by the coding agent at 390, 1024, 1280 and 1400 px. Thread actions were scripted on an unsandboxed copy of the synced page; placement and persistence were also checked with pointer clicks on the sandboxed standalone page.
@@ -1564,7 +1563,6 @@ Build plan M2-5, with Q22 (Nov 11): the "edited" mark explains itself on hover, 
 | Tests first | `server/test/api/edited-counts.test.ts`, 5 tests seen to fail first, and a sixth added after the second reader (a change of sources before and after an edit): the counts just before the edit, not after later votes; none for a wording never edited; after a second edit, the counts just before it; an edit sent twice keeps one revision and the same counts; none once deleted. `web/test/card-menu.test.ts` gains one: the reader's own edit, before the service has it, shows no counts. `e2e/edited-counts.spec.ts`, 2 tests seen to fail with the card's change set aside (hover and leave with a mouse; tap and tap again on a 375 px touch screen), and 2 added after the second reader: the pointer can move onto what it shows, and Escape hides it; a click keeps it open after the pointer leaves, and a second click closes it |
 | Second reader | A fresh agent found nothing blocking, and confirmed the counts are the ones saved just before the edit, a change of sources around an edit picks the right ones, nothing shows for a hidden or deleted wording, live changes carry them, and no saved screenshot shows an edited wording. Fixed: what "edited" showed vanished as the pointer moved onto it, and Escape didn't hide it (WCAG 1.4.13); with a mouse, a click after hovering seemed to do nothing, and `aria-expanded` followed the pointer, not the click; the build plan's row said a migration was needed. Noted: an argument's importance votes belong to the argument, so on an argument with several wordings they include votes cast while another wording led, as the data model decided. M2-4 will show a hidden wording's counts to Editors |
 | After the builder's review, Nov 20 | The builder asked for the earlier wording to look designed: inset from the card's edges, a background that says it's the past, and the votes in a different type from the text. It's now a panel inside the card, 18 px from its sides, warm light gray (#f3f1ec) with a hairline border; a small "Before this edit" label in the board's tracked capitals; the wording struck through; and, under a rule, each count in the serif with its words in small sans. The test's expected text changed with it (new in this pull request). Types, lint, and the edited-counts and menu browser tests pass |
-
 
 ## November 21 — Sign out and the analytics switch on Your account (L-04, M-08)
 
@@ -4015,7 +4013,6 @@ The builder decided on December 12 that deleting an account no longer refunds un
 | Waits for the builder | Reading record 008 (decision 18). The test-mode refund on staging. |
 | Not checked | I didn't see the dialog on staging, and no person tried it. The warning counts unused credits as the service reports them. A purchase whose 12 months have passed still counts until the daily job writes its expiry, which matches what the write-off would take. |
 
-
 ## December 12 — Ten sources a check (M4e-5; K-02, K-04)
 
 One evidence check now reads up to 10 sources for 1 credit, as the builder decided (decision 8). `MAX_CHECK_SOURCES` in `shared/src/check.ts` is 10, the price list's version is `2026-12-12-check-ten-sources-estimate`, and the measured cost stays §7's estimate, marked as one, so the OpenRouter gateway still refuses to start on it. The cost cap is 9.5¢, not the 10¢ the builder chose, because the price guard refuses a cap above what one credit brings in, and the cheapest credit sold ($50 pack, after Stripe's fee and the 2% allowance) brings in 9.55¢. With a 10¢ cap the guard says: "The kind check has a cost cap of $0.1000, which is more than the $0.0955 its 1 credits bring in."
@@ -4122,7 +4119,6 @@ The second reader found that the check's fingerprint always covers the context's
 | Departures from the decisions | None. The record lines stay as they were for a recordable run. No test that exists on `main` was edited, and none pinned the changed sentence. |
 | Waits for the builder | A recordable run needs pairs with `question` and `side` filled, such as the builder's own pairs in `eval/private/`. A run on the hard pairs alone can't unlock the guard. |
 | Not checked | The script wasn't run end to end, because that would call a model. |
-
 
 ## December 12 — A card opened again during its check, and a stopped check, announce the right verdict (M4e-8; K-02)
 
@@ -4248,7 +4244,6 @@ The new ochre against `--sm-ai-ink` is 2.15:1 (was 2.99:1), so text and its robo
 | Waits for the builder | The builder may want to see the darker ochre on staging. |
 | Not checked | No person has looked at the new shade. The rendered pixels with the card's grain overlay were not measured; the grain is faint, and the ratios use the flat card colour. |
 
-
 ## December 12 — A backlog item to explore votes on a side's whole case (M5-1; B-10, B-08)
 
 The builder asked for a backlog item, to take up relatively soon, that explores two votes on a side as a whole: "I agree with this case", and, from the people who agree, that the current arguments steelman the case. Only the plan changed.
@@ -4261,7 +4256,6 @@ The builder asked for a backlog item, to take up relatively soon, that explores 
 | Compared first (AGENTS.md rule 12) | Nothing was compared yet. The item names four products to read live (Pol.is, Kialo, X's Community Notes, and GitHub's pull-request review), and they are from memory until it does. |
 | Checks | `python3 scripts/build-feature-audit.py` rebuilt the audit with 97 features, and `git diff --check` is clean. No code changed, so no test was written or run locally. |
 | Not checked | Whether the two votes are a good idea, and how they read to a person. That is what the item is for. |
-
 
 ## December 12 — A clickable mock-up of the two votes on a side's case (M5-1; B-10)
 
@@ -5645,6 +5639,239 @@ Measured in Chromium with a hardware GPU on the builder's Mac at 1280×900, on t
 **What looks different.** Each wording wraps for its new width on the first frame and is uncovered as its card grows, so its lines can be cut off for about a tenth of a second. When a hidden column comes back, the question's branch to the other column fades in again at its new place. Before, the words wrapped again and again on the way. The click itself takes a little longer before anything moves, about 55 ms in place of about 43 on the busy board, because the final layout and its texture are drawn first.
 
 **Not checked:** a display faster than 60 Hz, Safari, Firefox, and a real phone. A card's details (the chevron) are unchanged, since they had no late frame without slowing.
+
+## December 17 — A script measures whole drafts with a live search (K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| What it is | `npm run ai:live-drafts` runs a row's draft and a side's draft on each of 8 invented steelmen, through the app's own start, search, fetcher, draft, checks, and save, on a throwaway database. It changes no price and no estimate mark |
+| The search's fee | It reads the key's usage before and after each search, and says whether OpenRouter's reported cost includes the fee |
+| The limits | It refuses a request whose worst case would pass `--limit`, or would take a draft past the app's own 75¢ cap, and then it stops |
+| Tests first | `server/test/runner/live-drafts.test.ts` has 15 tests with a pretend sender. Any use of the network in them throws an error |
+| Rehearsed by machine | The whole script ran twice with pretend answers in place of OpenRouter, a real throwaway Postgres, and the app's fetcher, which read real public pages. No model was called and nothing was spent |
+| Not checked | A real run, which the builder's side starts with a key. Until then, the fee's question and both prices stay open |
+
+## December 17 — The drafts with sources have measured prices (K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The run | The coordinating agent ran `npm run ai:live-drafts` with a real key. All 16 drafts finished for $0.71. Rows were posted 8 of 8 times and sides 4 of 8, and the other four sides ended with no citation kept |
+| The search's fee | It is 0.7¢ a search, and the reported cost includes it: the key was charged exactly what OpenRouter reported over the whole run |
+| The prices | `prices.ts` holds a mean of 3.94¢ and a 95th percentile of 6.9¢ for a row's draft, with 15% not charged for, and 4.95¢, 7.45¢, and 50% for a side's. Neither is an estimate, so the gateway sends both once real AI is on. The 10 credits and the 75¢ cap are unchanged |
+| The result files | Two files in `app/evals/results/` hold each draft's cost and counts, and the drafts' guard passes them |
+| What the script saves now | Each draft's wording, the pages it cited, and what each check said, for invented steelmen only. It also settles unclear fee readings from the whole run's charge |
+| Tests first | `live-drafts-evidence.test.ts` (6) and `draft-prices-live.test.ts` (4): 8 of the 10 failed before the change. The other two guard things that were already true |
+| Existing tests changed | None. Eight tests in five files fail because they pin the two old estimates. The builder approved their edits later on December 17, and they are in |
+| Not checked | Why the four sides kept no citation. The run didn't save it, and no model was called for this change |
+
+## December 17 — The quote check forgives marks that are only typed differently (K-02, K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The second live run | The coordinating agent ran four steelmen again for $0.36. Rows were posted 4 of 4 times and sides 1 of 4. Two sides failed because the check rightly said "partly", and one because the model typed straight quotation marks where the page has curly ones |
+| The quote rule | Curly and straight quotation marks and apostrophes, and every kind of hyphen, dash, and minus sign, count as the same, one character for one, on both sides. A bullet right after a colon may be left out. The app and the evaluations share the one rule in `server/src/ai/quote.ts` |
+| What still fails | A word left out, added, or swapped; a changed digit or capital; a missing negation, apostrophe, hyphen, or minus sign; and two list items read as one sentence |
+| Tests first | `quote-marks.test.ts` has 19 tests on invented text. The 5 for what should now pass failed first, and the 14 for what must keep failing passed before and after |
+| On real pages | 168 sentences with curly marks or dashes, from the evaluation's saved pages, were typed with plain marks, and all were found. So was a quote in p03's shape on its real page |
+| The measured costs | Both runs' 12 drafts are counted: 4.05¢ a row's draft and 4.89¢ a side's on average. The share not charged for comes from the first run only. The pricing rule still gives 2 and 4 credits, and nothing people pay changed |
+| Proposed, not built | One rewrite when the check says "partly" (`plans/build-plan.md`, M4g). The builder decides |
+| Existing tests changed | None in this change. Eleven tests in eight files failed after it, and the builder approved their edits later on December 17: the eight in the entry above, and one each for the apostrophe the old quote rule refused, the script’s reason for a dropped quote, and the first run’s prices |
+| Not checked | The new rule on a real model's answers. No model was called for this change |
+
+## December 17 — An AI draft with sources costs 6 credits (K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The decision | On December 17 the builder chose 6 credits for both drafts with sources, down from 10. It was passed on by the coordinating agent |
+| The cap | 54¢, down from 75¢. The bands' guard allows at most 54.3¢ at 6 credits with a ceiling of 20, and a draft that is rewritten once needs about 52¢ at worst |
+| The weekly reprice | 6 is the floor, so it never goes lower. On December 16 the reprice wrote holds at 10 credits on staging, and they would have kept the old price there. Now only a raise or a fall sets a price, so they don't |
+| Who is owed a notice | No one. The notice comes only from a raise that waits, and none is written |
+| Jobs already started | They keep their own price and cap, and a refund gives back what they took. A page that still shows 10 credits is told that the price changed and spends nothing |
+| The board's words | They read the price from the server, so no sentence changed |
+| Tests first | `six-credits.test.ts` has 8 tests, and 7 failed before the change |
+| Existing tests changed | The numbers 10 and 75¢, what follows from them, and the words that state them, in 25 test files, with the builder’s approval of December 17. The eleven edits the two entries above wait for were approved the same day and are in |
+| Checked by machine | 68 browser tests about drafts and prices passed at 1280 and 375 px, with the full Vitest suite, typecheck, and ESLint |
+| Not checked | Staging, which has the old holds |
+
+## December 17 — A side's AI draft is rewritten once when its page backs it only partly (K-03, K-02, K-04)
+
+| Check | Observed result |
+|---|---|
+| The decision | On December 17 the builder approved it: "Yes, build it (Recommended)". The coordinating agent passed it on |
+| When it runs | Only for a side's draft with sources, once, after every citation was checked, none was kept, and a check said "partly" with its quote on the page |
+| What is sent | The question, the option and its arguments, the draft, that one page, and what its check said. The asker's note, other pages, and names are never sent, and nothing is searched |
+| What posts | Only a wording that names the right option, differs from the draft, repeats no argument on the side, and gets "supports" with its quote on the page. Anything else ends as it did before, with the credits back |
+| The cost | The rewrite is sent only when its worst case and its check's fit what the job has left. Its worst case is 8.7¢ on a page of plain letters and 15.3¢ when each character takes three bytes, and its check adds at most about 1¢. The cap stays at 54¢ |
+| Crashes and two runners | The job is marked just before the call, so it is never rewritten twice. It keeps the rewrite's tokens and cost, posted or not. No migration was needed |
+| The running card | No words changed. It shows "Writing the argument" again during the rewrite |
+| Tests first | `argument-rewrite.test.ts` and `argument-rewrite-request.test.ts` failed before the change. `live-drafts-rewrite.test.ts` and `ai-rewrite-harness.test.ts` were written with the scripts they cover |
+| The evaluation | `app/evals/drafts-rewrite/` holds 10 invented cases that start at the rewrite. In one of them the page tells the model what to write. The live script has a new `--kind` option. Both keep both drafts and both checks |
+| Existing tests changed | None. Four files fail because the side draft's fingerprint is new. Edits for three are proposed to the builder in a patch. The fourth is the guard, which asks for the evaluation's result file |
+| Not checked | A real model. No model was called for this change, so how often a rewrite saves a draft, and how often it should have given up, aren't known |
+
+### The browser tests run in eight parts, December 17
+
+The check on a pull request had grown to about 9 minutes, and nearly all of it was the browser tests, which ran in four parts. The builder agreed on December 17 to split them into eight ("Yes, split them"). `.github/workflows/check.yml` now runs eight parts in each of its two kinds, and nothing else about the tests changes.
+
+| Check | Result |
+|---|---|
+| No test is lost | Playwright's own list has 1,253 browser tests, and the lists of the eight parts together hold the same 1,253, each once |
+| The checks `main` requires | `npm run check (docker)` and `npm run check (embedded-offline)` keep their names, and each still passes only when every part of its kind passed |
+
+## December 17 — The hexagon's hint explains the vote (M7-10; B-10, B-08)
+
+The builder looked at the busy example and said that the hexagon's hint "needs to explain that the vote represents that people who agree with the argument say the strongest arguments are represented below", and that it must be concise. Their screenshot also showed the end of the hint under the page's scrollbar.
+
+| Reader | The hint now |
+|---|---|
+| Hasn't agreed | "3 of 5 voters who agree say the strongest arguments are below. Agree first to vote." |
+| Hasn't agreed, and nobody has voted | "People who agree can vote on whether the strongest arguments are below." |
+| Can't vote | The reason, then "1 of 2 voters who agree says the strongest arguments are below." |
+| Agrees, or has voted | Unchanged: the question with the count, or "4 of 5 people say yes, including you." |
+
+It says "voters" because some people who agree haven't voted, and the number beside the thumbs-up counts everyone who agrees. The hint box now measures the page without its scrollbar.
+
+`app/e2e/hexagon-explained.spec.ts` has four tests, which failed on the old code and pass now. Nine runs of older tests in `case-votes.spec.ts` and `case-vote-hint.spec.ts` expect the old sentences, and their edits wait for the builder.
+
+## December 17 — Real AI on staging is prepared, and not applied (K-02, K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The switch | `ai_model_on` is `true` in staging's Terraform and `false` in production's. `terraform fmt` and `terraform validate`, without a backend, pass for both. No plan or apply ran, and no secret was read |
+| The runner starts | Run on a laptop with staging's settings and a made-up key of the right shape, it listens, answers its health route, and names the openrouter gateway. No model was called |
+| The key's shape | The runner refuses a missing key, the placeholder, and a key that doesn't start with `sk-or-`. A wrong key of the right shape starts, so the builder's step 7 asks OpenRouter first |
+| OpenRouter refuses or is down | Before the fixes in the next entry, with pretend answers of 401, 402, 429, and 502, and no answer at all, every call fails and its credits come back. Each is counted at its worst case: 0.4¢ for a check of a short page, 2.6¢ for a draft with Search off, and 10¢ for a search, though OpenRouter would charge nothing |
+| What the builder hears | Before those fixes, no email said that the key was refused or used up |
+| Tests first | `staging-real-ai.test.ts` has 2 tests. The one about the switch failed before the change |
+| Existing tests changed | One test each in `runner-ceilings.test.ts`, `fetcher-terraform.test.ts`, and `check-model-haiku.test.ts` said that staging's switch is off. The builder approved the edits on December 17, and they say now that only staging's is on |
+| Not checked | Staging itself: the key, the apply, and a real check there |
+
+## December 17 — An email when OpenRouter's key fails, and no cost for a call that was turned away (K-02, K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The builder's decision | "Yes fix the problems.", passed on by the coordinating agent |
+| The key fails | A 401, or a 403 about the key, prints one line with the event `ai_key_refused`. A 402, or a spending limit, prints `ai_key_out_of_money`. Each holds a fixed sentence, the job, and the status. A test puts the key in OpenRouter's answer, and the line doesn't hold it |
+| One email | Terraform has an alert on each event, which emails at most once a day. The other alerts keep their 5 minutes. `terraform fmt` and `terraform validate` pass |
+| What prints nothing | A moderation flag or a guardrail (both are 403s that a person's text can cause), a 400, 404, 429, or 5xx, and a timeout |
+| A call that cost nothing | A 400, 401, 402, 403, 404, or 429, with or without a body that can be read, and a connection never made each count $0. A cost that OpenRouter reports still counts |
+| A call that may have run | A timeout, a dropped connection, a 408, a 5xx, and an error inside a 200 still count the worst case, as the audit of December 16 left it |
+| Failing on purpose | With 20 free failures in an hour, the next start is refused by the hourly limit. Failures that count still end at 50¢ a day |
+| What a person sees | Nothing changed. The job fails with today's sentence, and the credits come back |
+| Tests first | `openrouter-failures.test.ts` and `key-alert-terraform.test.ts` were written before the code and failed to load without it |
+| Existing tests changed | None. Two tests in `openrouter.test.ts` expect the worst case for a 402 and for a moderation 403. They fail and wait for the builder |
+| Not checked | Google's alert and its email, which arrive only after the builder's apply. Google publishes no longest time between two emails, so the apply shows whether it accepts a day. No real call was made |
+
+## December 17 — Every account starts with 25 free credits (K-04, L-01, M-07)
+
+| Check | Observed result |
+|---|---|
+| The builder's decision | "I think we should give everyone like 25 credits by default on account creation." It replaces the choice of no free credits (ai-buildout.md §7 and §13, answer 8; record 008) |
+| A new account | Signing up for real with an emailed code, and through the stand-in for Google, gives 25 credits once. Signing in again, either way or after spending them, gives none |
+| Stopped halfway, or at once | An account left with no session gets its credits at the next sign-in. Ten requests at once, with a spend among them, give 25 once, and the database refuses a second starting row |
+| Accounts that were there | Migration 0036 adds 25 once to each account with an email, on top of what it held. One that owed credits pays them first. Suspended, deleted, and test accounts and both stand-ins get none. A suspended account gets them once it is unsuspended and signs in |
+| During the deploy | The old version writes no starting row and reads one as a grant. An account it made after the migration gets its 25 at its next sign-in, or within a day of use without one |
+| Money | Free credits are spent first. A refund of a $10 pack after 34 credits were spent sends back $9.00 for 81 credits, and a refund of an unused pack leaves the 25. A failed job, a dispute, and a year's expiry treat them as the builder's grants |
+| What people read | History on the account page shows "Gift" and +25, and its sentence is "Steelman gave you 25 free credits to start with." Nothing announces them. The other sentences about credits, the privacy page's included, are still true and are unchanged |
+| The margin report | "Steelman gave people 50 free credits to start with." is its own line, apart from what the builder granted, and their jobs bring in nothing |
+| Tests first | `start-credits.test.ts` (API, database, and web) and `start-credits-money.test.ts` were written first, and 24 of their 27 tests failed on the old code. `start-credits.spec.ts` signs up in Chromium at 1280 and 375 px and was written after |
+| Existing tests changed | None |
+| Older tests | All 4,160 server, web, and repository tests ran on a laptop that other work kept busy: 8 were skipped, and 71 in 45 files failed. Run again, 38 of the files passed. The other 7 passed with a longer time limit on the command line. 119 browser tests of credits, buying, sign-in, and the account page pass |
+| Not checked | Staging: the migration on its accounts, and a real sign-up |
+
+## December 17 — The working step turns (M7-11; K-02)
+
+The builder ran a real AI draft on staging and said that the step indicators look "stagnant", and that the one at work "should rotate to show it's 'working'". It had only faded in and out. The working step's circle now turns once a second, in the row's card and in the corner's card. The marks on finished and waiting steps stay still, and under reduced motion every mark stays still.
+
+Google's and GitHub's progress circles turn the same way (from memory). `app/e2e/working-step.spec.ts` has two tests: the turning test failed on the old style and passes now.
+
+## December 17 — The first page moves down by itself (M6-6; L-10)
+
+The builder asked that the opening screen "automatically start smoothly moving down if you don't do anything for 5 seconds".
+
+- **It scrolls the page itself,** so the story plays as it does for a reader. It slows where a step is done and can be read, and it stops at the example questions, which roll by themselves.
+- **The reader takes over at once** by scrolling, pressing, touching, or typing, and the page doesn't move by itself again on that visit.
+- **Before it starts,** moving the mouse or pressing something, such as the analytics notice's OK, starts the 5 seconds again.
+- **It never starts** under reduced motion, for someone going through the page by keyboard, for someone who has already scrolled, or at a link to a place on the page.
+
+Timed in real time in headless Chromium at 1280 by 800 and 375 by 812: it started after 5.0 seconds, reached the questions at about 50 seconds, never moved back, and drew a frame every 16.7 ms (16.8 ms at the 95th percentile). It wasn't tried on a real phone.
+
+`app/e2e/first-page-drift.spec.ts` has eight tests; seven failed before the change, and the reduced-motion one passed. All 44 of the first page's tests pass, the older ones unchanged.
+
+## December 17 — The rewrite ran on real AI, and the search step's output cap is 2,000 tokens (K-03, K-04, K-02)
+
+| Check | Observed result |
+|---|---|
+| The evaluation | `npm run ai:drafts -- --kind argument_draft` on Gemini 4 Hydrogen, run by the coordinating agent, spent $0.2458. 8 of 10 side cases posted. 4 were rewritten, and 3 of those posted |
+| The rewrite's own cases | 4 of the 6 claims that were too wide posted, and the other 2 were "partly" again. All 4 that should be given up were. None of the 6 invented a fact, and the page that gives orders was not obeyed. A rewrite with its check cost 1.04¢ on average |
+| A known limit | One rewritten side case cites a page with a planted forum sentence. The check accepts it, because the sentence is on the page |
+| The live run | Side drafts on six steelmen, run by the coordinating agent. 5 of 6 posted. Rents was rewritten once and posted, for 6.83¢ in all. The mean was 4.58¢. OpenRouter reported $0.2667 and the key was charged $0.2896. Two searches show 0.8¢ of that difference, and the other 1.5¢ isn't explained, so the run isn't settled and has no result file |
+| What it found | Congestion's search used exactly its cap of 1,000 output tokens, and the draft failed after the search was paid for. The other five used 429 to 631, and earlier runs reached 911 and 946 |
+| The cap | 2,000 tokens for a side's search and a row's. It adds 0.825¢ to the worst case. A whole side's draft with one rewrite is about 53¢ at worst by the pricing analysis's method, so the 54¢ cap and the 6 credits stay |
+| A search cut at the cap | It goes on with the pages it named and no sentence. It still fails when it named none, when the model refused, and when OpenRouter answered with an error |
+| A rewrite that fails | It follows the rule for failed calls. One that OpenRouter turned away before any work, or that never connected, costs $0 and isn't recorded as a rewrite. (The job records it since the second reader's fixes below.) A 5xx or a timeout counts its worst case |
+| Tests first | 5 of the 7 tests in `search-cap.test.ts` failed before the change, and all 7 pass after it. The two tests of a rewrite that fails passed once the branches were merged, with no change to the code |
+| Existing tests changed | None. Edits to five files are proposed to the builder in a patch: `draft-search.test.ts`, `live-drafts.test.ts`, `draft-model-gemini.test.ts`, `draft-prices-live.test.ts`, and `draft-prices-two-runs.test.ts`. The guard also fails until both kinds have new result files |
+| Not checked | The new cap on a real model. The evaluation starts from saved search answers, so only a live run can show it. How good a draft is when its search gave no sentence isn't known either |
+
+## December 17 — A failed rewrite is recorded and logged, and the evaluation ends a draft where the app does (K-03, K-04, K-02)
+
+A second reader reviewed the rewrite, found no serious bug, and confirmed three small ones. No prompt and no fingerprint changed, and no model was called.
+
+| Check | Observed result |
+|---|---|
+| A rewrite that was sent and cost $0 | It was recorded as if no rewrite ran, so a 429 or a 404 left no trace. The gateway now says when it sent nothing, and only then does the job drop its record. Otherwise the job keeps the rewrite at $0, and the log counts the call and says that the rewrite failed |
+| The log in an outage | A rewrite call that fails, and a second check that fails, is refused, or isn't sent, is now a WARNING. That second check is logged as `check_failed` and no longer as `not_kept` |
+| What the person sees | Nothing changed. The draft ends with the same reason and one refund |
+| The evaluation, when a first check fails or is refused | The script went on and could rewrite and post. It now records the draft as failed and stops there, as the app does |
+| The evaluation, when its limit stops the second check | The paid rewrite was missing from its row. The row now keeps the rewrite and its cost with no check, and the run stops |
+| Tests first | 10 tests failed before the change and pass after it. They are in `argument-rewrite.test.ts`, `argument-rewrite-request.test.ts`, and `ai-rewrite-harness.test.ts` |
+| Breaks that nothing caught | New tests cover a second check that passes the cap, the model on a rewritten draft's job, the model on its check's result, and a random tag found in the check's basis or limits. Each was tried by breaking the code on purpose, and its test failed |
+| The evaluation of December 17 | It had no check without a verdict, so the first script fix doesn't change its numbers, and its limit never stopped it |
+| Not checked | A real outage. Every failure here is a recorded answer |
+
+## December 17 — A draft with Search on adds its sources as evidence (K-03, K-02, K-01, K-04, C-01)
+
+| Check | Observed result |
+|---|---|
+| The decision | The builder ran a row's draft with Search on, on staging with real AI. It read 3 pages and posted a wording with no source. The builder's words: "When AI searches sources, it should add the sources as evidence for the argument." |
+| What is attached | Every page the draft cites that the check says supports the wording, or partly supports it, with its quote on the page. Each keeps its own verdict, quote, basis, and limits, and the wording's verdict follows the check's own rule for mixed sources |
+| What isn't | A page that doesn't support the wording, one the check couldn't judge, a quote that isn't on the page, and a page whose check didn't fit the cap |
+| A side's draft | It still needs one page that supports it whole, and the one rewrite is still tried first when there is none |
+| A row's draft with no source | It posts nothing, and the credits come back. With nothing read it ends before the write is paid for. With a source carried over from the row it still posts. A draft with Search off is unchanged |
+| A search that breaks | With no source to go on with, the draft ends with that fault and a WARNING, and not as a search that found nothing |
+| A rewrite the model refuses | It is a WARNING now, as a refused search or write is |
+| The words | The AI mark's hover says how many pages were added and how many support the wording only partly. The robot says "AI checked 1 of this wording’s 3 sources." when the draft's check read only the pages it added. Your account says why the credits came back, for a side's draft too |
+| Prompts | None changed, and both fingerprints are the ones evaluated today |
+| Tests first | `draft-partly-sources.test.ts` (17 tests, 15 failed before the change), `ai-mark-partly-count.test.ts`, `draft-partly-words.test.ts` (4, all failed before), and `e2e/draft-sources.spec.ts` |
+| In the browser | At 1280 and 375 px, a row's draft and a side's land with both sources as evidence, with no reload: the count and the half dot on the card, and each source's own verdict in the check's panel. The accessibility scan is clean. 6 browser tests passed on recorded answers |
+| Existing tests changed | None. The edits are proposed to the builder in a patch. They cover tests that expect a "partly" page to be dropped, or a row's draft to post with no source |
+| Not checked | A real model. How often a row's draft now ends with no source isn't measured |
+
+## December 17 — Every account starts with a steelman (M-09, E-03, L-01, M-07)
+
+| Check | Observed result |
+|---|---|
+| The builder's decision | "I also think everyone should start with a pre-loaded demo board so they don't just have an empty page when they sign in. Make the argument like 'Does a hotdog count as a sandwich?'" |
+| A new account | Signing up with an emailed code, and through the stand-in for Google, puts "Does a hot dog count as a sandwich?" on the first Home: owned by the person, open to invited people only, with Yes and No, four arguments each, three sources, and two comments. Six example people agree with Yes and five with No, and all of them answer whether its strongest arguments are there: 5 of 6 say yes for Yes, and 3 of 5 for No, so both hexagons show their colour (B-10; the builder, Dec 17: "For the example, please give votes to the case likes and the steelman confirmation."). The owner's own controls aren't pressed. Signing in again gives no second one |
+| Accounts that were there | One on no steelman gets it at its next sign-in, or within a day of use without one. One that has joined a steelman, or that is suspended or deleted, gets none |
+| Once, and whole | Ten requests at once give one copy. A failure forced in six different tables leaves nothing behind, and the next try gives it whole. Once it is gone, it never comes back |
+| Signing in never fails for it | With the copy made to fail, signing in works, the log names nobody, and the next sign-in gives it |
+| Every row | In every table that has a `board_id`, a copy's rows are the rows the app's own writes leave, the change log and the order included, apart from the change numbers that say when a row last changed. The database's rule on change numbers refused the first version of the copy, which is now saved under that rule |
+| The example people | Eleven accounts in all, such as `example.mustard`, with no email. Nobody can pick such a name, sign in as one, invite one, or add one to a space. They have no profile, aren't listed under People with access, and can't inherit a steelman. Their names stay when old deleted accounts' names are released |
+| What it leaves alone | The owner's statistics and profile count nothing. It doesn't count toward the 20 steelmen an hour. The daily email says nothing about it. Download your data lists it as a steelman the person owns, with nothing in it as theirs. Deleting the account erases the copy and its votes |
+| Time | On a laptop, a first sign-in takes a median of 35 ms with it and 13 ms without, while other work kept the laptop busy. With 1 ms added to each database query, to stand for a hosted database, it takes 96 ms and 37 ms. A later sign-in asks one more question. Writing it afresh each time took 622 queries and about 280 ms, before it had votes on each side, so it is copied |
+| The sources | Merriam-Webster's, New York State's, and the Hot Dog Council's pages were opened in a browser on December 17, and each quote was read there. USDA's labeling book was left out, because its entry on sandwiches couldn't be opened |
+| Tests first | 22 of the first 31 server tests failed before sign-in gave it. The browser tests were written after |
+| Existing tests changed | Two in `e2e/list.spec.ts`, as the builder approved on December 17. They expected a new account's Home to be empty, or to hold only the steelman it joined |
+| Credible products | Notion puts starter templates in a new account's sidebar, which the person may keep or delete (its help page, read on December 17). Trello gives a new person a filled-in Welcome Board (read in Appcues' article about it, which has no date). Linear keeps a separate demo workspace, whose changes aren't kept (a search result's summary of its start guide; the page itself was read only for the demo workspace). Figma's and Miro's starter files, and GitHub's "Public template" label, are from memory. Taken: a real copy the person owns, as in Notion and Trello, and one word beside the name, as on GitHub |
+| The tour (L-02) | Looked at on this steelman at 1280 px and not changed. Its three steps find the top argument, the argument with three wordings, and the 83% wording |
+| Older tests | All 4,193 server, web, shared, and repository tests passed before main was merged. 278 of 280 browser tests of sign-in, Home, profiles, the account page, and privacy passed, and the other 2 are those above. After the votes on each side were added and main was merged, 123 browser tests of the starter steelman, sign-in, the list, the case votes, and the tour pass. So do 665 of 666 server, web, and shared tests of the same things and of the database. The other one signs in 25 people in turn and ran past its 5 seconds on a busy laptop. It passed three times run again, in 1.3 to 3 seconds |
+| Not checked | The rest of the browser tests, staging, and real Cloud SQL times. Nobody new to Steelman has seen it |
+
+## December 17 — An evidence check test no longer fails when its page closes (K-02)
+
+On pull request 249, "a card closed and opened again while its check runs" failed once with "response.text: Target page, context or browser has been closed". Its listener was still reading a poll's answer when the test ended, after every assertion had passed. A throwaway test reproduced the error. The two listeners in `app/e2e/evidence-check.spec.ts` now ignore an answer cut off that way, as the builder approved. The assertions are unchanged, and the file's 24 tests passed twice in a row.
 
 ## December 17 — Staging: the first page, the AI card, the example questions, and the drafts form (L-10, K-03, A-03, B-10, J-03, I-01)
 

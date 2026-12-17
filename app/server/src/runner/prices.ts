@@ -16,15 +16,16 @@
 // openrouter.
 //
 // `wording_draft` is a row's AI draft (M4f-1) and `argument_draft` a side's
-// (M4g-1). Both prices are the builder's of December 15 (ai-buildout.md §13,
-// answer 25; M4f-6): 10 credits, a cost cap of 75¢, and a time cap of 20
-// minutes, inside Cloud Tasks' 30, because each draft searches the web, opens
-// pages, and checks them. The wording draft rose from 3 credits and 25¢, and
-// the rise needs no 30 days' notice, because no one holds credits while
-// payments are off everywhere. Their measured costs are still the pricing
-// analysis's estimates on Gemini 4 Hydrogen. The evaluation of December 16
-// replayed saved search answers, so it didn't measure what a live search
-// costs, and no real model is asked to write one on a guessed price (M4f-3).
+// (M4g-1). Both prices are the builder's of December 17 (ai-buildout.md §13,
+// answer 25): 6 credits, down from the 10 of December 15. A fall needs no
+// notice. The cost cap is 54¢, down from 75¢: the most the bands' guard allows
+// at 6 credits, which bring in 54.3¢ after OpenRouter's fee, and more than the
+// worst case of about 53¢ for a side's draft that is rewritten once. The time
+// cap is 20 minutes, inside Cloud Tasks' 30, because each draft searches the
+// web, opens pages, and checks them. Their measured costs come from the run of
+// December 17, which ran 8 whole drafts of each kind with a live search on
+// Gemini 4 Hydrogen (scripts/ai-live-drafts.ts; record 007), so the gateway
+// may send them once real AI is on.
 //
 // `wording_sketch` and `argument_sketch` are the drafts without sources
 // (M4g-7, the builder's decision of December 15): 1 credit each, a cost cap
@@ -82,22 +83,28 @@ const KINDS = {
     timeCapMinutes: 10,
     measured: { meanUsd: 0.0126, p95Usd: 0.0234, notChargedShare: 0.2, source: "evals/results/check-e6c5b014f7161a0d.json", estimate: false },
   },
-  // The pricing analysis's figure for a draft that researches on Gemini 4 Hydrogen: 10.4¢ on average and 33.1¢ at its
-  // worst case, with 15% of jobs not charged for (a draft that couldn't be written or matched the row gives its credits
-  // back).
+  // Two live runs on December 17, 2026 (8 drafts on 8 steelmen, then 4 of those steelmen again) cost 4.05¢ a draft on
+  // average and 5.29¢ at most. The key was charged exactly what OpenRouter reported, the search's fee of 0.7¢ included.
+  // The dearest of 12 isn't a 95th percentile, so this is a bound that 95% of drafts fall under with 95% confidence, if
+  // costs are spread normally: the mean and 3.187 standard deviations, the factor for 8 drafts, because there were only
+  // 8 steelmen. They were small and invented, so a long one can cost more. Every draft was posted, which can't show a
+  // share of failures this small, so the analysis's 15% stays as the cautious figure.
   wording_draft: {
-    credits: 10,
-    costCapUsd: 0.75,
+    credits: 6,
+    costCapUsd: 0.54,
     timeCapMinutes: 20,
-    measured: { meanUsd: 0.104, p95Usd: 0.331, notChargedShare: 0.15, source: "plans/reviews/ai-pricing-2026-12-12.md", estimate: true },
+    measured: { meanUsd: 0.0405, p95Usd: 0.0695, notChargedShare: 0.15, source: "evals/results/wording-draft-300c03d7ced0821b-live.json", estimate: false },
   },
-  // The analysis's figure for an argument draft on Gemini 4 Hydrogen: 14.0¢ on average and 35.6¢ at its worst case, with
-  // 30% of jobs not charged for (a draft with no citation the check kept gives its credits back).
+  // The same runs' 12 drafts for a side cost 4.89¢ on average and 6.05¢ at most, and the 95th percentile is the same
+  // kind of bound. In the first run 4 of 8 kept no citation, so their credits would have come back: 50%. The second run
+  // isn't counted in that share, because its 4 steelmen were chosen for having failed.
+  // Both runs came before the one rewrite of a side's draft (argument-draft.ts). It adds about 2¢ to a draft that would
+  // otherwise fail, by estimate, so the next live run measures this kind again.
   argument_draft: {
-    credits: 10,
-    costCapUsd: 0.75,
+    credits: 6,
+    costCapUsd: 0.54,
     timeCapMinutes: 20,
-    measured: { meanUsd: 0.14, p95Usd: 0.356, notChargedShare: 0.3, source: "plans/reviews/ai-pricing-2026-12-12.md", estimate: true },
+    measured: { meanUsd: 0.0489, p95Usd: 0.073, notChargedShare: 0.5, source: "evals/results/argument-draft-bded194f173d4d65-live.json", estimate: false },
   },
   // One call with the steelman's first wordings and no source. On 10 small invented steelmen it cost 0.62¢ on average
   // and 0.73¢ at the 95th percentile, rounded up here. A long steelman costs more to read: the most a draft is sent,
@@ -120,7 +127,7 @@ const KINDS = {
 } as const;
 
 export const PRICE_LIST = {
-  version: "2026-12-15-wording-draft-ten-credits-and-drafts-without-sources",
+  version: "2026-12-17-wording-draft-and-argument-draft-six-credits",
   kinds: KINDS satisfies PriceKinds<typeof KINDS>,
 } as const satisfies { version: string; kinds: Record<string, Price> };
 
@@ -129,7 +136,7 @@ export type JobKind = keyof typeof PRICE_LIST.kinds;
 /**
  * Each kind's band (K-04, M4j-5; plans/build-plan.md, M4j, "The bands"): its floor is its price on the list above, and
  * the weekly reprice (payments/reprice.ts) moves it by one step at a time, never under the floor or over the ceiling.
- * Both researched drafts run from 10 to 20 credits by 2. The evidence check's ceiling is its floor, because 1 credit is
+ * Both researched drafts run from 6 to 20 credits by 2. The evidence check's ceiling is its floor, because 1 credit is
  * one check of up to 10 sources (ai-buildout.md §13, answers 5 and 27), so its price never moves. The drafts without
  * sources run from 1 to 2 credits by 1 (M4g-7). The test job has no band. The price guard checks each band
  * (current-price.ts, checkPriceBands).

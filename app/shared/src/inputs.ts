@@ -122,3 +122,14 @@ export const RESERVED_USERNAMES: readonly string[] = [
 export function isAllowedUsername(username: string): boolean {
   return username.length >= USERNAME.min && username.length <= USERNAME.max && USERNAME.pattern.test(username) && !RESERVED_USERNAMES.includes(username.toLowerCase());
 }
+
+/**
+ * How the names of the starter steelman's example people begin (M-09). A username someone picks has no dot in it, so no
+ * person's name can begin this way, and a name that does says plainly that it is an example.
+ */
+export const EXAMPLE_PREFIX = "example.";
+
+/** Whether an account's ID or username is one of the starter steelman's example people. */
+export function isExamplePerson(name: string): boolean {
+  return name.startsWith(EXAMPLE_PREFIX);
+}

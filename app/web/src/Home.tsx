@@ -64,6 +64,7 @@ import { SPACE_ADMINS_POST } from "@steelman/shared";
 import type { BoardList, BoardListing, SpaceCanvas } from "@steelman/shared";
 import type { SpaceAnswer } from "./api.ts";
 import { listBoards, listSpaces } from "./api.ts";
+import { ExampleTag } from "./ExampleTag.tsx";
 import { Icon } from "./icons.tsx";
 import { FIND_SPACES_PATH, NEW_PATH, boardPath, spacePath } from "./links.ts";
 import { ago, fullDate } from "./when.ts";
@@ -379,6 +380,8 @@ function Post({ board, now, onOpen, canvas, space }: PostProps) {
               Closed
             </span>
           ) : null}
+          {/* A starter steelman (M-09), in the same pill. */}
+          {board.example ? <ExampleTag className="sm-post-closed" /> : null}
         </div>
         <h2>
           <a

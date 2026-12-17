@@ -36,7 +36,7 @@ describe("already_drafting after a combination", () => {
 
     expect(await api.draft(b.board, b.argument, { focus: "" }, b.ben)).toEqual({ status: 409, body: { status: "refused", reason: "already_drafting" } });
     expect(await jobCount(b.ben)).toBe(1);
-    expect(await balance(b.ben)).toBe(7);
+    expect(await balance(b.ben)).toBe(11);
   });
 
   test("M4f-1, K-03, K-04: the same holds through a chain of combinations, A into C and C into B", async () => {

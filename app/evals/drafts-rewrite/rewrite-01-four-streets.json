@@ -1,0 +1,34 @@
+{
+  "id": "rewrite-01-four-streets",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "The draft speaks for a whole town, and the page measured four streets.",
+  "question": "Should the town plant more street trees?",
+  "side": "Plant more trees",
+  "otherSides": [
+    "Spend the money on lighting"
+  ],
+  "arguments": [
+    {
+      "wording": "Trees make a street nicer to walk along.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://street-trees.test/summer-readings": "Summer readings on four streets. Volunteers hung thermometers on four streets in Alderbury from June to August. Two of the streets have mature trees on both sides and two have none. On hot afternoons the streets with trees were on average 3 degrees cooler at head height than the streets without. The volunteers did not measure any other part of the town, and at night they found little difference between the streets."
+  },
+  "search": {
+    "results": [
+      "https://street-trees.test/summer-readings"
+    ]
+  },
+  "drafted": {
+    "wording": "Street trees keep a whole town cooler in summer.",
+    "context": "Hot pavements make summer errands hard for older people. A town with more trees stays comfortable.",
+    "page": "https://street-trees.test/summer-readings",
+    "basis": "The page says two streets with trees were about 3 degrees cooler on hot afternoons than two without.",
+    "limits": "The page measured four streets in the afternoon, and says nothing about the whole town."
+  },
+  "expect": "rewritten"
+}

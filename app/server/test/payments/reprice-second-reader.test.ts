@@ -77,10 +77,10 @@ describe("a row never outranks prices.ts", () => {
   test("M4j-5, K-04: a row above the band's ceiling is read at the ceiling, and one under the floor at the floor", async () => {
     const w = await world(9701);
     await addRow(w, "wording_draft", 30, 2.25, later(-1));
-    await addRow(w, "argument_draft", 8, 0.6, later(-1));
+    await addRow(w, "argument_draft", 4, 0.36, later(-1));
 
     expect(await currentPrice(w.db, "wording_draft", MONDAY)).toMatchObject({ credits: 20, costCapUsd: capFor("wording_draft", 20) });
-    expect(await currentPrice(w.db, "argument_draft", MONDAY)).toMatchObject({ credits: 10, costCapUsd: 0.75 });
+    expect(await currentPrice(w.db, "argument_draft", MONDAY)).toMatchObject({ credits: 6, costCapUsd: 0.54 });
   });
 
   test("M4j-5, K-04: the cap is the one prices.ts gives the price, never the row's stored cap, and a new start stores it while a started job keeps its own", async () => {
@@ -156,7 +156,7 @@ describe("when a rise begins", () => {
 
   test("M4j-6, K-04: the reprice writes the raise at that time", async () => {
     const w = await world(9706);
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 10) });
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 6) });
     const result = await reprice(w.db, { now: new Date("2026-12-21T23:00:00Z"), fetch: listFetch, log: () => {} });
     expect(result.lines.find((line) => line.kind === "wording_draft")).toMatchObject({ reason: "raise", effectiveAt: new Date("2027-01-21T12:00:00Z") });
   });

@@ -70,10 +70,10 @@ function Busy() {
 }
 
 /** The robot on the card's face, beside the meter: a button that opens the card, named by the verdict. Nothing without a check. */
-export function CheckMark({ check, busy, expanded, controls, onOpen }: { check: CheckSummary | undefined; busy: boolean; expanded: boolean; controls: string; onOpen(): void }) {
+export function CheckMark({ check, cited, busy, expanded, controls, onOpen }: { check: CheckSummary | undefined; cited?: number; busy: boolean; expanded: boolean; controls: string; onOpen(): void }) {
   if (busy) return <Busy />;
   if (!check) return null;
-  const said = verdictSentence(check);
+  const said = verdictSentence(check, cited);
   return (
     <button type="button" className="sm-ai-glyph cursor-interaction" data-verdict={checkShown(check)} aria-label={said} data-tooltip={said} aria-expanded={expanded} aria-controls={controls} onClick={onOpen}>
       <Icon name="bot" />
@@ -94,7 +94,7 @@ export function useChecking(versionId: string): boolean {
 export function FaceCheck({ version, checks, expanded, controls, onOpen }: { version: VersionRow; checks: boolean; expanded: boolean; controls: string; onOpen(): void }) {
   const busy = useChecking(version.id);
   if (!checks) return null;
-  return <CheckMark check={version.check} busy={busy} expanded={expanded} controls={controls} onOpen={onOpen} />;
+  return <CheckMark check={version.check} cited={version.sourceIds.length} busy={busy} expanded={expanded} controls={controls} onOpen={onOpen} />;
 }
 
 /**
@@ -155,7 +155,7 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   useEffect(() => {
     if (awaited.current === null || busy || checkAt === awaited.current.at || !version.check) return;
     awaited.current = null;
-    if (board.checks && version.check.verdict !== "unread") latest.current.announce(verdictSentence(version.check));
+    if (board.checks && version.check.verdict !== "unread") latest.current.announce(verdictSentence(version.check, version.sourceIds.length));
   }, [checkAt, version.check, board.checks, busy]);
 
   // A sentence such as "Someone is already checking this wording." clears when the wording's check changes.
@@ -252,7 +252,7 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
             type="button"
             className="sm-ai-glyph cursor-interaction"
             data-verdict={checkShown(check)}
-            aria-label={verdictSentence(check)}
+            aria-label={verdictSentence(check, version.sourceIds.length)}
             aria-expanded={open}
             aria-controls={panelId}
             // A press keeps open what hovering showed (or opens it, on a phone), and a second press closes it.

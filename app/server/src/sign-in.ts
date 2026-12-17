@@ -24,8 +24,10 @@ import { sql } from "kysely";
 import type { Kysely } from "kysely";
 import { CODE_LASTS_MINUTES, SESSION_LASTS_DAYS, emailAddress, isAllowedUsername, USERNAME } from "@steelman/shared";
 import type { Clock, IdSource } from "@steelman/shared";
+import { giveStartCredits } from "./credits.ts";
 import type { Db } from "./db/database.ts";
 import type { EmailSender } from "./email.ts";
+import { giveStarterBoard } from "./starter-board.ts";
 import { claimFirstUsername } from "./username.ts";
 
 export interface SignInDependencies {
@@ -153,6 +155,16 @@ export function createSignIn({ db, clock, ids, origin, secret, email, google }: 
   /** The account a request's session signs in, read before Better Auth answers it. */
   const sessionOf = async (headers: Headers | undefined) => (headers ? await auth.api.getSession({ headers }) : null)?.user ?? null;
 
+  /** Gives the starter steelman (M-09). A failure never stops a sign-in: it leaves nothing behind, and the next sign-in tries again. */
+  const starterBoard = async (account: string): Promise<void> => {
+    try {
+      await giveStarterBoard({ db, clock, ids }, account);
+    } catch {
+      // No account in the log.
+      console.error("sign-in error: the starter steelman wasn't given, and the next sign-in tries again");
+    }
+  };
+
   const auth = betterAuth({
     appName: "Steelman",
     baseURL: origin,
@@ -211,8 +223,25 @@ export function createSignIn({ db, clock, ids, origin, secret, email, google }: 
             // ?error=ACCOUNT_SUSPENDED.
             const account = await db.selectFrom("account").select("suspended_at").where("id", "=", session.userId).executeTakeFirst();
             if (account?.suspended_at) throw new APIError("FORBIDDEN", { code: SUSPENDED, message: "This account is suspended." });
+            // Every account starts with free credits (K-04, Dec 17). They are given here and not where the account is made,
+            // because Better Auth runs its hook after that write, so a crash between the two would lose them. Without a
+            // session nobody can use the account, so none is ever used before its credits are there.
+            await giveStartCredits(db, session.userId, clock.now());
+            // And with a steelman of its own, so nobody's first Home is empty (M-09, Dec 17).
+            await starterBoard(session.userId);
             // Better Auth merges what this returns over the session, so the two are blanked rather than left out.
             return { data: { ...session, userAgent: undefined, ipAddress: undefined } };
+          },
+        },
+        update: {
+          // Better Auth renews a session in use once a day. That reaches a person the version before this one signed up
+          // while it was being replaced, who has a session and no starting credits. A session that ended at that moment
+          // was not renewed, and Better Auth then passes null, whatever its types say.
+          after: async (session: { userId: string } | null) => {
+            if (!session) return;
+            await giveStartCredits(db, session.userId, clock.now());
+            // The same for the starter steelman, which an account made before December 17 gets here if it is on none.
+            await starterBoard(session.userId);
           },
         },
       },

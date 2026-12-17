@@ -33,9 +33,9 @@ describe("the quote rule", () => {
     expect(findQuote("Injuries fell by a third in one district last year", page.text)).toBe(true);
   });
 
-  test("M4a-1, K-02: a difference in case or in the apostrophe is not ignored", () => {
+  test("M4a-1, K-02: a difference in case is not ignored, and an apostrophe that is only typed differently is", () => {
     expect(findQuote("road injuries fell by a third in one district last year", saved)).toBe(false);
-    expect(findQuote("The council’s transport officer said the change cost less", saved)).toBe(false);
+    expect(findQuote("The council’s transport officer said the change cost less", saved)).toBe(true);
     expect(findQuote("The council's transport officer said the change cost less", saved)).toBe(true);
   });
 

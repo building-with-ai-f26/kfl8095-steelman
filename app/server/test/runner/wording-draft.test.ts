@@ -31,7 +31,7 @@ import { draftBoard, draftReaders, link, queuedDraft, wrote } from "./draft-worl
 // wording, and posts it as the asker's ordinary write: at the end of the row,
 // at revision 1 naming the job as its origin, citing the sources it read, in
 // one change. Every way it ends without a posted
-// wording gives the 10 credits back, and the note is cleared whenever it ends.
+// wording gives the 6 credits back, and the note is cleared whenever it ends.
 //
 // Every page comes from a fake reader of saved pages and every answer from the
 // fake gateway's recorded answers, on connections that are the app's own role.
@@ -84,11 +84,11 @@ async function expectFailedAndRefunded(b: CheckBoard, job: string, reason: strin
 describe("the parts of a draft", () => {
   test("M4f-2, K-03, K-04: a draft's steps are read, search, open, write, and check, and it reads at most 10 sources of 20,000 characters and posts at most 500", () => {
     expect(JOB_STEPS.wording_draft).toEqual(["read", "search", "open", "write", "check"]);
-    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20 });
+    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 6, costCapUsd: 0.54, timeCapMinutes: 20 });
     expect([MAX_DRAFT_SOURCES, MAX_DRAFT_SOURCE_CHARS, MAX_DRAFT_CHARS]).toEqual([10, 20_000, 500]);
   });
 
-  test("M4f-2, K-03: without the draft's runner, a draft job fails with the reason error, gives its 10 credits back, and clears the note", async () => {
+  test("M4f-2, K-03: without the draft's runner, a draft job fails with the reason error, gives its 6 credits back, and clears the note", async () => {
     const { b, job } = await queued([link(1)], "Make it shorter.");
     const gateway = counted(fakeGateway({ wait: noSleep }));
 
@@ -131,7 +131,7 @@ describe("a posted draft", () => {
     expect(await read.job(job)).toMatchObject({ state: "done", focus: null, version_id: draft.id, rev: 1, draft_counts: { wordings: 1, sources: 3, sourcesRead: 1 } });
     expect(await read.spends(job)).toBe(1);
     expect(await read.refunds(job)).toBe(0);
-    expect(await read.balance(b.ben)).toBe(2);
+    expect(await read.balance(b.ben)).toBe(6);
   });
 
   test("M4f-2, K-03, A-05: the wording and its citations take one change number, so a second reader's poll gets both at once and never the wording alone", async () => {
@@ -275,15 +275,15 @@ describe("what the model reads", () => {
     expect(await read.job(job)).toMatchObject({ draft_counts: { wordings: 1, sources: 11, sourcesRead: 10 } });
   });
 
-  test("M4f-2, K-03: with no source read, the draft is posted citing none, and its counts say 0 sources were read", async () => {
+  test("M4f-2, K-03: with no source read and none found, nothing is posted, the model isn't asked to write, and the credits come back", async () => {
     const { b, job } = await queued([link(1), link(2)]);
 
     const { result, input } = await run(job, savedPages({ [link(1)]: notRead(link(1), "dead_link") }), [wrote("Many people can only visit on Sunday.")]);
 
-    expect(result).toMatchObject({ status: "done" });
-    expect(input!.sources).toEqual([]);
-    expect(await read.job(job)).toMatchObject({ state: "done", draft_counts: { wordings: 1, sources: 2, sourcesRead: 0 } });
-    expect((await read.posted(b.board))[0]!.sources).toEqual([]);
+    expect(result).toMatchObject({ status: "failed", reason: "no_citation" });
+    expect(input).toBeUndefined();
+    expect(await read.refunds(job)).toBe(1);
+    expect(await read.posted(b.board)).toEqual([]);
   });
 
   test("M4f-2, K-03: a page read from the same link in the last 30 days is reused, and the reader isn't asked", async () => {
@@ -420,7 +420,7 @@ describe("how a draft ends without a posted wording", () => {
     await expectFailedAndRefunded(b, job, "failed");
   });
 
-  test("M4f-2, K-04: a call that costs more than the 75¢ cap fails it with over_cap, refunded, with its cost recorded", async () => {
+  test("M4f-2, K-04: a call that costs more than the 54¢ cap fails it with over_cap, refunded, with its cost recorded", async () => {
     const { b, job } = await queued([link(1)]);
     const { result } = await run(job, allPages(b), [wrote("Many people can only visit on Sunday.", 0.8)]);
     expect(result).toEqual({ status: "failed", reason: "over_cap", costUsd: 0.8 });

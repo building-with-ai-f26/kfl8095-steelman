@@ -98,6 +98,10 @@ body { margin:0; }
 #steelman-study .sm-job .sm-card-meta { margin:0 -16px; }
 #steelman-study .sm-job-outcome { margin:0; font-size:13px; line-height:1.45; color:var(--sm-ink); }
 #steelman-study .sm-job .sm-link-button { font-size:12px; font-weight:600; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
+/* M7-11, K-02: the working step's circle turns, as Google's and GitHub's progress circles do, in place of the
+   prototype's slow fade, which looked stagnant (the builder, Dec 17). Under reduced motion it stays still. */
+#steelman-study .sm-research-steps [data-state="now"] svg { animation:sm-turn 1s linear infinite; }
+@keyframes sm-turn { to { rotate:360deg; } }
 @media (max-width: 759px) { #steelman-study .sm-jobs { left:16px; width:auto; bottom:calc(16px + var(--sm-notice-space, 0px)); } }
 /* On a phone, an ended job's note puts its X beside its name (.sm-job-note), and two or more notes collapse into one
    card (.sm-job-group, K-02, M-15) whose list opens upward and scrolls inside the card past 40% of the screen. The
@@ -178,7 +182,7 @@ body { margin:0; }
 
 /* The hint box (Hints.tsx), as the prototype's page draws it: a small dark box above its control.
    It sits on <body>, outside #steelman-study, so it uses the page-wide tokens directly. */
-.sm-hint { position:fixed; z-index:1000; top:0; left:0; box-sizing:border-box; width:max-content; max-width:min(calc(20rem + 20px), calc(100vw - 10px)); padding:5px 10px; border-radius:8px; background:var(--sm-ink); color:#fff; box-shadow:0 8px 18px rgb(15 23 42 / 20%); font:600 13px/18px var(--sm-sans); text-align:center; overflow-wrap:break-word; pointer-events:none; user-select:none; }
+.sm-hint { position:fixed; z-index:1000; top:0; left:0; box-sizing:border-box; width:max-content; max-width:min(calc(20rem + 20px), calc(100% - 10px)); padding:5px 10px; border-radius:8px; background:var(--sm-ink); color:#fff; box-shadow:0 8px 18px rgb(15 23 42 / 20%); font:600 13px/18px var(--sm-sans); text-align:center; overflow-wrap:break-word; pointer-events:none; user-select:none; }
 
 /* Share takes the cursor itself when it opens (Sharing.tsx); the panel's own edge already shows where it is. */
 #steelman-study .sm-share:focus { outline:none; }

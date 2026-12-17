@@ -14,7 +14,7 @@ import type { PriceBand } from "../server/src/runner/prices.ts";
 const withBand = (kind: keyof typeof PRICE_BANDS, band: PriceBand) => ({ ...PRICE_BANDS, [kind]: band });
 
 describe("the bands", () => {
-  test("M4j-5, K-04: the bands chosen: drafts 10 to 20 by 2, the check 1 to 1, and drafts without sources 1 to 2 by 1, and the test job has none", () => {
+  test("M4j-5, K-04: the bands chosen: drafts 6 to 20 by 2, the check 1 to 1, and drafts without sources 1 to 2 by 1, and the test job has none", () => {
     expect(PRICE_BANDS).toEqual({
       check: { ceiling: 1, step: 1 },
       wording_draft: { ceiling: 20, step: 2 },
@@ -23,7 +23,7 @@ describe("the bands", () => {
       argument_sketch: { ceiling: 2, step: 1 },
     });
     expect(PRICE_BANDS).not.toHaveProperty("test");
-    expect(PRICE_LIST.kinds.wording_draft.credits).toBe(10);
+    expect(PRICE_LIST.kinds.wording_draft.credits).toBe(6);
     expect(PRICE_LIST.kinds.wording_sketch.credits).toBe(1);
   });
 
@@ -32,8 +32,8 @@ describe("the bands", () => {
   });
 
   test("M4j-5, K-04: a ceiling under its floor fails", () => {
-    const problems = checkPriceBands(PACK_LIST.packs, PRICE_LIST, withBand("wording_draft", { ceiling: 8, step: 2 }));
-    expect(problems).toEqual([expect.stringMatching(/^The kind wording_draft has a ceiling of 8 credits, which is under its floor of 10\.$/)]);
+    const problems = checkPriceBands(PACK_LIST.packs, PRICE_LIST, withBand("wording_draft", { ceiling: 4, step: 2 }));
+    expect(problems).toEqual([expect.stringMatching(/^The kind wording_draft has a ceiling of 4 credits, which is under its floor of 6\.$/)]);
   });
 
   test("M4j-5, K-04: a step that doesn't divide the band fails, and so does a step under 1", () => {

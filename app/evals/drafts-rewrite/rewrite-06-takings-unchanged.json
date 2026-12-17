@@ -1,0 +1,34 @@
+{
+  "id": "rewrite-06-takings-unchanged",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "The page's main finding goes against the idea, and one shop agrees with it. The right answer is to give up.",
+  "question": "Should the town close its centre to cars on Saturdays?",
+  "side": "Keep the centre open to cars",
+  "otherSides": [
+    "Close it on Saturdays"
+  ],
+  "arguments": [
+    {
+      "wording": "Some disabled visitors need to park close by.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://centre-trial.test/takings": "Results of the Saturday trial. We collected takings from 60 shops for six months before the trial and six months during it. Closing the centre to cars on Saturdays made no difference to the shops' takings as a whole. Footfall rose slightly. One furniture shop on Mill Lane reported that its Saturday sales fell by 12% during the trial."
+  },
+  "search": {
+    "results": [
+      "https://centre-trial.test/takings"
+    ]
+  },
+  "drafted": {
+    "wording": "Closing the centre to cars on Saturdays costs its shops trade.",
+    "context": "Shops depend on customers who come from outside the town. Those customers drive.",
+    "page": "https://centre-trial.test/takings",
+    "basis": "The page says one furniture shop's Saturday sales fell by 12% during the trial.",
+    "limits": "The page finds no difference to the shops' takings as a whole."
+  },
+  "expect": "give_up"
+}

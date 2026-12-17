@@ -68,6 +68,7 @@ export function aiMarkOf(job: { kind: string; model: string | null; createdAt: D
             // How many new pages the model cited before its check, where the job counted them (M4f-9).
             ...("citations" in job.counts ? { citations: count(job.counts, "citations") } : {}),
             citationsKept: count(job.counts, "citationsKept"),
+            ...("citationsPartly" in job.counts ? { citationsPartly: count(job.counts, "citationsPartly") } : {}),
           }
         : {}),
     },

@@ -2,8 +2,17 @@
 // if its quote is in the saved text word for word, so code, not the model,
 // confirms what the verdict rests on. Only spacing is ignored: a quote and the
 // text are compared with every whitespace character removed, which also
-// covers a space that one side has at a tag's edge and the other lacks. Case,
-// apostrophes, and Unicode forms are compared as they are.
+// covers a space that one side has at a tag's edge and the other lacks.
+//
+// Marks that are only typed differently count as the same, one character for
+// one character, on both sides (December 17): a curly or a straight quotation
+// mark or apostrophe, and any kind of hyphen, dash, or minus sign. A mark that
+// one side has and the other lacks still fails, so no word, digit, or negation
+// can change. Case and other Unicode forms are compared as they are.
+//
+// One mark may be left out: a bullet right after a colon, where a list's first
+// item finishes the line that introduces it. A bullet anywhere else must
+// match, so two items of a list are never read as one sentence.
 //
 // A quote must also start and end on a whole word of the saved text. Without
 // that, "safe for children" would be found inside "unsafe for children", and
@@ -20,6 +29,38 @@ const SPACE = /\s/u;
 
 export function stripSpace(text: string): string {
   return text.replace(/\s+/gu, "");
+}
+
+/** Marks that are typed in more than one way, each put as its plain form. Every one is a single character, so no position moves. */
+const SAME_MARK: Readonly<Record<string, string>> = {
+  "\u2018": "'", // left single quotation mark
+  "\u2019": "'", // right single quotation mark, and the curly apostrophe
+  "\u201c": '"', // left double quotation mark
+  "\u201d": '"', // right double quotation mark
+  "\u2010": "-", // hyphen
+  "\u2011": "-", // non-breaking hyphen
+  "\u2012": "-", // figure dash
+  "\u2013": "-", // en dash
+  "\u2014": "-", // em dash
+  "\u2015": "-", // horizontal bar
+  "\u2212": "-", // minus sign
+};
+
+/** The bullets that may be left out after a colon. A hyphen isn't one, because it can be a minus sign. */
+const BULLET = /[\u2022\u2023\u25aa\u25cf\u25e6]/u;
+
+/** A text as the rule compares it, with the place in the text of each character kept. */
+function flatten(text: string, { skipBullets }: { skipBullets: boolean }): { flat: string; at: number[] } {
+  const kept: string[] = [];
+  const at: number[] = [];
+  for (let k = 0; k < text.length; k += 1) {
+    const char = text[k]!;
+    if (SPACE.test(char)) continue;
+    if (skipBullets && BULLET.test(char) && kept.at(-1) === ":") continue;
+    kept.push(SAME_MARK[char] ?? char);
+    at.push(k);
+  }
+  return { flat: kept.join(""), at };
 }
 
 function countWords(text: string): number {
@@ -40,20 +81,19 @@ function wordCharAt(text: string, index: number): boolean {
   return WORD_CHAR.test(String.fromCodePoint(text.codePointAt(index)!));
 }
 
-/** Every place the quote stands in the saved text as whole words, as [start, end) positions in the saved text. */
+/**
+ * Every place the quote stands in the saved text as whole words, as [start, end) positions in the saved text. Bullets
+ * are compared first, and only a quote that isn't found so is looked for with the bullets after colons left out.
+ */
 export function quoteSpans(quote: string, saved: string): [number, number][] {
-  const needle = stripSpace(quote);
+  const asWritten = spansOf(quote, saved, { skipBullets: false });
+  return asWritten.length > 0 ? asWritten : spansOf(quote, saved, { skipBullets: true });
+}
+
+function spansOf(quote: string, saved: string, rule: { skipBullets: boolean }): [number, number][] {
+  const needle = flatten(quote, rule).flat;
   if (needle === "") return [];
-  // The saved text with its spacing removed, and where each character of it sits in the saved text.
-  const kept: string[] = [];
-  const at: number[] = [];
-  for (let k = 0; k < saved.length; k += 1) {
-    const char = saved[k]!;
-    if (SPACE.test(char)) continue;
-    kept.push(char);
-    at.push(k);
-  }
-  const flat = kept.join("");
+  const { flat, at } = flatten(saved, rule);
   const startsWithWord = wordCharAt(needle, 0);
   const endsWithWord = wordCharBefore(needle, needle.length);
   const spans: [number, number][] = [];

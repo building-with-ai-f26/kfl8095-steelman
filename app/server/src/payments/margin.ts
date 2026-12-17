@@ -14,7 +14,9 @@
 //     bought credits alone, where the bought credits bear their share of the
 //     kind's cost.
 // Then the week's purchases, refunds by who started them, disputes, expired
-// credits, and granted credits.
+// credits, the credits the builder granted, and the free credits accounts
+// started with (K-04, Dec 17). Both kinds count as granted above: they were
+// given away, not sold.
 //
 // Then, for each kind on the price list but the test job, the credits it
 // needs (M4j-1; plans/build-plan.md, M4j): over the last 30 days, its jobs,
@@ -30,6 +32,7 @@
 // it names no person, account, purchase, or job.
 
 import type { Kysely } from "kysely";
+import { isStartGrant } from "../credits.ts";
 import type { Database } from "../db/database.ts";
 import { creditLots } from "./lots.ts";
 import type { LedgerRow, SpendSource } from "./lots.ts";
@@ -109,9 +112,11 @@ export interface MarginReport {
   refunds: { person: MoneyBack; stripe: MoneyBack; deletion: MoneyBack };
   /** The week's disputes. */
   disputes: MoneyBack;
-  /** The credits that expired in the week, and those granted in it. */
+  /** The credits that expired in the week, and those the builder granted in it. */
   expiredCredits: number;
   grantedCredits: number;
+  /** The free credits accounts started with in the week. marginReport always gives it; a report put together by hand may leave it out. */
+  startCredits?: number;
 }
 
 /** The report as marginReport works it out, with the credits each action needs always given. */
@@ -132,7 +137,7 @@ export async function marginReport(db: Kysely<Database>, { now }: { now: Date })
   const inWeek = (at: Date | null) => at !== null && at > weekStart && at <= now;
 
   const [ledger, purchases, jobRows, refundRows] = await Promise.all([
-    db.selectFrom("credit_ledger").select(["id", "account_id", "amount", "reason", "refund_of", "purchase_id", "at"]).orderBy("account_id").orderBy("id").execute(),
+    db.selectFrom("credit_ledger").select(["id", "account_id", "caused_by", "amount", "reason", "refund_of", "purchase_id", "at"]).orderBy("account_id").orderBy("id").execute(),
     db.selectFrom("credit_purchase").select(["id", "cents", "credits", "state", "paid_at"]).execute(),
     db.selectFrom("ai_job").select(["kind", "spend_entry", "cost_usd", "created_at"]).where("created_at", "<=", now).execute(),
     db.selectFrom("credit_refund").select(["cents", "started_by", "state", "created_at"]).execute(),
@@ -165,6 +170,7 @@ export async function marginReport(db: Kysely<Database>, { now }: { now: Date })
   const paid = purchases.filter((purchase) => purchase.state === "paid" && inWeek(purchase.paid_at));
   const weekLedger = ledger.filter((row) => inWeek(row.at));
   const credits = (reason: string) => weekLedger.filter((row) => row.reason === reason).reduce((sum, row) => sum + Math.abs(row.amount), 0);
+  const startCredits = weekLedger.filter(isStartGrant).reduce((sum, row) => sum + row.amount, 0);
 
   return {
     now,
@@ -181,7 +187,8 @@ export async function marginReport(db: Kysely<Database>, { now }: { now: Date })
     refunds: { person: back("person"), stripe: back("stripe"), deletion: back("deletion") },
     disputes: { count: weekRefunds.filter((row) => row.started_by === "dispute").length, cents: weekRefunds.filter((row) => row.started_by === "dispute").reduce((sum, row) => sum + row.cents, 0) },
     expiredCredits: credits("expiry"),
-    grantedCredits: credits("grant"),
+    grantedCredits: credits("grant") - startCredits,
+    startCredits,
   };
 }
 
@@ -313,7 +320,8 @@ export function reportText(report: MarginReport): string[] {
     purchases.count === 0 &&
     refunds.person.count + refunds.stripe.count + refunds.deletion.count + disputes.count === 0 &&
     report.expiredCredits === 0 &&
-    report.grantedCredits === 0;
+    report.grantedCredits === 0 &&
+    !report.startCredits;
   if (quiet) {
     lines.push(`Nothing happened in the ${report.days} days to ${day}: nobody started an AI job, paid for credits, was refunded, or opened a dispute, and no credits were granted or expired.`);
   } else {
@@ -331,6 +339,7 @@ export function reportText(report: MarginReport): string[] {
     lines.push(disputes.count === 0 ? "Nobody opened a dispute." : `People opened ${plural(disputes.count, "dispute")}, worth ${cents(disputes.cents)}.`);
     const expired = report.expiredCredits === 0 ? "No credits expired" : `${plural(report.expiredCredits, "credit")} expired`;
     lines.push(`${expired}, and the builder granted ${report.grantedCredits === 0 ? "none" : plural(report.grantedCredits, "credit")}.`);
+    if (report.startCredits) lines.push(`Steelman gave people ${report.startCredits} free credits to start with.`);
   }
 
   if (report.allTime.length === 0) lines.push("Since Steelman began, nobody has started an AI job.");

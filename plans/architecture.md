@@ -50,7 +50,7 @@ Grouped by the jobs the MVP has to do. Feature IDs are from `plans/features.csv`
 | **Data loss** | At most a few minutes of writes (point-in-time recovery) | Same |
 | **Restore time** | Same day | Within a few hours |
 | **Running cost** | Hosting and database paid by the builder: keep it as low as practical (single-digit to low tens of dollars a month) | Same rule; grows with use but stays small |
-| **AI cost** | Off by default on every board. No AI spend the builder absorbs | Paid by users through credit purchases, metered for each person ((M4b, approved Dec 10): a space holds no credits) |
+| **AI cost** | Off by default on every board. The builder pays only for the 25 free credits each account starts with (the builder, Dec 17) | Paid by users through credit purchases, metered for each person ((M4b, approved Dec 10): a space holds no credits) |
 | **Privacy** | US hosting. Email is the only personal data we hold beyond what people write. No analytics on typed text. Export and deletion work for real | Same, plus the privacy page reviewed before public launch |
 | **Abuse** | Not a concern within one class | Rate limits per account and per IP; new-member holds are an option (permissions.md open question) |
 
@@ -60,7 +60,7 @@ Grouped by the jobs the MVP has to do. Feature IDs are from `plans/features.csv`
 
 - **Team:** one builder, with Claude writing the code. Development time is not the constraint; the builder's ability to understand, review, and operate the system is. Every component has to be something the builder can explain, run locally, and fix alone. Fewer moving parts beats elegance. Plans are sized by scope, not hours.
 - **Attention:** the builder is not on this full time or part time. Agents build it piece by piece, mostly unattended. So the builder can't be the check on every change: **the automated tests are.** Every rule in this document needs a test that fails when the rule is broken, the whole suite has to run from one command with no accounts and no network, and the few things only a person can do are listed once so they can be done in a batch (§8).
-- **Money:** the builder pays for hosting and the database. Anything with a per-use cost (AI) is passed on to users through credit purchases, so AI can't be switched on for real users until purchases exist.
+- **Money:** the builder pays for hosting and the database. Anything with a per-use cost (AI) is passed on to users through credit purchases, so AI can't be switched on for real users until purchases exist. The one exception is the 25 free credits each account starts with (the builder, Dec 17).
 - **Course schedule:** Build 2 (due **Nov 16, 2026**) asks for the smallest *local* working version that tests the riskiest part, plus its architecture, budget, and security checklist (`Plan.md`).
 - **Starting point:** a buildless, single-file prototype and static GitHub Pages. No backend exists yet.
 - **Fixed choices:** PostHog (US cloud) stays; no passwords; AI never casts counted votes or reorders; GCP or AWS for hosting; portable building blocks (containers, Postgres, OAuth/OIDC, infrastructure as code).
@@ -108,7 +108,7 @@ Names follow the product, not the prototype: the prototype's `idea` is an **argu
 
 | Entity | What it is | Key fields | Prototype origin |
 |---|---|---|---|
-| **account** | A person | `id`, `username` (unique, case-insensitive), `email` (unique; null once deleted), `email_confirmed_at`, `analytics_choice`, `tour_seen_at`, `email_replies`, `email_closing`, `digest_sent_at` (the two email choices and when the daily email last went; (M3b, proposed Nov 24)), `suspended_at` (when the builder suspended the account with the operator job, or null; while it is set, every route treats the account as signed out and no sign-in makes a session; (M3d, proposed Nov 28; approved Nov 29)), `deleted_at` | `state.me`, `state.myEmail` |
+| **account** | A person | `id`, `username` (unique, case-insensitive), `email` (unique; null once deleted), `email_confirmed_at`, `analytics_choice`, `tour_seen_at`, `starter_given` (whether it was given its starter steelman, M-09, so it is given once; Dec 17), `email_replies`, `email_closing`, `digest_sent_at` (the two email choices and when the daily email last went; (M3b, proposed Nov 24)), `suspended_at` (when the builder suspended the account with the operator job, or null; while it is set, every route treats the account as signed out and no sign-in makes a session; (M3d, proposed Nov 28; approved Nov 29)), `deleted_at` | `state.me`, `state.myEmail` |
 | **sign_in_method** | Google or email code, linked to an account | `account_id`, `provider`, `provider_subject` | `state.google` |
 | **board** | One steelman: a question | `id` (unguessable; see Links), `question`, `created_by`, `general_access` (invited / link), `link_role`, `rules` (mode, which votes are on, AI switches), `closed_at` (closed by hand), `closes_at` (the time it closes by itself; (M3b, proposed Nov 24)), `decision`, `last_seq`, `space_id` (the space the board belongs to, or null; (M3d, approved Nov 24)) | `doc.question` |
 | **board_member** | A person's role on a board | `board_id`, `account_id`, `role` (viewer … owner), `joined_via` (link / invite) | `question.people` |
@@ -784,7 +784,7 @@ Running list. **Bold** ones change the design and are asked now; the rest have a
 
 | # | Question | Working assumption | Status |
 |---|---|---|---|
-| Q1 | Monthly running-cost ceiling | Builder pays hosting and database (keep cheap). AI is off by default and paid by users through credit purchases | **Answered** Nov 11 |
+| Q1 | Monthly running-cost ceiling | Builder pays hosting and database (keep cheap). AI is off by default and paid by users through credit purchases, after the 25 free credits each account starts with | **Answered** Nov 11, and Dec 17 for the free credits |
 | Q2 | Builder time and schedule | Not a constraint: Claude builds it. Plan by scope, not hours | **Answered** Nov 11 |
 | Q3 | When do public communities arrive: within the course or after it? | Not known yet. They stay a sketch: designed for, not built or budgeted. Revisit once classmates have used the trial. (M3d, approved Nov 24): spaces are built now (M3d-17 to M3d-20). Any signed-in account may create one, and its one Owner chooses whether it is private or public. Public spaces wait for the security re-review in M3d-20. Signed-out reading, community rules, moderators, and new-member holds stay behind "Before public communities" | **Answered** Nov 11 |
 | Q4 | How often the shared order recalculates | A per-board tick, 60 s for the class trial; counts stay live; recalculated lazily on the next request (step 3) | **Answered** Nov 11 |

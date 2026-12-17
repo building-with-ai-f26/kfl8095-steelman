@@ -12,6 +12,7 @@ import { sql } from "kysely";
 import type { Kysely } from "kysely";
 import { nextBoardOrder } from "@steelman/shared";
 import type { BoardCounts, BoardOrder, Clock, Ranked } from "@steelman/shared";
+import { inTransaction } from "./db/database.ts";
 import type { Database, Db } from "./db/database.ts";
 
 type Reader = Kysely<Database>;
@@ -21,7 +22,7 @@ export async function publishOrderIfDue(db: Db, clock: Clock, boardId: string): 
   // shouldn't make writers wait.
   if (!(await candidateIfDue(db, clock, boardId))) return;
 
-  await db.transaction().execute(async (trx) => {
+  await inTransaction(db, async (trx) => {
     // Then again under the board's lock, in case another request published it meanwhile.
     const taken = await sql<{ seq: string }>`select take_change_number(${boardId}) as seq`.execute(trx);
     const candidate = await candidateIfDue(trx, clock, boardId);

@@ -15,6 +15,7 @@ import { jobsWith } from "./runner/start.ts";
 import { argumentDraftRunner } from "./runner/argument-draft.ts";
 import { sketchRunner } from "./runner/sketch.ts";
 import { wordingDraftRunner } from "./runner/wording-draft.ts";
+import { writtenOnce } from "./starter-board.ts";
 import { systemClock, systemIds, throwawaySecret } from "./system.ts";
 
 // PORT is set by `npm run dev` locally and by the host when deployed.
@@ -165,6 +166,14 @@ const app = buildApp({
 const host = process.env.HOST || "127.0.0.1";
 await app.listen({ port, host });
 console.log(`Steelman service listening on http://${host}:${port} (${mode})`);
+
+// The starter steelman is written once and kept in memory as the service starts (M-09, starter-board.ts), so the first
+// person to sign up doesn't wait for it. An error is printed in one line and stops nothing: the first sign-up tries again.
+if (signIn && database) {
+  writtenOnce(database).catch((error: unknown) => {
+    console.error(JSON.stringify({ severity: "ERROR", message: "Steelman couldn't get its starter steelman ready, and tries again at the next sign-up.", error: error instanceof Error ? error.message : String(error) }));
+  });
+}
 
 // Refunds left unanswered when a service stopped between the two steps (M4d-6, payments/refunds.ts) are finished once
 // the service listens. It doesn't hold up the start, and an error is printed in one line and stops nothing.

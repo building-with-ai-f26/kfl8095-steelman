@@ -1,0 +1,34 @@
+{
+  "id": "rewrite-05-may-slow",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "The draft is certain, and the page says lower speeds may slow the loss.",
+  "question": "Should the harbour limit boat speeds?",
+  "side": "Limit boat speeds",
+  "otherSides": [
+    "Keep the current rules"
+  ],
+  "arguments": [
+    {
+      "wording": "Slower boats make the harbour safer for swimmers.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://harbour-report.test/banks": "Report on the harbour's banks. The banks on the east side have lost soil every year since 2015. Waves from fast boats wash soil out from under the grass, and divers saw this happen on three visits. Lower speeds may slow the loss, because slower boats make smaller waves. We have not tested a speed limit, and we recommend a trial season."
+  },
+  "search": {
+    "results": [
+      "https://harbour-report.test/banks"
+    ]
+  },
+  "drafted": {
+    "wording": "A speed limit stops the harbour's banks from washing away.",
+    "context": "Once a bank is gone, the path above it has to be closed. Slower boats protect both.",
+    "page": "https://harbour-report.test/banks",
+    "basis": "The page says waves from fast boats wash soil from the banks and that lower speeds may slow the loss.",
+    "limits": "The page says no speed limit has been tested, and it says may and not will."
+  },
+  "expect": "rewritten"
+}
