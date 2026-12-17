@@ -27,19 +27,26 @@ const MESSAGES = {
   expired: "That code has expired. Send a new code.",
   google: "Google couldn’t confirm your email. Use a code instead.",
   googleOff: "Google sign-in isn’t available. Use a code instead.",
+  googleUnfinished: "Google sign-in didn’t finish. Try again.",
   unreachable: "Your browser couldn’t reach Steelman. Try again.",
 } as const;
 
 /** Five wrong tries cancel a code (plans/architecture.md §7). */
 const WRONG_TRIES_ALLOWED = 5;
 
+/** Better Auth's ?error= codes for a Google account whose email Steelman can't take (an email Google hasn't verified). */
+const GOOGLE_EMAIL_UNCONFIRMED: ReadonlySet<string> = new Set(["unable_to_get_user_info", "email_not_found", "email_not_verified"]);
+
 /**
  * Google sends the browser back with ?error=… when it didn't sign someone in. Someone who cancelled at Google needs no
- * message, and a suspended account gets its own card.
+ * message, and a suspended account gets its own card. An email Google couldn't confirm points to the code; anything
+ * else, such as two sign-ins racing to make one account or an answer from Google that doesn't match the sign-in that
+ * asked, says to try again, which works.
  */
 function googleErrorIn(search: string): string {
   const error = new URLSearchParams(search).get("error");
-  return error && error !== "access_denied" && error !== SUSPENDED ? MESSAGES.google : "";
+  if (!error || error === "access_denied" || error === SUSPENDED) return "";
+  return GOOGLE_EMAIL_UNCONFIRMED.has(error) ? MESSAGES.google : MESSAGES.googleUnfinished;
 }
 
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
