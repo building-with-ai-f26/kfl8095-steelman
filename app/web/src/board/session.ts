@@ -4,9 +4,9 @@
 // (`openView`, `receive`, `pressUpdate`, `pillCount`, `enqueue`); this only
 // runs them at the right moments and tells React when something changed.
 
-import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage } from "@steelman/shared";
-import type { CaseVotePress, Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
-import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, invite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
+import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage, isEmailAddress } from "@steelman/shared";
+import type { EmailInviteDone, PendingInvite, CaseVotePress, Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
+import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, readSharing, invite, inviteByEmail, setInviteRole, cancelInvite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
 import { browserIds } from "../system.ts";
 import { accessAnnouncement } from "./spaceAccess.ts";
@@ -16,6 +16,8 @@ export const POLL_MS = 3_000;
 /** …and this often while the tab is hidden, then not at all after this many (ten minutes). */
 const HIDDEN_POLL_MS = 30_000;
 const HIDDEN_POLLS = 20;
+/** How many regular polls in a row wait for a write still on its way, before the board asks anyway (pollDue). */
+const WRITE_HOLDS = 3;
 /** How long "Back online · N sent" stays up. */
 const BACK_ONLINE_MS = 4_000;
 /** How long a delete waits in the browser, so Undo can take it back without anything sent (plans/architecture.md §2). */
@@ -162,6 +164,8 @@ export class BoardSession {
   private tooManyTimer: number | undefined;
   /** Polls since the tab was hidden. */
   private hiddenPolls = 0;
+  /** Regular polls held back in a row for a write on its way (pollDue). */
+  private heldForWrite = 0;
   private stopped = false;
   /** The owner's access changes: whether one is being sent, the latest not yet sent, and what the service last accepted. */
   private sharing = false;
@@ -977,6 +981,63 @@ export class BoardSession {
     return readPeople(this.board);
   }
 
+  /** Everyone on the board, and for the Owner the pending invitations by email (M3e-4), or null when they can't be read now. */
+  peopleAndInvites(): Promise<{ people: Person[]; invites?: PendingInvite[] } | null> {
+    return readSharing(this.board);
+  }
+
+  /**
+   * Invites an email address (M3e-4, H-01). Not queued: it's sent now. Answers the sentence Share shows under the field,
+   * as a problem or as what happened. No sentence names the address, so none reaches PostHog.
+   */
+  async inviteEmail(email: string, role: Exclude<Role, "owner">): Promise<{ problem: string } | { said: string }> {
+    // Checked here too, as GOV.UK's email field is, so a slip is said at once; the service checks it again.
+    if (!isEmailAddress(email)) return { problem: "That email address doesn’t look right. Check it and try again." };
+    let answer: Answer | EmailInviteDone;
+    try {
+      answer = await inviteByEmail(this.board, email.trim(), role);
+    } catch (error) {
+      if (!(error instanceof Unreachable)) throw error;
+      return { problem: "Couldn’t reach Steelman. Try again." };
+    }
+    if (answer.status === "invalid") return { problem: "That email address doesn’t look right. Check it and try again." };
+    if (answer.status === "already_done") return { problem: "That address already has an invitation." };
+    if (answer.status === "refused" && answer.reason === "too_many" && answer.retryAfter !== undefined) return { problem: tooManyMessage(answer.retryAfter) };
+    if (answer.status !== "done") return { problem: answer.status === "refused" ? refusalNote(answer) : "Type a username or an email address." };
+    if ("invitation" in answer && answer.invitation === "changed") return { said: `The invitation now says they can ${CAN[role]}.` };
+    if ("email" in answer && answer.email === "not_sent") return { said: "The invitation is saved, but the email wasn’t sent. Copy the link and send it yourself." };
+    return { said: `An invitation was sent. They can ${CAN[role]} once they sign in with that address.` };
+  }
+
+  /** The Owner changes a pending invitation's role (M3e-4). Answers the sentence Share shows, or null when nothing changed. */
+  async setInviteRole(invite: PendingInvite, role: Exclude<Role, "owner">): Promise<{ problem: string } | { said: string } | null> {
+    let answer: Answer;
+    try {
+      answer = await setInviteRole(this.board, invite.id, role);
+    } catch (error) {
+      if (!(error instanceof Unreachable)) throw error;
+      return { problem: "Couldn’t reach Steelman. Try again." };
+    }
+    if (answer.status === "already_done") return null;
+    if (answer.status === "not_found") return { problem: "That invitation is no longer pending." };
+    if (answer.status !== "done") return { problem: refusalNote(answer) };
+    return { said: `The invitation now says they can ${CAN[role]}.` };
+  }
+
+  /** The Owner cancels a pending invitation (M3e-4), at once, as Remove is. Answers the sentence Share shows. */
+  async cancelInvite(invite: PendingInvite): Promise<{ problem: string } | { said: string }> {
+    let answer: Answer;
+    try {
+      answer = await cancelInvite(this.board, invite.id);
+    } catch (error) {
+      if (!(error instanceof Unreachable)) throw error;
+      return { problem: "Couldn’t reach Steelman. Try again." };
+    }
+    if (answer.status === "done") return { said: "The invitation was cancelled." };
+    if (answer.status === "not_found") return { said: "That invitation is no longer pending." };
+    return { problem: refusalNote(answer) };
+  }
+
   /** The owner sets someone's role (M2-2b). Answers whether the service took it. */
   async setRole(person: Person, role: Exclude<Role, "owner">): Promise<boolean> {
     let answer: Answer;
@@ -1047,6 +1108,7 @@ export class BoardSession {
       }
     } finally {
       this.sending = false;
+      this.heldForWrite = 0;
     }
     if (sentNow > 0) await this.poll();
   }
@@ -1068,7 +1130,28 @@ export class BoardSession {
     if (this.stopped || (this.state.phase !== "ready" && this.state.phase !== "loading")) return;
     const hidden = document.visibilityState === "hidden";
     if (hidden && ++this.hiddenPolls > HIDDEN_POLLS) return;
-    this.pollTimer = window.setTimeout(() => void this.poll(), hidden ? HIDDEN_POLL_MS : POLL_MS);
+    this.pollTimer = window.setTimeout(() => this.pollDue(), hidden ? HIDDEN_POLL_MS : POLL_MS);
+  }
+
+  /**
+   * The regular poll, come due. A write on its way asks its own question as soon as the service takes it (flush), so
+   * the regular one waits rather than going out beside it (M3f-1): before, the two went out together, and
+   * card-details.spec.ts:638, which holds answers back to order them, counted two. But a write can hang on a bad
+   * connection, since `send` has no time limit, and the reader must still see others' changes, so the wait ends after
+   * WRITE_HOLDS polls, about nine seconds, and from then on the board asks as usual until the write ends. A write on
+   * the test's own service is answered within a few hundred milliseconds, far inside that, so the test still sees one
+   * question. A poll held back isn't one made, so a hidden tab doesn't count it toward its last polls. Coming back to
+   * the tab still asks at once (visibilityChanged), even beside a write's own question. That does no harm: each answer
+   * drops only what was sent before it was asked, and one older than the rows held changes nothing.
+   */
+  private pollDue(): void {
+    if (this.sending && this.heldForWrite < WRITE_HOLDS) {
+      this.heldForWrite++;
+      if (document.visibilityState === "hidden") this.hiddenPolls--;
+      this.schedulePoll();
+      return;
+    }
+    void this.poll();
   }
 
   /** Asks "what has changed since change S?" and merges the answer in. */

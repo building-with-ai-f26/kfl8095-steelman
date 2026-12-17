@@ -2,6 +2,7 @@ import { buildApp } from "./app.ts";
 import type { AppDependencies } from "./app.ts";
 import { createDatabase } from "./db/database.ts";
 import { resendEmail, terminalEmail } from "./email.ts";
+import { finishStartedPurchases } from "./payments/recover.ts";
 import { finishUnansweredRefunds } from "./payments/refunds.ts";
 import { readPaymentSettings } from "./payments/settings.ts";
 import { fakeGateway } from "./runner/gateway.ts";
@@ -174,5 +175,13 @@ if (payments && database) {
     })
     .catch((error: unknown) => {
       console.error(JSON.stringify({ severity: "ERROR", message: "Steelman couldn't finish the refunds left unanswered, and tries again at its next start.", error: error instanceof Error ? error.message : String(error) }));
+    });
+  // Purchases still started, in case Stripe's webhook for a payment was lost (payments/recover.ts), in the same way.
+  finishStartedPurchases({ db: database, clock: systemClock, ids: systemIds }, payments)
+    .then((done) => {
+      if (done.paid + done.expired > 0) console.log(JSON.stringify({ severity: "INFO", message: "Steelman asked Stripe about purchases left started.", ...done }));
+    })
+    .catch((error: unknown) => {
+      console.error(JSON.stringify({ severity: "ERROR", message: "Steelman couldn't ask Stripe about the purchases left started, and tries again at its next start.", error: error instanceof Error ? error.message : String(error) }));
     });
 }

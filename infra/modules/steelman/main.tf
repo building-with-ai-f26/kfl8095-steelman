@@ -374,17 +374,21 @@ resource "google_artifact_registry_repository" "images" {
 
 locals {
   # The AI settings say where the service adds a job (the queue), which address the task calls (the runner), and
-  # which account Cloud Tasks signs the task's token as (M4c-6).
+  # which account Cloud Tasks signs the task's token as (M4c-6). Without them AI is off. Production gets them only
+  # with ai_model_on, because its runner refuses the fake model: before that a job would be charged and never run.
+  queue_env = var.environment != "production" || var.ai_model_on ? {
+    AI_QUEUE         = google_cloud_tasks_queue.ai_jobs.id
+    AI_RUNNER_URL    = google_cloud_run_v2_service.runner.uri
+    AI_TASKS_ACCOUNT = google_service_account.tasks.email
+  } : {}
   plain_env = merge(
     {
       APP_ORIGIN       = local.origin
       APP_ENVIRONMENT  = var.environment
       EMAIL_FROM       = var.email_from
       GOOGLE_CLIENT_ID = var.google_client_id
-      AI_QUEUE         = google_cloud_tasks_queue.ai_jobs.id
-      AI_RUNNER_URL    = google_cloud_run_v2_service.runner.uri
-      AI_TASKS_ACCOUNT = google_service_account.tasks.email
     },
+    local.queue_env,
     var.posthog_key == "" ? {} : { POSTHOG_KEY = var.posthog_key },
   )
   service_secrets = merge({
@@ -568,8 +572,22 @@ locals {
   }
 }
 
+# The daily email of replies and closing soon (L-07, M3e-6) needs two settings more: the site's address for its links,
+# and the sign-in secret the service's account already reads, from which it derives the key that seals each unsubscribe
+# link. It also uses the Resend key and the sender above. Behind the same switch, for the same reason: staging's job
+# runs after every merge, so it gets neither, sends no daily email, and only warns that the email is skipped.
+locals {
+  daily_digest_secrets = var.stop_database_nightly ? {} : {
+    BETTER_AUTH_SECRET = google_secret_manager_secret.made["better-auth-secret"].secret_id
+  }
+  daily_digest_settings = var.stop_database_nightly ? {} : {
+    APP_ORIGIN = local.origin
+  }
+}
+
 # The daily job: the retention table's clean-up (app/server/src/jobs/daily.ts), as the service. On Mondays (UTC) it
-# also emails the weekly margin report to the builder where it runs on a schedule (M4j-3).
+# also emails the weekly margin report to the builder where it runs on a schedule (M4j-3), and every day it sends the
+# daily email of replies and closing soon there (M3e-6).
 resource "google_cloud_run_v2_job" "daily" {
   project             = var.project_id
   name                = "${local.name}-daily"
@@ -609,6 +627,26 @@ resource "google_cloud_run_v2_job" "daily" {
         }
         dynamic "env" {
           for_each = local.daily_email_settings
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # The daily email of replies and closing soon (L-07, M3e-6), likewise only where a schedule runs this job.
+        dynamic "env" {
+          for_each = local.daily_digest_secrets
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+        dynamic "env" {
+          for_each = local.daily_digest_settings
           content {
             name  = env.key
             value = env.value
@@ -1092,7 +1130,7 @@ resource "google_monitoring_alert_policy" "down" {
   notification_channels = [google_monitoring_notification_channel.email.id]
 }
 
-# Log lines that each need a person to look: two about AI jobs (M4c-6) and two about payments (M4d-9). Any can come
+# Log lines that each need a person to look: two about AI jobs (M4c-6) and the rest about payments (M4d-9). Any can come
 # from the service, the runner, or the daily job, which all write one JSON line per entry, so each alert matches the
 # field and not one resource. Google sends at most one email for each every 5 minutes. The name ai_log stays, so the
 # two alerts that exist already are kept rather than made again.
@@ -1104,6 +1142,8 @@ locals {
     credit_refund_failed         = "A refund of credits failed"
     credit_refund_unanswered     = "Stripe couldn't be asked about a refund of credits for a day"
     credit_refund_after_deletion = "A payment came after its account was deleted and is refunded"
+    stripe_webhook_failed        = "Steelman failed while handling Stripe's webhook"
+    stripe_payment_recovered     = "Steelman found a payment that Stripe's webhook missed"
   }
 }
 

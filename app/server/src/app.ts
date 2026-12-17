@@ -24,6 +24,9 @@ import {
   renameQuestionInput,
   closingInput,
   inviteInput,
+  emailInviteInput,
+  inviteRoleInput,
+  emailNotificationsInput,
   closedSince,
   newBoardInput,
   newSourceInput,
@@ -45,11 +48,12 @@ import {
   purchaseInput,
   spaceAiInput,
 } from "@steelman/shared";
-import type { AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
+import type { EmailInviteDone, AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
-import { accountSummary, deleteAccount, exportData, markTourSeen, tourSeen } from "./account.ts";
+import { accountSummary, deleteAccount, emailNotifications, exportData, markTourSeen, setEmailNotifications, stopEmails, tourSeen } from "./account.ts";
+import { openUnsubscribe } from "./unsubscribe.ts";
 import { changeUsername } from "./username.ts";
 import { serveWebApp } from "./web.ts";
 import { NoSpace, SpaceAdminsPost, createBoard } from "./boards.ts";
@@ -65,6 +69,8 @@ import { PROFILE_NAME, readProfile } from "./profiles.ts";
 import { readChanges, readSnapshot } from "./read.ts";
 import { readCheckDetails } from "./check-results.ts";
 import { inviteByUsername, listPeople, removeMember, setAccess, setBoardSpace, setRole } from "./sharing.ts";
+import { takeInviteEmail } from "./email-limits.ts";
+import { cancelInvite, inviteByEmail, listInvites, setInviteRole, takeUpInvite } from "./invites.ts";
 import { createSpace, findSpaces, inviteToSpace, joinSpace, listSpacePeople, listSpaces, readMakePublicCounts, readSpace, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpaceSettings } from "./spaces.ts";
 import type { SpaceWriteResult } from "./spaces.ts";
 import { setReport, withdrawReport } from "./reports.ts";
@@ -87,6 +93,7 @@ import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
 import { currentPrices, waitingRaises } from "./payments/current-price.ts";
 import { packsOnSale, purchasesOf, startPurchase } from "./payments/purchases.ts";
+import { finishStartedPurchases } from "./payments/recover.ts";
 import { finishUnansweredRefunds, refundPurchase } from "./payments/refunds.ts";
 import type { PaymentsDependencies } from "./payments/purchases.ts";
 import { STRIPE_WEBHOOK_PATH, WEBHOOK_BODY_MOST, printWebhookAlert, receiveStripeEvent } from "./payments/webhook.ts";
@@ -222,6 +229,10 @@ const STATUS_FOR: Record<RefusalReason, number> = {
   too_many_public_spaces: 409,
 };
 
+/** The unsubscribe link's routes (M3e-5): the one-click POST, and the page's question about what a link is for. */
+const UNSUBSCRIBE_PATH = "/api/unsubscribe";
+const UNSUBSCRIBE_CHECK_PATH = "/api/unsubscribe/check";
+
 /** The most bytes a request to sign-in's routes may send. */
 const SIGN_IN_BODY_MOST = 16 * 1024;
 
@@ -304,6 +315,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (request.url.startsWith("/api/auth/")) return;
     // Stripe's webhook names no person: it carries no session, and its signature, not its origin, says who sent it.
     if (request.routeOptions.url === STRIPE_WEBHOOK_PATH) return;
+    // Nor does unsubscribing (M3e-5): a mail provider sends no cookie and no Origin, and the link says who.
+    if (request.routeOptions.url === UNSUBSCRIBE_PATH || request.routeOptions.url === UNSUBSCRIBE_CHECK_PATH) return;
     const named = request.headers[TEST_USER_HEADER];
     if (named !== undefined) {
       if (!testUsersOn) return reply.code(403).send({ status: "refused", reason: "test_users_off" });
@@ -393,6 +406,43 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     const summary = request.person === null ? null : await accountSummary(db, request.person);
     return summary ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
   });
+
+  // Email notification choices (L-07, M3e-5), apart from GET /api/account, whose answer stays as it is. Not counted, as Share's settings aren't.
+  app.get("/api/account/notifications", async (request, reply) => {
+    const choice = request.person === null ? null : await emailNotifications(db, request.person);
+    return choice ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
+  });
+  app.put("/api/account/notifications", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    const body = emailNotificationsInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid" });
+    const choice = await setEmailNotifications(db, clock, request.person, body.data);
+    return choice ?? reply.code(401).send({ status: "refused", reason: "signed_out" });
+  });
+
+  // The unsubscribe link (M3e-5): only with sign-in's settings, whose secret seals it. Elsewhere both routes are 404.
+  if (signInDependencies) {
+    const secret = signInDependencies.secret;
+    void app.register(async (scope) => {
+      // The one-click form body mail providers send (RFC 8058), read by Fastify's own parser on these routes alone.
+      scope.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string", bodyLimit: 4096 }, (_request, body, done) => {
+        done(null, Object.fromEntries(new URLSearchParams(String(body))));
+      });
+      // What the page shows before anything changes: what the link is for, or null. Mail scanners open links, so reading changes nothing.
+      scope.post(UNSUBSCRIBE_CHECK_PATH, async (request) => {
+        const opened = openUnsubscribe(secret, (request.body as { token?: unknown } | undefined)?.token);
+        const live = opened && (await emailNotifications(db, opened.account));
+        return { kind: live ? opened.kind : null };
+      });
+      // Turns that one email off. The link comes in the address from a mail provider, or in the body from the page. A
+      // good link and a bad one get the same blank answer, so the route says nothing about either.
+      scope.post<{ Querystring: { token?: string } }>(UNSUBSCRIBE_PATH, async (request, reply) => {
+        const opened = openUnsubscribe(secret, request.query.token ?? (request.body as { token?: unknown } | undefined)?.token);
+        if (opened) await stopEmails(db, opened.account, opened.kind);
+        return reply.code(200).send("");
+      });
+    });
+  }
 
   app.get("/api/account/data", async (request, reply) => {
     const data = request.person === null ? null : await exportData(db, clock, request.person);
@@ -560,6 +610,15 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
           "Steelman couldn't finish this person's refunds left unanswered, and tries again when they next open their purchases.",
         );
       }
+      // A purchase still started a minute later is asked about at Stripe, in case its webhook was lost (recover.ts).
+      try {
+        await finishStartedPurchases({ db, clock, ids }, payments, { person: request.person });
+      } catch (error) {
+        request.log.warn(
+          { event: "credit_purchase_finish_failed", route: request.routeOptions.url, error: error instanceof Error ? error.message : String(error) },
+          "Steelman couldn't ask Stripe about this person's started purchases, and tries again when they next open their purchases.",
+        );
+      }
     }
     return { canBuy: payments !== undefined, packs: payments ? packsOnSale() : [], purchases: await purchasesOf(services, request.person) } satisfies AccountPurchases;
   });
@@ -591,7 +650,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   // Refunding what is unused of one of your own purchases (K-04, M4d-6; payments/refunds.ts), within 14 days of its
   // payment. Without Stripe's settings the route isn't there. Another person's purchase answers as one that doesn't
   // exist. A refusal that follows from how the purchase stands is 409, as AI off and too few credits are (M4c-5); the
-  // hourly limit is 429, as the purchases' is. Stripe failing is 502, as starting a purchase is: Stripe's refusal with
+  // hourly limit and the 30-day limit are 429, as the purchases' is. Stripe failing is 502, as starting a purchase is: Stripe's refusal with
   // the credits already back, or no answer, with the refund finished later.
   app.post<{ Params: { purchase: string } }>("/api/account/purchases/:purchase/refund", async (request, reply) => {
     if (!payments) return reply.code(404).send({ reason: "not_found" });
@@ -614,7 +673,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
           case "not_found":
             return reply.code(404).send({ reason: "not_found" });
           case "hourly_limit":
-            return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies RefundPurchaseAnswer);
+          case "monthly_limit":
+            return reply.code(429).send({ status: "refused", reason: result.reason, limit: result.limit } satisfies RefundPurchaseAnswer);
           default:
             return reply.code(409).send({ status: "refused", reason: result.reason } satisfies RefundPurchaseAnswer);
         }
@@ -643,7 +703,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
           return { received: true };
         } catch (error) {
           // Logged as the error handler logs a failure: its stack, and nothing else of it.
-          if (logs) request.log.error({ method: request.method, route: STRIPE_WEBHOOK_PATH }, error instanceof Error ? (error.stack ?? String(error)) : String(error));
+          // Its event name is for an alert (infra: ai_log alerts), since a payment waits while this fails.
+          if (logs) request.log.error({ event: "stripe_webhook_failed", method: request.method, route: STRIPE_WEBHOOK_PATH }, error instanceof Error ? (error.stack ?? String(error)) : String(error));
           return reply.code(503).send({ reason: "try_again" });
         }
       });
@@ -811,6 +872,26 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   );
 
   /**
+   * Emails a new invitation (M3e-3, H-01), inside the request after it was saved, and awaited, as a sign-in code is.
+   * Without a sender (the test-user mode), over either limit (email-limits.ts), or when the sender refuses, it answers
+   * that the email wasn't sent, and the invitation stays. Nothing it logs holds the address.
+   */
+  async function emailInvitation(boardId: string, person: string, address: string, role: Exclude<Role, "owner">): Promise<"sent" | "not_sent"> {
+    if (!signInDependencies) return "not_sent";
+    const board = await db.selectFrom("board").select("question").where("id", "=", boardId).executeTakeFirst();
+    const inviter = await db.selectFrom("account").select("username").where("id", "=", person).executeTakeFirst();
+    if (!board || !inviter?.username) return "not_sent";
+    if ((await takeInviteEmail(db, clock, address)) !== "ok") return "not_sent";
+    try {
+      await signInDependencies.email.sendInvite(address, { inviter: inviter.username, question: board.question, role, link: `${signInDependencies.origin}/b/${boardId}` });
+      return "sent";
+    } catch {
+      console.error("invite error: the invitation email wasn't sent");
+      return "not_sent";
+    }
+  }
+
+  /**
    * Lets a reader in and returns their role, or answers why not and returns
    * null. Someone getting in by the link for the first time is recorded as a
    * member (Q7).
@@ -824,6 +905,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
       void reply.code(404).send({ reason: "not_found" });
       return null;
     }
+    // An invitation by email to this person's confirmed address becomes their membership as they open the board (M3e-2).
+    if (person !== null) await takeUpInvite(db, clock, boardId, person);
     const entry = await entryTo(db, boardId, person);
     // Someone coming by the link is recorded as they open it, which checks the link again (joinByLink).
     const role = entry.joiningByLink ? await joinByLink(db, clock, boardId, person!) : entry.role;
@@ -959,7 +1042,9 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   app.get<{ Params: { board: string } }>("/api/boards/:board/people", async (request, reply) => {
     const role = await letIn(request.params.board, request.person, reply);
     if (!role) return reply;
-    return { people: await listPeople(db, request.params.board, request.person ? { id: request.person, role } : null) };
+    const people = await listPeople(db, request.params.board, request.person ? { id: request.person, role } : null);
+    // Pending invitations by email (M3e-1), by address, to the Owner alone: nobody else is sent an invited address.
+    return role === "owner" ? { people, invites: await listInvites(db, clock, request.params.board) } : { people };
   });
 
   app.put<{ Params: { board: string; account: string } }>("/api/boards/:board/people/:account", async (request, reply) => {
@@ -975,10 +1060,33 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const wait = limiter.take("invite", request.person);
     if (wait !== null) return reply.code(429).header("retry-after", String(wait)).send({ status: "refused", reason: "too_many", retryAfter: wait });
+    // An email address (M3e-1) is kept as a pending invitation; a username adds the account at once (M3b-7).
+    if (request.body !== null && typeof request.body === "object" && "email" in request.body) {
+      const byEmail = emailInviteInput.safeParse(request.body);
+      // Never the issues, which would quote what was typed: an answer can reach a log, and an address mustn't (M-07).
+      if (!byEmail.success) return reply.code(400).send({ reason: "invalid" });
+      const invited = await inviteByEmail(services, ids, request.params.board, request.person, byEmail.data.email, byEmail.data.role);
+      // Only a new invitation is emailed (M3e-3): the same address again, or a new role, sends nothing.
+      if (invited.status !== "done" || invited.invitation !== "new") return answer(reply, invited);
+      const email = await emailInvitation(request.params.board, request.person, byEmail.data.email, byEmail.data.role);
+      const done: EmailInviteDone = { status: "done", seq: invited.seq, invitation: "new", email };
+      return answer(reply, done);
+    }
     const body = inviteInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
     return answer(reply, await inviteByUsername(services, request.params.board, request.person, body.data.username, body.data.role));
   });
+
+  // A pending invitation's role, and Cancel (M3e-1): the Owner's, under the same "share" rule. Not counted, as Remove isn't.
+  app.put<{ Params: { board: string; invite: string } }>("/api/boards/:board/invites/:invite", async (request, reply) => {
+    const body = inviteRoleInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setInviteRole(services, request.params.board, request.person, request.params.invite, body.data.role));
+  });
+
+  app.delete<{ Params: { board: string; invite: string } }>("/api/boards/:board/invites/:invite", async (request, reply) =>
+    answer(reply, await cancelInvite(services, request.params.board, request.person, request.params.invite)),
+  );
 
   app.delete<{ Params: { board: string; account: string } }>("/api/boards/:board/people/:account", async (request, reply) =>
     answer(reply, await removeMember(services, request.params.board, request.person, request.params.account)),
@@ -1235,8 +1343,8 @@ function answer(reply: FastifyReply, result: WriteResult | SpaceWriteResult, onS
  * A job's start as the service answers it, for the test job (M4c-5), a check (M4e-6), and a draft (M4f-1, M4g-1). The statuses
  * follow the app's: a role that may not is 403 and a closed board 409 (STATUS_FOR); AI off, too few credits, a check's
  * refusals for the wording's state, and a draft's for the row's and for a draft of it already running are conflicts
- * with how things stand, 409; the hourly limit, the drafts' hourly limit, the daily ceiling, and the new buyer's limit
- * are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
+ * with how things stand, 409; the hourly limit, the drafts' hourly limit, the daily ceiling, the unpaid jobs' limit,
+ * and the new buyer's limit are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
  * credit came back.
  */
 function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): FastifyReply {
@@ -1258,6 +1366,8 @@ function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): Fastif
       return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies TestJobAnswer);
     case "daily_ceiling":
       return reply.code(429).send({ status: "refused", reason: "daily_ceiling" } satisfies TestJobAnswer);
+    case "unpaid_limit":
+      return reply.code(429).send({ status: "refused", reason: "unpaid_limit" } satisfies TestJobAnswer);
     case "new_buyer_limit":
       return reply.code(429).send({ status: "refused", reason: "new_buyer_limit", limit: result.limit } satisfies TestJobAnswer);
     case "version_deleted":

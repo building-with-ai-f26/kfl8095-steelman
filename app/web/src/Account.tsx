@@ -23,8 +23,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CHOSEN, analyticsStatus, chooseAnalytics, turnOnAnalytics } from "./analytics.ts";
 import type { AnalyticsStatus } from "./analytics.ts";
-import type { AccountCredits, AccountPurchases, AccountStatistics } from "@steelman/shared";
-import { deleteMyAccount, downloadMyData, listBoards, readMyAccount, readMyAi, readMyCredits, readMyPurchases, readMyStatistics, setMyAi } from "./api.ts";
+import type { AccountCredits, AccountPurchases, AccountStatistics, EmailNotifications } from "@steelman/shared";
+import { deleteMyAccount, downloadMyData, listBoards, readEmailNotifications, readMyAccount, readMyAi, readMyCredits, readMyPurchases, readMyStatistics, setEmailNotifications, setMyAi } from "./api.ts";
 import { CreditList } from "./Credits.tsx";
 import { priceChangeSentence } from "./priceNotice.ts";
 import { BuyCredits, returnSaid, useStripeReturn } from "./Purchases.tsx";
@@ -171,6 +171,8 @@ export function Account() {
               <Row label="Google" hint="You can sign in with Google if your Google account uses this email." />
             </div>
           )}
+          {/* Email notifications (L-07, M3e-5), after Sign in with, as GitHub's settings put them under the account's email: only for an account with one. */}
+          {account.email && <EmailGroup onChange={setStatus} />}
           {/* Only once there's a board with something to point at: before then, the tour hasn't shown either. */}
           {tourBoard && (
             <div className="sm-rgroup">
@@ -235,6 +237,43 @@ export function Account() {
         {status}
       </div>
     </main>
+  );
+}
+
+/** What each email choice is called, what it covers, and what the status line says once it changes (M3e-5). */
+const EMAIL_ROWS = [
+  { kind: "replies", label: "Replies", hint: "Steelman emails you once a day when someone replies to your comment.", on: "Reply emails are on.", off: "Reply emails are off." },
+  { kind: "closing", label: "Closing soon", hint: "Steelman emails you the day before a steelman you took part in closes.", on: "Closing-soon emails are on.", off: "Closing-soon emails are off." },
+] as const;
+
+/**
+ * Email notifications (L-07, M3e-5): two on and off rows, as Usage analytics has, copied from GitHub's notification
+ * settings, which subscribe you to what you take part in. Invitations and sign-in codes have no switch. Each change is
+ * sent at once, one at a time, and a change that isn't saved puts the switch back.
+ */
+function EmailGroup({ onChange }: { onChange(status: string): void }) {
+  const [choice, setChoice] = useState<EmailNotifications | null>(null);
+  const sending = useRef(false);
+  useEffect(() => {
+    void readEmailNotifications().then(setChoice);
+  }, []);
+  if (choice === null) return null;
+  const change = async (kind: "replies" | "closing", next: boolean, said: string) => {
+    if (sending.current) return;
+    sending.current = true;
+    setChoice({ ...choice, [kind]: next });
+    const saved = await setEmailNotifications({ [kind]: next });
+    sending.current = false;
+    setChoice(saved ?? choice);
+    onChange(saved ? said : "Steelman couldn’t save that. Try again.");
+  };
+  return (
+    <div className="sm-rgroup">
+      <h2>Email notifications</h2>
+      {EMAIL_ROWS.map((row) => (
+        <OnOffRow key={row.kind} label={row.label} hint={row.hint} hintAsIcon on={choice[row.kind]} onChange={(next) => void change(row.kind, next, next ? row.on : row.off)} />
+      ))}
+    </div>
   );
 }
 

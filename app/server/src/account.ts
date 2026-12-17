@@ -24,8 +24,9 @@
 
 import { sql } from "kysely";
 import { USERNAME_HELD_DAYS, emailAddress } from "@steelman/shared";
-import type { Clock } from "@steelman/shared";
+import type { Clock, EmailNotifications } from "@steelman/shared";
 import { exportCredits, writeOffCredits } from "./credits.ts";
+import { exportInvitations } from "./invites.ts";
 import type { Db } from "./db/database.ts";
 import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
 import type { Trx } from "./write-path.ts";
@@ -84,6 +85,34 @@ export async function markTourSeen(db: Db, clock: Clock, person: string): Promis
  * nothing anyone else wrote: the question and the options appear only on a
  * board they asked.
  */
+/** A person's two email choices (L-07, M3e-5), or null for an account that's gone. */
+export async function emailNotifications(db: Db, person: string): Promise<EmailNotifications | null> {
+  const row = await db.selectFrom("account").select(["email_replies", "email_closing"]).where("id", "=", person).where("deleted_at", "is", null).executeTakeFirst();
+  return row ? { replies: row.email_replies, closing: row.email_closing } : null;
+}
+
+/** Changes the choices named, leaving the other as it is, and answers both as they now are. */
+export async function setEmailNotifications(db: Db, clock: Pick<Clock, "now">, person: string, choice: Partial<EmailNotifications>): Promise<EmailNotifications | null> {
+  const set = {
+    ...(choice.replies !== undefined ? { email_replies: choice.replies } : {}),
+    ...(choice.closing !== undefined ? { email_closing: choice.closing } : {}),
+    // Turning Replies on starts its email from now, so replies made while it was off never arrive (M3e-6).
+    ...(choice.replies === true ? { replies_through: sql<Date>`case when email_replies then replies_through else ${clock.now()}::timestamptz end` } : {}),
+  };
+  await db.updateTable("account").set(set).where("id", "=", person).where("deleted_at", "is", null).execute();
+  return emailNotifications(db, person);
+}
+
+/** Turns one email off from its unsubscribe link (M3e-5). A deleted account's link does nothing. */
+export async function stopEmails(db: Db, person: string, kind: "replies" | "closing" | "all"): Promise<void> {
+  await db
+    .updateTable("account")
+    .set(kind === "replies" ? { email_replies: false } : kind === "closing" ? { email_closing: false } : { email_replies: false, email_closing: false })
+    .where("id", "=", person)
+    .where("deleted_at", "is", null)
+    .execute();
+}
+
 export async function exportData(db: Db, clock: Clock, person: string) {
   const summary = await accountSummary(db, person);
   if (!summary) return null;
@@ -345,6 +374,10 @@ export async function exportData(db: Db, clock: Clock, person: string) {
       ...(space.created_by === person ? { name: space.name, about: space.about } : {}),
     })),
     removedFrom: removedFrom.map((block) => ({ space: block.space_id, at: block.at.toISOString() })),
+    // The invitations by email they sent and nobody has taken up yet (M3e-1): which steelman, the address, the role, and when.
+    invitations: await exportInvitations(db, person),
+    // Their two email choices (L-07, M3e-5).
+    emailNotifications: await emailNotifications(db, person),
     votes: {
       importance: importance.map((v) => ({ board: v.board_id, argument: v.argument_id, value: v.value, at: v.voted_at.toISOString() })),
       articulation: articulation.map((v) => ({ board: v.board_id, version: v.version_id, value: v.value, at: v.voted_at.toISOString() })),
@@ -445,6 +478,10 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
       } as never)
       .where((eb) => eb.or([eb("actor_id", "=", person), eb(sql`before::text`, "like", `%${quoted}%`), eb(sql`after::text`, "like", `%${quoted}%`)]))
       .execute();
+
+    // Invitations by email (M3e-1): those they sent, and those sent to their address, go with the account.
+    await trx.deleteFrom("invite").where("invited_by", "=", person).execute();
+    if (account.email) await trx.deleteFrom("invite").where("email", "=", emailAddress(account.email)).execute();
 
     // Sign-in: sessions end, ways of signing in go, and so do codes waiting for their address.
     await trx.deleteFrom("sign_in.session").where("account_id", "=", person).execute();
@@ -722,6 +759,8 @@ async function deleteBoard(trx: Trx, boardId: string, now: Date, seq: number): P
   await trx.updateTable("argument").set({ importance: 0, importance_voters: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("version").set({ articulation: 0, articulation_voters: 0, yes: 0, no: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.deleteFrom("board_member").where("board_id", "=", boardId).execute();
+  // Its pending invitations by email (M3e-1), which would otherwise let no one in to a board that's gone.
+  await trx.deleteFrom("invite").where("board_id", "=", boardId).execute();
 }
 
 /**
