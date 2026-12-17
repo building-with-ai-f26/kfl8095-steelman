@@ -8,6 +8,7 @@ import { finishStartedPurchases } from "../../src/payments/recover.ts";
 import type { RecoveredAlert } from "../../src/payments/recover.ts";
 import type { RefundAlert } from "../../src/payments/refunds.ts";
 import { fakePayments, stripePayments } from "../../src/payments/stripe.ts";
+import type { FoundCharge } from "../../src/payments/stripe.ts";
 import { STRIPE_WEBHOOK_PATH } from "../../src/payments/webhook.ts";
 import type { WebhookAlert } from "../../src/payments/webhook.ts";
 import { NOON, addAccount } from "../support/board.ts";
@@ -30,15 +31,22 @@ const refundAlerts: RefundAlert[] = [];
 let app: FastifyInstance;
 let kysely: Db;
 
+/** The database as the service's own role, so a right the code needs and the role lacks fails here. */
+function asRole(): string {
+  const url = new URL(db.url);
+  url.searchParams.set("options", "-c role=steelman_app");
+  return url.href;
+}
+
 beforeAll(async () => {
   app = buildApp({
     clock,
     ids: createSeededIds(6102),
-    database: createDatabase(db.url),
+    database: createDatabase(asRole()),
     mode: "test",
     payments: { stripe, origin: "https://steelman.test", alerts: (line) => refused.push(line), refundAlerts: (line) => refundAlerts.push(line), recoveredAlerts: (line) => recovered.push(line) },
   });
-  kysely = createDatabase(db.url);
+  kysely = createDatabase(asRole());
   await app.ready();
 });
 afterAll(async () => {
@@ -60,18 +68,11 @@ async function started(name: string) {
 }
 type Started = Awaited<ReturnType<typeof started>>;
 
-/** What Stripe holds for the session: paid, unless a field says otherwise, and expiring a day after it was made. */
-const hold = (b: Started, fields: Record<string, unknown> = {}) =>
+/** What Stripe holds for the session and its charge: paid now, unless a field says otherwise. */
+const hold = (b: Started, fields: Record<string, unknown> = {}, charge: Partial<FoundCharge> = {}) =>
   stripe.sessions.set(b.session, {
-    id: b.session,
-    client_reference_id: b.purchase,
-    status: "complete",
-    payment_status: "paid",
-    amount_total: 1000,
-    currency: "usd",
-    payment_intent: `pi_test_${b.purchase}`,
-    expires_at: Math.floor((clock.now().getTime() + DAY) / 1000),
-    ...fields,
+    session: { id: b.session, client_reference_id: b.purchase, status: "complete", payment_status: "paid", amount_total: 1000, currency: "usd", payment_intent: `pi_test_${b.purchase}`, ...fields },
+    charge: { paidAt: clock.now(), refundedCents: 0, disputed: false, ...charge },
   });
 
 const listOf = async (person: string) => (await app.inject({ method: "GET", url: "/api/account/purchases", headers: { "x-steelman-test-user": person } })).json().purchases as Record<string, unknown>[];
@@ -82,11 +83,12 @@ const atStart = () => finishStartedPurchases({ db: kysely, clock, ids: createSee
 describe("a payment whose webhook was lost", () => {
   test("K-04: opening your purchases a minute later adds the credits once, dates the payment, and alerts the builder", async () => {
     const b = await started("lp_ada");
+    const paidAt = clock.now().toISOString();
     hold(b);
     expect(await listOf(b.person)).toMatchObject([{ state: "started" }]);
     clock.advance(60_001);
 
-    expect(await listOf(b.person)).toMatchObject([{ state: "paid", unused: 90, paidAt: clock.now().toISOString(), refundable: true }]);
+    expect(await listOf(b.person)).toMatchObject([{ state: "paid", unused: 90, paidAt, refundable: true }]);
 
     expect(await balanceOf(b.person)).toBe(90);
     expect(recovered).toMatchObject([{ event: "stripe_payment_recovered", purchase: b.purchase }]);
@@ -109,14 +111,41 @@ describe("a payment whose webhook was lost", () => {
     expect(recovered).toHaveLength(1);
   });
 
-  test("K-04: a payment found days later counts from when its session ended, so the refund window isn't stretched", async () => {
+  test("K-04: a payment found days later counts from when it was made, so the refund window isn't stretched", async () => {
     const b = await started("lp_cal");
+    const paidAt = clock.now().toISOString();
     hold(b);
-    const ended = Math.floor((clock.now().getTime() + DAY) / 1000) * 1000;
-    clock.advance(20 * DAY);
+    clock.advance(15 * DAY);
 
-    expect(await listOf(b.person)).toMatchObject([{ state: "paid", paidAt: new Date(ended).toISOString(), refundable: false }]);
+    expect(await listOf(b.person)).toMatchObject([{ state: "paid", paidAt, refundable: false }]);
   });
+
+  test("K-04: a person slow on Stripe's page, whose payment is seconds old, is left to the webhook, with no alert", async () => {
+    const b = await started("lp_kim");
+    clock.advance(90_000);
+    hold(b);
+    clock.advance(2_000);
+
+    expect(await listOf(b.person)).toMatchObject([{ state: "started" }]);
+    expect(recovered).toEqual([]);
+
+    clock.advance(60_000);
+    expect(await listOf(b.person)).toMatchObject([{ state: "paid" }]);
+    expect(recovered).toHaveLength(1);
+  });
+
+  for (const [what, charge] of [["refunded", { refundedCents: 1000 }], ["part refunded", { refundedCents: 500 }], ["disputed", { disputed: true }]] as const) {
+    test(`K-04: a lost payment already ${what} at Stripe adds no credits, and the alert leaves it to the builder`, async () => {
+      const b = await started(`lp_back_${what.slice(0, 4).replace(" ", "")}`);
+      hold(b, {}, charge);
+      clock.advance(60_001);
+
+      expect(await listOf(b.person)).toMatchObject([{ state: "started" }]);
+
+      expect(await balanceOf(b.person)).toBe(0);
+      expect(recovered).toMatchObject([{ event: "stripe_payment_recovered", purchase: b.purchase, message: expect.stringContaining("added no credits") }]);
+    });
+  }
 
   test("K-04: the service's start finds everyone's, and a second start finds nothing more", async () => {
     const one = await started("lp_dee");
@@ -185,6 +214,34 @@ describe("a purchase that wasn't paid", () => {
 });
 
 describe("the real client", () => {
+  test("K-04: a paid session's lookup reads its charge too: when it was paid, what was refunded, and whether it is disputed", async () => {
+    const urls: string[] = [];
+    const fetch = (async (input: string | URL | Request) => {
+      const url = input instanceof Request ? input.url : String(input);
+      urls.push(url);
+      const body = url.includes("/charges")
+        ? { object: "list", data: [{ id: "ch_failed", status: "failed", created: 1 }, { id: "ch_1", status: "succeeded", created: 1_797_000_000, amount_refunded: 500, disputed: true }] }
+        : { id: "cs_test_1", object: "checkout.session", status: "complete", payment_status: "paid", payment_intent: "pi_test_1" };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof globalThis.fetch;
+
+    const found = await stripePayments(["sk", "test", "standin"].join("_"), { fetch }).findCheckout!("cs_test_1");
+
+    expect(found).toMatchObject({ status: "found", charge: { paidAt: new Date(1_797_000_000_000), refundedCents: 500, disputed: true } });
+    expect(urls[1]).toContain("payment_intent=pi_test_1");
+  });
+
+  test("K-04: a lookup that fails is asked once and not tried again, so the page waits for it only once", async () => {
+    let asked = 0;
+    const fetch = (async () => {
+      asked++;
+      return new Response(JSON.stringify({ error: { type: "api_error" } }), { status: 500, headers: { "content-type": "application/json" } });
+    }) as typeof globalThis.fetch;
+
+    expect(await stripePayments(["sk", "test", "standin"].join("_"), { fetch }).findCheckout!("cs_test_1")).toEqual({ status: "failed", reason: "api_error" });
+    expect(asked).toBe(1);
+  });
+
   test("K-04: a lookup reads the session by its ID and answers a failure by its type only", async () => {
     const urls: string[] = [];
     let status = 200;

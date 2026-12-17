@@ -5,6 +5,7 @@ import { createFakeClock, createSeededIds } from "@steelman/shared/testing";
 import { buildApp } from "../../src/app.ts";
 import { spendCredits } from "../../src/credits.ts";
 import { createDatabase } from "../../src/db/database.ts";
+import { marginReport } from "../../src/payments/margin.ts";
 import type { Db } from "../../src/db/database.ts";
 import { fakePayments } from "../../src/payments/stripe.ts";
 import { STRIPE_WEBHOOK_PATH, WEBHOOK_BODY_MOST } from "../../src/payments/webhook.ts";
@@ -403,6 +404,7 @@ describe("refunds and disputes the app didn't start", () => {
 
   test("K-04: a refund made in Stripe's dashboard while an inquiry is open takes its share once the inquiry closes", async () => {
     const b = await paid("wh_refunded_inquiry");
+    const reported = (await marginReport(kysely, { now: clock.now() })).refunds.stripe;
     await deliver(dispute(b, "charge.dispute.created", "du_test_ri", { status: "warning_needs_response" }));
     expect(await deliver(refund(b, "re_test_ri", 500))).toEqual(OK);
     expect(await balanceOf(b.person)).toBe(0);
@@ -416,6 +418,8 @@ describe("refunds and disputes the app didn't start", () => {
       ["adjustment", 90],
       ["reversal", -45],
     ]);
+    // The weekly report counts the one refund once.
+    expect((await marginReport(kysely, { now: clock.now() })).refunds.stripe).toEqual({ count: reported.count + 1, cents: reported.cents + 500 });
     // A later dispute takes only what is left.
     expect(await deliver(dispute(b, "charge.dispute.created", "du_test_ri_again"))).toEqual(OK);
     expect(await balanceOf(b.person)).toBe(0);

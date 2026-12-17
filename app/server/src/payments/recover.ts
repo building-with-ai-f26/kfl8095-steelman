@@ -16,9 +16,14 @@
 // isn't asked about again. An open one, or a lookup that fails, is left for
 // the next time.
 //
-// The payment counts from when its session ended, or from now when that is
-// earlier. A session lasts a day, so that is at most a day after the person
-// really paid, in their favour.
+// The payment counts from when its charge was made. One made under a minute
+// ago is left to the webhook, so a person slow on Stripe's page sets off no
+// alert. A payment already refunded or disputed at Stripe, in whole or in
+// part, adds nothing, because its refund's or dispute's event was lost too:
+// the alert asks the builder to settle it.
+//
+// A person's list waits for these lookups, so each waits 4 seconds at most
+// and isn't tried again (stripe.ts), and all of a person's go at once.
 
 import type { IdSource, PurchaseState } from "@steelman/shared";
 import type { Services } from "../write-path.ts";
@@ -27,12 +32,12 @@ import type { FoundCheckout, Payments } from "./stripe.ts";
 import { printWebhookAlert, sessionPaid } from "./webhook.ts";
 import type { WebhookAlertLog } from "./webhook.ts";
 
-/** How old a started purchase is before Stripe is asked about it, so a webhook on its way comes first. */
+/** How old a started purchase is before Stripe is asked about it, and how old its payment is before it is recorded here, so a webhook on its way comes first. */
 export const ASK_AFTER_MS = 60_000;
 /** How old a purchase may be and still be asked about. A session ends after a day, so one this old is settled. */
 const ASK_WITHIN_MS = 30 * 24 * 60 * 60_000;
 /** The most purchases one look asks about, newest first: a person's, and everyone's at the service's start. */
-const MOST_FOR_ONE = 10;
+const MOST_FOR_ONE = 5;
 const MOST_FOR_ALL = 100;
 /** How many sessions are looked up at once. */
 const AT_ONCE = 5;
@@ -98,12 +103,22 @@ async function finishOne(
   const alert = payments.alerts ?? printWebhookAlert;
   if (found.status === "failed") return "left";
   if (found.session.payment_status === "paid") {
-    const endsAt = typeof found.session.expires_at === "number" ? found.session.expires_at * 1000 : null;
-    const paidAt = (at: Date) => (endsAt !== null && endsAt < at.getTime() ? new Date(endsAt) : at);
+    const charge = found.charge;
+    if (!charge || clock.now().getTime() - charge.paidAt.getTime() < ASK_AFTER_MS) return "left";
+    const recovered = payments.recoveredAlerts ?? printRecoveredAlert;
+    if (charge.refundedCents > 0 || charge.disputed) {
+      recovered({
+        event: "stripe_payment_recovered",
+        purchase,
+        message: `Stripe's webhook hadn't said the purchase ${purchase} was paid, and Stripe has since refunded or disputed the payment, so Steelman added no credits. Check the webhook endpoint in Stripe, and grant the buyer any credits the payment still covers.`,
+      });
+      return "left";
+    }
+    const paidAt = (at: Date) => (charge.paidAt < at ? charge.paidAt : at);
     const outcome = await sessionPaid({ ...services, stripe: payments.stripe, alert, ...(payments.refundAlerts ? { refundAlert: payments.refundAlerts } : {}) }, found.session, paidAt, null);
     if (outcome.kind === "mismatch") alert({ event: "stripe_webhook_refused", stripeEvent: null, stripeType: null, reason: outcome.reason });
     if (outcome.kind !== "done") return "left";
-    (payments.recoveredAlerts ?? printRecoveredAlert)({
+    recovered({
       event: "stripe_payment_recovered",
       purchase,
       message: `Stripe's webhook hadn't said the purchase ${purchase} was paid, so Steelman asked Stripe and recorded the payment. Check the webhook endpoint in Stripe.`,
