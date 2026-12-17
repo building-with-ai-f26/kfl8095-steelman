@@ -5347,7 +5347,7 @@ After the builder looked at the demo, three things changed in it before it was b
 | Second reader | A second agent read the change. It found no security, privacy, or redirect defect. Its other findings were fixed: a board that could turn upside down on a very short screen, the header's name at the end on some phones, losing the place when a phone is turned, `/#example` on a fresh load, the story for screen readers after How it works, and a kept copy of the page after signing in |
 | Related tests | 369 browser tests that start signed out or at the address pass |
 
-**Three older tests expect the sign-in card at the address,** and fail with the first page there: both in `app/e2e/sign-out.spec.ts`, and "with no boards yet" in `app/e2e/list.spec.ts`. They're left as they are for the builder to decide (AGENTS.md rule 9).
+**Three older tests expect the sign-in card at the address,** and failed with the first page there: both in `app/e2e/sign-out.spec.ts`, and "with no boards yet" in `app/e2e/list.spec.ts`. The builder approved updating them on December 16 ("Yes to tests."). They now look for the card at `/sign-in`, and for the first page at the address after Sign out. Everything else they checked, they still check.
 
 **Not checked:** a real phone, Firefox, and a screen reader. On a phone held sideways, the board in the example is drawn at about a third of its size.
 
