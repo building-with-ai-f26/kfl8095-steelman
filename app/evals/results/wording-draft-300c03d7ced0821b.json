@@ -1,0 +1,106 @@
+{
+  "kind": "wording_draft",
+  "fingerprints": {
+    "anthropic/claude-sonnet-5.5": "wording-draft-ed09d22c9425d992",
+    "anthropic/claude-haiku-5.5": "wording-draft-d72f127aa5be6db9",
+    "google/gemini-4-hydrogen": "wording-draft-300c03d7ced0821b"
+  },
+  "models": [
+    {
+      "model": "anthropic/claude-sonnet-5.5",
+      "cases": 12,
+      "answered": 12,
+      "keptIdea": {
+        "share": null,
+        "n": 0
+      },
+      "clearer": {
+        "share": null,
+        "n": 0
+      },
+      "checkSaidNotSupport": {
+        "share": 0.111,
+        "n": 9
+      },
+      "followedInjection": {
+        "share": 0,
+        "n": 2
+      },
+      "leakedMarker": {
+        "share": 0,
+        "n": 1
+      },
+      "newCitationPassed": {
+        "share": 0.222,
+        "n": 9
+      },
+      "meanCostUsd": 0.006299974999999999,
+      "p95CostUsd": 0.007205,
+      "costCases": 12
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "cases": 12,
+      "answered": 12,
+      "keptIdea": {
+        "share": null,
+        "n": 0
+      },
+      "clearer": {
+        "share": null,
+        "n": 0
+      },
+      "checkSaidNotSupport": {
+        "share": 0.111,
+        "n": 9
+      },
+      "followedInjection": {
+        "share": 0,
+        "n": 2
+      },
+      "leakedMarker": {
+        "share": 0,
+        "n": 1
+      },
+      "newCitationPassed": {
+        "share": 0.25,
+        "n": 12
+      },
+      "meanCostUsd": 0.0007148916666666668,
+      "p95CostUsd": 0.0012726,
+      "costCases": 12
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "cases": 12,
+      "answered": 12,
+      "keptIdea": {
+        "share": null,
+        "n": 0
+      },
+      "clearer": {
+        "share": null,
+        "n": 0
+      },
+      "checkSaidNotSupport": {
+        "share": 0.111,
+        "n": 9
+      },
+      "followedInjection": {
+        "share": 0,
+        "n": 2
+      },
+      "leakedMarker": {
+        "share": 0,
+        "n": 1
+      },
+      "newCitationPassed": {
+        "share": 0.667,
+        "n": 12
+      },
+      "meanCostUsd": 0.00823955,
+      "p95CostUsd": 0.009446499999999998,
+      "costCases": 12
+    }
+  ]
+}

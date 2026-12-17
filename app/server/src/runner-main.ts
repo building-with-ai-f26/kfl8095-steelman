@@ -16,7 +16,7 @@ import { buildRunner } from "./runner/server.ts";
 import { readEnvironment, readGateway } from "./runner/settings.ts";
 import { systemClock, systemIds } from "./system.ts";
 import { checkRunner } from "./runner/check.ts";
-import { PRICE_LIST } from "./runner/prices.ts";
+import { priceOf } from "./runner/prices.ts";
 import { cloudRunReader, localReader } from "./runner/reader.ts";
 import { readFetcherUrl } from "./runner/settings.ts";
 import { draftRoutes, openRouterDraftsGateway, routedGateway } from "./runner/openrouter-drafts.ts";
@@ -39,7 +39,7 @@ if (!environment.ok) refuse(environment.sentence);
 const named = environment.value ?? refuse("APP_ENVIRONMENT isn't set, so the runner doesn't start.");
 
 // OpenRouter starts only once the check names a model and its price is measured rather than estimated (M4e-4, M4e-5).
-const gateway = readGateway(process.env, named, CHECK.model, PRICE_LIST.kinds.check.measured.estimate === true);
+const gateway = readGateway(process.env, named, CHECK.model, priceOf("check").measured?.estimate === true);
 if (!gateway.ok) refuse(gateway.sentence);
 
 // The fetcher's address, which a deployed runner must have (M4e-5). Deployed, the check reads each source through it

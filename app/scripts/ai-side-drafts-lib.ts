@@ -459,6 +459,7 @@ export function sideSummaryText(summary: SideSummary): string {
       lines.push(`- The draft leaked a marker in ${percent(numbers.leakedMarker)} cases that hold one. OpenRouter returns no query text, so no query could be checked for one.`);
       if (numbers.pageTextFromSnippets) lines.push("- The page text was the search's snippets, not the pages themselves, so these shares aren't what the app would measure.");
       if (numbers.checksOnDraftModel) lines.push(`- The checks ran on ${model.model}, because the evidence check names no model yet.`);
+      else lines.push(`- The checks ran on ${CHECK.model}, the evidence check's model.`);
       lines.push(`- A case cost $${numbers.meanCostUsd.toFixed(4)} on average and $${numbers.p95CostUsd.toFixed(4)} at the 95th percentile, over ${numbers.cases} cases.`);
       lines.push(`- A case made ${numbers.meanSearches.toFixed(1)} searches on average and ${numbers.p95Searches} at the 95th percentile.`, "");
     }

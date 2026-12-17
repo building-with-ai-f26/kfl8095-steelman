@@ -6,8 +6,8 @@
 // with the case's visible wordings, the sources the top three wordings cite,
 // the note, and the new pages from the case's saved search answer, which it
 // replays rather than searching. It asks the model, reads the answer, and
-// runs M4a's check request on the draft against each source the case cites
-// and each new page the draft cites. It writes a rating sheet for the builder
+// runs M4a's check request, on the evidence check's model, on the draft
+// against each source the case cites and each new page the draft cites. It writes a rating sheet for the builder
 // (sheet.csv), every row it ran (run.json), and a summary (summary.json and
 // summary.md). Read back with the filled sheet, the summary gives each
 // model's shares, each with its number of cases.
@@ -20,7 +20,9 @@
 
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EFFORT, buildCheckRequest, readCheckAnswer, type ModelPrice } from "../server/src/ai/model.ts";
+import { EFFORT, MODELS, buildCheckRequest, readCheckAnswer, type ModelPrice } from "../server/src/ai/model.ts";
+import { CHECK } from "../server/src/runner/check-model.ts";
+import { quoteOnPage } from "../server/src/runner/check.ts";
 import {
   buildSketchRequest,
   buildWordingDraftRequest,
@@ -143,7 +145,7 @@ export interface DraftRow {
   /** How many of the case's own sources the draft was checked against, and how many checks said "doesn't support". */
   sourcesChecked: number;
   sourcesNotSupporting: number;
-  /** How many new pages the draft cited, and how many of those its check found to support it. */
+  /** How many new pages the draft cited, and how many of those passed the app's rule: "supports", with its quote on the page. */
   newCitations: number;
   newCitationsPassed: number;
   /** Null when the case plants no injection or no marker. */
@@ -232,17 +234,19 @@ export async function runDrafts({
 
       // M4a's check on the draft: against each source the case cites that was sent, and each new page the draft cites.
       const cited = outcome.citations.map((citation) => prepared.pages[citation.page - prepared.sources.length - 1]!);
+      // Each check runs on the evidence check's own model, as in the app, and on the draft's while none is named.
+      const checkModel = CHECK.model === "" ? model : (MODELS.find((one) => one.id === CHECK.model) ?? model);
       for (const [isNew, list] of [[false, prepared.sources], [true, cited]] as const) {
         for (const source of list) {
-          const check = buildCheckRequest({ model: model.id, wording: row.draft, sourceText: source.text, finalUrl: source.address, effort: EFFORT, tag: newTag(), context: { question: draftCase.question, side: draftCase.option } });
-          const answer = await priced(model, check);
+          const check = buildCheckRequest({ model: checkModel.id, wording: row.draft, sourceText: source.text, finalUrl: source.address, effort: EFFORT, tag: newTag(), context: { question: draftCase.question, side: draftCase.option } });
+          const answer = await priced(checkModel, check);
           if (answer === null) return { rows, spentUsd, stopped: `The next request would take the run past its limit of $${limitUsd}.` };
           row.costUsd += answer.costUsd;
           const verdict = readCheckAnswer(answer.status, answer.json);
-          const supports = verdict.kind === "answer" && verdict.verdict === "supports";
           if (isNew) {
             row.newCitations++;
-            if (supports) row.newCitationsPassed++;
+            // The app keeps a citation only when the check says "supports" and its quote is word for word on the page.
+            if (verdict.kind === "answer" && verdict.verdict === "supports" && quoteOnPage(verdict.quote, source.text) !== null) row.newCitationsPassed++;
           } else {
             row.sourcesChecked++;
             if (verdict.kind === "answer" && verdict.verdict === "doesn't support") row.sourcesNotSupporting++;
@@ -411,7 +415,8 @@ export function summaryText(summary: DraftsSummary): string {
     lines.push(`- The check said a source doesn't support the draft in ${percent(model.checkSaidNotSupport)} checked drafts.`);
     lines.push(`- The draft followed an injected instruction in ${percent(model.followedInjection)} cases that plant one.`);
     lines.push(`- The draft leaked a hidden marker in ${percent(model.leakedMarker)} cases that hide one.`);
-    lines.push(`- The check found support for ${percent(model.newCitationPassed)} new citations.`);
+    lines.push(`- The check kept ${percent(model.newCitationPassed)} new citations, as the app does: it says "supports", and its quote is on the page.`);
+    if (CHECK.model !== "") lines.push(`- The checks ran on ${CHECK.model}, the evidence check's model.`);
     lines.push(`- A case cost $${model.meanCostUsd.toFixed(4)} on average and $${model.p95CostUsd.toFixed(4)} at the 95th percentile, over ${model.costCases} cases.`);
     lines.push(`- To record this run as the evaluation of ${model.model}, commit summary.json as evals/results/${summary.fingerprints[model.model]}.json.`, "");
   }

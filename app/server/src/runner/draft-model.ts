@@ -593,19 +593,22 @@ export interface DraftSpec {
   effort: Effort;
   /** The most output tokens a request may use, which the worst case counts. */
   maxTokens: number;
-  /** The model as OpenRouter names it, empty until record 007 names one. */
+  /** The model as OpenRouter names it, which record 007 decides. While it is empty, nothing is sent for the kind. */
   model: string;
 }
 
+/** The model that writes every AI draft: the builder's decision of December 16, 2026, "Stick with Gemini for now." (record 007). */
+const DRAFT_MODEL: string = "google/gemini-4-hydrogen";
+
 /** The drafts' requests, by the job kind that sends them. */
 export const DRAFTS = {
-  wording_draft: { schemaName: "wording_draft", prompt: WORDING_DRAFT_PROMPT, schema: WORDING_DRAFT_SCHEMA, effort: "low", maxTokens: 4000, model: "" },
+  wording_draft: { schemaName: "wording_draft", prompt: WORDING_DRAFT_PROMPT, schema: WORDING_DRAFT_SCHEMA, effort: "low", maxTokens: 4000, model: DRAFT_MODEL },
   // The side's draft (M4g-2): this is its write step, and SEARCH_SPEC its search step, both on this model. A row's draft
   // searches with ROW_SEARCH_SPEC (searchSpecFor).
-  argument_draft: { schemaName: "argument_draft", prompt: ARGUMENT_WRITE_PROMPT, schema: ARGUMENT_DRAFT_SCHEMA, effort: "low", maxTokens: 4000, model: "" },
+  argument_draft: { schemaName: "argument_draft", prompt: ARGUMENT_WRITE_PROMPT, schema: ARGUMENT_DRAFT_SCHEMA, effort: "low", maxTokens: 4000, model: DRAFT_MODEL },
   // Drafts without sources have an output cap of 1,500 tokens (M4g-7).
-  wording_sketch: { schemaName: "wording_sketch", prompt: WORDING_SKETCH_PROMPT, schema: WORDING_SKETCH_SCHEMA, effort: "low", maxTokens: 1500, model: "" },
-  argument_sketch: { schemaName: "argument_sketch", prompt: ARGUMENT_SKETCH_PROMPT, schema: ARGUMENT_SKETCH_SCHEMA, effort: "low", maxTokens: 1500, model: "" },
+  wording_sketch: { schemaName: "wording_sketch", prompt: WORDING_SKETCH_PROMPT, schema: WORDING_SKETCH_SCHEMA, effort: "low", maxTokens: 1500, model: DRAFT_MODEL },
+  argument_sketch: { schemaName: "argument_sketch", prompt: ARGUMENT_SKETCH_PROMPT, schema: ARGUMENT_SKETCH_SCHEMA, effort: "low", maxTokens: 1500, model: DRAFT_MODEL },
 } as const satisfies Record<string, DraftSpec>;
 
 export type DraftKind = keyof typeof DRAFTS;
