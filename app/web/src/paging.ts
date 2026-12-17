@@ -22,7 +22,7 @@
 import { readLink } from "./links.ts";
 import { reducedMotion } from "./board/motion.ts";
 
-/** The pages that change with the page transition: every page but a board's and the not-found page. */
+/** The pages that change with the page transition: every page but a board's, Find spaces, the sign-in card's own address, and the not-found page. */
 export function changesWithTransition(path: string): boolean {
   const kind = readLink(path).kind;
   return kind === "home" || kind === "new" || kind === "account" || kind === "privacy" || kind === "profile" || kind === "space-settings" || kind === "new-space";

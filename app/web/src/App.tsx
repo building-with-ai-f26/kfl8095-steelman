@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account.tsx";
 import { Hints } from "./Hints.tsx";
 import { AnalyticsNotice } from "./AnalyticsNotice.tsx";
@@ -7,7 +7,7 @@ import { Board } from "./board/Board.tsx";
 import type { Zoom } from "./board/Board.tsx";
 import { Icon, Logo } from "./icons.tsx";
 import { Home } from "./Home.tsx";
-import { NEW_PATH, boardPath, readLink, spacePath } from "./links.ts";
+import { NEW_PATH, SIGN_IN_PATH, boardPath, readLink, spacePath } from "./links.ts";
 import { ReaderContext } from "./reader.ts";
 import { NewSteelman } from "./NewSteelman.tsx";
 import { NotFound } from "./NotFound.tsx";
@@ -30,12 +30,29 @@ import { SpaceSettings } from "./SpaceSettings.tsx";
 import { FindSpaces } from "./FindSpaces.tsx";
 
 /**
+ * The first page (M6-2, L-10), downloaded only for someone signed out at the address itself. If it can't be downloaded,
+ * the sign-in card stands in for it.
+ */
+const FirstPage = lazy<() => React.ReactNode>(() =>
+  import("./firstPage/FirstPage.tsx").then(
+    (page) => ({ default: page.FirstPage }),
+    () => {
+      window.location.replace(SIGN_IN_PATH);
+      return { default: () => null };
+    },
+  ),
+);
+
+/**
  * Links look like /b/<board ID>, /b/<board ID>/v/<version ID>, or /b/<board ID>/c/<comment ID> (links.ts).
  * Anything outside /b/ is the home page, the list of your steelmen (E-03),
  * except New steelman's sheet (F-01), at /new, and a person's profile (L-03), at /u/<username>.
  * A space's page, /s/<space ID>, is the list showing only that space's boards; its settings are
  * /s/<space ID>/settings, and New space is /spaces/new (M3d-19). Find spaces, the public spaces you haven't joined,
  * is /spaces/find (M3d-20); signed out, SignedIn asks for sign-in and shows none of them.
+ *
+ * Signed out, / is the first page (M6-2, L-10), whose Sign in leads to the card at /sign-in. Signed in, / is Home, and
+ * /sign-in leads there.
  *
  * A board opened from the list by a plain click, and the way back to the list
  * from it, change the page inside this one, with the browser's history
@@ -47,6 +64,7 @@ import { FindSpaces } from "./FindSpaces.tsx";
 export function App({ path: first = typeof window === "undefined" ? "/" : window.location.pathname }: { path?: string }) {
   const [path, setPath] = useState(first);
   const link = readLink(path);
+  const [failed] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("error"));
   const board = link.kind === "board" ? link.board : undefined;
   /** The board's view (E-01): the whole board, or each option's strongest case. */
   const [zoom, setZoom] = useState<Zoom>("read");
@@ -126,7 +144,7 @@ export function App({ path: first = typeof window === "undefined" ? "/" : window
     <a
       className="sm-wordmark"
       href="/"
-      aria-label="steelman. Your steelmen"
+      aria-label={link.kind === "sign-in" ? "steelman. Home" : "steelman. Your steelmen"}
       onClick={(event) => {
         if (!board || !plainClick(event) || !cameFromHome(board) || !leavesQuietly()) return;
         event.preventDefault();
@@ -149,6 +167,8 @@ export function App({ path: first = typeof window === "undefined" ? "/" : window
         </>
       ) : (
         <SignedIn
+          // Google sends someone it didn't sign in back with ?error=…, which the sign-in card explains (SignIn.tsx).
+          first={path === "/" && !failed}
           header={(signedIn) => (
             <header className="sm-site">
               {/* The sidebar's button, drawn under 900 px by the prototype's CSS, on the pages that have the sidebar. */}
@@ -193,7 +213,9 @@ export function App({ path: first = typeof window === "undefined" ? "/" : window
             </header>
           )}
         >
-          {link.kind === "board" ? (
+          {link.kind === "sign-in" ? (
+            <ToHome show={show} />
+          ) : link.kind === "board" ? (
             <Board key={link.board} boardId={link.board} version={link.version} comment={link.comment ?? null} zoom={zoom} onZoom={zoomTo} onShown={setBoardShown} onSpace={setBoardSpace} />
           ) : link.kind === "account" ? (
             <Account />
@@ -247,8 +269,11 @@ type Who = { kind: "asking" } | { kind: "test user" } | { kind: "signed out" } |
  * out, it asks them to sign in first and shows nothing of the board; signed in
  * without a username, it asks for one. A tab acting as a test account
  * (development and tests only) skips all of that.
+ *
+ * With `first`, as at the address itself, someone signed out sees the first page instead (M6-2, L-10). It has its own
+ * header.
  */
-function SignedIn({ header, children }: { header: (signedIn: boolean) => React.ReactNode; children: React.ReactNode }) {
+function SignedIn({ first, header, children }: { first: boolean; header: (signedIn: boolean) => React.ReactNode; children: React.ReactNode }) {
   const [who, setWho] = useState<Who>(() => (chosenTestUser() !== null ? { kind: "test user" } : { kind: "asking" }));
   const ask = useCallback(() => {
     void whoIsSignedIn().then((me) => setWho(me === "unreachable" ? { kind: "unreachable" } : me ? { kind: "signed in", me } : { kind: "signed out" }));
@@ -257,6 +282,24 @@ function SignedIn({ header, children }: { header: (signedIn: boolean) => React.R
     if (who.kind === "asking") ask();
   }, [who.kind, ask]);
 
+  // Back, after signing in, can bring up the page the browser kept in memory from before. It asks again who this is.
+  const signedOut = who.kind === "signed out";
+  useEffect(() => {
+    if (!signedOut) return;
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted) ask();
+    };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, [signedOut, ask]);
+
+  if (first && signedOut) {
+    return (
+      <Suspense fallback={header(false)}>
+        <FirstPage />
+      </Suspense>
+    );
+  }
   const ready = who.kind === "test user" || (who.kind === "signed in" && who.me.username !== null);
   return (
     <>
@@ -272,6 +315,15 @@ function SignedIn({ header, children }: { header: (signedIn: boolean) => React.R
       )}
     </>
   );
+}
+
+/** Someone signed in has nothing to do at /sign-in, so the address becomes Home's, with no step back to the card (M6-2, L-10). */
+function ToHome({ show }: { show(path: string): void }) {
+  useLayoutEffect(() => {
+    window.history.replaceState(null, "", "/");
+    show("/");
+  }, [show]);
+  return null;
 }
 
 /** What stands before the page: nothing while asking, then Sign in, Choose a username, or Couldn't reach Steelman. */

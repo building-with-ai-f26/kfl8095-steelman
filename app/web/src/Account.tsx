@@ -134,7 +134,7 @@ export function Account() {
     forgetTestUser();
     forgetPlaces();
     forgetSentToStripe();
-    // A fresh page, so nothing of the account stays in memory; signed out, it shows Sign in.
+    // A fresh page, so nothing of the account stays in memory; signed out, it shows the first page (M6-2).
     window.location.assign("/");
   };
   return (

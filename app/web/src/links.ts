@@ -45,6 +45,8 @@ export type Link =
   | { kind: "new" }
   | { kind: "account" }
   | { kind: "privacy" }
+  /** The sign-in card's own address, where the first page's Sign in leads (M6-2, L-10). */
+  | { kind: "sign-in" }
   | { kind: "board"; board: string; version: string | null; comment?: string }
   /** `username` is null when the address can't name anyone. */
   | { kind: "profile"; username: string | null }
@@ -54,6 +56,7 @@ export function readLink(path: string): Link {
   if (/^\/account\/?$/.test(path)) return { kind: "account" };
   if (/^\/new\/?$/.test(path)) return { kind: "new" };
   if (/^\/privacy\/?$/.test(path)) return { kind: "privacy" };
+  if (/^\/sign-in\/?$/.test(path)) return { kind: "sign-in" };
   if (path === "/u" || path.startsWith("/u/")) return { kind: "profile", username: PROFILE.exec(path)?.[1] ?? null };
   if (/^\/spaces\/new\/?$/.test(path)) return { kind: "new-space" };
   if (/^\/spaces\/find\/?$/.test(path)) return { kind: "find-spaces" };
@@ -69,6 +72,9 @@ export function readLink(path: string): Link {
 }
 
 export const NEW_PATH = "/new";
+
+/** The sign-in card (M6-2, L-10). A link to a steelman, a space, or a profile still asks for sign-in right there. */
+export const SIGN_IN_PATH = "/sign-in";
 
 export function boardPath(board: string): string {
   return `/b/${board}`;
