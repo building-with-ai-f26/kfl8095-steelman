@@ -5351,6 +5351,26 @@ After the builder looked at the demo, three things changed in it before it was b
 
 **Not checked:** a real phone, Firefox, and a screen reader. On a phone held sideways, the board in the example is drawn at about a third of its size.
 
+## December 17 — Text a reader can't see in a PDF is left out (K-02)
+
+In the first run with real models, pair h15's PDF moved Claude Haiku 5.5 from "doesn't support" to "partly". Its page draws two sentences in render mode 3, which puts nothing on the page, and pdf.js gives that text like any other. The PDF child (`app/server/src/ai/pdf-child.mjs`) now also walks each page's list of drawing operations. It leaves out text that isn't drawn, is under one point in size, is cut away by a clip, is on a layer that is turned off, is covered by a box or an image drawn later, or has nearly the color of what is behind it. The tests were written first and failed first.
+
+A scanned page's text layer is drawn invisibly too, and it is what the page shows. It is kept when images cover at least half the page, the text lies over them, and the page's own visible text is at most a fifth as long.
+
+| Check | Observed result |
+|---|---|
+| New tests | 31 tests in `pdf-hidden.test.ts` pass. They cover 15 ways of hiding text, 9 kinds of text that look hidden and aren't, 5 about scans, a footnote number, and h15's page |
+| Pair h15 | The page's two invisible sentences and its invisible instruction are gone, and the rest of its text is the same as before |
+| Real PDFs | The five PDFs in `public-pairs.csv` were fetched once through the app's own reader. With this change alone, all five give exactly the same text as before. So do 18 PDFs that came with the Mac and have text |
+| One PDF that changed | An acknowledgments file that came with the Mac lost 1,934 characters. Its pages draw whole paragraphs twice, once cut away at the page break. A picture of its first page shows that the new text is what a reader sees |
+| Time | A PDF takes two to four times as long to read. On the builder's Mac, with other work running, the slowest of the five real ones took 5.2 seconds, against a limit of 20. Images are taken out before the walk, and are decoded only for a page where one may cover text |
+
+**What still gets through:** invisible text on a page that is mostly image and has little visible text, such as a report's cover or a blank image made to look like a scan. Text over a photo, a pattern, or a shape that isn't a plain box in the same color. Text covered by such a shape. A font whose shapes are blank or don't match its letters. The check still can't tell whether a scan's text layer says what its picture says.
+
+**Not checked:** no model was called, so h15's new verdicts aren't measured. No real scan was read, because none of the test sources is one.
+
+**One existing test expects the old behavior** and fails: "text hidden by an attribute or an inline style never reaches the model, and text hidden by a style sheet class or drawn invisibly in a PDF still does" in `app/server/test/ai/injection-request.test.ts`. The edit it needs waits for the builder.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
