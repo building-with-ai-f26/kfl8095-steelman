@@ -32,6 +32,7 @@ import { HISTORY_FIRST, historyEntries } from "./credits.ts";
 import { useJobs } from "./jobs/store.ts";
 import { OnOffRow } from "./OnOffRow.tsx";
 import { AiHeading } from "./AiHeading.tsx";
+import { useAiHere } from "./ai-here.ts";
 import { Icon } from "./icons.tsx";
 import { signOut } from "./signIn/account.ts";
 import { ChangeEmail } from "./signIn/ChangeEmail.tsx";
@@ -316,12 +317,19 @@ const AI_HINT = "While AI is off, Steelman shows you no AI tools or checks, and 
  * line that isn't shown, Refund first expands it, and so does a refund whose purchase's line isn't shown. No card until
  * the switch, the credits, and the purchases have been read, so it's drawn once, at its full height, as the
  * analytics row waits for its status.
+ *
+ * Where the service can start no AI (ai-here.ts, Dec 17) there is no card, except for someone who has a purchase: they
+ * get the balance and History under "Purchases", so they can still see what they paid for and refund it, with no switch
+ * and nothing to buy.
  */
 function AiGroup({ onChange, openHistory }: { onChange(status: string): void; openHistory: number }) {
+  const aiHere = useAiHere().any;
   const [ai, setAi] = useState<{ on: boolean } | null>(null);
   const [credits, setCredits] = useState<AccountCredits | "failed" | null>(null);
   /** Null when they couldn't be read: then nothing about buying shows. */
   const [purchases, setPurchases] = useState<AccountPurchases | null>(null);
+  /** Whether the last read of the purchases failed, which where AI is off is said in the card, with Try again. */
+  const [purchasesFailed, setPurchasesFailed] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   /** The first row Show more added, which takes the keyboard's place once Show more has gone. */
@@ -336,13 +344,17 @@ function AiGroup({ onChange, openHistory }: { onChange(status: string): void; op
     setOpenedFor(openHistory);
     setHistoryOpen(true);
   }
-  useEffect(() => {
-    void Promise.all([readMyAi(), readMyCredits(), readMyPurchases()]).then(([mine, read, bought]) => {
-      setCredits(read ?? "failed");
-      setPurchases(bought === "signed_out" ? null : bought);
-      setAi(mine);
-    });
-  }, []);
+  const load = useCallback(
+    () =>
+      Promise.all([readMyAi(), readMyCredits(), readMyPurchases()]).then(([mine, read, bought]) => {
+        setCredits(read ?? "failed");
+        setPurchases(bought === "signed_out" ? null : bought);
+        setPurchasesFailed(bought === null);
+        setAi(mine);
+      }),
+    [],
+  );
+  useEffect(() => void load(), [load]);
   // History's lines, and the purchases on the five shown while it is collapsed.
   const entries = credits !== null && credits !== "failed" ? historyEntries(credits.rows, purchases) : [];
   const canExpand = entries.length > HISTORY_FIRST || (credits !== null && credits !== "failed" && credits.more);
@@ -367,7 +379,10 @@ function AiGroup({ onChange, openHistory }: { onChange(status: string): void; op
     seenEnded.current = endedJobs;
     if (!first) void readMyCredits().then((read) => read && setCredits(read));
   }, [endedJobs]);
-  if (ai === null) return null;
+  // Where AI is off, the card is for someone with a purchase: in their list, or, when the list couldn't be read, in
+  // their credit history.
+  const boughtSome = purchases !== null ? purchases.purchases.length > 0 : purchasesFailed && credits !== null && credits !== "failed" && credits.rows.some((row) => row.purchase !== undefined || row.reason === "purchase");
+  if (aiHere ? ai === null : !boughtSome) return null;
   const showMore = async () => {
     if (credits === null || credits === "failed" || loadingMore) return;
     setLoadingMore(true);
@@ -388,7 +403,17 @@ function AiGroup({ onChange, openHistory }: { onChange(status: string): void; op
   };
   return (
     <section className="sm-rgroup sm-ai-card" aria-labelledby="sm-account-ai-title">
-      <AiHeading level={2} titleId="sm-account-ai-title" hint={AI_HINT} on={ai.on} onChange={(on) => void change(on)} />
+      {ai !== null && aiHere ? <AiHeading level={2} titleId="sm-account-ai-title" hint={AI_HINT} on={ai.on} onChange={(on) => void change(on)} /> : <h2 id="sm-account-ai-title">Purchases</h2>}
+      {!aiHere && purchasesFailed ? (
+        <div className="sm-rrow">
+          <span className="sm-rrow-label">Steelman couldn’t read your purchases.</span>
+          <span className="sm-rrow-control">
+            <button type="button" className="sm-button cursor-interaction" onClick={() => void load()}>
+              Try again
+            </button>
+          </span>
+        </div>
+      ) : null}
       {/* ph-no-capture: what you spent is yours alone, so screen replays leave it out, as Your statistics. */}
       {credits === "failed" ? (
         <p className="sm-credit-empty">Steelman couldn’t read your credits. Reload the page to try again.</p>
@@ -398,7 +423,7 @@ function AiGroup({ onChange, openHistory }: { onChange(status: string): void; op
             <span className="sm-rrow-label">Credits</span>
             <span className="sm-rrow-control">
               <span className="sm-rrow-value">{credits.balance}</span>
-              {purchases?.canBuy ? <BuyCredits packs={purchases.packs} /> : null}
+              {aiHere && purchases?.canBuy ? <BuyCredits packs={purchases.packs} /> : null}
             </span>
           </div>
           {/* Each rise waiting to take effect (M4j-7), one sentence with a calendar, as the button's hint says it. */}

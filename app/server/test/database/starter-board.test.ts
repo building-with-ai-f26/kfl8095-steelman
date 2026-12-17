@@ -1,3 +1,4 @@
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { questionInput, optionNameInput, wordingInput, sourceInput, commentBodyInput, webLink } from "@steelman/shared";
 import { createSeededIds } from "@steelman/shared/testing";
@@ -88,6 +89,56 @@ describe("giving it", () => {
   test("M-09: the steelman that copies are taken from is never left in the database", async () => {
     expect((await db.client.query("select id from board where id like 'starter%'")).rows).toEqual([]);
     expect((await db.client.query("select id from account where id like 'starter%'")).rows).toEqual([]);
+  });
+});
+
+// A new account's first Home has its steelman even when another sign-in is giving one at the same moment (the report
+// of December 17). A copy gives up after two seconds behind a lock; these are the two locks a sign-in met.
+describe("giving it while another sign-in gives one", () => {
+  test("M-09: while another sign-in for the same account is still giving it, this one returns at once without an error, and the account ends with one copy", async () => {
+    const account = await addAccount(db.client, ids, "sd_same", { confirmed: true });
+    // The other sign-in holds the account's row, as its copy does until it is saved.
+    const other = new pg.Client({ connectionString: db.url });
+    await other.connect();
+    try {
+      await other.query("begin");
+      await other.query("select id from account where id = $1 for no key update", [account]);
+      const started = Date.now();
+      await giveStarterBoard({ db: kysely, clock, ids }, account);
+      expect(Date.now() - started).toBeLessThan(1000);
+      expect(await boardsOf(account)).toEqual([]);
+      await other.query("rollback");
+    } finally {
+      await other.end();
+    }
+    // That one gave nothing here, so the next sign-in gives it.
+    await giveStarterBoard({ db: kysely, clock, ids }, account);
+    expect(await boardsOf(account)).toHaveLength(1);
+  });
+
+  test("M-09: the first new account in a database gets its copy even while another account's first copy holds the new example people for longer than two seconds", async () => {
+    const fresh = await createTestDatabase("starter_board_first");
+    const freshDb = createDatabase(fresh.url);
+    const other = new pg.Client({ connectionString: fresh.url });
+    let saved: Promise<void> = Promise.resolve();
+    try {
+      await migrate(fresh.url);
+      const account = await addAccount(fresh.client, ids, "sd_first", { confirmed: true });
+      await other.connect();
+      // Another account's first copy has added the eleven example people and hasn't saved yet.
+      await other.query("begin");
+      await other.query("insert into account (id, username, created_at, deleted_at) select id, id, now(), now() from unnest($1::text[]) as id", [STARTER_PEOPLE]);
+      saved = new Promise<void>((resolve, reject) => setTimeout(() => other.query("commit").then(() => resolve(), reject), 2500));
+      await giveStarterBoard({ db: freshDb, clock, ids }, account);
+      await saved;
+      expect((await fresh.client.query("select id from board where created_by = $1", [account])).rows).toHaveLength(1);
+      expect((await fresh.client.query("select id from account where id like 'example.%'")).rows).toHaveLength(11);
+    } finally {
+      await saved.catch(() => {});
+      await other.end();
+      await freshDb.destroy();
+      await fresh.drop();
+    }
   });
 });
 

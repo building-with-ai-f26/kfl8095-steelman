@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { LIMITS, cleanText } from "@steelman/shared";
 import type { BoardAi, Closing } from "@steelman/shared";
 import { AiHeading } from "../AiHeading.tsx";
+import { useAiHere } from "../ai-here.ts";
 import { DeleteQuestion } from "../DeleteSteelman.tsx";
 import { TestJobRow } from "../jobs/TestJobRow.tsx";
 import { browserNow } from "../system.ts";
@@ -43,6 +44,7 @@ interface SettingsProps {
 export function Settings({ board, question, closed, closing, ai, session, onClose, onShare, onDeleted }: SettingsProps) {
   const [text, setText] = useState(question);
   const [empty, setEmpty] = useState(false);
+  const aiHere = useAiHere();
   const drawer = useRef<HTMLDivElement>(null);
   // It fades out as it closes, as it fades in when it opens (M3b-11).
   useDrawerExit(drawer);
@@ -149,7 +151,7 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
             Sharing and access
           </button>
         </div>
-        <AiGroup board={board} ai={ai} closed={closed} session={session} onStarted={onClose} />
+        {aiHere.any ? <AiGroup board={board} ai={ai} closed={closed} session={session} onStarted={onClose} /> : null}
         <Timing closing={closing} session={session} />
         {/* Deleting comes last, set apart by the rule that ends Timing, as GitHub's settings keep such actions last (M3b-6, I-08). */}
         <DeleteRow steelman={{ id: board, question }} onDeleted={onDeleted} />
@@ -163,11 +165,13 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
  * before Timing, drawn as a switch since M4d-11. While the steelman's space has AI off, the switch shows off and is faded
  * with the reason, since
  * nobody on the steelman can turn the space's back on. The row shows the steelman's own switch otherwise, even when
- * the Owner's own AI is off, which is theirs and not the steelman's.
+ * the Owner's own AI is off, which is theirs and not the steelman's. Drawn only where the service can start AI
+ * (ai-here.ts), and its hint says nothing of drafts where they can't be started.
  */
 function AiGroup({ board, ai, closed, session, onStarted }: { board: string; ai: BoardAi | null; closed: boolean; session: BoardSession; onStarted(): void }) {
   /** A change on its way, so a second press doesn't send another. */
   const sending = useRef(false);
+  const { drafts } = useAiHere();
   const offBySpace = ai?.offBy === "space";
   async function change(on: boolean) {
     if (sending.current) return;
@@ -180,7 +184,7 @@ function AiGroup({ board, ai, closed, session, onStarted }: { board: string; ai:
       <AiHeading
         level={3}
         titleId="sm-ai-title"
-        hint="While AI is off, Steelman runs no AI on this steelman and nobody can post an AI draft here. A person’s own agent can still read what that person can read."
+        hint={`While AI is off, Steelman runs no AI on this steelman${drafts ? " and nobody can post an AI draft here" : ""}. A person’s own agent can still read what that person can read.`}
         on={!offBySpace && (ai?.steelman ?? false)}
         // A closed board's settings can't change (M3b-5), as its question can't.
         blocked={offBySpace ? "AI is off for this space." : closed ? WHY.closed.why : null}

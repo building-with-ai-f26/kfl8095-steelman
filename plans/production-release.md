@@ -1,12 +1,12 @@
 # The next production release
 
-**Status:** prepared on December 17, 2026, and updated the same evening for pull requests 243 to 250. Nothing here has been run.
+**Status:** prepared on December 17, 2026, and updated the same evening for pull requests 243 to 251. Nothing here has been run.
 
 Production has run commit `07d029f` since December 6. This release brings it to what staging serves. Every step is the builder's, and the commands run from the repository's root. They come from [infra/README.md](../infra/README.md), [AGENTS.md](../AGENTS.md) §4, and `release.yml`, with production's names in place of staging's. A command marked **(new)** isn't in those files.
 
 ## Decide first
 
-1. **Do AI's controls show in production while AI is off?** Nothing hides them today. Your account shows an AI switch and 25 free credits that can’t be spent on anything, and the settings of a steelman and a space show AI switches. If an Owner turns AI on, the Check and draft buttons show, and every start answers that it isn't found. The build plan says that "nothing in production says AI before a model really runs" (M4c). The choices are to hide AI's controls and credits in production until real AI is on there (recommended, a small change), to accept this, or to turn real AI on in production, which needs its own key, spending limit, and Terraform change first.
+1. **AI's controls are hidden in production (decided).** Since pull request 251, the page shows AI and credits only where the service can start an AI job. Production has no queue, so it shows none, and `/api/config` there has no `ai`. Credits are still given, hidden.
 2. **Does this release widen access beyond the class?** It adds a public first page, link previews, and invitations to any email address. The reviews ask for more work before access widens ("Still open" below).
 
 ## The steps
@@ -156,9 +156,10 @@ gcloud run jobs update steelman-operator --project steelman-production --region 
 | Matching pills and a split question line on a phone, and steadier updates while you write. | 205, 231 |
 | A new account starts with its own example steelman, "Does a hot dog count as a sandwich?". An older account that is on no steelman gets one at its next sign-in. | 249 |
 | An Owner can delete a steelman, restore it for 30 days, or delete it forever. | 250 |
+| Continue with Google works once, and a Google sign-in that doesn't finish says to try again. | 251 |
 | The first page moves down by itself after five idle seconds. | 248 |
 | The hexagon's hint says what it means. | 245 |
-| An AI card in Your account with 25 free credits, AI switches in settings, and longer privacy pages. | 206, 222, 226, 248 |
+| Longer privacy pages. AI and credits stay hidden until AI is on. | 226, 251 |
 
 Nobody can use these in production yet: evidence checks, AI drafts, buying credits, and prices that follow costs (208 to 211, 223 to 225, 229, 233, 235, 237, 238, 243, 246, 247, and the AI parts of 248). The rest change plans, checks, the Product Page, the prototype, or staging (199 to 203, 207, 212, 214, 215, 217, 218, 220, 221, 227, 236, 244).
 

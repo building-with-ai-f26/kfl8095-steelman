@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account.tsx";
 import { Hints } from "./Hints.tsx";
+import { AiHereProvider, useAskedAi } from "./ai-here.ts";
 import { AnalyticsNotice } from "./AnalyticsNotice.tsx";
 import { JobCard } from "./jobs/JobCard.tsx";
 import { Board } from "./board/Board.tsx";
@@ -291,6 +292,8 @@ type Who = { kind: "asking" } | { kind: "test user" } | { kind: "signed out" } |
  */
 function SignedIn({ first, header, children }: { first: boolean; header: (signedIn: boolean) => React.ReactNode; children: React.ReactNode }) {
   const [who, setWho] = useState<Who>(() => (chosenTestUser() !== null ? { kind: "test user" } : { kind: "asking" }));
+  // Asked for at the same time as who this is. The page waits for both, for at most 5 seconds for AI (ai-here.ts).
+  const { ai, askAgain } = useAskedAi();
   const ask = useCallback(() => {
     void whoIsSignedIn().then((me) => setWho(me === "unreachable" ? { kind: "unreachable" } : me ? { kind: "signed in", me } : { kind: "signed out" }));
   }, []);
@@ -321,13 +324,23 @@ function SignedIn({ first, header, children }: { first: boolean; header: (signed
     <>
       {header(ready)}
       {ready ? (
-        <>
-          <ReaderContext.Provider value={who.kind === "signed in" ? who.me.id : chosenTestUser()}>{children}</ReaderContext.Provider>
-          {/* The progress card (M4c-5): on every page a signed-in person opens, beside the analytics notice. */}
-          <JobCard />
-        </>
+        ai ? (
+          <AiHereProvider value={ai}>
+            <ReaderContext.Provider value={who.kind === "signed in" ? who.me.id : chosenTestUser()}>{children}</ReaderContext.Provider>
+            {/* The progress card (M4c-5): on every page a signed-in person opens, beside the analytics notice. */}
+            {ai.any ? <JobCard /> : null}
+          </AiHereProvider>
+        ) : null
       ) : (
-        <NotYet who={who} ask={ask} retry={() => setWho({ kind: "asking" })} />
+        <NotYet
+          who={who}
+          ask={ask}
+          retry={() => {
+            // Steelman couldn't be reached, so AI is asked about again too.
+            askAgain();
+            setWho({ kind: "asking" });
+          }}
+        />
       )}
     </>
   );

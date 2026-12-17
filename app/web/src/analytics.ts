@@ -18,7 +18,7 @@
 import type { PublicConfig } from "@steelman/shared";
 import { posthogAssetsHost } from "@steelman/shared";
 import { setAnalyticsOn } from "./analyticsChoice.ts";
-import { readConfig } from "./api.ts";
+import { askedConfig } from "./config.ts";
 
 /** The choice, as docs/analytics.js keeps it: "on", "off", or nothing yet. Same name, so a choice made there holds here on the same site. */
 const STORE = "steelman-analytics";
@@ -118,8 +118,6 @@ function stored(): string | null {
 }
 
 let started: Promise<Decision> | null = null;
-let config: Promise<PublicConfig> | null = null;
-const askedConfig = () => (config ??= readConfig());
 const signalled = () => privacySignal(navigator as Navigator & { globalPrivacyControl?: boolean }, (window as Window & { doNotTrack?: string | null }).doNotTrack);
 
 /** Asks the service once, decides, and loads PostHog unless analytics are off. Answers whether to ask. */

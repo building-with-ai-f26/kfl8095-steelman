@@ -88,6 +88,13 @@ const CODE_ROUTES: ReadonlySet<string> = new Set(["/email-otp/send-verification-
 /** What a code or Google sign-in answers for a suspended account (J-06): the body's code, or Google's ?error=. */
 export const SUSPENDED = "ACCOUNT_SUSPENDED";
 
+/** An error's Postgres code, such as 55P03, or else its kind, such as Error: never its message. */
+export function errorCode(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
+  return error instanceof Error ? error.name : "unknown";
+}
+
 /** The most characters of one of Better Auth's messages that go to the log. */
 const LOG_LINE_MOST = 300;
 
@@ -159,9 +166,10 @@ export function createSignIn({ db, clock, ids, origin, secret, email, google }: 
   const starterBoard = async (account: string): Promise<void> => {
     try {
       await giveStarterBoard({ db, clock, ids }, account);
-    } catch {
-      // No account in the log.
-      console.error("sign-in error: the starter steelman wasn't given, and the next sign-in tries again");
+    } catch (error) {
+      // No account in the log, and none of the error's message, which can quote a value. Its code says which failure it
+      // was, such as 55P03 for two seconds behind a lock; it goes on the same line.
+      console.error("sign-in error: the starter steelman wasn't given, and the next sign-in tries again", `(${errorCode(error)})`);
     }
   };
 

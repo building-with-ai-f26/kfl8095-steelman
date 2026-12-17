@@ -27,19 +27,26 @@ const MESSAGES = {
   expired: "That code has expired. Send a new code.",
   google: "Google couldn’t confirm your email. Use a code instead.",
   googleOff: "Google sign-in isn’t available. Use a code instead.",
+  googleUnfinished: "Google sign-in didn’t finish. Try again.",
   unreachable: "Your browser couldn’t reach Steelman. Try again.",
 } as const;
 
 /** Five wrong tries cancel a code (plans/architecture.md §7). */
 const WRONG_TRIES_ALLOWED = 5;
 
+/** Better Auth's ?error= codes for a Google account whose email Steelman can't take (an email Google hasn't verified). */
+const GOOGLE_EMAIL_UNCONFIRMED: ReadonlySet<string> = new Set(["unable_to_get_user_info", "email_not_found", "email_not_verified"]);
+
 /**
  * Google sends the browser back with ?error=… when it didn't sign someone in. Someone who cancelled at Google needs no
- * message, and a suspended account gets its own card.
+ * message, and a suspended account gets its own card. An email Google couldn't confirm points to the code; anything
+ * else, such as two sign-ins racing to make one account or an answer from Google that doesn't match the sign-in that
+ * asked, says to try again, which works.
  */
 function googleErrorIn(search: string): string {
   const error = new URLSearchParams(search).get("error");
-  return error && error !== "access_denied" && error !== SUSPENDED ? MESSAGES.google : "";
+  if (!error || error === "access_denied" || error === SUSPENDED) return "";
+  return GOOGLE_EMAIL_UNCONFIRMED.has(error) ? MESSAGES.google : MESSAGES.googleUnfinished;
 }
 
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
@@ -60,6 +67,21 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   // Moves the cursor back to the field after something that changes neither the step nor the error (a new code).
   const [refocus, setRefocus] = useState(0);
   const field = useRef<HTMLInputElement>(null);
+  // A Google sign-in is starting: Continue with Google is busy until the page leaves for Google. The ref stops a second
+  // press in the same moment, before the busy button is drawn: two sign-ins at once could each try to make the account.
+  const [startingGoogle, setStartingGoogle] = useState(false);
+  const googleStarted = useRef(false);
+
+  // Back from Google's page can bring up this page as the browser kept it, still busy. It is ready again.
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      googleStarted.current = false;
+      setStartingGoogle(false);
+    };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
 
   // Google's ?error=… has been read; the address goes back to the board's own.
   useEffect(() => {
@@ -136,10 +158,18 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   }
 
   async function continueWithGoogle() {
+    if (googleStarted.current) return;
+    googleStarted.current = true;
+    setStartingGoogle(true);
     setError("");
     const address = await googleAddress(window.location.pathname);
-    if (address) window.location.assign(address);
-    else setGoogleError(MESSAGES.googleOff);
+    if (address) {
+      window.location.assign(address);
+      return;
+    }
+    googleStarted.current = false;
+    setStartingGoogle(false);
+    setGoogleError(MESSAGES.googleOff);
   }
 
   const invalid = error ? { "aria-invalid": true, "aria-describedby": "sm-auth-error" } : {};
@@ -201,7 +231,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
     <AuthCard tour>
       <form className="sm-auth-form" onSubmit={submitEmail} noValidate>
         <h1 className="sm-auth-title sm-auth-signin">Sign in</h1>
-        <button type="button" className="sm-button sm-google cursor-interaction" onClick={() => void continueWithGoogle()}>
+        <button type="button" className="sm-button sm-google cursor-interaction" {...busyButton(startingGoogle)} onClick={() => void continueWithGoogle()}>
           <GoogleLogo />
           Continue with Google
         </button>

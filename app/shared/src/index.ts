@@ -88,6 +88,7 @@ export type {
   EmailNotifications,
   EmailInviteDone,
   PublicConfig,
+  AiStarts,
   RefusalReason,
   ReportReason,
   SourceRow,
