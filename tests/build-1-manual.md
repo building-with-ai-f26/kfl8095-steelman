@@ -5385,6 +5385,20 @@ The PDF of pair p17, a paper made with pdfTeX, was saved without its "fi", "ff",
 
 **What is still lost:** a TeX bitmap font with few letters, such as a heading's, when its codes don't show which encoding it uses. Its glyphs stay as they were, so a quote from it fails and never passes wrongly.
 
+## December 17 — A whole article on a page that says it isn't free is read (K-02)
+
+Pairs p08 (Boston Globe) and p30 (Scientific American) were turned away as previews, and both pages hold the whole article. The rule looked only at the page's metadata, which says `isAccessibleForFree: false` about the subscription, whatever the page holds. Such a page is now read when its own data also states how many words the article has, at least 800, and its text holds between 90% and 120% of them. Offers to subscribe and lines under 12 words aren't counted. A page whose text says that the rest is for subscribers is still turned away, and so is a page that states no length. The tests were written first. The two that expect an article to be read failed, and the eight that expect a preview to be turned away passed before and after.
+
+| Check | Observed result |
+|---|---|
+| New tests | 10 tests in `whole-article.test.ts` pass, with invented text |
+| Pair p08 | The page states 886 words and holds 869. It was turned away before and is read now, with 5,578 characters |
+| Pair p30 | The page states 1,211 words and holds 1,255. It was turned away before and is read now, with 9,653 characters |
+| Pair p19 | Bloomberg's page holds 118 words and states no length. It is still turned away as a preview |
+| The other sources | All 31 pages in `public-pairs.csv` were read by the old code and the new code from the same saved copy. Only p08, p30, and p17's ligatures changed |
+
+**What still gets through:** a preview whose page states the length of the preview and not of the article, if that is 800 words or more. A preview with no such metadata reaches the model, as before. **What is still turned away:** a full article under 800 words, or one whose page states no length.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
