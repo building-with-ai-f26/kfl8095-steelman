@@ -61,7 +61,9 @@ export interface SignInSite {
   errors: string[];
 }
 
-export const test = base.extend<{ site: SignInSite; analytics: boolean; limits: Limits | undefined; tour: boolean }>({
+export const test = base.extend<{ site: SignInSite; analytics: boolean; limits: Limits | undefined; tour: boolean; aiShown: boolean }>({
+  // As the board fixture's: this service has no queue, so the page is told AI is on unless `test.use({ aiShown: false })`.
+  aiShown: [true, { option: true }],
   // `test.use({ analytics: true })` gives the service a PostHog key, so the first-visit notice opens (M-08), as the board
   // fixture's option does. Without it, as when deployed without one, analytics are off.
   analytics: [false, { option: true }],
@@ -71,7 +73,7 @@ export const test = base.extend<{ site: SignInSite; analytics: boolean; limits: 
   // account here, the ones signing in for the first time included, has been shown it, so it doesn't cover the board
   // a test is about. Only in this test's own copy of the database.
   tour: [false, { option: true }],
-  site: async ({ browser, analytics, limits, tour }, use) => {
+  site: async ({ browser, analytics, limits, tour, aiShown }, use) => {
     const databaseUrl = await copyTemplate();
     const clock = createFakeClock(NOON);
     const ids = createSeededIds(11);
@@ -108,7 +110,7 @@ export const test = base.extend<{ site: SignInSite; analytics: boolean; limits: 
       },
     });
     // As the board fixture does: this service has no queue, and its tests read the page as it looks where AI is on.
-    sayAiIsOn(app);
+    if (aiShown) sayAiIsOn(app);
     serveWebApp(app);
     await app.listen({ port, host: "127.0.0.1" });
 
