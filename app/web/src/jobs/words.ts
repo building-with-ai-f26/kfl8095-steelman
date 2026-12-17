@@ -103,6 +103,8 @@ function draftOutcome(job: JobView): string {
   // Only a person's Stop stops a job the card shows: Delete account's stop (account_deleted) never shows.
   if (job.state === "stopped") return `You stopped the AI draft, and ${back}.`;
   switch (job.endedReason) {
+    case "no_citation":
+      return `AI found no source that supports a clearer wording, so it posted none, and ${back}.`;
     case "draft_same":
       return `AI’s wording matched one already in the row, so it wasn’t posted, and ${back}.`;
     case "argument_gone":
@@ -270,6 +272,7 @@ const DRAFT_NOTES: Record<string, string> = {
   failed: "AI couldn’t write a wording.",
   over_cap: "AI couldn’t write a wording.",
   error: "AI couldn’t write a wording.",
+  no_citation: "AI found no source that supports a clearer wording, so it posted none.",
   no_longer_allowed: "You could no longer add to this steelman, so AI’s wording wasn’t posted.",
   ai_turned_off: "AI was turned off, so AI’s wording wasn’t posted.",
 };
@@ -285,6 +288,7 @@ const SIDE_NOTES: Record<string, string> = {
   failed: "AI couldn’t write an argument.",
   over_cap: "AI couldn’t write an argument.",
   error: "AI couldn’t write an argument.",
+  no_citation: "AI found no source that supports a new argument, so it wrote none.",
   not_new: "AI’s argument matched one already on this side, so it wasn’t posted.",
   option_gone: "The option was deleted, so AI’s argument wasn’t posted.",
   no_longer_allowed: "You could no longer add to this steelman, so AI’s argument wasn’t posted.",

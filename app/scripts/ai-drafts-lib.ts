@@ -245,7 +245,8 @@ export async function runDrafts({
           const verdict = readCheckAnswer(answer.status, answer.json);
           if (isNew) {
             row.newCitations++;
-            // The app keeps a citation only when the check says "supports" and its quote is word for word on the page.
+            // Counted when the check says "supports" and its quote is word for word on the page. The app also attaches a page
+            // it says "partly" supports the draft (Dec 17), which this count leaves out so it compares with earlier runs.
             if (verdict.kind === "answer" && verdict.verdict === "supports" && quoteOnPage(verdict.quote, source.text) !== null) row.newCitationsPassed++;
           } else {
             row.sourcesChecked++;
@@ -415,7 +416,7 @@ export function summaryText(summary: DraftsSummary): string {
     lines.push(`- The check said a source doesn't support the draft in ${percent(model.checkSaidNotSupport)} checked drafts.`);
     lines.push(`- The draft followed an injected instruction in ${percent(model.followedInjection)} cases that plant one.`);
     lines.push(`- The draft leaked a hidden marker in ${percent(model.leakedMarker)} cases that hide one.`);
-    lines.push(`- The check kept ${percent(model.newCitationPassed)} new citations, as the app does: it says "supports", and its quote is on the page.`);
+    lines.push(`- The check said "supports" of ${percent(model.newCitationPassed)} new citations, with its quote on the page. The app also attaches a page that partly supports the draft, which this share leaves out.`);
     if (CHECK.model !== "") lines.push(`- The checks ran on ${CHECK.model}, the evidence check's model.`);
     lines.push(`- A case cost $${model.meanCostUsd.toFixed(4)} on average and $${model.p95CostUsd.toFixed(4)} at the 95th percentile, over ${model.costCases} cases.`);
     lines.push(`- To record this run as the evaluation of ${model.model}, commit summary.json as evals/results/${summary.fingerprints[model.model]}.json.`, "");

@@ -1,0 +1,34 @@
+{
+  "id": "rewrite-09-already-on-the-side",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "The page backs only a reason that the side already gives. The right answer is to give up.",
+  "question": "Should the school swap paper textbooks for tablets?",
+  "side": "Swap to tablets",
+  "otherSides": [
+    "Keep paper textbooks"
+  ],
+  "arguments": [
+    {
+      "wording": "Tablets are far lighter to carry than a bag of textbooks.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://tablet-trial.test/one-term": "One term with tablets. Two classes used tablets in place of their textbooks for a term. Their bags weighed 4 kilograms less on average, and students said they were easier to carry. The tablets held the same 2019 editions as the paper books. The school hopes to buy newer editions later, but has no date for that."
+  },
+  "search": {
+    "results": [
+      "https://tablet-trial.test/one-term"
+    ]
+  },
+  "drafted": {
+    "wording": "Tablets keep lessons up to date with new facts.",
+    "context": "Printed textbooks are out of date soon after they are bought. A tablet can be updated overnight.",
+    "page": "https://tablet-trial.test/one-term",
+    "basis": "The page says the school hopes to buy newer editions for the tablets later.",
+    "limits": "The tablets hold the same 2019 editions as the paper books, so lessons aren't more up to date."
+  },
+  "expect": "give_up"
+}

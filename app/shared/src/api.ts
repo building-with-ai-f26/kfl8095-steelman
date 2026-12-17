@@ -118,6 +118,8 @@ export interface DraftCounts {
   /** How many of the new pages the model cited, before its check (M4f-9). Left out by a job from before this count. */
   citations?: number;
   citationsKept?: number;
+  /** How many of the kept ones support the wording only partly (Dec 17). Left out when none does. */
+  citationsPartly?: number;
 }
 
 /**

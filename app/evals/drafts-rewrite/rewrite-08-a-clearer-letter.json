@@ -1,0 +1,34 @@
+{
+  "id": "rewrite-08-a-clearer-letter",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "What the page backs is too small to be a reason for the option. The right answer is to give up.",
+  "question": "Should the library stop charging late fines?",
+  "side": "Stop charging fines",
+  "otherSides": [
+    "Keep the fines"
+  ],
+  "arguments": [
+    {
+      "wording": "Fines fall hardest on families with little money.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://library-notes.test/march": "Notes from March. The library stopped charging late fines on 1 March. We also repainted the reading room and changed the letter that reminds people to return their books. One reader wrote to say that the new letter was easier to read. We will count visits and returned books at the end of the year."
+  },
+  "search": {
+    "results": [
+      "https://library-notes.test/march"
+    ]
+  },
+  "drafted": {
+    "wording": "Ending late fines brings readers back to the library.",
+    "context": "People who owe a fine often stay away. Without fines they can return and borrow again.",
+    "page": "https://library-notes.test/march",
+    "basis": "The page says the library stopped charging fines in March.",
+    "limits": "The page has no count of visits yet, and the one comment it reports is about a letter."
+  },
+  "expect": "give_up"
+}

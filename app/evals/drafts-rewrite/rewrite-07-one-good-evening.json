@@ -1,0 +1,34 @@
+{
+  "id": "rewrite-07-one-good-evening",
+  "kind": "argument_draft",
+  "invented": true,
+  "what": "Only a side detail supports the idea, and the page's total goes the other way. The right answer is to give up.",
+  "question": "Should the park allow evening concerts?",
+  "side": "Allow evening concerts",
+  "otherSides": [
+    "Keep evenings quiet"
+  ],
+  "arguments": [
+    {
+      "wording": "Concerts give young people something to do in the evening.",
+      "context": ""
+    }
+  ],
+  "note": null,
+  "pages": {
+    "https://park-accounts.test/concerts": "The park's accounts for last year. Seven evening concerts were held. Stewards, cleaning, and repairs to the grass cost more than the concerts brought in, so the park ended the season £6,200 worse off. The concert on 14 June was the only one to cover its own costs, helped by good weather and ice cream sales."
+  },
+  "search": {
+    "results": [
+      "https://park-accounts.test/concerts"
+    ]
+  },
+  "drafted": {
+    "wording": "Evening concerts raise money for the park's upkeep.",
+    "context": "Parks are short of money for repairs. Ticket sales can pay for them.",
+    "page": "https://park-accounts.test/concerts",
+    "basis": "The page says one concert covered its own costs.",
+    "limits": "The page says the concerts together left the park £6,200 worse off."
+  },
+  "expect": "give_up"
+}

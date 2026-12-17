@@ -24,9 +24,12 @@ import { randomBytes } from "node:crypto";
 import { OPENROUTER_URL, type Price } from "../ai/model.ts";
 import {
   DRAFTS,
+  REWRITE_SPEC,
   searchSpecFor,
   searchWorstCaseCost,
+  argumentRewriteTexts,
   argumentWriteTexts,
+  buildArgumentRewriteRequest,
   buildArgumentWriteRequest,
   buildSearchRequest,
   buildSketchRequest,
@@ -36,12 +39,14 @@ import {
   draftWorstCaseCost,
   isDraftKind,
   readDraftAnswer,
+  readRewriteAnswer,
   readSearchAnswer,
   readSketchAnswer,
   searchTexts,
   sketchTexts,
   tagCollides,
   wordingDraftTexts,
+  type ArgumentRewriteInput,
   type ArgumentWriteInput,
   type Citation,
   type DraftFailure,
@@ -53,6 +58,7 @@ import {
   type WordingDraftRequestInput,
 } from "./draft-model.ts";
 import { addCounts, callCounts, readCallCounts } from "./counts.ts";
+import { REWRITE_STEP } from "./gateway.ts";
 import type { Gateway, GatewayAnswer } from "./gateway.ts";
 import { billedNothing, keyTrouble, neverConnected, printKeyAlert, type KeyAlertLog } from "./openrouter-failures.ts";
 import { MODEL_TIME_LIMIT_MS, type OpenRouterFetch } from "./openrouter.ts";
@@ -97,10 +103,6 @@ const FAILURES: Record<Exclude<DraftOutcome, { kind: "answer" }>["kind"] | "refu
   aborted: "OpenRouter didn't answer within the time limit, so the draft has no wording.",
   thrown: "The request to OpenRouter failed before it was answered, so the draft has no wording.",
 };
-
-function nothingSent(reason: string): GatewayAnswer {
-  return { status: "failed", reason, costUsd: 0 };
-}
 
 function isWordingDraftInput(input: unknown): input is WordingDraftRequestInput {
   if (input === null || typeof input !== "object") return false;
@@ -147,6 +149,8 @@ export function openRouterDraftsGateway({
   return {
     takeCounts: (job) => counts.take(job),
     async call(request) {
+      // A rewrite's job has to know that no request went out (gateway.ts).
+      const nothingSent = (reason: string): GatewayAnswer => ({ status: "failed", reason, costUsd: 0, ...(request.step === REWRITE_STEP ? { nothingSent: true } : {}) });
       if (!isDraftKind(request.kind)) return nothingSent("The drafts' OpenRouter gateway runs only AI drafts, so it sent nothing.");
       const kind = request.kind;
       const route = routes[kind];
@@ -199,17 +203,20 @@ export function openRouterDraftsGateway({
         return { status: "failed", reason: FAILURES.unreadable, costUsd: unreported() };
       }
       noteKey(json);
-      counts.add(request.job, readCallCounts(json, { search: step.search }));
+      const used = readCallCounts(json, { search: step.search });
+      counts.add(request.job, used);
+      // The job records the rewrite's tokens apart, so its answer carries them.
+      const own = request.step === REWRITE_STEP && used ? { counts: used } : {};
 
       const outcome = step.read(status, json);
-      if (outcome.kind === "stop") return { status: "failed", reason: FAILURES.stop, costUsd: unreported() };
+      if (outcome.kind === "stop") return { status: "failed", reason: FAILURES.stop, costUsd: unreported(), ...own };
       const costUsd = outcome.reportedUsd ?? unreported();
       const answeredBy = outcome.responseModel === "" ? route.model : outcome.responseModel;
       if (outcome.kind === "failed") {
-        if (outcome.failure === "refused") return { status: "refused", model: answeredBy, costUsd };
-        return { status: "failed", reason: FAILURES[outcome.failure], costUsd };
+        if (outcome.failure === "refused") return { status: "refused", model: answeredBy, costUsd, ...own };
+        return { status: "failed", reason: FAILURES[outcome.failure], costUsd, ...own };
       }
-      return { status: "answered", output: outcome.output, model: answeredBy, costUsd };
+      return { status: "answered", output: outcome.output, model: answeredBy, costUsd, ...own };
     },
   };
 }
@@ -266,6 +273,17 @@ function prepare(kind: DraftKind, step: string, input: unknown): Prepared | stri
         answered(readDraftAnswer(status, json, input.pages.map((_, index) => index + 1)), (a): ArgumentOutput => ({ wording: a.wording, context: a.context, citations: a.citations })),
     };
   }
+  if (kind === "argument_draft" && step === REWRITE_STEP) {
+    // The one rewrite of a side's draft (Dec 17), on the draft's model and with no search. Only these fields are sent.
+    if (!isArgumentRewriteInput(input)) return "The rewrite's input isn't a draft, its page, and its check, so the gateway sent nothing.";
+    return {
+      texts: argumentRewriteTexts(input),
+      build: (model, tag) => buildArgumentRewriteRequest(input, { model, tag }),
+      maxTokens: REWRITE_SPEC.maxTokens,
+      search: false,
+      read: (status, json) => answered(readRewriteAnswer(status, json), (a) => a.output),
+    };
+  }
   if ((kind === "wording_sketch" || kind === "argument_sketch") && step === "write") {
     // A draft without sources (M4g-7, Dec 16): one call with the steelman's view and nothing else, behind the same gates
     // as the researched drafts (call() above): a model named, a price that isn't an estimate, the job's fingerprint, and
@@ -315,6 +333,13 @@ function isArgumentWriteInput(input: unknown): input is ArgumentWriteInput {
     Array.isArray(pages) &&
     pages.every((one) => one !== null && typeof one === "object" && isText(one.text))
   );
+}
+
+function isArgumentRewriteInput(input: unknown): input is ArgumentRewriteInput {
+  if (input === null || typeof input !== "object") return false;
+  const { question, side, arguments: args, draft, page, check } = input as Record<string, unknown>;
+  const holds = (value: unknown, names: string[]) => value !== null && typeof value === "object" && names.every((name) => isText((value as Record<string, unknown>)[name]));
+  return isText(question) && isText(side) && Array.isArray(args) && args.every((one) => holds(one, ["wording", "context"])) && holds(draft, ["wording", "context"]) && holds(page, ["text"]) && holds(check, ["basis", "limits"]);
 }
 
 /** Hands each draft to `drafts` and every other kind, the check among them, to `check`, where it went before. */

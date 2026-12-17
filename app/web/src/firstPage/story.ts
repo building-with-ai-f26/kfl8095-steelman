@@ -130,6 +130,12 @@ export function stills(phone: boolean): number[] {
   return [0, 2.1, 5.35, 7.4, 9.7, 10.75, ...(phone ? [11.6] : []), last];
 }
 
+/** How fast the page moves by itself (drift.ts), in screens a second: slower where a step is done and can be read. */
+export function pace(t: Times, at: number): number {
+  const rests: Span[] = [[t.together[1], t.purposeOut[0]], [t.rank[1], t.turn[0]], [t.word[1], t.tilt[0]], [t.weigh[1], t.back[0]], [t.back[1], t.swap === NEVER ? t.end[0] : t.swap[0]], ...(t.swap === NEVER ? [] : [[t.swap[1], t.end[0]] as const])];
+  return rests.some(([from, to]) => at >= from && at < to) ? 0.14 : 0.36;
+}
+
 // ---------- Small maths ----------
 
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));

@@ -91,9 +91,9 @@ export interface JobsOption {
    * A row's wording draft (M4f-4): the runner reads each link from `pages`, as for a check, and the fake model answers
    * each draft with `answers`, in order, or, without them, with its own answer (fakeWordingDraftAnswer), which opens
    * with FAKE_DRAFT_OPENING. "hold" holds each answer until releaseStep(). Without it, as before, a draft fails for want
-   * of a runner.
+   * of a runner. `search` plays the draft's search: without it, recorded `answers` search and find nothing.
    */
-  wordingDraft?: { pages?: Record<string, ReaderAnswer>; answers?: readonly RecordedAnswer[] };
+  wordingDraft?: { pages?: Record<string, ReaderAnswer>; answers?: readonly RecordedAnswer[]; search?: readonly RecordedAnswer[] };
   /**
    * A side's argument draft (M4g-5): the runner reads each link from `pages`, as for a check, and the fake model answers
    * the draft's search and write with `answers`, in order (recorded search results), or, without them, with its own
@@ -258,6 +258,7 @@ function testJobs(option: JobsOption, services: { db: Db; clock: FakeClock; ids:
     test: option.script === "fail" ? [answer(1), answer(2, true)] : [answer(1), answer(2), answer(3)],
     ...(option.check ? { check: option.check.answers } : {}),
     ...(option.wordingDraft?.answers ? { wording_draft: option.wordingDraft.answers } : {}),
+    ...(option.wordingDraft?.search ? { "wording_draft:search": option.wordingDraft.search } : {}),
     ...(option.argumentDraft?.answers ? { argument_draft: option.argumentDraft.answers } : {}),
   };
   const wait = option.script === "hold" ? () => new Promise<void>((resolve) => held.push(resolve)) : (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
