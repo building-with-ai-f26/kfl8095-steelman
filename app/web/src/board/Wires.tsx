@@ -16,8 +16,12 @@
 // no attribute and no size, so none of the above sees it. While cards move,
 // redrawWhile() redraws the wires on every animation frame until the moves
 // finish, as the prototype's animateWires() does, so each wire stays on its
-// card. The textures stay static, as the brief asks: they're painted again
-// once, at the final layout, when the last move ends. Under reduced motion
+// card. When a row opens or closes, glideWires() knows where the wires start
+// and end, so it draws them at their end and plays each from its start with a
+// transform (glide.ts), as the cards do. The browser then moves the wires and
+// the cards together, and draws and measures nothing on the way. The textures
+// stay static, as the brief asks: they're painted once, at the final layout,
+// when the last move ends, or before a glide starts. Under reduced motion
 // there are no moves, so there's nothing to follow.
 
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -26,16 +30,21 @@ import { articulationShown, importanceShown } from "./display.ts";
 import { paintInk } from "./ink.ts";
 import { paintTextures } from "./Texture.tsx";
 import type { TextureVotes } from "./Texture.tsx";
+import { play, reducedMotion } from "./motion.ts";
 import { isNarrow } from "./narrow.ts";
-import { wireLayout } from "./wires.ts";
-import type { Box, WireColumn } from "./wires.ts";
+import type { Glided } from "./glide.ts";
+import { stopRowMotion, trackRowMotion } from "./unfold.ts";
+import { between, wireLayout, wireMoves, withPorts } from "./wires.ts";
+import type { Box, WireColumn, WireLayout } from "./wires.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
 /** The decoration itself, whose own redraws aren't changes to redraw for. */
 const DECORATION = ".sm-links, canvas.sm-texture, .sm-hex-key";
 
 /** Every Wires on the page: a redraw of its wires alone, for each frame of a move, and its usual full redraw. */
-const mounted = new Set<{ follow(): void; redraw(): void }>();
+const mounted = new Set<{ scene: Element; textures(): void; follow(): void; redraw(): void }>();
+/** The glide the wires are on, if any: its two ends, and one of its animations, which says how far along it is. A move that has to be measured ends it. */
+let way: { svg: SVGSVGElement; from: WireLayout; to: WireLayout; clock: Animation } | null = null;
 /** How many moves are still running. */
 let moves = 0;
 let frame = 0;
@@ -47,16 +56,62 @@ let frame = 0;
 export function redrawWhile(animations: readonly (Animation | null)[]): void {
   const running = animations.filter((animation): animation is Animation => animation !== null);
   if (!running.length) return;
+  way = null;
   moves += running.length;
   const ended = () => {
     moves -= 1;
     if (moves) return;
     window.cancelAnimationFrame(frame);
     frame = 0;
+    way = null;
     for (const wires of mounted) wires.redraw();
   };
   for (const animation of running) void animation.finished.then(ended, ended);
   if (!frame) frame = window.requestAnimationFrame(tick);
+}
+
+/**
+ * Plays a glide on the scene and takes its wires along. It runs once React has drawn the new layout. A row or a column
+ * still moving stops first, so that the wires' end is measured with the layout the glide measures too; their start is
+ * where they're drawn.
+ */
+export function glideWires(scene: HTMLElement, play: () => Glided): void {
+  const svg = scene.querySelector<SVGSVGElement>(":scope > .sm-links");
+  const last = svg && drawn.get(svg)?.wires;
+  const from = last && way?.svg === svg ? between(way.from, way.to, way.clock.effect?.getComputedTiming().progress ?? 1) : last;
+  stopRowMotion(null);
+  const to = measureWires(scene);
+  // The textures are painted for where everything is going, and glide there with their columns, so that nothing is
+  // left to paint when the move ends. Under reduced motion the redraw after React's does it, as ever.
+  if (!reducedMotion()) for (const wires of mounted) if (wires.scene === scene) wires.textures();
+  const { animations, timing } = play();
+  if (!svg || !from || !animations.length) return redrawWhile(animations);
+  paintWires(svg, to);
+  const moves = playWires(svg, scene, from, to.wires, timing);
+  redrawWhile([...animations, ...moves]);
+  trackRowMotion(moves);
+  if (moves[0]) way = { svg, from, to: to.wires, clock: moves[0] };
+}
+
+/** Plays each wire and ring near the window from where it was drawn. One that wasn't there, or has no way there, fades in as the move ends. */
+function playWires(svg: SVGSVGElement, scene: Element, from: WireLayout, to: WireLayout, timing: KeyframeAnimationOptions): Animation[] {
+  const top = scene.getBoundingClientRect().top;
+  const near = (y: number) => y + top > -window.innerHeight && y + top < 2 * window.innerHeight;
+  const moves = wireMoves(from, to);
+  const starts = withPorts(from);
+  const lines = [...svg.querySelectorAll(":scope > path")];
+  const rings = [...svg.querySelectorAll(":scope > circle")];
+  const played: (Animation | null)[] = [];
+  for (const [name, end] of withPorts(to)) {
+    const line = end.d ? lines.shift() : undefined;
+    const ring = end.port ? rings.shift() : undefined;
+    if (end.port && !near(end.port.y) && !near(starts.get(name)?.port?.y ?? end.port.y)) continue;
+    const move = moves.get(name)!;
+    for (const [element, transform] of [[line, move.wire], [ring, move.ring]] as const) {
+      if (element) played.push(play(element, transform ? [{ transform }, { transform: "none" }] : [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], timing));
+    }
+  }
+  return played.filter((animation): animation is Animation => animation !== null);
 }
 
 function tick(): void {
@@ -78,7 +133,9 @@ export function Wires({ view, mine }: { view: ReaderView; mine: readonly QueuedA
     const draw = () => {
       pending = false;
       if (!svg.isConnected) return;
-      drawWires(svg, scene);
+      // While the wires glide, they're drawn where they're going.
+      if (way) return;
+      paintWires(svg, measureWires(scene));
       // While cards move, the textures wait for the final layout (redrawWhile).
       if (!moves) paintTextures(scene, latest.current);
       inkOn(scene);
@@ -90,9 +147,12 @@ export function Wires({ view, mine }: { view: ReaderView; mine: readonly QueuedA
     };
     redraw.current = schedule;
     const wires = {
+      scene,
+      textures: () => paintTextures(scene, latest.current),
       follow: () => {
         if (!svg.isConnected) return;
-        drawWires(svg, scene);
+        if (way) return;
+        paintWires(svg, measureWires(scene));
         inkOn(scene);
       },
       redraw: schedule,
@@ -166,11 +226,17 @@ function votesOf(view: ReaderView, mine: readonly QueuedAction[]): TextureVotes 
   };
 }
 
-/** What the wires last drew, so a redraw of the same layout writes nothing. */
-const drawn = new WeakMap<SVGSVGElement, string>();
+/** The wires as they're drawn, and the box they're drawn in. */
+interface Drawing {
+  viewBox: string;
+  wires: WireLayout;
+}
 
-/** Measures the question, the columns on screen, and their rows, and draws the wires between them. */
-function drawWires(svg: SVGSVGElement, scene: HTMLElement): void {
+/** What the wires last drew, so a redraw of the same layout writes nothing, and a glide starts from it. */
+const drawn = new WeakMap<SVGSVGElement, Drawing>();
+
+/** Measures the question, the columns on screen, and their rows, and answers the wires between them. */
+function measureWires(scene: HTMLElement): Drawing {
   const origin = scene.getBoundingClientRect();
   const rect = (element: Element): Box => {
     const b = element.getBoundingClientRect();
@@ -206,11 +272,16 @@ function drawWires(svg: SVGSVGElement, scene: HTMLElement): void {
           }),
         }
       : undefined;
-  const { paths, ports } = question ? wireLayout(rect(question), columns, narrow, sides) : { paths: [], ports: [] };
-  const viewBox = `0 0 ${origin.width} ${origin.height}`;
-  const key = JSON.stringify([viewBox, paths, ports]);
-  if (drawn.get(svg) === key) return;
-  drawn.set(svg, key);
+  return { viewBox: `0 0 ${origin.width} ${origin.height}`, wires: question ? wireLayout(rect(question), columns, narrow, sides) : { paths: [], ports: [] } };
+}
+
+/** Draws the wires, or writes nothing when they're the ones it drew last. */
+function paintWires(svg: SVGSVGElement, drawing: Drawing): void {
+  const { viewBox, wires } = drawing;
+  const { paths, ports } = wires;
+  const was = drawn.get(svg);
+  drawn.set(svg, drawing);
+  if (was && JSON.stringify(was) === JSON.stringify(drawing)) return;
   svg.setAttribute("viewBox", viewBox);
   const element = (name: string, attributes: Record<string, string | number>) => {
     const made = document.createElementNS(SVG, name);

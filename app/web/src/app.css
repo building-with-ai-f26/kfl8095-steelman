@@ -400,6 +400,9 @@ body { margin:0; }
    Animations, so reduced motion draws no copy at all. */
 #steelman-study .sm-folding-layer { position:absolute; inset:0; z-index:0; overflow:clip; pointer-events:none; }
 #steelman-study .sm-folding-track { position:absolute; overflow:hidden; }
+/* The copy has no data attributes, so its votes are laid on their side here, as the real ones are (data-axis="h"). */
+#steelman-study .sm-folding-track .sm-vote { flex-direction:row; }
+#steelman-study .sm-folding-track .sm-vote-btn svg { transform:rotate(-90deg); }
 /* A card's details grow open from no height and are clipped while they grow (M3d-5, unfold.ts). They clip without
    being a scroller, so nothing can scroll them. With the prototype's overflow:hidden they were a scroller: anything
    that brought a half-clipped control into view (a focus() call, or a click) scrolled them, the growing height then
