@@ -266,15 +266,15 @@
   // `votes` and `sup` (the share who say the sources support it) are made up. `pace` shapes when votes arrive: below 1 early, above 1 late.
   const SIDES = [
     { name: 'Slow it down', args: [ // in the order they start, before anyone votes
-      { id: 'jobs', t: 'Entry-level jobs could disappear faster than people can retrain.', votes: 33, pace: .5, sup: 67 },
+      { id: 'laws', t: 'AI is changing faster than we can write laws for it.', votes: 33, pace: .5, sup: 67 },
       { id: 'undo', t: 'A few lost years would cost less than a mistake we can’t undo.', votes: 40, pace: 1, sup: 50 },
-      { id: 'test', t: 'AI is scary, and nobody really knows what it will do.', votes: 61, pace: 1.3, deck: true, sup: 88,
+      { id: 'test', t: 'We can’t yet tell whether a powerful AI is safe.', votes: 61, pace: 1.3, deck: true, sup: 88,
         best: 'We check that AI is safe by testing it, but some models can already tell when they are being tested.' },
     ] },
     { name: 'Keep going', args: [
       { id: 'race', t: 'If careful countries stop, less careful ones will build it first.', votes: 30, pace: .5, sup: 58 },
       { id: 'cars', t: 'We made cars and planes safe by using them and fixing what went wrong.', votes: 37, pace: .95, sup: 80 },
-      { id: 'cure', t: 'AI will make life better for everyone.', votes: 52, pace: 1.25, deck: true, sup: 72,
+      { id: 'cure', t: 'AI could help us find cures sooner.', votes: 52, pace: 1.25, deck: true, sup: 72,
         best: 'If AI can speed up cures, every year of delay is a year that patients wait.' },
     ] },
   ];
