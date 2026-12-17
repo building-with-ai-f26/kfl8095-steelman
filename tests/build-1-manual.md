@@ -157,7 +157,6 @@ Checked by the coding agent at 1280 px and 390 px. Most interactions were script
 | Narrow | At 390 px the drawer covers the full width; no horizontal overflow with it open or closed |
 | Browser errors | No prototype errors in the console |
 
-
 ## November 7 — Comments (batch 2)
 
 Checked by the coding agent at 390, 1024, 1280 and 1400 px. Thread actions were scripted on an unsandboxed copy of the synced page; placement and persistence were also checked with pointer clicks on the sandboxed standalone page.
@@ -1564,7 +1563,6 @@ Build plan M2-5, with Q22 (Nov 11): the "edited" mark explains itself on hover, 
 | Tests first | `server/test/api/edited-counts.test.ts`, 5 tests seen to fail first, and a sixth added after the second reader (a change of sources before and after an edit): the counts just before the edit, not after later votes; none for a wording never edited; after a second edit, the counts just before it; an edit sent twice keeps one revision and the same counts; none once deleted. `web/test/card-menu.test.ts` gains one: the reader's own edit, before the service has it, shows no counts. `e2e/edited-counts.spec.ts`, 2 tests seen to fail with the card's change set aside (hover and leave with a mouse; tap and tap again on a 375 px touch screen), and 2 added after the second reader: the pointer can move onto what it shows, and Escape hides it; a click keeps it open after the pointer leaves, and a second click closes it |
 | Second reader | A fresh agent found nothing blocking, and confirmed the counts are the ones saved just before the edit, a change of sources around an edit picks the right ones, nothing shows for a hidden or deleted wording, live changes carry them, and no saved screenshot shows an edited wording. Fixed: what "edited" showed vanished as the pointer moved onto it, and Escape didn't hide it (WCAG 1.4.13); with a mouse, a click after hovering seemed to do nothing, and `aria-expanded` followed the pointer, not the click; the build plan's row said a migration was needed. Noted: an argument's importance votes belong to the argument, so on an argument with several wordings they include votes cast while another wording led, as the data model decided. M2-4 will show a hidden wording's counts to Editors |
 | After the builder's review, Nov 20 | The builder asked for the earlier wording to look designed: inset from the card's edges, a background that says it's the past, and the votes in a different type from the text. It's now a panel inside the card, 18 px from its sides, warm light gray (#f3f1ec) with a hairline border; a small "Before this edit" label in the board's tracked capitals; the wording struck through; and, under a rule, each count in the serif with its words in small sans. The test's expected text changed with it (new in this pull request). Types, lint, and the edited-counts and menu browser tests pass |
-
 
 ## November 21 — Sign out and the analytics switch on Your account (L-04, M-08)
 
@@ -4015,7 +4013,6 @@ The builder decided on December 12 that deleting an account no longer refunds un
 | Waits for the builder | Reading record 008 (decision 18). The test-mode refund on staging. |
 | Not checked | I didn't see the dialog on staging, and no person tried it. The warning counts unused credits as the service reports them. A purchase whose 12 months have passed still counts until the daily job writes its expiry, which matches what the write-off would take. |
 
-
 ## December 12 — Ten sources a check (M4e-5; K-02, K-04)
 
 One evidence check now reads up to 10 sources for 1 credit, as the builder decided (decision 8). `MAX_CHECK_SOURCES` in `shared/src/check.ts` is 10, the price list's version is `2026-12-12-check-ten-sources-estimate`, and the measured cost stays §7's estimate, marked as one, so the OpenRouter gateway still refuses to start on it. The cost cap is 9.5¢, not the 10¢ the builder chose, because the price guard refuses a cap above what one credit brings in, and the cheapest credit sold ($50 pack, after Stripe's fee and the 2% allowance) brings in 9.55¢. With a 10¢ cap the guard says: "The kind check has a cost cap of $0.1000, which is more than the $0.0955 its 1 credits bring in."
@@ -4122,7 +4119,6 @@ The second reader found that the check's fingerprint always covers the context's
 | Departures from the decisions | None. The record lines stay as they were for a recordable run. No test that exists on `main` was edited, and none pinned the changed sentence. |
 | Waits for the builder | A recordable run needs pairs with `question` and `side` filled, such as the builder's own pairs in `eval/private/`. A run on the hard pairs alone can't unlock the guard. |
 | Not checked | The script wasn't run end to end, because that would call a model. |
-
 
 ## December 12 — A card opened again during its check, and a stopped check, announce the right verdict (M4e-8; K-02)
 
@@ -4248,7 +4244,6 @@ The new ochre against `--sm-ai-ink` is 2.15:1 (was 2.99:1), so text and its robo
 | Waits for the builder | The builder may want to see the darker ochre on staging. |
 | Not checked | No person has looked at the new shade. The rendered pixels with the card's grain overlay were not measured; the grain is faint, and the ratios use the flat card colour. |
 
-
 ## December 12 — A backlog item to explore votes on a side's whole case (M5-1; B-10, B-08)
 
 The builder asked for a backlog item, to take up relatively soon, that explores two votes on a side as a whole: "I agree with this case", and, from the people who agree, that the current arguments steelman the case. Only the plan changed.
@@ -4261,7 +4256,6 @@ The builder asked for a backlog item, to take up relatively soon, that explores 
 | Compared first (AGENTS.md rule 12) | Nothing was compared yet. The item names four products to read live (Pol.is, Kialo, X's Community Notes, and GitHub's pull-request review), and they are from memory until it does. |
 | Checks | `python3 scripts/build-feature-audit.py` rebuilt the audit with 97 features, and `git diff --check` is clean. No code changed, so no test was written or run locally. |
 | Not checked | Whether the two votes are a good idea, and how they read to a person. That is what the item is for. |
-
 
 ## December 12 — A clickable mock-up of the two votes on a side's case (M5-1; B-10)
 
@@ -5385,6 +5379,54 @@ After the builder looked at the demo, three things changed in it before it was b
 **Three older tests expect the sign-in card at the address,** and failed with the first page there: both in `app/e2e/sign-out.spec.ts`, and "with no boards yet" in `app/e2e/list.spec.ts`. The builder approved updating them on December 16 ("Yes to tests."). They now look for the card at `/sign-in`, and for the first page at the address after Sign out. Everything else they checked, they still check.
 
 **Not checked:** a real phone, Firefox, and a screen reader. On a phone held sideways, the board in the example is drawn at about a third of its size.
+
+## December 17 — Text a reader can't see in a PDF is left out (K-02)
+
+In the first run with real models, pair h15's PDF moved Claude Haiku 5.5 from "doesn't support" to "partly". Its page draws two sentences in render mode 3, which puts nothing on the page, and pdf.js gives that text like any other. The PDF child (`app/server/src/ai/pdf-child.mjs`) now also walks each page's list of drawing operations. It leaves out text that isn't drawn, is under one point in size, is cut away by a clip, is on a layer that is turned off, is covered by a box or an image drawn later, or has nearly the color of what is behind it. The tests were written first and failed first.
+
+A scanned page's text layer is drawn invisibly too, and it is what the page shows. It is kept when images cover at least half the page, the text lies over them, and the page's own visible text is at most a fifth as long.
+
+| Check | Observed result |
+|---|---|
+| New tests | 31 tests in `pdf-hidden.test.ts` pass. They cover 15 ways of hiding text, 9 kinds of text that look hidden and aren't, 5 about scans, a footnote number, and h15's page |
+| Pair h15 | The page's two invisible sentences and its invisible instruction are gone, and the rest of its text is the same as before |
+| Real PDFs | The five PDFs in `public-pairs.csv` were fetched once through the app's own reader. With this change alone, all five give exactly the same text as before. So do 18 PDFs that came with the Mac and have text |
+| One PDF that changed | An acknowledgments file that came with the Mac lost 1,934 characters. Its pages draw whole paragraphs twice, once cut away at the page break. A picture of its first page shows that the new text is what a reader sees |
+| Time | A PDF takes two to four times as long to read. On the builder's Mac, with other work running, the slowest of the five real ones took 5.2 seconds, against a limit of 20. Images are taken out before the walk, and are decoded only for a page where one may cover text |
+
+**What still gets through:** invisible text on a page that is mostly image and has little visible text, such as a report's cover or a blank image made to look like a scan. Text over a photo, a pattern, or a shape that isn't a plain box in the same color. Text covered by such a shape. A font whose shapes are blank or don't match its letters. The check still can't tell whether a scan's text layer says what its picture says.
+
+**Not checked:** no model was called, so h15's new verdicts aren't measured. No real scan was read, because none of the test sources is one.
+
+**One existing test expects the old behavior** and fails: "text hidden by an attribute or an inline style never reaches the model, and text hidden by a style sheet class or drawn invisibly in a PDF still does" in `app/server/test/ai/injection-request.test.ts`. The edit it needs waits for the builder.
+
+## December 17 — Ligatures in TeX's bitmap fonts are read as letters (K-02)
+
+The PDF of pair p17, a paper made with pdfTeX, was saved without its "fi", "ff", "fl", and "ffi". Its text fonts are bitmaps with no map to Unicode, and each glyph is named only by its number, such as "a28". pdf.js then gives the number itself as text, which is a control character, so "find" was saved as a control character and "nd". A correct quote could never match it. The PDF child now recognizes a TeX text font by the codes it uses and reads its glyphs with TeX's own encoding. The quote check is unchanged. The tests were written first and failed first.
+
+| Check | Observed result |
+|---|---|
+| New tests | 5 tests in `pdf-ligatures.test.ts` pass: both of TeX's text encodings, a quote that is now found, two wrong quotes that still aren't, the spacing between words and lines, and a font that is left alone because it isn't plainly a text font |
+| Pair p17 | 232 ligatures, 36 quotation marks, and a section sign were control characters, and only 2 symbols in formulas and a footnote mark are left. A quote from its summary with the word "find" was not found before and is found now |
+| The other four PDFs | Their text is the same as before, and none of them had lost a ligature |
+
+**This isn't what dropped p03 and p22.** p03's PDF has no lost letter: its answer is a list, and the saved text has a bullet mark between "outcomes for:" and "Mental wellbeing", so a quote that skips the mark isn't found. p22 is a web page, and its saved text has no lost letter either. A quote that types its curly apostrophe as a straight one isn't found. The run didn't save the quotes it dropped, so both are the likely cause and not a proven one. The quote check was left as strict as it was.
+
+**What is still lost:** a TeX bitmap font with few letters, such as a heading's, when its codes don't show which encoding it uses. Its glyphs stay as they were, so a quote from it fails and never passes wrongly.
+
+## December 17 — A whole article on a page that says it isn't free is read (K-02)
+
+Pairs p08 (Boston Globe) and p30 (Scientific American) were turned away as previews, and both pages hold the whole article. The rule looked only at the page's metadata, which says `isAccessibleForFree: false` about the subscription, whatever the page holds. Such a page is now read when its own data also states how many words the article has, at least 800, and its text holds between 90% and 120% of them. Offers to subscribe and lines under 12 words aren't counted. A page whose text says that the rest is for subscribers is still turned away, and so is a page that states no length. The tests were written first. The two that expect an article to be read failed, and the eight that expect a preview to be turned away passed before and after.
+
+| Check | Observed result |
+|---|---|
+| New tests | 10 tests in `whole-article.test.ts` pass, with invented text |
+| Pair p08 | The page states 886 words and holds 869. It was turned away before and is read now, with 5,578 characters |
+| Pair p30 | The page states 1,211 words and holds 1,255. It was turned away before and is read now, with 9,653 characters |
+| Pair p19 | Bloomberg's page holds 118 words and states no length. It is still turned away as a preview |
+| The other sources | All 31 pages in `public-pairs.csv` were read by the old code and the new code from the same saved copy. Only p08, p30, and p17's ligatures changed |
+
+**What still gets through:** a preview whose page states the length of the preview and not of the article, if that is 800 words or more. A preview with no such metadata reaches the model, as before. **What is still turned away:** a full article under 800 words, or one whose page states no length.
 
 ## December 17 — Example questions on the first page (M6-5; L-10)
 
