@@ -5907,10 +5907,11 @@ On pull request 249, "a card closed and opened again while its check runs" faile
 | 6: the privacy pages | Both say what stays after the erasure, and `docs/privacy.html` now says how long backups keep it. A test reads the 14 days, 8 weeks, and 7 days from Terraform |
 | 7: a rollback | `plans/architecture.md` says what an older version could do |
 | Each new test can fail | Each line of the erasure was taken out in turn, 17 in all, and so were the daily run's second look, the list's rule, the stop rule, both locks of the save and the erasure, the wait for what is being saved, the lock of someone joining a space, and the rule for one's own deletion. Each time at least one test failed |
+| After the second reader | All 4,362 server, database, web, shared, and repository tests passed in 470 files. 724 of 726 browser tests passed in 67 files: deleting, the list and search, polling and offline, drafts and comments being typed, jobs and checks, accounts, spaces, sharing, and the privacy pages. The other 2 (opening Your account, and History's Undo of a separation at 1280 px) failed once on a busy machine and then passed 8 times out of 8. Their cause wasn't found |
 | Existing tests changed | None. The changed sentences and the date on both privacy pages are drafts for the builder, and an existing test fixes the date, so its edit is proposed and not made |
 | On screen | Looked at in Chromium at 1280 and 375 px: Settings, the question, the ⋯ menu, Undo, Recently deleted, deleting forever, and the link. The accessibility scans of the question, Recently deleted, and the link's page are clean |
 | Credible products | Google Drive, Notion, Figma, GitHub, and Trello, read on December 17 and compared in `plans/build-plan.md` (M6-8) |
-| Not checked | Staging, a real phone, and a screen reader. Nobody is told that a steelman they are on was deleted, other than by its link. One whose closing time passed while it was deleted comes back closed |
+| Not checked | Staging, a real phone, and a screen reader. What the second reader's fixes show was checked by browser tests and not looked at by eye. A check that another person queued on a steelman that is erased with its Owner's account isn't cancelled by the erasure: it fails when it runs, with its credit back. Nobody is told that a steelman they are on was deleted, other than by its link. One whose closing time passed while it was deleted comes back closed |
 
 ## Limits
 
