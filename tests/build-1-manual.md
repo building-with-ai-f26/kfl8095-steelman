@@ -5304,6 +5304,18 @@ The coordinator brought seven prompts that had been rewritten after a review, an
 | Checked by machine | Vitest: the 6 new files, 38 tests passed. With the related files (all of `server/test/runner/` and `server/test/ai/`, and the sketch, fingerprint, harness, and price-guard files in `app/test/`), 59 files and 811 tests ran, and 804 passed, before the cases against were added. The sketch and harness files ran again afterwards: 13 files and 106 tests ran, and 99 passed. After the second reader's fixes, all of `server/test/runner/` and `server/test/ai/` with the sketch, harness, fingerprint, `feature-tests`, and `protected-files` files ran: 61 files and 810 tests, and 803 passed; the 7 that failed are the ones above. Typecheck, ESLint on every changed file, and `git diff --check` are clean. |
 | Not checked | The full `npm run check` and the browser suite (CI runs them). Staging. No real model was called. The cases against haven't been run on any model. |
 
+## December 16 — The seven tests the builder approved, after merging main (M4g-7; K-03)
+
+The builder approved the seven edits that pull request 229 proposed for tests that described the old 1-credit drafts. The branch was first brought up to date with `main` (pull requests 230, 231, 233, and 235) by a merge.
+
+| Check | Observed result |
+|---|---|
+| What changed | In `test/sketch-prompts.test.ts`, the gateway test now expects a wording sketch to be answered with one request sent, and still expects nothing sent while the price is an estimate. Its title said the gateway sends nothing, so it is renamed. The argument sketch's schema test expects `["option", "wording", "context"]`. In `server/test/runner/sketch.test.ts`, the five argument sketch tests that reach the model record an answer that names its option, "Yes". |
+| The merge | The feature audit and this log keep both sides. Main's cost-cap change to `check.ts` (a page that doesn't fit is marked not read, and the verdicts so far stand) and its address filter on a draft's saved basis and limits touch none of this branch's lines. `argument-draft.ts` still imports `plainCharacters` from `check.ts`, which re-exports it from `draft-model.ts`. The 1-credit drafts make one call, so a call that doesn't fit their cap fails the job and gives the credit back, as before. Main's guard that the check's model fits its cap passes with the shorter check prompt. |
+| Existing tests changed | The seven above, as approved. No other existing test was edited. |
+| Checked by machine | Vitest: `server/test/runner/` and `server/test/ai/`, 733 passed. The 40 files in `test/`, 258 passed. The AI, credit, and payment API tests, the database tests, and the draft races, 592 of 595 passed together; the 3 others timed out at 5 seconds under load and passed when run alone (42 tests). Typecheck, ESLint on the changed files, and `git diff --check` pass. |
+| Not checked | The full `npm run check` and the browser suite (CI runs them). Staging. No real model was called. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
