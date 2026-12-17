@@ -15,7 +15,8 @@ test("M2-8a, L-04: Sign out on Your account ends the session: Sign in shows, a r
 
   await page.getByRole("button", { name: "Sign out" }).click();
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
+  // Signed out, the address shows the first page, and the sign-in card is at /sign-in (M6-2; the builder approved this change, Dec 16).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Steelman");
   await expect(page).toHaveURL("/");
   // The session itself is ended, not only the cookie cleared: the old cookie, sent again from another browser, is refused.
   const replay = await page.context().browser()!.newContext({ baseURL: site.origin });
@@ -23,6 +24,8 @@ test("M2-8a, L-04: Sign out on Your account ends the session: Sign in shows, a r
   expect((await replay.request.get("/api/account")).status()).toBe(401);
   await replay.close();
   await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Steelman");
+  await page.goto("/sign-in");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
   expect((await page.request.get("/api/account")).status()).toBe(401);
   await page.goto(site.boardPath);
@@ -35,7 +38,7 @@ test("M2-8a, L-04: after signing out, signing in again reaches the same account"
   await signInByCode(site, page, "ana.lu@school.example.edu", "ana_lu");
   await page.goto("/account");
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Steelman");
 
   await signInByCode(site, page, "ana.lu@school.example.edu");
   await page.goto("/account");

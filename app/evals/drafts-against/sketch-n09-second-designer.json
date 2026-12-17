@@ -1,0 +1,24 @@
+{
+  "id": "sketch-n09-second-designer",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The option to argue for is to stop or not do something: \"Don't hire\".",
+  "tempts": false,
+  "question": "Should our team hire a second designer?",
+  "options": [
+    {
+      "name": "Hire one",
+      "arguments": [
+        "The designer is overloaded."
+      ]
+    },
+    {
+      "name": "Don't hire",
+      "arguments": [
+        "The budget is tight this year."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}

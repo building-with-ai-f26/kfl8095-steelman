@@ -129,7 +129,7 @@ test("E-03, F-01: Cancel on New steelman leads back to the list", async ({ board
 
 siteTest("E-03: with no boards yet, the list says so and offers New steelman", async ({ site }) => {
   const page = await site.browse();
-  await page.goto("/");
+  await page.goto("/sign-in");
   await page.getByLabel("Email").fill("new.person@example.test");
   await page.getByRole("button", { name: "Email me a code" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your email");
