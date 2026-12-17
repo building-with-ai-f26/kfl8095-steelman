@@ -39,9 +39,10 @@ import { ROLES, SPACE_ROLES, closingOf } from "@steelman/shared";
 import type { BoardListing, Clock, Role } from "@steelman/shared";
 import { spaceBoards } from "./access.ts";
 import type { Db } from "./db/database.ts";
+import { STARTER_PEOPLE } from "./starter-content.ts";
 
 export async function listBoards(db: Db, clock: Clock, person: string): Promise<{ now: string; boards: BoardListing[] }> {
-  const boards = await sql<{ id: string; question: string; role: string; owner: string; changed_at: Date; created_at: Date; comments: string; closed_at: Date | null; closes_at: Date | null; space: string | null }>`
+  const boards = await sql<{ id: string; question: string; role: string; owner: string; changed_at: Date; created_at: Date; comments: string; closed_at: Date | null; closes_at: Date | null; space: string | null; example: boolean }>`
     select b.id, b.question, m.role, owner.username as owner, b.closed_at, b.closes_at, b.created_at,
       -- Its space, only while the reader is in it and it isn't deleted.
       (select s.id from space s
@@ -58,6 +59,8 @@ export async function listBoards(db: Db, clock: Clock, person: string): Promise<
          and (case when c.parent_id is null then c.resolved_at is null else thread.resolved_at is null end)
          and (c.version_id is null or (v.deleted_at is null and v.hidden_at is null))
          and (c.option_id is null or o.deleted_at is null)) as comments,
+      -- A starter steelman (M-09): example people wrote on it.
+      exists (select 1 from version v where v.board_id = b.id and v.author_id = any(${[...STARTER_PEOPLE]})) as example,
       greatest(
         b.created_at,
         (select max(at) from change where board_id = b.id),
@@ -107,6 +110,8 @@ export async function listBoards(db: Db, clock: Clock, person: string): Promise<
       ...closingKey(board, clock),
       // Only for a board in a space the reader is in (M3d-19), so other listings keep their shape.
       ...(board.space ? { space: board.space } : {}),
+      // Only for a starter steelman (M-09).
+      ...(board.example ? { example: true as const } : {}),
     })),
   };
 }

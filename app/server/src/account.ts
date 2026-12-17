@@ -30,6 +30,7 @@ import { exportInvitations } from "./invites.ts";
 import type { Db } from "./db/database.ts";
 import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
 import type { Trx } from "./write-path.ts";
+import { STARTER_PEOPLE } from "./starter-content.ts";
 import { heldUsername } from "./username.ts";
 import { recountCase } from "./votes.ts";
 
@@ -765,12 +766,13 @@ async function deleteBoard(trx: Trx, boardId: string, now: Date, seq: number): P
 
 /**
  * Releases the usernames of accounts deleted at least 30 days ago, so others
- * may take them, but never the two stand-ins'. The daily scheduled call runs it (M1-14).
+ * may take them, but never the two stand-ins' or the starter steelman's example
+ * people's (M-09). The daily scheduled call runs it (M1-14).
  *
  * @returns How many were released.
  */
 export async function releaseHeldUsernames(db: Db, clock: Pick<Clock, "now">): Promise<number> {
   const before = new Date(clock.now().getTime() - USERNAME_HELD_DAYS * 86_400_000);
-  const released = await db.updateTable("account").set({ username: null }).where("deleted_at", "<=", before).where("username", "is not", null).where("id", "not in", [DELETED_ACCOUNT, OPERATOR_ACCOUNT]).executeTakeFirst();
+  const released = await db.updateTable("account").set({ username: null }).where("deleted_at", "<=", before).where("username", "is not", null).where("id", "not in", [DELETED_ACCOUNT, OPERATOR_ACCOUNT, ...STARTER_PEOPLE]).executeTakeFirst();
   return Number(released.numUpdatedRows);
 }

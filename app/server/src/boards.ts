@@ -27,6 +27,7 @@
 import { sql } from "kysely";
 import { canInSpace, postingIn } from "@steelman/shared";
 import type { Clock, IdSource, NewBoard } from "@steelman/shared";
+import { inTransaction } from "./db/database.ts";
 import type { Db } from "./db/database.ts";
 import { asSpaceRole } from "./spaces.ts";
 
@@ -47,7 +48,7 @@ export class SpaceAdminsPost extends Error {
 /** Makes the board in one transaction and returns its ID. Only the local seed passes `id`, for its example boards' fixed links. */
 export async function createBoard(db: Db, clock: Clock, ids: IdSource, person: string, board: NewBoard, id = ids.boardId()): Promise<string> {
   const now = clock.now();
-  await db.transaction().execute(async (trx) => {
+  await inTransaction(db, async (trx) => {
     if (board.space !== undefined) {
       const mine = await trx
         .selectFrom("space_member as sm")

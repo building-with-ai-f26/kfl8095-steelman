@@ -5,7 +5,7 @@
 // by hand; when a migration changes a table, change its type here too.
 
 import { Kysely, PostgresDialect } from "kysely";
-import type { ColumnType, Generated } from "kysely";
+import type { ColumnType, Generated, Transaction } from "kysely";
 import pg from "pg";
 
 /** Postgres returns bigint as text, so JavaScript never rounds it. Change numbers are read through Number(). */
@@ -29,6 +29,8 @@ export interface Database {
     suspended_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** The person's own AI switch (K-04, M4b-1; migration 0022): on unless they turned it off. */
     ai_on: Generated<boolean>;
+    /** Whether the account was given its starter steelman (M-09; migration 0037), so it is given once. */
+    starter_given: Generated<boolean>;
     /** Whether Steelman emails them once a day about replies, and about steelmen closing soon (L-07, M3e-5; migration 0034): on unless they turned it off. */
     email_replies: Generated<boolean>;
     email_closing: Generated<boolean>;
@@ -419,6 +421,15 @@ export interface Database {
 }
 
 export type Db = Kysely<Database>;
+
+/**
+ * Runs `work` in a transaction of its own, or in the caller's when `db` is already one, so several writes can be saved
+ * together or not at all (M-09, the starter steelman). Inside a caller's transaction, whatever `work` throws leaves what
+ * it had done in place, and the caller throws to undo it all.
+ */
+export function inTransaction<T>(db: Db, work: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
+  return db.isTransaction ? work(db as Transaction<Database>) : db.transaction().execute(work);
+}
 
 /**
  * Opens a pool of connections. At most 5 per service instance, so three

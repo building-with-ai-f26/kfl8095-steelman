@@ -5769,6 +5769,27 @@ It says "voters" because some people who agree haven't voted, and the number bes
 | Older tests | All 4,160 server, web, and repository tests ran on a laptop that other work kept busy: 8 were skipped, and 71 in 45 files failed. Run again, 38 of the files passed. The other 7 passed with a longer time limit on the command line. 119 browser tests of credits, buying, sign-in, and the account page pass |
 | Not checked | Staging: the migration on its accounts, and a real sign-up |
 
+## December 17 — Every account starts with a steelman (M-09, E-03, L-01, M-07)
+
+| Check | Observed result |
+|---|---|
+| The builder's decision | "I also think everyone should start with a pre-loaded demo board so they don't just have an empty page when they sign in. Make the argument like 'Does a hotdog count as a sandwich?'" |
+| A new account | Signing up with an emailed code, and through the stand-in for Google, puts "Does a hot dog count as a sandwich?" on the first Home: owned by the person, open to invited people only, with Yes and No, four arguments each, three sources, and two comments. Signing in again gives no second one |
+| Accounts that were there | One on no steelman gets it at its next sign-in, or within a day of use without one. One that has joined a steelman, or that is suspended or deleted, gets none |
+| Once, and whole | Ten requests at once give one copy. A failure forced in six different tables leaves nothing behind, and the next try gives it whole. Once it is gone, it never comes back |
+| Signing in never fails for it | With the copy made to fail, signing in works, the log names nobody, and the next sign-in gives it |
+| Every row | In every table that has a `board_id`, a copy's rows are the rows the app's own writes leave, the change log and the order included, apart from the change numbers that say when a row last changed. The database's rule on change numbers refused the first version of the copy, which is now saved under that rule |
+| The example people | Six accounts in all, such as `example.mustard`, with no email. Nobody can pick such a name, sign in as one, invite one, or add one to a space. They have no profile, aren't listed under People with access, and can't inherit a steelman. Their names stay when old deleted accounts' names are released |
+| What it leaves alone | The owner's statistics and profile count nothing. It doesn't count toward the 20 steelmen an hour. The daily email says nothing about it. Download your data lists it as a steelman the person owns, with nothing in it as theirs. Deleting the account erases the copy and its votes |
+| Time | On a laptop, a first sign-in takes a median of 30 ms with it and 12 ms without. With 1 ms added to each database query, to stand for a hosted database, it takes 87 ms and 35 ms. A later sign-in asks one more question. Writing it afresh each time took 622 queries and about 280 ms, so it is copied |
+| The sources | Merriam-Webster's, New York State's, and the Hot Dog Council's pages were opened in a browser on December 17, and each quote was read there. USDA's labeling book was left out, because its entry on sandwiches couldn't be opened |
+| Tests first | 22 of the first 31 server tests failed before sign-in gave it. The browser tests were written after |
+| Existing tests changed | None. Two in `e2e/list.spec.ts` expect a new account's Home to be empty, or to hold only the steelman it joined. They fail and wait for the builder |
+| Credible products | Notion puts starter templates in a new account's sidebar, which the person may keep or delete (its help page, read on December 17). Trello gives a new person a filled-in Welcome Board (read in Appcues' article about it, which has no date). Linear keeps a separate demo workspace, whose changes aren't kept (a search result's summary of its start guide; the page itself was read only for the demo workspace). Figma's and Miro's starter files, and GitHub's "Public template" label, are from memory. Taken: a real copy the person owns, as in Notion and Trello, and one word beside the name, as on GitHub |
+| The tour (L-02) | Looked at on this steelman at 1280 px and not changed. Its three steps find the top argument, the argument with three wordings, and the 83% wording |
+| Older tests | All 4,193 server, web, shared, and repository tests pass. 278 of 280 browser tests of sign-in, Home, profiles, the account page, and privacy pass, and the other 2 are those above. The tour's and sharing's browser tests pass |
+| Not checked | The rest of the browser tests, staging, and real Cloud SQL times. Nobody new to Steelman has seen it |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
