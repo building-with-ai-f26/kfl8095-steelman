@@ -5292,6 +5292,18 @@ Pull request 233 merged and deployed to staging. The builder applied staging's T
 | Checked by machine | The payment tests (149), typecheck, ESLint on the server, and `git diff --check` pass. CI runs the rest. |
 | Not checked | Record 008's steps 8 and 9 in Stripe's sandbox, a lost payment and a bank inquiry, which the builder put off. |
 
+## December 16 — The hexagon's hint, made short (M7-2; B-10, B-08)
+The builder's note 2 of December 16: the hexagon's hint "needs to be much shorter", and "The color shows after 5 answers." doesn't belong in it. The hint box and the screen reader's description now say the same one or two short sentences.
+
+| Check | Observed result |
+|---|---|
+| Answered | "You said yes." when the reader is the only one who answered; otherwise "2 of 3 people say yes, including you." or "1 of 3 people says yes. You said no." |
+| Not answered | A reader who agrees sees the question, then "2 of 3 people say yes." once anyone has answered. A reader who doesn't agree sees "Agree with this case first." and the count. A Viewer, or anyone on a closed board, sees the reason and the count. When nobody who answered says yes, the count reads "None of the 3 people say yes." |
+| The colour | Nothing on the board mentions the colour or 5 answers. The lit edges stay the meter's neutral gray until the fifth answer. |
+| Tests first | `e2e/case-vote-hint.spec.ts` (7 tests) failed on the old hint and passes now. |
+| Existing tests | Eleven tests in `e2e/case-votes.spec.ts` expect the old sentences. They are not changed; the exact edits wait for the builder. `e2e/hints.spec.ts` passes. |
+| Not checked | Staging, a screen reader, and a real phone. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
