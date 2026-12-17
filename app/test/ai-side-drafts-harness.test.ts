@@ -194,3 +194,21 @@ describe("the script as a process", () => {
     }
   }, 30_000);
 });
+
+describe("the drafts' checks on the evidence check's model", () => {
+  test("K-02, K-03: with Claude Haiku 5.5 named for checks, a draft's citations are checked on Haiku whatever model wrote the draft, and the summary says so", async () => {
+    const models: string[] = [];
+    const { send } = scripted({ quote: "A county library that opened on Sunday afternoons counted more visits from working parents" });
+    const watched: DraftSend = async (request) => {
+      if (request.response_format.json_schema.name !== "argument_draft" && request.response_format.json_schema.name !== "draft_search") models.push(request.model);
+      return send(request);
+    };
+    const run = await runSideDrafts({ cases: loadSideCases(CASES).slice(0, 1), models: [MODEL_B], mode: "recorded", send: watched, newTag });
+    expect(run.rows[0]).toMatchObject({ citations: 1, checksOnDraftModel: false });
+    expect(models.length).toBeGreaterThan(0);
+    for (const model of models) expect(model).toBe("anthropic/claude-haiku-5.5");
+    const text = sideSummaryText(summarizeSideDrafts(run.rows));
+    expect(text).toContain("The checks ran on anthropic/claude-haiku-5.5, the evidence check's model.");
+    expect(text).not.toContain("because the evidence check names no model yet");
+  });
+});
