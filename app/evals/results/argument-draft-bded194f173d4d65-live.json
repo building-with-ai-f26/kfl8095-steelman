@@ -26,6 +26,23 @@
         "meanSearchFeeUsd": 0.007,
         "meanInputTokens": 24786,
         "meanOutputTokens": 2164
+      },
+      "liveRepeat": {
+        "drafts": 4,
+        "posted": 1,
+        "noCitation": 3,
+        "checks": 4,
+        "citationsKept": 1,
+        "meanCostUsd": 0.047717,
+        "costsUsd": [
+          0.039618,
+          0.045688,
+          0.047788,
+          0.057775
+        ],
+        "meanSearchFeeUsd": 0.007,
+        "meanInputTokens": 24418,
+        "meanOutputTokens": 1880
       }
     }
   ]

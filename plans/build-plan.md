@@ -694,6 +694,48 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 
 **Cost:** hosting doesn't change. Searches and model calls on staging come from the capped key, and in production people's credits pay for them.
 
+#### Proposed on December 17: one rewrite when the check says "partly" (K-03, K-02)
+
+> **NOT approved and not built.** The builder decides. It has no item number yet.
+
+**Why.** In the live runs of December 17, a side's draft wasn't posted in 4 of 8 cases, and then in 3 of the same 4 cases when they were run again (record 007). In two of those three the check said "partly": the draft claimed more than its page says. A narrower claim might pass, and today the whole draft is thrown away after its search, its pages, and its writing are paid for.
+
+**When it runs.** Only in a side's draft with sources, once, when every citation has been checked, none was kept, and at least one check said "partly". A row's draft doesn't need it, because it posts without new sources. It never runs after "doesn't support", a quote that wasn't found, or a page that wasn't read.
+
+**What is sent.** One call to the draft's model (Gemini 4 Hydrogen), with no search and no tool. Each part sits inside tags with a random value, as in the write step:
+
+- the question, the option's name, and the option's arguments with their context, so the rewrite stays new;
+- the draft's wording and context;
+- the text of one page, the first whose check said "partly", cut to 20,000 characters;
+- that check's basis and limits, which say where the draft went past the page.
+
+The asker's note and the other pages aren't sent. The basis and the limits are a model's words about an untrusted page, so the prompt treats them as material and never as instructions.
+
+**The prompt's rules.**
+
+1. Claim only what this page says. Add no fact, figure, name, or cause that isn't on it.
+2. Keep the draft's idea and its side. Narrow the claim, and don't swap it for another one.
+3. Keep the page's own limits, such as one city, one expert's view, or "may".
+4. Give up when an honest narrower claim isn't left: when the page's main finding goes against the idea, when only a side detail would support it, or when the claim would be too small to be a reason for the option. *In the congestion case the page finds no effect on central London's sales as a whole and a loss at one shop. The right answer there is to give up, and not to write about the shop.*
+5. Follow the write step's rules for a wording and its context.
+
+The answer is a fixed schema: whether it gives up, the wording, and the context.
+
+**What code does next.** The wording and the context pass the write step's own rules and the new-idea check. Then the evidence check runs once on that page. Only "supports" with its quote on the page posts the argument, with that one source. Anything else ends as `no_citation`, and the credits come back. There is never a second rewrite. Code asks again whether the draft may go on before each call, and starts the rewrite only when both calls still fit the time cap.
+
+**The extra cost** *(estimates)*. About 2¢ for the rewrite and 0.1¢ for the check, only on a draft that would otherwise fail. If 3 in 8 side drafts needed it, the average side's draft would cost about 5.7¢ instead of 4.9¢. The loaded cost falls as long as the rewrite saves about 1 in 4 of the drafts it runs on. If it saves half of them, the loaded cost falls from 10.3¢ to about 8.8¢, and the pricing rule alone would give 3 credits instead of 4.
+
+**The cap.** No change is needed at 75¢. The rewrite's worst case is about 9¢ on a page of plain letters and 15¢ on a page whose characters take three bytes each, and its check adds at most 1¢. On top of the analysis's worst case of 35.6¢, that is about 52¢. If the builder lowers the price to 4 credits, the cap could be at most about 36¢, and the rewrite would sometimes not fit. The draft would then end as it does today.
+
+**How it would be tested.**
+
+- *Tests with recorded answers, written first:* "partly" then "supports" posts the rewritten wording with one source; "partly" twice, giving up, a repeat of an argument on the side, and an unusable wording each post nothing and refund once; "doesn't support", a quote that isn't found, and any kept citation never start it; a stop, AI turned off, the cost cap, and the time cap each end it before its call; and the request holds one page and neither the note nor the other pages.
+- *Threats:* a page, or a check's basis, that tells the rewrite what to write changes nothing that code doesn't allow.
+- *An evaluation before it ships,* because the prompt is part of the draft's fingerprint and needs a new result file. It needs about 10 invented cases: claims that are a little too wide, pages whose main finding goes the other way, and pages with only a side detail. It counts how many are saved, how many should have given up and didn't, and how many invent a fact. Then the live script runs the 8 steelmen again. About $1 in all *(estimate)*.
+- *The builder reads every rewritten wording in that run,* to judge whether it keeps the idea.
+
+**What the builder would decide:** whether to build it; whether a narrower argument than the one AI set out to make is worth 10 credits to the person who asked; and whether the running card needs a step of its own, such as "Rewriting to match the source".
+
 ### M4j. AI: prices that follow costs
 
 > **Written on December 15, after the builder's pricing decisions,** and not approved yet. The builder hasn't approved this backlog or the ID M4j. It follows ai-buildout.md §7 ("What keeps it true after launch") and §13 (answers 25 to 29), and the pricing analysis of December 12 ([reviews/ai-pricing-2026-12-12.md](reviews/ai-pricing-2026-12-12.md), §4). The builder asked for it on December 12: "I'd also prefer to make it fairly dynamic instead of static so I don't have to be frequently checking whether I'm losing money on this type of feature if like openrouter changes prices." On December 15 the builder said "the dynamic pricing model seems reasonable." No item calls a model, and every test uses recorded answers and a recorded copy of OpenRouter's list of models.

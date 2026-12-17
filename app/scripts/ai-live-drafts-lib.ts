@@ -273,7 +273,7 @@ async function seed(admin: pg.Client, { db, clock, ids }: JobServices, steelman:
 
 /**
  * What became of one check: the citation was kept; the check didn't say "supports"; its quote isn't on the page; or the
- * quote is there but for its quotation marks, apostrophes, dashes, or bullets, which the app's rule also drops.
+ * quote's words are all there in order, and only a mark the app's rule doesn't forgive is different.
  */
 export type CheckOutcome = "kept" | "not_supported" | "quote_not_found" | "quote_differs_in_marks";
 
@@ -284,13 +284,13 @@ export interface LiveEvidence {
   checks: { address: string; verdict: string; quote: string; basis: string; limits: string; outcome: CheckOutcome }[];
 }
 
-/** Text with curly quotation marks and apostrophes made straight, every dash a hyphen, and no bullets. Only for saying why a quote failed. */
-const plainMarks = (text: string) => text.replace(/[\u2018\u2019]/gu, "'").replace(/[\u201c\u201d]/gu, '"').replace(/[\u2010-\u2015\u2212]/gu, "-").replace(/[\u2022\u25cf\u25aa\u25e6\u00b7]/gu, " ");
+/** Text with every mark made a space, so only its words and digits are left. Only for saying why a quote failed. */
+const wordsOnly = (text: string) => text.replace(/[^\p{L}\p{N}\p{M}\s]/gu, " ");
 
 function outcomeOf(verdict: string, quote: string, page: string): CheckOutcome {
   if (verdict !== "supports") return "not_supported";
   if (quoteOnPage(quote, page) !== null) return "kept";
-  return quoteOnPage(plainMarks(quote), plainMarks(page)) !== null ? "quote_differs_in_marks" : "quote_not_found";
+  return quoteOnPage(wordsOnly(quote), wordsOnly(page)) !== null ? "quote_differs_in_marks" : "quote_not_found";
 }
 
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
@@ -503,34 +503,38 @@ export function summarizeLive(run: LiveRun): LiveSummary {
   };
 }
 
-/** A kind's result file for evals/results/: each draft's cost, counts, and the fingerprint of its prompts, and no text. */
-export function liveResult(kind: LiveKind, run: LiveRun) {
+/** One run's counts and costs for a kind. */
+function liveCounts(kind: LiveKind, run: LiveRun) {
   if (!settled(run)) throw new Error("The run's costs aren't settled, because the key's charge over the run doesn't match what OpenRouter reported.");
   const rows = run.rows.filter((row) => row.kind === kind && row.complete);
-  const { model } = DRAFTS[kind];
   // Each cost is kept to a millionth of a dollar, which is finer than the prices it sets.
   const round = (usd: number) => Math.round(usd * 1e6) / 1e6;
   const fees = rows.map((row) => row.searchFeeUsd).filter((fee): fee is number => fee !== null);
   return {
+    drafts: rows.length,
+    posted: rows.filter((row) => row.posted).length,
+    noCitation: rows.filter((row) => row.reason === "no_citation").length,
+    checks: rows.reduce((sum, row) => sum + row.checks, 0),
+    citationsKept: rows.reduce((sum, row) => sum + row.citationsKept, 0),
+    meanCostUsd: round(mean(rows.map((row) => costOf(run, row)))),
+    costsUsd: rows.map((row) => round(costOf(run, row))).sort((a, b) => a - b),
+    meanSearchFeeUsd: round(mean(fees)),
+    meanInputTokens: Math.round(mean(rows.map((row) => row.inputTokens))),
+    meanOutputTokens: Math.round(mean(rows.map((row) => row.outputTokens))),
+  };
+}
+
+/**
+ * A kind's result file for evals/results/: each draft's cost, counts, and the fingerprint of its prompts, and no text.
+ * `repeat` is a later run on some of the same steelmen. It is kept apart, because a repeat of chosen steelmen says what
+ * a draft costs and not how often one is posted.
+ */
+export function liveResult(kind: LiveKind, run: LiveRun, repeat?: LiveRun) {
+  const { model } = DRAFTS[kind];
+  return {
     kind,
     fingerprints: { [model]: draftFingerprint(kind) },
-    models: [
-      {
-        model,
-        live: {
-          drafts: rows.length,
-          posted: rows.filter((row) => row.posted).length,
-          noCitation: rows.filter((row) => row.reason === "no_citation").length,
-          checks: rows.reduce((sum, row) => sum + row.checks, 0),
-          citationsKept: rows.reduce((sum, row) => sum + row.citationsKept, 0),
-          meanCostUsd: round(mean(rows.map((row) => costOf(run, row)))),
-          costsUsd: rows.map((row) => round(costOf(run, row))).sort((a, b) => a - b),
-          meanSearchFeeUsd: round(mean(fees)),
-          meanInputTokens: Math.round(mean(rows.map((row) => row.inputTokens))),
-          meanOutputTokens: Math.round(mean(rows.map((row) => row.outputTokens))),
-        },
-      },
-    ],
+    models: [{ model, live: liveCounts(kind, run), ...(repeat ? { liveRepeat: liveCounts(kind, repeat) } : {}) }],
   };
 }
 

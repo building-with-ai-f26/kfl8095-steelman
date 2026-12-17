@@ -5617,6 +5617,20 @@ The builder's note 9 of December 16: "all of that textual explanation can be cut
 | Existing tests changed | None. Eight tests in five files fail because they pin the two old estimates, and they wait for the builder |
 | Not checked | Why the four sides kept no citation. The run didn't save it, and no model was called for this change |
 
+## December 17 — The quote check forgives marks that are only typed differently (K-02, K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The second live run | The coordinating agent ran four steelmen again for $0.36. Rows were posted 4 of 4 times and sides 1 of 4. Two sides failed because the check rightly said "partly", and one because the model typed straight quotation marks where the page has curly ones |
+| The quote rule | Curly and straight quotation marks and apostrophes, and every kind of hyphen, dash, and minus sign, count as the same, one character for one, on both sides. A bullet right after a colon may be left out. The app and the evaluations share the one rule in `server/src/ai/quote.ts` |
+| What still fails | A word left out, added, or swapped; a changed digit or capital; a missing negation, apostrophe, hyphen, or minus sign; and two list items read as one sentence |
+| Tests first | `quote-marks.test.ts` has 19 tests on invented text. The 5 for what should now pass failed first, and the 14 for what must keep failing passed before and after |
+| On real pages | 168 sentences with curly marks or dashes, from the evaluation's saved pages, were typed with plain marks, and all were found. So was a quote in p03's shape on its real page |
+| The measured costs | Both runs' 12 drafts are counted: 4.05¢ a row's draft and 4.89¢ a side's on average. The share not charged for comes from the first run only. The pricing rule still gives 2 and 4 credits, and nothing people pay changed |
+| Proposed, not built | One rewrite when the check says "partly" (`plans/build-plan.md`, M4g). The builder decides |
+| Existing tests changed | None. Eleven tests in eight files now fail and wait for the builder: the eight in the entry above, and one each for the apostrophe the old quote rule refused, the script’s reason for a dropped quote, and the first run’s prices |
+| Not checked | The new rule on a real model's answers. No model was called for this change |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

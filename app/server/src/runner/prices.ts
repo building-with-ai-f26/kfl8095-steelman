@@ -82,24 +82,26 @@ const KINDS = {
     timeCapMinutes: 10,
     measured: { meanUsd: 0.0126, p95Usd: 0.0234, notChargedShare: 0.2, source: "evals/results/check-e6c5b014f7161a0d.json", estimate: false },
   },
-  // Eight whole drafts with a live search, on December 17, 2026, cost 3.94¢ on average and 5.25¢ at most. The key was
-  // charged exactly what OpenRouter reported, the search's fee of 0.7¢ included. The dearest of 8 isn't a 95th
-  // percentile, so this is the bound that 95% of drafts fall under with 95% confidence, if costs are spread normally:
-  // the mean and 3.187 standard deviations. The steelmen were small and invented, so a long one can cost more. All 8
-  // were posted, which can't show a share of failures this small, so the analysis's 15% stays as the cautious figure.
+  // Two live runs on December 17, 2026 (8 drafts on 8 steelmen, then 4 of those steelmen again) cost 4.05¢ a draft on
+  // average and 5.29¢ at most. The key was charged exactly what OpenRouter reported, the search's fee of 0.7¢ included.
+  // The dearest of 12 isn't a 95th percentile, so this is a bound that 95% of drafts fall under with 95% confidence, if
+  // costs are spread normally: the mean and 3.187 standard deviations, the factor for 8 drafts, because there were only
+  // 8 steelmen. They were small and invented, so a long one can cost more. Every draft was posted, which can't show a
+  // share of failures this small, so the analysis's 15% stays as the cautious figure.
   wording_draft: {
     credits: 10,
     costCapUsd: 0.75,
     timeCapMinutes: 20,
-    measured: { meanUsd: 0.0394, p95Usd: 0.069, notChargedShare: 0.15, source: "evals/results/wording-draft-300c03d7ced0821b-live.json", estimate: false },
+    measured: { meanUsd: 0.0405, p95Usd: 0.0695, notChargedShare: 0.15, source: "evals/results/wording-draft-300c03d7ced0821b-live.json", estimate: false },
   },
-  // The same run's 8 drafts for a side cost 4.95¢ on average and 6.05¢ at most, and the 95th percentile is the same kind
-  // of bound. Four of the 8 kept no citation, so they weren't posted and their credits would have come back: 50%.
+  // The same runs' 12 drafts for a side cost 4.89¢ on average and 6.05¢ at most, and the 95th percentile is the same
+  // kind of bound. In the first run 4 of 8 kept no citation, so their credits would have come back: 50%. The second run
+  // isn't counted in that share, because its 4 steelmen were chosen for having failed.
   argument_draft: {
     credits: 10,
     costCapUsd: 0.75,
     timeCapMinutes: 20,
-    measured: { meanUsd: 0.0495, p95Usd: 0.0745, notChargedShare: 0.5, source: "evals/results/argument-draft-bded194f173d4d65-live.json", estimate: false },
+    measured: { meanUsd: 0.0489, p95Usd: 0.073, notChargedShare: 0.5, source: "evals/results/argument-draft-bded194f173d4d65-live.json", estimate: false },
   },
   // One call with the steelman's first wordings and no source. On 10 small invented steelmen it cost 0.62¢ on average
   // and 0.73¢ at the 95th percentile, rounded up here. A long steelman costs more to read: the most a draft is sent,
