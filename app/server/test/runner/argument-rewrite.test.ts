@@ -266,11 +266,13 @@ describe("when no rewrite runs", () => {
 describe("the caps", () => {
   const GEMINI = MODELS.find((model) => model.id === "google/gemini-4-hydrogen")!;
   /** The draft's steps through the real drafts' gateway with these OpenRouter answers, and recorded checks. */
-  function throughOpenRouter(bodies: unknown[], checks: RecordedAnswer[]) {
+  function throughOpenRouter(bodies: unknown[], checks: RecordedAnswer[], rewriteFails?: () => { status: number; body: unknown }) {
     const sent: string[] = [];
     const fetch: OpenRouterFetch = async (_url, init) => {
       const body = bodies[sent.length];
       sent.push(init.body);
+      const failure = sent.length === 3 ? rewriteFails?.() : undefined;
+      if (failure) return { status: failure.status, text: async () => JSON.stringify(failure.body) };
       return { status: 200, text: async () => JSON.stringify(body) };
     };
     const drafts = openRouterDraftsGateway({ key: "stand-in-key", routes: { argument_draft: { model: GEMINI.id, price: GEMINI.price } }, estimate: () => false, fetch, newTag: () => "abcdefabcdefabcdef" });
@@ -314,6 +316,33 @@ describe("the caps", () => {
     expect(sent).toHaveLength(2);
     await expectNothing(b, job);
     expect((await read.job(job)).draft_counts).toBeNull();
+  });
+
+  test("K-03, K-04: a rewrite that OpenRouter turns away before any work, or that never connects, costs nothing, and the job doesn't say one ran", async () => {
+    const refused = Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED", syscall: "connect" } });
+    const FREE = [() => ({ status: 429, body: { error: { message: "Too many requests." } } }), () => ({ status: 400, body: { error: { message: "Bad request." } } }), () => { throw refused; }];
+    for (const fails of FREE) {
+      const { b, job } = await queuedReal();
+      const { gateway, sent } = throughOpenRouter(bodies(0.01), [judged("partly"), judged("supports")], fails);
+      expect(await runReal(job, gateway)).toMatchObject({ status: "failed", reason: "no_citation", costUsd: 0.015 });
+      expect(sent).toHaveLength(3);
+      await expectNothing(b, job);
+      expect((await read.job(job)).draft_counts).toBeNull();
+    }
+  });
+
+  test("K-03, K-04: a rewrite that may have run, a 5xx or a timeout, counts its worst case, and the job records it", async () => {
+    const UNCERTAIN = [() => ({ status: 502, body: { error: { message: "Bad gateway." } } }), () => { throw Object.assign(new Error("It timed out."), { name: "TimeoutError" }); }];
+    for (const fails of UNCERTAIN) {
+      const { b, job } = await queuedReal();
+      const { gateway } = throughOpenRouter(bodies(0.01), [judged("partly"), judged("supports")], fails);
+      expect(await runReal(job, gateway)).toMatchObject({ status: "failed", reason: "no_citation" });
+      await expectNothing(b, job);
+      const { cost_usd, draft_counts } = await read.job(job);
+      expect(draft_counts!.rewrites).toBe(1);
+      expect(draft_counts!.rewriteCostUsd).toBeGreaterThan(0.03);
+      expect(Number(cost_usd)).toBeCloseTo(0.015 + draft_counts!.rewriteCostUsd!, 9);
+    }
   });
 
   test("K-04: the rewrite is offered what the job has left, less its check's worst case", async () => {

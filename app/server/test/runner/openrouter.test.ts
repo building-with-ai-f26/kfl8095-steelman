@@ -192,10 +192,10 @@ describe("the answer", () => {
     expect(result).toEqual({ status: "refused", model: "anthropic/claude-haiku-5.5", costUsd: 0.0004 });
   });
 
-  test("M4e-4, K-02: a moderation block (403) comes back refused, and counts the worst case since it reports no cost", async () => {
+  test("M4e-4, K-02: a moderation block (403) comes back refused, and counts nothing since OpenRouter turned it away before any work", async () => {
     const fake = fakeFetch(() => savedAnswer("moderation-403"));
     const result = await gatewayWith(fake).call(check());
-    expect(result).toEqual({ status: "refused", model: MODEL_A.id, costUsd: worstOf(fake) });
+    expect(result).toEqual({ status: "refused", model: MODEL_A.id, costUsd: 0 });
     expect(JSON.stringify(result)).not.toContain("invented wording");
   });
 
@@ -206,7 +206,7 @@ describe("the answer", () => {
 
   test("M4e-4, K-02: a key at its cap (402) comes back failed with its own sentence", async () => {
     const fake = fakeFetch(() => savedAnswer("key-limit-402"));
-    expect(await gatewayWith(fake).call(check())).toEqual({ status: "failed", reason: "OpenRouter refused the request because the key reached its spending limit.", costUsd: worstOf(fake) });
+    expect(await gatewayWith(fake).call(check())).toEqual({ status: "failed", reason: "OpenRouter refused the request because the key reached its spending limit.", costUsd: 0 });
   });
 
   test("M4e-4, K-02: no route (503) and an answer cut at the token cap come back failed", async () => {

@@ -5715,6 +5715,59 @@ Measured in Chromium with a hardware GPU on the builder's Mac at 1280×900, on t
 | Existing tests changed | None. Four files fail because the side draft's fingerprint is new. Edits for three are proposed to the builder in a patch. The fourth is the guard, which asks for the evaluation's result file |
 | Not checked | A real model. No model was called for this change, so how often a rewrite saves a draft, and how often it should have given up, aren't known |
 
+### The browser tests run in eight parts, December 17
+
+The check on a pull request had grown to about 9 minutes, and nearly all of it was the browser tests, which ran in four parts. The builder agreed on December 17 to split them into eight ("Yes, split them"). `.github/workflows/check.yml` now runs eight parts in each of its two kinds, and nothing else about the tests changes.
+
+| Check | Result |
+|---|---|
+| No test is lost | Playwright's own list has 1,253 browser tests, and the lists of the eight parts together hold the same 1,253, each once |
+| The checks `main` requires | `npm run check (docker)` and `npm run check (embedded-offline)` keep their names, and each still passes only when every part of its kind passed |
+
+## December 17 — The hexagon's hint explains the vote (M7-10; B-10, B-08)
+
+The builder looked at the busy example and said that the hexagon's hint "needs to explain that the vote represents that people who agree with the argument say the strongest arguments are represented below", and that it must be concise. Their screenshot also showed the end of the hint under the page's scrollbar.
+
+| Reader | The hint now |
+|---|---|
+| Hasn't agreed | "3 of 5 voters who agree say the strongest arguments are below. Agree first to vote." |
+| Hasn't agreed, and nobody has voted | "People who agree can vote on whether the strongest arguments are below." |
+| Can't vote | The reason, then "1 of 2 voters who agree says the strongest arguments are below." |
+| Agrees, or has voted | Unchanged: the question with the count, or "4 of 5 people say yes, including you." |
+
+It says "voters" because some people who agree haven't voted, and the number beside the thumbs-up counts everyone who agrees. The hint box now measures the page without its scrollbar.
+
+`app/e2e/hexagon-explained.spec.ts` has four tests, which failed on the old code and pass now. Nine runs of older tests in `case-votes.spec.ts` and `case-vote-hint.spec.ts` expect the old sentences, and their edits wait for the builder.
+
+## December 17 — Real AI on staging is prepared, and not applied (K-02, K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The switch | `ai_model_on` is `true` in staging's Terraform and `false` in production's. `terraform fmt` and `terraform validate`, without a backend, pass for both. No plan or apply ran, and no secret was read |
+| The runner starts | Run on a laptop with staging's settings and a made-up key of the right shape, it listens, answers its health route, and names the openrouter gateway. No model was called |
+| The key's shape | The runner refuses a missing key, the placeholder, and a key that doesn't start with `sk-or-`. A wrong key of the right shape starts, so the builder's step 7 asks OpenRouter first |
+| OpenRouter refuses or is down | Before the fixes in the next entry, with pretend answers of 401, 402, 429, and 502, and no answer at all, every call fails and its credits come back. Each is counted at its worst case: 0.4¢ for a check of a short page, 2.6¢ for a draft with Search off, and 10¢ for a search, though OpenRouter would charge nothing |
+| What the builder hears | Before those fixes, no email said that the key was refused or used up |
+| Tests first | `staging-real-ai.test.ts` has 2 tests. The one about the switch failed before the change |
+| Existing tests changed | One test each in `runner-ceilings.test.ts`, `fetcher-terraform.test.ts`, and `check-model-haiku.test.ts` said that staging's switch is off. The builder approved the edits on December 17, and they say now that only staging's is on |
+| Not checked | Staging itself: the key, the apply, and a real check there |
+
+## December 17 — An email when OpenRouter's key fails, and no cost for a call that was turned away (K-02, K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The builder's decision | "Yes fix the problems.", passed on by the coordinating agent |
+| The key fails | A 401, or a 403 about the key, prints one line with the event `ai_key_refused`. A 402, or a spending limit, prints `ai_key_out_of_money`. Each holds a fixed sentence, the job, and the status. A test puts the key in OpenRouter's answer, and the line doesn't hold it |
+| One email | Terraform has an alert on each event, which emails at most once a day. The other alerts keep their 5 minutes. `terraform fmt` and `terraform validate` pass |
+| What prints nothing | A moderation flag or a guardrail (both are 403s that a person's text can cause), a 400, 404, 429, or 5xx, and a timeout |
+| A call that cost nothing | A 400, 401, 402, 403, 404, or 429, with or without a body that can be read, and a connection never made each count $0. A cost that OpenRouter reports still counts |
+| A call that may have run | A timeout, a dropped connection, a 408, a 5xx, and an error inside a 200 still count the worst case, as the audit of December 16 left it |
+| Failing on purpose | With 20 free failures in an hour, the next start is refused by the hourly limit. Failures that count still end at 50¢ a day |
+| What a person sees | Nothing changed. The job fails with today's sentence, and the credits come back |
+| Tests first | `openrouter-failures.test.ts` and `key-alert-terraform.test.ts` were written before the code and failed to load without it |
+| Existing tests changed | None. Two tests in `openrouter.test.ts` expect the worst case for a 402 and for a moderation 403. They fail and wait for the builder |
+| Not checked | Google's alert and its email, which arrive only after the builder's apply. Google publishes no longest time between two emails, so the apply shows whether it accepts a day. No real call was made |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

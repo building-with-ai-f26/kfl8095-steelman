@@ -343,7 +343,7 @@ apply ran on December 14, with `ai_model_on` off, and production's hasn't run.
   runner on the image it already runs.
 - **A secret,** `openrouter-api-key`, which starts as the placeholder `not-set-yet`. Only `steelman-runner` may
   read it: the service, the tasks account, the migrations, the deploy account, and the fetcher can't.
-- **A switch,** `ai_model_on`, which both roots set to `false`. Only when it is `true` does the runner get the key
+- **A switch,** `ai_model_on`, which staging sets to `true` and production to `false`. Only when it is `true` does the runner get the key
   as `OPENROUTER_API_KEY` and `AI_GATEWAY=openrouter`. Until then it keeps the fake gateway.
 
 Pull request 207 (branch `m4c-deploy-runner`) carries the deploy edits for both the runner and the fetcher, as the
@@ -405,45 +405,113 @@ this order.
    gcloud run jobs execute steelman-operator --project steelman-staging --region us-central1 --args=grant-credits,<your username>,50 --wait
    ```
 
-5. Open an OpenRouter account, buy a few dollars of credits, and create a key with a credit limit of a few dollars
-   for staging. This costs money. An OpenRouter key starts with `sk-or-`.
+Steps 1 to 4 are done on staging. Steps 5 to 11 turn real AI on there. Do step 8's merge only after step 7 passes.
 
-6. Copy the key, so it stays on the clipboard and out of your shell's history, and put it in its secret without the
-   newline a paste would add:
+5. On <https://openrouter.ai/settings/keys>, create a key named `steelman-staging` with a credit limit of $5, and check
+   that the account has at least $5 of credits. This costs money. Use a new key and not one that a laptop uses, so
+   staging's limit and spending stay its own. A key starts with `sk-or-`. Copy it, and keep the page open, because
+   OpenRouter shows the key once.
+
+6. Put the key in its secret. Run the command, paste the key at its prompt, and press Return. The prompt shows nothing
+   as you paste. The key goes to Google through a pipe, so it isn't in the command, your shell's history, or a file:
 
    ```bash
-   pbpaste | tr -d '\r\n' | gcloud secrets versions add openrouter-api-key --project=steelman-staging --data-file=-
+   read -rs "k?Paste the key, then press Return: "; printf %s "$k" | tr -d '[:space:]' | gcloud secrets versions add openrouter-api-key --project=steelman-staging --data-file=-; unset k
    ```
 
-7. Wait until decision record 007 names the check's model and its evaluation result file is in `app/evals/results/`.
-   The runner refuses to start with the openrouter gateway while the model is empty, so turning the switch on
-   earlier only makes the next apply fail.
+   It prints `Created version [2] of the secret [openrouter-api-key].`, or a higher number. The command is for zsh,
+   the Mac's shell.
 
-8. Change `ai_model_on = false` to `ai_model_on = true` in `infra/staging/main.tf`, in a pull request, as "Changing
-   it later" says. After it merges, start the database and apply again:
+7. Ask OpenRouter whether the stored key works. This prints the key's limits and never the key, and it costs nothing:
 
+   ```bash
+   gcloud secrets versions access latest --secret=openrouter-api-key --project=steelman-staging | sed 's/^/Authorization: Bearer /' | curl -s -H @- https://openrouter.ai/api/v1/key | python3 -c 'import json,sys; d=json.load(sys.stdin).get("data"); print("The key works. Its limit is $%s, and $%s is left." % (d["limit"], d["limit_remaining"]) if d else "OpenRouter refused the key.")'
+   ```
+
+   Go on only when it prints `The key works. Its limit is $5, and $5 is left.` The runner checks only the key's shape when it
+   starts, so a wrong or revoked key of the right shape passes the apply, and then every AI job fails.
+
+8. Merge the pull request that sets `ai_model_on = true` in `infra/staging/main.tf`, and wait until its staging deploy
+   has finished. The merge alone changes nothing in Google Cloud. Then, from the repository's root on `main`:
+
+   ```bash
+   git checkout main && git pull
+   ```
    ```bash
    gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS
    ```
    ```bash
    terraform -chdir=infra/staging plan -out=plan.tfplan
    ```
+
+   On `steelman-runner`, the plan should change `AI_GATEWAY` from `fake` to `openrouter` and add
+   `OPENROUTER_API_KEY`, which names the secret and not its value. It may also show the version-name line on the app's
+   service ("Changing it later"). It should add two alerts about the key, `ai_key_refused` and `ai_key_out_of_money`.
+   It should end with `2 to add`, 1 or 2 to change, and `0 to destroy`. Stop if it shows anything else.
+
    ```bash
    terraform -chdir=infra/staging apply plan.tfplan
    ```
 
    This starts a new version of the runner with the key and the real gateway, without the deploy's checks. If the
    secret still holds the placeholder or a key of the wrong shape, the new version doesn't start, the old one keeps
-   running, and the apply fails. The plan shows no version-name line on the runner, and it still shows the one
-   on the app's service ("Changing it later").
+   running, and the apply fails.
 
-9. Ask for a check on a wording on https://staging.steelman-argument.com and watch it finish (AGENTS.md rule 14).
+9. Check that the runner uses the real gateway. This should print `openrouter`:
+
+   ```bash
+   gcloud run services describe steelman-runner --project steelman-staging --region us-central1 --format=json | python3 -c 'import json,sys; print([e["value"] for e in json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0]["env"] if e["name"]=="AI_GATEWAY"][0])'
+   ```
+
+10. On https://staging.steelman-argument.com, write a new wording with one web source and ask AI to check it (AGENTS.md
+    rule 14). Use a new wording: the fake model's checks stay on the old ones, and a wording that has a check can't be
+    checked again until it or its sources change. The result should name Claude Haiku 5.5 and quote the page. Then try
+    one draft with Search off and one with Search on.
+
+11. Read what the jobs did and cost. Each line should say `done`, with a cost above zero:
+
+    ```bash
+    gcloud logging read 'resource.labels.service_name="steelman-runner" AND jsonPayload.message="The runner ran a job."' --project=steelman-staging --freshness=1h --limit=10 --format='value(timestamp,jsonPayload.status,jsonPayload.reason,jsonPayload.model,jsonPayload.costUsd)'
+    ```
+
+**Turning real AI off on staging.** To stop all spending at once, disable the key on
+<https://openrouter.ai/settings/keys>. Every AI job then fails and gives its credits back. To go back to the fake model,
+run this, which takes effect in about a minute:
+
+```bash
+gcloud run services update steelman-runner --project steelman-staging --region us-central1 --update-env-vars AI_GATEWAY=fake
+```
+
+The next apply would turn real AI on again, so also set `ai_model_on = false` in `infra/staging/main.tf` in a pull
+request, and apply it. The fake model posts its made-up checks and drafts to steelmans, as it did before.
+
+**What limits the spending.** The key's own limit is the hard one. In the app, all jobs together may cost $5 a day
+(UTC), counting each running job at its cap: 9.5¢ for a check, 9¢ for a draft with Search off, and 54¢ for one with
+Search on. One person may start 20 jobs an hour, 5 of them drafts, and is refused for the day once their failed and
+stopped jobs have cost 50¢. Staging's credits cost nothing, because Stripe's test cards buy them, so anyone who can
+sign in to staging can spend the key's money up to these limits.
+
+**When the key is refused or out of money,** each job fails, its credits come back, and the person reads a sentence
+such as "AI couldn’t check this wording, and your credit came back." You get one email, "OpenRouter refused the key, so
+AI jobs are failing" or "OpenRouter's key or account is out of money, so AI jobs are failing", and at most one a day for
+each. If the key fails again within that day, no second email comes. These calls cost nothing and count as nothing.
+
+To replace a key, run steps 5 to 7 with a new one, and then deploy staging again. The runner reads the key when it
+starts, and the deploy starts a new version of it:
+
+```bash
+gh workflow run deploy-staging.yml --repo building-with-ai-f26/kfl8095-steelman
+```
+
+**When OpenRouter itself is down,** jobs fail in the same way, and no email comes. A call that may have run, such as one
+that timed out or answered with a 5xx, counts at its worst case, about 10¢ for a search. So after five failed drafts
+with Search on, that person can't start another job until the next day (UTC). Record 008 says what counts.
 
 **Production waits for the build plan's gate for the real model.** The release doesn't deploy the runner or the
 fetcher yet. The runner refuses the fake gateway in production, so a release that deployed it while production's
 gateway is still the fake would fail at that step every time. The release learns to deploy `steelman-runner` and
 `steelman-fetcher` at the production gate, as its own change, once production's apply has run with a real key in
-its `openrouter-api-key` and `ai_model_on` set to `true`. For production's apply, follow steps 2, 5, 6, and 8 with
+its `openrouter-api-key` and `ai_model_on` set to `true`. For production's apply, follow steps 2 and 5 to 9 with
 `production` and `steelman-production` in place of `staging` and `steelman-staging`, and skip the database start,
 since production's database is always on.
 

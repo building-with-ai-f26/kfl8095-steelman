@@ -607,7 +607,8 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
     const rewriteInput: ArgumentRewriteInput = { question, side: side.name, arguments: input.arguments, draft: { wording, context }, page: { text: partly.page.text }, check: { basis: partly.basis, limits: partly.limits } };
     const rewrote = await gateway.call({ job, kind: "argument_draft", step: REWRITE_STEP, promptVersion, input: rewriteInput, maxCostUsd: roomUsd });
     if (rewrote.status === "failed" && rewrote.costUsd === 0) {
-      // It cost nothing, so it never reached the model: it didn't fit, or the gateway couldn't send it. No rewrite ran.
+      // It cost nothing, so it never reached the model: it didn't fit, the gateway couldn't send it, or OpenRouter turned it
+      // away before any work (openrouter-failures.ts). No rewrite ran. One that may have run counts its worst case.
       delete tally.rewrites;
       await record(null);
       return await fail("no_citation");
