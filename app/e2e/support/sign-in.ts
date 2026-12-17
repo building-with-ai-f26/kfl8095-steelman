@@ -18,6 +18,7 @@ import { buildApp } from "../../server/src/app.ts";
 import type { Limits } from "../../server/src/limits.ts";
 import { createDatabase } from "../../server/src/db/database.ts";
 import { seedDemoBoard } from "../../server/src/demo-board.ts";
+import { writtenOnce } from "../../server/src/starter-board.ts";
 import type { DemoBoard } from "../../server/src/demo-board.ts";
 import { startFakeGoogle } from "../../server/test/support/fake-google.ts";
 import type { FakeGoogle } from "../../server/test/support/fake-google.ts";
@@ -79,6 +80,10 @@ export const test = base.extend<{ site: SignInSite; analytics: boolean; limits: 
     const ids = createSeededIds(11);
     const db = createDatabase(databaseUrl.href);
     const demo = await seedDemoBoard(db, clock, ids);
+    // The starter steelman's rows, made once in each worker before its first test, as main.ts makes them when the
+    // service starts (M-09). Without this, the first sign-up in each worker wrote them inside its own sign-in: 0.7 s
+    // on a quiet machine and up to 29 s on a busy one, which timed tests out (the report of December 17).
+    await writtenOnce(db);
     if (!tour) {
       await db.updateTable("account").set({ tour_seen_at: NOON }).execute();
       await sql`alter table account alter column tour_seen_at set default ${sql.lit(NOON.toISOString())}`.execute(db);

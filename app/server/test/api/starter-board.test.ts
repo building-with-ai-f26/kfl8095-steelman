@@ -208,6 +208,22 @@ describe("who gets it, and how often", () => {
     expect(await home(await api.signedIn("lou@x.edu"))).toHaveLength(1);
   });
 
+  test("M-09, L-01: the log line says which failure it was by the error's code, on the same line, and names no one", async () => {
+    const said: string[] = [];
+    const error = console.error;
+    console.error = (...parts: unknown[]) => void said.push(parts.map(String).join(" "));
+    await db.client.query("alter table published_order add constraint broken check (board_id = '') not valid");
+    try {
+      await api.signedIn("noor@x.edu", "sb_noor");
+    } finally {
+      console.error = error;
+      await db.client.query("alter table published_order drop constraint broken");
+    }
+    // 23514 is Postgres's check_violation, as the broken rule above makes it.
+    expect(said).toEqual(["sign-in error: the starter steelman wasn't given, and the next sign-in tries again (23514)"]);
+    expect(said.join(" ")).not.toContain(await accountOf("noor@x.edu"));
+  });
+
   test("M-09, J-06: a suspended account gets none", async () => {
     await api.signedIn("may@x.edu", "sb_may");
     const may = await accountOf("may@x.edu");
