@@ -23,7 +23,7 @@ import { startFakeGoogle } from "../../server/test/support/fake-google.ts";
 import type { FakeGoogle } from "../../server/test/support/fake-google.ts";
 import { outboxEmail } from "../../server/test/support/outbox.ts";
 import type { Sent } from "../../server/test/support/outbox.ts";
-import { TEST_POSTHOG, copyTemplate, dropDatabase, serveWebApp } from "./board.ts";
+import { TEST_POSTHOG, copyTemplate, dropDatabase, sayAiIsOn, serveWebApp } from "./board.ts";
 
 const NOON = new Date("2026-11-16T12:00:00Z");
 /** The demo board's question (server/src/demo-board.ts). */
@@ -107,6 +107,8 @@ export const test = base.extend<{ site: SignInSite; analytics: boolean; limits: 
         google: { clientId: google.clientId, clientSecret: google.clientSecret, discoveryUrl: google.discoveryUrl },
       },
     });
+    // As the board fixture does: this service has no queue, and its tests read the page as it looks where AI is on.
+    sayAiIsOn(app);
     serveWebApp(app);
     await app.listen({ port, host: "127.0.0.1" });
 
@@ -183,7 +185,7 @@ function isRefusedSignIn(text: string, url: string): boolean {
  * listens on it, which CI saw as EADDRINUSE. Below it, only another worker
  * picking the same number at the same moment could, which is far rarer.
  */
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   for (;;) {
     const port = 20_000 + Math.floor(Math.random() * 12_000);
     if (await canListen(port)) return port;

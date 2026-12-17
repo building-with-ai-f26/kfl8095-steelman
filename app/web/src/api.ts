@@ -32,7 +32,7 @@ async function call(method: string, path: string, body?: unknown, keepalive = fa
   return response;
 }
 
-/** What the service says the web app should know when it starts. When it can't be asked, analytics stay off. */
+/** What the service says the web app should know when it starts. When it can't be asked, analytics stay off and no AI shows. */
 export async function readConfig(): Promise<PublicConfig> {
   try {
     const response = await call("GET", "config");

@@ -53,6 +53,7 @@ import { PUBLIC_SPACES_MOST, SPACE_CANVASES, SPACE_LIMITS, canInSpace, cleanText
 import type { BoardListing, MakePublicCounts, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary } from "@steelman/shared";
 import { createSpace, inviteToSpace, listBoards, listSpaces, readMakePublicCounts, readSpaceAi, readSpacePeople, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpace } from "./api.ts";
 import { AiHeading } from "./AiHeading.tsx";
+import { useAiHere } from "./ai-here.ts";
 import { OnOffRow } from "./OnOffRow.tsx";
 import type { SpaceAnswer } from "./api.ts";
 import { busyButton } from "./busy.ts";
@@ -166,6 +167,7 @@ function SpaceForm({ space, justMade = false, onMade, onSaved, onCanvas }: Space
   /** New space's ID, made once, so sending it again after a failure makes one space. */
   const newId = useRef<string | null>(null);
   const nameField = useRef<HTMLInputElement>(null);
+  const aiHere = useAiHere();
   const editable = !space || canInSpace("reader", space.role, "space_edit") === null;
   useEffect(() => {
     onCanvas?.(canvas);
@@ -379,7 +381,7 @@ function SpaceForm({ space, justMade = false, onMade, onSaved, onCanvas }: Space
           </section>
         )}
         {space ? <Members space={space} onSaid={setSaid} onChanged={onSaved} /> : null}
-        {space && editable ? <AiCard space={space.id} onSaid={setSaid} /> : null}
+        {space && editable && aiHere.any ? <AiCard space={space.id} onSaid={setSaid} /> : null}
       </div>
       <p className="sm-live" role="status">
         {said}
@@ -399,9 +401,11 @@ const SPACE_AI = {
  * The AI card (K-04, M4b-2; plans/ai-buildout.md §5): the space's AI switch and the two AI features it allows, each the
  * app's on and off row with its switch (M4d-11), for the Owner and Admins, who may change them. While the space's AI is
  * off, the two feature switches show off and fade with the reason, still reachable by keyboard. Each change is sent at once, one at
- * a time, and a sentence says what changed or why it couldn't.
+ * a time, and a sentence says what changed or why it couldn't. Drawn only where the service can start AI (ai-here.ts),
+ * with a row for each feature it can start.
  */
 function AiCard({ space, onSaid }: { space: string; onSaid(sentence: string): void }) {
+  const aiHere = useAiHere();
   const [ai, setAi] = useState<SpaceAi | null>(null);
   const sending = useRef(false);
   useEffect(() => void readSpaceAi(space).then(setAi), [space]);
@@ -424,13 +428,13 @@ function AiCard({ space, onSaid }: { space: string; onSaid(sentence: string): vo
       <AiHeading
         level={2}
         titleId="sm-space-ai-title"
-        hint="While AI is off, Steelman runs no AI on this space’s steelmen and nobody can post an AI draft in them. A person’s own agent can still read what that person can read."
+        hint={`While AI is off, Steelman runs no AI on this space’s steelmen${aiHere.drafts ? " and nobody can post an AI draft in them" : ""}. A person’s own agent can still read what that person can read.`}
         on={ai.on}
         onChange={(on) => void change("on", on)}
       />
       <div className="sm-rgroup">
-        {feature("checks", "Evidence checks")}
-        {feature("drafts", "AI drafts")}
+        {aiHere.checks ? feature("checks", "Evidence checks") : null}
+        {aiHere.drafts ? feature("drafts", "AI drafts") : null}
       </div>
     </section>
   );
