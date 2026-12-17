@@ -157,8 +157,9 @@ export async function marginReport(db: Kysely<Database>, { now }: { now: Date })
   const lines = (period: Job[]) => kindLines(period, netCents);
 
   const weekRefunds = refundRows.filter((row) => inWeek(row.created_at));
+  // A row with no cents holds credits a dashboard refund took late (webhook.ts), and the refund's own row counts it.
   const back = (startedBy: string): MoneyBack => {
-    const rows = weekRefunds.filter((row) => row.started_by === startedBy && row.state !== "failed");
+    const rows = weekRefunds.filter((row) => row.started_by === startedBy && row.state !== "failed" && row.cents > 0);
     return { count: rows.length, cents: rows.reduce((sum, row) => sum + row.cents, 0) };
   };
   const paid = purchases.filter((purchase) => purchase.state === "paid" && inWeek(purchase.paid_at));

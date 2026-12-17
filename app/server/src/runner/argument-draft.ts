@@ -28,10 +28,11 @@ import { readSnapshot } from "../read.ts";
 import { writeToBoard } from "../write-path.ts";
 import type { Services, Trx } from "../write-path.ts";
 import { insertVersion } from "../writing.ts";
-import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, plainCharacters, quoteOnPage } from "./check.ts";
+import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, plainCharacters, quoteOnPage, savedBasis, savedLimits } from "./check.ts";
 import { CHECK } from "./check-model.ts";
 import { SIDE_MOST_PAGES, candidates } from "./candidates.ts";
 import { CITATION_TITLE_MAX, MAX_CITATIONS, SKETCH_CONTEXT_MAX, type ArgumentWriteInput } from "./draft-model.ts";
+import { didNotFit } from "./gateway.ts";
 import type { Gateway } from "./gateway.ts";
 import { finishJobIn, setStep } from "./jobs.ts";
 import type { CheckInput } from "./openrouter.ts";
@@ -227,6 +228,7 @@ export type CheckedCitations =
  * Checks each citation with the evidence check's request (kind "check", the check's prompt version) and keeps those the
  * check found to support the wording with its quote found word for word. `beforeEach` is the look for a stop before
  * each call: false when the job ended meanwhile. A refusal or failure ends it, and so does a cost over `maxCostUsd`.
+ * A citation whose page could cost more than is left isn't checked, so it isn't kept.
  */
 export async function checkCitations(
   gateway: Gateway,
@@ -243,6 +245,8 @@ export async function checkCitations(
     if (!(await beforeEach())) return { status: "ended_meanwhile", costUsd, calls };
     const input: CheckInput = { wording: wording.wording, question: wording.question, side: wording.side, sourceText: citation.page.text, address: citation.page.finalUrl };
     const answer = await gateway.call({ job: job.job, kind: "check", step: "judge", promptVersion: job.promptVersion, input, maxCostUsd: plus(job.maxCostUsd, -costUsd) });
+    // Nothing was sent, because this page could cost more than is left: the citation is left out, and the next may fit.
+    if (didNotFit(answer)) continue;
     calls++;
     costUsd = plus(costUsd, answer.costUsd);
     if (answer.status !== "answered") return { status: "failed", reason: answer.status, costUsd, calls };
@@ -252,7 +256,7 @@ export async function checkCitations(
     if (said === null || typeof said !== "object" || said.verdict !== "supports" || typeof said.quote !== "string") continue;
     const onPage = quoteOnPage(said.quote, citation.page.text);
     if (onPage === null) continue;
-    kept.push({ ...citation, quote: onPage, basis: typeof said.basis === "string" ? said.basis : "", limits: typeof said.limits === "string" ? said.limits : "" });
+    kept.push({ ...citation, quote: onPage, basis: typeof said.basis === "string" ? savedBasis(said.basis) : "", limits: typeof said.limits === "string" ? savedLimits(said.limits) : "" });
   }
   return { status: "checked", kept, costUsd, model, calls };
 }

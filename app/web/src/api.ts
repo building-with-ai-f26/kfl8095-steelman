@@ -655,7 +655,7 @@ export async function refundMyPurchase(purchase: string): Promise<RefundPurchase
     const body = await bodyOf(response);
     if (response.status === 200 && body?.status === "refunded" && typeof body.credits === "number" && typeof body.cents === "number") return { status: "refunded", credits: body.credits, cents: body.cents };
     if (response.status === 409 && body?.status === "refused" && REFUSED_REFUNDS.has(String(body.reason))) return { status: "refused", reason: body.reason as "not_paid" | "disputed" | "too_late" | "nothing_unused" };
-    if (response.status === 429 && body?.reason === "hourly_limit" && typeof body.limit === "number") return { status: "refused", reason: "hourly_limit", limit: body.limit };
+    if (response.status === 429 && (body?.reason === "hourly_limit" || body?.reason === "monthly_limit") && typeof body.limit === "number") return { status: "refused", reason: body.reason, limit: body.limit };
     if (response.status === 502 && body?.status === "failed" && (body.reason === "stripe_failed" || body.reason === "stripe_unanswered") && typeof body.credits === "number") return { status: "failed", reason: body.reason, credits: body.credits };
     return "failed";
   } catch {

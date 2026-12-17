@@ -31,6 +31,16 @@ This summarises backlog rows M4d-3 to M4d-6.
 5. **A dispute blocks the Refund button,** because Stripe allows no refund outside the dispute while one is open.
 6. **Deleting an account refunds nothing.** Unused bought credits are written off with the granted ones, as OpenRouter and Google do, and the Delete account dialog says how many are lost and offers Refund first. A payment that arrives after its account was deleted is refunded in full, since the app keeps no money for an account that no longer exists. The builder decided this on December 12; M4d had first refunded on deletion.
 
+## What the audit of December 16 changed
+A cold read of this plan against the code found four gaps in payments. The builder approved the fixes that day.
+
+- **A payment whose event never comes.** Credits arrived only from the webhook, so a buyer could pay and get nothing if events stopped reaching the service. The service now asks Stripe about a purchase still started after a minute, when its buyer opens their purchases and when the service starts (`app/server/src/payments/recover.ts`). It runs the webhook's own checks, adds the credits once, and prints the alert line `stripe_payment_recovered`. The payment then counts from when its charge was made. A payment under a minute old is left to the webhook. One that Stripe has already refunded or disputed adds no credits, and the alert asks the builder to settle it.
+- **A bank's inquiry.** An inquiry opens as a dispute does and closes as `warning_closed`. That now gives the credits back, as winning a dispute does. A refund made in Stripe's dashboard while the inquiry was open takes its share of the credits then. If an inquiry closes and the same dispute is lost later, the builder gets an alert.
+- **Refunds over and over.** Stripe keeps its fee on each refund. One person now gets at most 3 refunds in 30 days, not counting any that failed, and the builder makes any others in Stripe's dashboard.
+- **Selling credits with AI off.** Terraform refuses `payments_on` in production while `ai_model_on` is off.
+
+*Not confirmed:* that Stripe sends `charge.dispute.closed` for `warning_closed`, what it sends when a closed inquiry becomes a dispute, and that the restricted key's write permission for Checkout Sessions also reads them (it already needs read access to Charges). All three need a test in Stripe's sandbox.
+
 ## What Stripe is told about a person
 The app sends Stripe the pack's name, its price in cents, the currency, the purchase's random ID, and the two addresses to come back to. It sends no username, email, account ID, or IP address of ours. Stripe's own page asks the buyer for an email (Checkout asks for one when the app supplies none) and the card details, and Stripe may ask for billing details and gather its own fraud signals (which fields it asks for was not checked). With guest checkout Stripe creates no Customer object for the buyer. The app stores Stripe's session and payment IDs on the purchase, and nothing Stripe collected.
 
@@ -75,11 +85,13 @@ A fact sheet written that day from Stripe's pages and library is the source for 
 5. Spend one credit on a test job, then press Refund. Confirm that Stripe shows a refund of the unused share against the same payment, and that the restricted key was allowed to make it.
 6. Buy again, and refund part of the payment from Stripe's dashboard. Confirm that the app took the matching share of credits. *Done on December 16: $5 of $10 took back 45 of 90 credits.*
 7. Buy with Stripe's dispute test card. Confirm that the credits went back, that the Refund button is gone, and what winning the dispute with the test evidence does. *Done on December 16, except winning the dispute: the 235 credits went back 16 seconds after the payment, and the Refund button was gone.*
-8. Leave Stripe's page without paying. Confirm that nothing was added and that the purchase later shows as expired.
+8. Turn the webhook endpoint off in Stripe, buy a pack, and wait a minute. Confirm that opening the account page adds the credits once and that the alert arrives. Turn the endpoint back on.
+9. Buy with Stripe's inquiry test card, and close the inquiry. Confirm that the credits come back.
+10. Leave Stripe's page without paying. Confirm that nothing was added and that the purchase later shows as expired.
 
 ## Settings the builder chooses in Stripe
 - **The webhook endpoint:** a **Snapshot** destination (not Thin, which `constructEvent` doesn't read), on API version `2026-11-18.endive`, at `https://staging.steelman-argument.com/api/stripe/webhook`. Its events are the eight the service reads (`WEBHOOK_EVENTS` in `app/server/src/payments/webhook.ts`): `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, and `charge.dispute.closed`, and nothing else. A delayed payment that fails (`checkout.session.async_payment_failed`) needs no event: the purchase was never paid, so it adds no credits.
-- **The restricted key:** Checkout Sessions write and Charges write (for refunds), and nothing more. Add a read permission only if a later item retrieves an object. Name the key for the service, and add an access policy to the live key.
+- **The restricted key:** Checkout Sessions write and Charges write (for refunds), and nothing more. The service also reads Checkout Sessions (December 16), which write access should cover. Add a read permission only if a later item retrieves another object. Name the key for the service, and add an access policy to the live key.
 - **Emailed receipts:** turn on "Successful payments" and "Refunds" under the business's customer emails. This needs the business's public details, among them a privacy policy address. Refund emails may not reach a guest buyer, because Stripe sends them only to a Customer with an email.
 - **Stripe Tax: off.** Turning it on would take tax settings, a registration in each place the builder must collect, a tax code for the credits, `automatic_tax` on each session, a billing address on Stripe's page, and 0.5% of each payment. With no registration it collects nothing.
 - **Test mode or a sandbox:** staging uses the account's test mode or a sandbox made for it. Either way its keys carry `_test_`, its secret differs from live, and its events retry only three times. Live mode waits for the builder's release.

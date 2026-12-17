@@ -56,6 +56,7 @@ import type { NewCheckSource } from "../check-results.ts";
 import type { Db } from "../db/database.ts";
 import type { Services } from "../write-path.ts";
 import { CHECK } from "./check-model.ts";
+import { didNotFit } from "./gateway.ts";
 import type { Gateway } from "./gateway.ts";
 import { failJobIn, finishJobIn, setStep } from "./jobs.ts";
 import type { CheckInput } from "./openrouter.ts";
@@ -129,6 +130,11 @@ export function withoutAddresses(text: string): string {
     .replace(/[ \t]{2,}/g, " ")
     .trim();
 }
+
+/** The model's basis as it may be saved, in a check and in a draft's citation: with no web address, and cut to its length. */
+export const savedBasis = (basis: string): string => withoutAddresses(basis).slice(0, MAX_BASIS_CHARS);
+/** The model's limits as they may be saved, by the same rule. */
+export const savedLimits = (limits: string): string => withoutAddresses(limits).slice(0, MAX_LIMITS_CHARS);
 
 /** The quote as it stands on the page, when the model's quote is there word for word: the page's own characters, never the model's. */
 export function quoteOnPage(quote: string, text: string): string | null {
@@ -236,7 +242,7 @@ function checkAnswer(output: unknown): { verdict: Verdict; quote: string; basis:
 function judged(source: string, page: Page, answer: NonNullable<ReturnType<typeof checkAnswer>>): NewCheckSource {
   const onPage = quoteOnPage(answer.quote, page.text);
   const found = onPage !== null;
-  const said = { basis: withoutAddresses(answer.basis).slice(0, MAX_BASIS_CHARS), limits: withoutAddresses(answer.limits).slice(0, MAX_LIMITS_CHARS) };
+  const said = { basis: savedBasis(answer.basis), limits: savedLimits(answer.limits) };
   const quote = found ? onPage.slice(0, MAX_QUOTE_CHARS) : null;
   const base = { source, snapshot: page.snapshot };
   if (answer.verdict === "supports" || answer.verdict === "partly") return found ? { ...base, outcome: answer.verdict, quote, ...said } : { ...base, outcome: "quote_dropped" };
@@ -382,6 +388,12 @@ async function runCheck(services: Services, gateway: Gateway, reader: Reader, jo
     if (!(await stillRunning("judge"))) return endedMeanwhile();
     const input: CheckInput = { wording: wording.wording, question: wording.question, side: wording.side, sourceText: slot.page.text, address: slot.page.address };
     const answer = await gateway.call({ job, kind: "check", step: "judge", promptVersion, input, maxCostUsd: plus(capUsd, -tally.costUsd) });
+    if (didNotFit(answer)) {
+      // Nothing was sent: this page could cost more than the job has left. It gives no verdict, the verdicts so far
+      // stand, and the next page may be short enough.
+      sources.push({ source: slot.source, snapshot: slot.page.snapshot, outcome: "not_read", notReadReason: "cost" });
+      continue;
+    }
     tally.modelCalls++;
     tally.costUsd = plus(tally.costUsd, answer.costUsd);
     if (answer.status !== "answered") return await fail(answer.status);

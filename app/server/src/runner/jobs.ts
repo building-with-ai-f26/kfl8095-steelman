@@ -31,7 +31,8 @@
 // the jobs still queued or running, which may have started on another day.
 // A job that was claimed and ended with no cost recorded (stopped, swept, or
 // stopped by Delete account while it ran) counts its cap, since the model may
-// have spent up to it. A job that ended before it was claimed counts nothing,
+// have spent up to it, until its run ends and records what it really spent
+// (recordLateCost). A job that ended before it was claimed counts nothing,
 // because no model was called.
 //
 // The two alert lines (ai_job_failed_by_sweep and ai_daily_ceiling_reached)
@@ -113,6 +114,15 @@ export const DAILY_CEILING_LOCK = 4_242_001;
  */
 export const NEW_BUYER_DAYS = 7;
 export const NEW_BUYER_DAILY_CREDITS = 235;
+/**
+ * The most one person's unpaid jobs may cost in a day (UTC), in dollars, before their next start is refused: the jobs
+ * that failed, were stopped, or were cancelled, whose credits came back though the model was paid for. Without it, one
+ * person could stop jobs over and over and use up the day's ceiling for everyone, at no cost to them (the builder's
+ * decision of December 16). Only recorded costs count. A job stopped while its model call is out records its cost when
+ * its run ends (recordLateCost), so for those few seconds the hourly limits are what bound it, and a person who stops
+ * one job can start the next at once.
+ */
+export const DAILY_UNPAID_USD = 0.5;
 /** How many drafts one person may start in an hour, whatever became of them, counted inside HOURLY_JOBS (M4f-1). */
 export const DRAFTS_PER_HOUR = 5;
 
@@ -178,6 +188,8 @@ export type StartRefusal =
   | { reason: "short"; price: number; balance: number }
   | { reason: "hourly_limit"; limit: number }
   | { reason: "daily_ceiling" }
+  /** The person's stopped and failed jobs have cost DAILY_UNPAID_USD today. */
+  | { reason: "unpaid_limit" }
   | { reason: "new_buyer_limit"; limit: number }
   /** A check's own refusals (M4e-6): the wording's state, its sources, and its other checks. */
   | { reason: CheckRefusal }
@@ -462,6 +474,8 @@ export async function startJob(
       .executeTakeFirstOrThrow();
     if (Number(lastHour.n) >= HOURLY_JOBS) return { status: "refused", reason: "hourly_limit", limit: HOURLY_JOBS };
 
+    if (await pastUnpaidLimit(trx, person, now)) return { status: "refused", reason: "unpaid_limit" };
+
     // 6. The daily ceiling, counted under its own lock, so two people's starts take turns here.
     await sql`select pg_advisory_xact_lock(${DAILY_CEILING_LOCK})`.execute(trx);
     const today = startOfDay(now);
@@ -538,6 +552,27 @@ export async function finishJobIn(trx: Trx, job: string, done: { costUsd: number
   if (row?.state !== "running") return "not_running";
   await trx.updateTable("ai_job").set({ state: "done" satisfies JobState, cost_usd: String(done.costUsd), model: done.model, ended_at: at }).where("id", "=", job).execute();
   return "done";
+}
+
+/** Whether the person's unpaid jobs that ended today (UTC) have cost DAILY_UNPAID_USD. The caller holds their credit account row. */
+async function pastUnpaidLimit(trx: Trx, person: string, now: Date): Promise<boolean> {
+  const unpaid: JobState[] = ["failed", "stopped", "cancelled"];
+  const spent = await trx
+    .selectFrom("ai_job")
+    .select((eb) => eb.fn.sum<string | null>("cost_usd").as("usd"))
+    .where("asked_by", "=", person)
+    .where("state", "in", unpaid)
+    .where("ended_at", ">=", startOfDay(now))
+    .executeTakeFirstOrThrow();
+  return Number(spent.usd ?? 0) >= DAILY_UNPAID_USD;
+}
+
+/**
+ * Records what a job cost when someone else ended it while it ran (a stop, a switch, or the sweep), once its run has
+ * ended and the cost is known. Until then the daily ceiling counts the job's whole cap. A job that has a cost keeps it.
+ */
+export async function recordLateCost({ db }: Services, job: string, costUsd: number): Promise<void> {
+  await db.updateTable("ai_job").set({ cost_usd: String(costUsd) }).where("id", "=", job).where("state", "not in", ACTIVE).where("cost_usd", "is", null).execute();
 }
 
 /**

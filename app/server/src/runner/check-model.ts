@@ -15,7 +15,8 @@
 // way for each model it runs and writes it into summary.json, so that summary,
 // committed as evals/results/<fingerprint>.json, is the check's result file.
 
-import { EFFORT, MODELS, buildCheckRequest, contextGap, sha256, type ContextCount, type Effort } from "../ai/model.ts";
+import { LIMITS } from "@steelman/shared";
+import { EFFORT, MODELS, buildCheckRequest, contextGap, sha256, worstCaseCost, type ContextCount, type Effort } from "../ai/model.ts";
 
 /** The check's model as OpenRouter names it, empty until record 007 names one. */
 const MODEL: string = "";
@@ -101,4 +102,29 @@ export function evalResultProblems(model: string, file: string | undefined, effo
   textPlaces(json, [], places);
   for (const place of places) problems.push(`${name} holds text at ${place}, and a result file may hold only counts, costs, and fingerprints.`);
   return problems;
+}
+
+/** A page this long, in bytes, must fit the check's cost cap on its own, whatever model the check names. */
+const PAGE_THAT_FITS = 30_000;
+
+/**
+ * The guard that the check's model fits the check's cost cap. The gateway sends nothing whose worst case passes the
+ * cap, so a dear model would leave most pages unread. With no model named, or one with no price (evalResultProblems
+ * says so), there is nothing to check.
+ */
+export function capProblems(model: string, capUsd: number, effort: Effort = EFFORT): string[] {
+  const priced = MODELS.find((one) => one.id === model);
+  if (!priced) return [];
+  const request = buildCheckRequest({
+    model,
+    wording: "w".repeat(LIMITS.wording),
+    sourceText: "t".repeat(PAGE_THAT_FITS),
+    finalUrl: `https://a.test/${"p".repeat(185)}`,
+    effort,
+    tag: "a".repeat(18),
+    context: { question: "q".repeat(LIMITS.question), side: "s".repeat(LIMITS.optionName) },
+  });
+  const worstUsd = worstCaseCost(priced.price, Buffer.byteLength(JSON.stringify(request), "utf8"));
+  if (worstUsd <= capUsd) return [];
+  return [`The evidence check names ${model}, whose worst case for one 30 KB page is $${worstUsd.toFixed(3)}, over the check's cost cap of $${capUsd}. Name a cheaper model, or raise the cap in server/src/runner/prices.ts.`];
 }

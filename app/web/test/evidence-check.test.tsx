@@ -197,3 +197,8 @@ test("M4e-8, K-02, K-04: the smaller sentences say what is true", () => {
   expect(checkRefusal({ status: "refused", reason: "already_checking" })).toBe("Someone is already checking this wording. Its result shows beside the evidence meter when it’s done.");
   expect(STALE).toBe("The wording or its sources changed after this check, so it’s out of date.");
 });
+
+test("K-02, K-04: a source left out by the cost cap, and a start past the unpaid jobs' limit, each say why", () => {
+  expect(sourceSentence("not_read", "cost")).toContain("The check reached its cost limit, so AI couldn’t judge it.");
+  expect(checkRefusal({ status: "refused", reason: "unpaid_limit" })).toBe("Too many of your AI jobs stopped or failed today. Try again tomorrow.");
+});

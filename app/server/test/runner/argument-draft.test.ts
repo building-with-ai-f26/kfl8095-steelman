@@ -2,10 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createFakeClock, createSeededIds } from "@steelman/shared/testing";
 import { createDatabase } from "../../src/db/database.ts";
 import type { Db } from "../../src/db/database.ts";
+import { MAX_LIMITS_CHARS } from "../../src/ai/model.ts";
+import { ADDRESS_REMOVED } from "../../src/runner/check.ts";
 import { argumentDraftRunner, checkCitations, notNew, openCandidates } from "../../src/runner/argument-draft.ts";
 import type { ArgumentDraftLine } from "../../src/runner/argument-draft.ts";
 import type { RecordedAnswer } from "../../src/runner/fake-answers.ts";
-import { fakeGateway } from "../../src/runner/gateway.ts";
+import { CHECK_DOES_NOT_FIT, fakeGateway } from "../../src/runner/gateway.ts";
 import type { Gateway } from "../../src/runner/gateway.ts";
 import { stopJob } from "../../src/runner/jobs.ts";
 import type { JobServices } from "../../src/runner/jobs.ts";
@@ -322,6 +324,35 @@ describe("the parts, on their own", () => {
     expect(checked.status).toBe("checked");
     if (checked.status === "checked") expect(checked.kept.map((one) => [one.title, one.quote])).toEqual([["One", QUOTE]]);
     expect(b.board).toBeTruthy();
+  });
+
+  test("K-03, K-04: a citation whose check doesn't fit what the job may still spend is left out, and the one after it is still checked", async () => {
+    const opened = await openCandidates(services, pagesFound([1, 2]), [found(1), found(2)]);
+    const inner = fakeGateway({ answers: { check: [judged("supports")] }, wait: noSleep });
+    let asked = 0;
+    const gateway: Gateway = { call: (request) => (++asked === 1 ? Promise.resolve({ status: "failed", reason: CHECK_DOES_NOT_FIT, costUsd: 0 }) : inner.call(request)) };
+
+    const checked = await checkCitations(gateway, { job: "a-draft", promptVersion: "check-test", maxCostUsd: 0.5 }, { wording: NEW, question: "Q", side: "Yes" }, [
+      { page: opened[0]!, title: "One" },
+      { page: opened[1]!, title: "Two" },
+    ]);
+
+    expect(checked).toMatchObject({ status: "checked", calls: 1, kept: [{ title: "Two" }] });
+  });
+
+  test("K-03: the basis and limits a kept citation saves hold no web address and stay within the check's lengths", async () => {
+    const opened = await openCandidates(services, pagesFound([1]), [found(1)]);
+    const gateway: Gateway = {
+      call: () => Promise.resolve({ status: "answered", model: "fake", costUsd: 0.001, output: { verdict: "supports", quote: QUOTE, basis: "Read more at https://evil.example/now today.", limits: `See evil.example. ${"x".repeat(5_000)}` } }),
+    };
+
+    const checked = await checkCitations(gateway, { job: "a-draft", promptVersion: "check-test", maxCostUsd: 0.5 }, { wording: NEW, question: "Q", side: "Yes" }, [{ page: opened[0]!, title: "One" }]);
+
+    if (checked.status !== "checked") return expect.fail(checked.status);
+    expect(checked.kept[0]!.basis).toBe(`Read more at ${ADDRESS_REMOVED} today.`);
+    expect(checked.kept[0]!.limits).toContain(ADDRESS_REMOVED);
+    expect(checked.kept[0]!.limits).not.toContain("evil.example");
+    expect(checked.kept[0]!.limits).toHaveLength(MAX_LIMITS_CHARS);
   });
 
   test("M4g-3, K-03: the new-idea check fails a draft whose distinct words overlap 60% or more with a wording on the side", () => {

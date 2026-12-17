@@ -93,6 +93,7 @@ import type { JobsDependencies, StartAndQueueResult } from "./runner/start.ts";
 import { jobsOf, stopJob } from "./runner/jobs.ts";
 import { currentPrices, waitingRaises } from "./payments/current-price.ts";
 import { packsOnSale, purchasesOf, startPurchase } from "./payments/purchases.ts";
+import { finishStartedPurchases } from "./payments/recover.ts";
 import { finishUnansweredRefunds, refundPurchase } from "./payments/refunds.ts";
 import type { PaymentsDependencies } from "./payments/purchases.ts";
 import { STRIPE_WEBHOOK_PATH, WEBHOOK_BODY_MOST, printWebhookAlert, receiveStripeEvent } from "./payments/webhook.ts";
@@ -609,6 +610,15 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
           "Steelman couldn't finish this person's refunds left unanswered, and tries again when they next open their purchases.",
         );
       }
+      // A purchase still started a minute later is asked about at Stripe, in case its webhook was lost (recover.ts).
+      try {
+        await finishStartedPurchases({ db, clock, ids }, payments, { person: request.person });
+      } catch (error) {
+        request.log.warn(
+          { event: "credit_purchase_finish_failed", route: request.routeOptions.url, error: error instanceof Error ? error.message : String(error) },
+          "Steelman couldn't ask Stripe about this person's started purchases, and tries again when they next open their purchases.",
+        );
+      }
     }
     return { canBuy: payments !== undefined, packs: payments ? packsOnSale() : [], purchases: await purchasesOf(services, request.person) } satisfies AccountPurchases;
   });
@@ -640,7 +650,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   // Refunding what is unused of one of your own purchases (K-04, M4d-6; payments/refunds.ts), within 14 days of its
   // payment. Without Stripe's settings the route isn't there. Another person's purchase answers as one that doesn't
   // exist. A refusal that follows from how the purchase stands is 409, as AI off and too few credits are (M4c-5); the
-  // hourly limit is 429, as the purchases' is. Stripe failing is 502, as starting a purchase is: Stripe's refusal with
+  // hourly limit and the 30-day limit are 429, as the purchases' is. Stripe failing is 502, as starting a purchase is: Stripe's refusal with
   // the credits already back, or no answer, with the refund finished later.
   app.post<{ Params: { purchase: string } }>("/api/account/purchases/:purchase/refund", async (request, reply) => {
     if (!payments) return reply.code(404).send({ reason: "not_found" });
@@ -663,7 +673,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
           case "not_found":
             return reply.code(404).send({ reason: "not_found" });
           case "hourly_limit":
-            return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies RefundPurchaseAnswer);
+          case "monthly_limit":
+            return reply.code(429).send({ status: "refused", reason: result.reason, limit: result.limit } satisfies RefundPurchaseAnswer);
           default:
             return reply.code(409).send({ status: "refused", reason: result.reason } satisfies RefundPurchaseAnswer);
         }
@@ -692,7 +703,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
           return { received: true };
         } catch (error) {
           // Logged as the error handler logs a failure: its stack, and nothing else of it.
-          if (logs) request.log.error({ method: request.method, route: STRIPE_WEBHOOK_PATH }, error instanceof Error ? (error.stack ?? String(error)) : String(error));
+          // Its event name is for an alert (infra: ai_log alerts), since a payment waits while this fails.
+          if (logs) request.log.error({ event: "stripe_webhook_failed", method: request.method, route: STRIPE_WEBHOOK_PATH }, error instanceof Error ? (error.stack ?? String(error)) : String(error));
           return reply.code(503).send({ reason: "try_again" });
         }
       });
@@ -1331,8 +1343,8 @@ function answer(reply: FastifyReply, result: WriteResult | SpaceWriteResult, onS
  * A job's start as the service answers it, for the test job (M4c-5), a check (M4e-6), and a draft (M4f-1, M4g-1). The statuses
  * follow the app's: a role that may not is 403 and a closed board 409 (STATUS_FOR); AI off, too few credits, a check's
  * refusals for the wording's state, and a draft's for the row's and for a draft of it already running are conflicts
- * with how things stand, 409; the hourly limit, the drafts' hourly limit, the daily ceiling, and the new buyer's limit
- * are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
+ * with how things stand, 409; the hourly limit, the drafts' hourly limit, the daily ceiling, the unpaid jobs' limit,
+ * and the new buyer's limit are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
  * credit came back.
  */
 function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): FastifyReply {
@@ -1354,6 +1366,8 @@ function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): Fastif
       return reply.code(429).send({ status: "refused", reason: "hourly_limit", limit: result.limit } satisfies TestJobAnswer);
     case "daily_ceiling":
       return reply.code(429).send({ status: "refused", reason: "daily_ceiling" } satisfies TestJobAnswer);
+    case "unpaid_limit":
+      return reply.code(429).send({ status: "refused", reason: "unpaid_limit" } satisfies TestJobAnswer);
     case "new_buyer_limit":
       return reply.code(429).send({ status: "refused", reason: "new_buyer_limit", limit: result.limit } satisfies TestJobAnswer);
     case "version_deleted":

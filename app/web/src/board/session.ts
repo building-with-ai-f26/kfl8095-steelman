@@ -16,6 +16,8 @@ export const POLL_MS = 3_000;
 /** …and this often while the tab is hidden, then not at all after this many (ten minutes). */
 const HIDDEN_POLL_MS = 30_000;
 const HIDDEN_POLLS = 20;
+/** How many regular polls in a row wait for a write still on its way, before the board asks anyway (pollDue). */
+const WRITE_HOLDS = 3;
 /** How long "Back online · N sent" stays up. */
 const BACK_ONLINE_MS = 4_000;
 /** How long a delete waits in the browser, so Undo can take it back without anything sent (plans/architecture.md §2). */
@@ -162,6 +164,8 @@ export class BoardSession {
   private tooManyTimer: number | undefined;
   /** Polls since the tab was hidden. */
   private hiddenPolls = 0;
+  /** Regular polls held back in a row for a write on its way (pollDue). */
+  private heldForWrite = 0;
   private stopped = false;
   /** The owner's access changes: whether one is being sent, the latest not yet sent, and what the service last accepted. */
   private sharing = false;
@@ -1104,6 +1108,7 @@ export class BoardSession {
       }
     } finally {
       this.sending = false;
+      this.heldForWrite = 0;
     }
     if (sentNow > 0) await this.poll();
   }
@@ -1125,7 +1130,28 @@ export class BoardSession {
     if (this.stopped || (this.state.phase !== "ready" && this.state.phase !== "loading")) return;
     const hidden = document.visibilityState === "hidden";
     if (hidden && ++this.hiddenPolls > HIDDEN_POLLS) return;
-    this.pollTimer = window.setTimeout(() => void this.poll(), hidden ? HIDDEN_POLL_MS : POLL_MS);
+    this.pollTimer = window.setTimeout(() => this.pollDue(), hidden ? HIDDEN_POLL_MS : POLL_MS);
+  }
+
+  /**
+   * The regular poll, come due. A write on its way asks its own question as soon as the service takes it (flush), so
+   * the regular one waits rather than going out beside it (M3f-1): before, the two went out together, and
+   * card-details.spec.ts:638, which holds answers back to order them, counted two. But a write can hang on a bad
+   * connection, since `send` has no time limit, and the reader must still see others' changes, so the wait ends after
+   * WRITE_HOLDS polls, about nine seconds, and from then on the board asks as usual until the write ends. A write on
+   * the test's own service is answered within a few hundred milliseconds, far inside that, so the test still sees one
+   * question. A poll held back isn't one made, so a hidden tab doesn't count it toward its last polls. Coming back to
+   * the tab still asks at once (visibilityChanged), even beside a write's own question. That does no harm: each answer
+   * drops only what was sent before it was asked, and one older than the rows held changes nothing.
+   */
+  private pollDue(): void {
+    if (this.sending && this.heldForWrite < WRITE_HOLDS) {
+      this.heldForWrite++;
+      if (document.visibilityState === "hidden") this.hiddenPolls--;
+      this.schedulePoll();
+      return;
+    }
+    void this.poll();
   }
 
   /** Asks "what has changed since change S?" and merges the answer in. */

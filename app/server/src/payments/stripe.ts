@@ -87,10 +87,28 @@ export type RefundAnswer = { status: "sent"; stripeRefund: string } | { status: 
 /** The refund at Stripe whose metadata names the row, with its status at Stripe; none; or a failure to look. */
 export type FoundRefund = { status: "found"; stripeRefund: string; state: string } | { status: "none" } | { status: "failed"; reason: string };
 
+/** The charge that paid a session: when, the cents sent back so far, and whether its bank has disputed it. */
+export interface FoundCharge {
+  paidAt: Date;
+  refundedCents: number;
+  disputed: boolean;
+}
+
+/**
+ * What Stripe holds for a Checkout session, in the fields its events carry, with its charge once it is paid; or a
+ * failure with a short reason.
+ */
+export type FoundCheckout = { status: "found"; session: Record<string, unknown>; charge: FoundCharge | null } | { status: "failed"; reason: string };
+
 export interface Payments {
   /** Whether the key takes test payments or live ones; an event of the other mode is refused. */
   readonly mode: "test" | "live";
   createCheckout(request: CheckoutRequest): Promise<CheckoutAnswer>;
+  /**
+   * Reads a Checkout session as it stands now, for a purchase whose webhook hasn't come (recover.ts). Never throws. One
+   * that can't look leaves it out, and its purchases wait for the webhook alone.
+   */
+  findCheckout?(session: string): Promise<FoundCheckout>;
   /** Checks a webhook delivery's signature on the body's exact bytes. `receivedAt` is the app's clock, in milliseconds. */
   verifyEvent(body: Uint8Array, signature: string | undefined, receivedAt: number): CheckedEvent;
   /** The payment (PaymentIntent) a charge belongs to, for a dispute that names only its charge. */
@@ -158,6 +176,9 @@ const modeOfKey = (secretKey: string): "test" | "live" => (/^(?:sk|rk)_live_/.te
  */
 export const STRIPE_CLIENT_SETTINGS = { apiVersion: "2026-11-18.endive", telemetry: false, timeout: 20_000, maxNetworkRetries: 2 } as const;
 
+/** A lookup the account page waits for: it waits 4 seconds and isn't tried again, since the page asks again next time. */
+const LOOKUP_SETTINGS = { timeout: 4_000, maxNetworkRetries: 0 } as const;
+
 /** The Checkout session's parameters: one payment, with the price written into the request. */
 function sessionParams(request: CheckoutRequest): Stripe.Checkout.SessionCreateParams {
   return {
@@ -207,6 +228,20 @@ export function stripePayments(secretKey: string, { fetch, webhookSecret }: { fe
         return { status: "failed", reason: reasonOf(error) };
       }
     },
+    async findCheckout(session) {
+      try {
+        const found = await stripe.v1.checkout.sessions.retrieve(session, {}, LOOKUP_SETTINGS);
+        const payment = typeof found.payment_intent === "string" ? found.payment_intent : found.payment_intent?.id;
+        if (found.payment_status !== "paid" || !payment) return { status: "found", session: { ...found }, charge: null };
+        // The charge and not the payment itself, because the key may already read charges (record 008). A card refused
+        // before the one that paid leaves a failed charge beside it.
+        const charges = await stripe.v1.charges.list({ payment_intent: payment, limit: 100 }, LOOKUP_SETTINGS);
+        const paid = charges.data.find((charge) => charge.status === "succeeded");
+        return { status: "found", session: { ...found }, charge: paid ? { paidAt: new Date(paid.created * 1000), refundedCents: paid.amount_refunded, disputed: paid.disputed } : null };
+      } catch (error) {
+        return { status: "failed", reason: reasonOf(error) };
+      }
+    },
     async createCheckout(request) {
       try {
         // The purchase's ID as the idempotency key: a request tried again makes one session, not two.
@@ -242,6 +277,12 @@ export interface FakePayments extends Payments {
   holdRefund(refund: string, held: HeldRefund): void;
   /** The payment each charge belongs to, which a test fills in. A charge not here is one Stripe doesn't know. */
   readonly charges: Map<string, string>;
+  /** What Stripe holds for each session, and its charge, which a test fills in. A session not here is still open and unpaid. */
+  readonly sessions: Map<string, { session: Record<string, unknown>; charge: FoundCharge | null }>;
+  /** Every session it was asked to look up, in order. */
+  readonly lookups: string[];
+  /** Makes every lookup of a session fail with this reason until it is called with null. */
+  failLookupsWith(reason: string | null): void;
   /** Makes every request fail with this reason until it is called with null. */
   failWith(reason: string | null): void;
 }
@@ -259,11 +300,24 @@ export function fakePayments({ webhookSecret, mode = "test" }: { webhookSecret?:
   const held = new Map<string, HeldRefund>();
   let refundsFailing: { reason: string; how: "refused" | "unanswered" } | null = null;
   let findsFailing: string | null = null;
+  const sessions = new Map<string, { session: Record<string, unknown>; charge: FoundCharge | null }>();
+  const lookups: string[] = [];
+  let lookupsFailing: string | null = null;
   return {
     mode,
     requests,
     charges,
     refundRequests,
+    sessions,
+    lookups,
+    failLookupsWith(reason) {
+      lookupsFailing = reason;
+    },
+    async findCheckout(session) {
+      lookups.push(session);
+      if (lookupsFailing !== null) return { status: "failed", reason: lookupsFailing };
+      return { status: "found", ...(sessions.get(session) ?? { session: { id: session, status: "open", payment_status: "unpaid" }, charge: null }) };
+    },
     failRefundsWith(reason, how = "refused") {
       refundsFailing = reason === null ? null : { reason, how };
     },
