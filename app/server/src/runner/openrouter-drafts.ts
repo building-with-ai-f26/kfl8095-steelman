@@ -11,8 +11,7 @@
 // (402), no route, a timeout, and an answer it can't read come back failed.
 //
 // It sends nothing for a kind whose model is empty or whose price on the list
-// is still an estimate, as the drafts with sources are until a live search's
-// cost is measured (record 007), for a job started for another prompt version, and for a request whose worst case is more than the
+// is still an estimate (none is since December 17; record 007), for a job started for another prompt version, and for a request whose worst case is more than the
 // job may still spend. The drafts without sources (M4g-7) go through the same
 // gates, with one write step each (Dec 16). An answer's cost is its usage.cost, or the request's
 // worst case when that is missing.
@@ -55,7 +54,7 @@ import {
 import { addCounts, callCounts, readCallCounts } from "./counts.ts";
 import type { Gateway, GatewayAnswer } from "./gateway.ts";
 import { MODEL_TIME_LIMIT_MS, type OpenRouterFetch } from "./openrouter.ts";
-import { PRICE_LIST, isJobKind } from "./prices.ts";
+import { isJobKind, priceOf } from "./prices.ts";
 
 /** A draft kind's model as OpenRouter names it, and its price in model.ts's table. */
 export interface DraftRoute {
@@ -117,7 +116,7 @@ function isWordingDraftInput(input: unknown): input is WordingDraftRequestInput 
 }
 
 /** Whether the kind's measured cost on the price list is still an estimate. A kind not on the list has no price, which counts as one. */
-const estimateOnList = (kind: DraftKind): boolean => !isJobKind(kind) || PRICE_LIST.kinds[kind].measured.estimate === true;
+const estimateOnList = (kind: DraftKind): boolean => !isJobKind(kind) || priceOf(kind).measured?.estimate === true;
 
 /**
  * The OpenRouter gateway for drafts. `key` is OPENROUTER_API_KEY, which the runner's settings have checked. `routes`

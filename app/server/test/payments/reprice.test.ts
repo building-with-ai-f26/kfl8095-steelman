@@ -65,7 +65,7 @@ async function world(seed: number): Promise<World> {
 }
 
 /** `n` ended jobs of a kind, each charged its price and costing `costUsd`, started `daysAgo` before Monday. */
-async function addJobs(w: World, kind: string, n: number, { costUsd, credits = 10, daysAgo = 3, counts = null as null | { input: number; output: number; searches: number }, refunded = 0 }: { costUsd: number; credits?: number; daysAgo?: number; counts?: null | { input: number; output: number; searches: number }; refunded?: number }) {
+async function addJobs(w: World, kind: string, n: number, { costUsd, credits = 6, daysAgo = 3, counts = null as null | { input: number; output: number; searches: number }, refunded = 0 }: { costUsd: number; credits?: number; daysAgo?: number; counts?: null | { input: number; output: number; searches: number }; refunded?: number }) {
   const at = later(-daysAgo);
   for (let i = 0; i < n; i++) {
     const id = w.ids.itemId();
@@ -101,19 +101,19 @@ const rowsOf = async (w: World, kind: string) =>
 describe("the weekly reprice", () => {
   test("M4j-6, K-04: a multiple of 2.9 raises a draft by one step, taking effect at 12:00 UTC 30 days later, and the old price holds until then", async () => {
     const w = await world(9601);
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 10) });
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 6) });
 
     const result = await reprice(w.db, { now: MONDAY, fetch: listFetch() });
 
     const line = result.lines.find((one) => one.kind === "wording_draft")!;
     // The run is at 06:00 UTC, so the rise begins at 12:00 UTC on the 30th day after it (effectiveDayOfRaise).
     const from = new Date("2027-01-20T12:00:00Z");
-    expect(line).toMatchObject({ reason: "raise", from: 10, to: 12, effectiveAt: from });
+    expect(line).toMatchObject({ reason: "raise", from: 6, to: 8, effectiveAt: from });
     expect(line.multiple).toBeCloseTo(2.9, 3);
     const [row] = await rowsOf(w, "wording_draft");
-    expect(row).toMatchObject({ credits: 12, cost_cap_usd: 0.9, effective_at: from, reason: "raise", paused: false });
-    expect((await currentPrice(w.db, "wording_draft", later(30))).credits).toBe(10);
-    expect((await currentPrice(w.db, "wording_draft", from)).credits).toBe(12);
+    expect(row).toMatchObject({ credits: 8, cost_cap_usd: 0.72, effective_at: from, reason: "raise", paused: false });
+    expect((await currentPrice(w.db, "wording_draft", later(30))).credits).toBe(6);
+    expect((await currentPrice(w.db, "wording_draft", from)).credits).toBe(8);
   });
 
   test("M4j-6, K-04: 4.6 once holds, and 4.6 twice lowers by one step at once", async () => {
@@ -127,19 +127,19 @@ describe("the weekly reprice", () => {
     const second = await reprice(w.db, { now: later(7), fetch: listFetch() });
     expect(second.lines.find((one) => one.kind === "argument_draft")).toMatchObject({ reason: "lower", from: 14, to: 12, effectiveAt: later(7) });
     expect((await currentPrice(w.db, "argument_draft", later(7))).credits).toBe(12);
-    expect((await currentPrice(w.db, "argument_draft", later(7))).costCapUsd).toBe(0.9);
+    expect((await currentPrice(w.db, "argument_draft", later(7))).costCapUsd).toBe(1.08);
   });
 
   test("M4j-6, K-04: a price at its floor is never lowered", async () => {
     const w = await world(9603);
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(8, 10) });
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(8, 6) });
 
     await reprice(w.db, { now: MONDAY, fetch: listFetch() });
     await reprice(w.db, { now: later(7), fetch: listFetch() });
 
     expect((await rowsOf(w, "wording_draft")).map((row) => [row.reason, row.credits])).toEqual([
-      ["hold", 10],
-      ["hold", 10],
+      ["hold", 6],
+      ["hold", 6],
     ]);
   });
 
@@ -168,34 +168,34 @@ describe("the weekly reprice", () => {
 
   test("M4j-6, K-04: a raise already waiting isn't raised again before it takes effect", async () => {
     const w = await world(9606);
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 10) });
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 6) });
 
     await reprice(w.db, { now: MONDAY, fetch: listFetch() });
     const again = await reprice(w.db, { now: later(7), fetch: listFetch() });
 
-    expect(again.lines.find((one) => one.kind === "wording_draft")).toMatchObject({ reason: "hold", from: 10, to: 10 });
+    expect(again.lines.find((one) => one.kind === "wording_draft")).toMatchObject({ reason: "hold", from: 6, to: 6 });
     expect((await rowsOf(w, "wording_draft")).map((row) => [row.reason, row.credits])).toEqual([
-      ["raise", 12],
-      ["hold", 10],
+      ["raise", 8],
+      ["hold", 6],
     ]);
-    expect((await currentPrice(w.db, "wording_draft", later(31))).credits).toBe(12);
+    expect((await currentPrice(w.db, "wording_draft", later(31))).credits).toBe(8);
   });
 
   test("M4j-6, K-04: 19 jobs hold, with an empty multiple", async () => {
     const w = await world(9607);
-    await addJobs(w, "wording_draft", 19, { costUsd: costFor(1.5, 10) });
+    await addJobs(w, "wording_draft", 19, { costUsd: costFor(1.5, 6) });
 
     const result = await reprice(w.db, { now: MONDAY, fetch: listFetch() });
 
     expect(result.lines.find((one) => one.kind === "wording_draft")).toMatchObject({ reason: "hold", jobs: 19, multiple: null });
-    expect(await rowsOf(w, "wording_draft")).toEqual([expect.objectContaining({ reason: "hold", credits: 10, multiple: null })]);
+    expect(await rowsOf(w, "wording_draft")).toEqual([expect.objectContaining({ reason: "hold", credits: 6, multiple: null })]);
   });
 
   test("M4j-6, K-04: jobs older than 30 days and refunded jobs count as the loaded cost counts them", async () => {
     const w = await world(9608);
     // 20 old jobs that lost money don't count; of the 20 recent ones, 4 were refunded, so the cost spreads over 16.
     await addJobs(w, "wording_draft", 20, { costUsd: 5, daysAgo: 31 });
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 10) * 0.8, refunded: 4 });
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 6) * 0.8, refunded: 4 });
 
     const result = await reprice(w.db, { now: MONDAY, fetch: listFetch() });
 
@@ -208,8 +208,8 @@ describe("the weekly reprice", () => {
   test("M4j-6, K-04: the list's price is used when it gives the higher cost", async () => {
     const w = await world(9609);
     // Measured, the drafts bring in 5 times; priced at the day's list, their tokens cost enough to bring in only 2.9.
-    const listedUsd = costFor(2.9, 10);
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(5, 10), counts: { input: Math.round(listedUsd / 0.000001), output: 0, searches: 0 } });
+    const listedUsd = costFor(2.9, 6);
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(5, 6), counts: { input: Math.round(listedUsd / 0.000001), output: 0, searches: 0 } });
 
     const result = await reprice(w.db, { now: MONDAY, fetch: listFetch() });
 
@@ -221,7 +221,7 @@ describe("the weekly reprice", () => {
 
   test("M4j-6, K-04: the measured cost is used when it is the higher, and a list that can't be read leaves the measured cost alone, which the email says", async () => {
     const w = await world(9610);
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(5, 10), counts: { input: 1000, output: 0, searches: 0 } });
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(5, 6), counts: { input: 1000, output: 0, searches: 0 } });
 
     const cheap = await reprice(w.db, { now: MONDAY, fetch: listFetch() });
     expect(cheap.lines.find((one) => one.kind === "wording_draft")!.multiple).toBeCloseTo(5, 3);
@@ -236,7 +236,7 @@ describe("the weekly reprice", () => {
 
   test("M4j-6, K-04: a second run on the same Monday writes no second row and changes nothing", async () => {
     const w = await world(9611);
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 10) });
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 6) });
 
     const first = await reprice(w.db, { now: MONDAY, fetch: listFetch() });
     const rows = await rowsOf(w, "argument_draft").then(async (one) => [...one, ...(await rowsOf(w, "wording_draft"))]);
@@ -248,7 +248,7 @@ describe("the weekly reprice", () => {
 
   test("M4j-6, K-04: two runs at once write one row for each kind", async () => {
     const w = await world(9612);
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 10) });
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 6) });
 
     await Promise.all([reprice(w.db, { now: MONDAY, fetch: listFetch() }), reprice(w.db, { now: MONDAY, fetch: listFetch() })]);
 
@@ -258,19 +258,19 @@ describe("the weekly reprice", () => {
 
   test("M4j-6, K-04: the email names each raise and fall in a whole sentence", async () => {
     const w = await world(9613);
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 10) });
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 6) });
 
     const result = await reprice(w.db, { now: MONDAY, fetch: listFetch() });
     const email = await buildMarginEmail({ db: w.db, now: MONDAY, fetch: listFetch(), named: [MODEL], reprice: result });
 
-    expect(email.lines).toContain("Steelman raised the wording draft from 10 to 12 credits, which takes effect on January 20.");
+    expect(email.lines).toContain("Steelman raised the wording draft from 6 to 8 credits, which takes effect on January 20.");
   });
 });
 
 describe("where the reprice runs", () => {
   test("M4j-6, K-04: the daily job reprices on a Monday when it is set up to, before the email, and not on a Tuesday", async () => {
     const w = await world(9614);
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 10) });
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 6) });
     const printed: string[] = [];
     const options = { marginEmail: { fetch: listFetch(), delivery: null, print: (line: string) => printed.push(line) }, reprice: { fetch: listFetch() } };
 
@@ -280,20 +280,20 @@ describe("where the reprice runs", () => {
 
     const monday = await dailyRun(w.db, createFakeClock(later(7)), undefined, options);
     expect(monday.repriced).toBe(5);
-    expect(await rowsOf(w, "wording_draft")).toEqual([expect.objectContaining({ reason: "raise", credits: 12 })]);
-    expect(printed).toContain("Steelman raised the wording draft from 10 to 12 credits, which takes effect on January 27.");
+    expect(await rowsOf(w, "wording_draft")).toEqual([expect.objectContaining({ reason: "raise", credits: 8 })]);
+    expect(printed).toContain("Steelman raised the wording draft from 6 to 8 credits, which takes effect on January 27.");
   });
 
   test("M4j-6, K-04: the operator's reprice runs at once and prints what it did, and takes no other word", async () => {
     const w = await world(9615);
-    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 10) });
+    await addJobs(w, "wording_draft", 20, { costUsd: costFor(2.9, 6) });
     expect(parseOperatorArgs(["reprice"])).toEqual({ command: "reprice" });
     expect(parseOperatorArgs(["reprice", "now"])).toHaveProperty("error");
 
     const ran = await runOperator(w.db, createFakeClock(later(2)), { command: "reprice" }, { reprice: { fetch: listFetch() } });
 
     expect(ran.ok).toBe(true);
-    expect(ran.sentence.split("\n")).toContain("Steelman raised the wording draft from 10 to 12 credits, which takes effect on January 22.");
+    expect(ran.sentence.split("\n")).toContain("Steelman raised the wording draft from 6 to 8 credits, which takes effect on January 22.");
     for (const line of ran.sentence.split("\n")) expect(line).toMatch(/^[A-Z].*\.$/);
     const again = await runOperator(w.db, createFakeClock(later(2.2)), { command: "reprice" }, { reprice: { fetch: listFetch() } });
     expect(again.sentence.split("\n")).toContain("Steelman repriced less than 6 days ago, so it wrote no new price.");

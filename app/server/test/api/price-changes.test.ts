@@ -42,7 +42,7 @@ describe("the job list's price changes", () => {
 
     const before = await api.call("GET", "/api/account/jobs", b.ben);
     expect(before.body.priceChanges).toEqual([{ kind: "wording_draft", credits: 12, from: from.toISOString() }]);
-    expect(before.body.draftPrices.wording_draft).toBe(10);
+    expect(before.body.draftPrices.wording_draft).toBe(6);
 
     api.clock.advance(30 * DAY);
     const after = await api.call("GET", "/api/account/jobs", b.ben);

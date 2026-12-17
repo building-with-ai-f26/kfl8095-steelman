@@ -1,0 +1,389 @@
+[
+  {
+    "id": "phones",
+    "invented": true,
+    "question": "Should schools ban students' phones for the whole school day?",
+    "options": [
+      {
+        "name": "Ban phones all day",
+        "arguments": [
+          {
+            "wording": "Phones pull students' attention away from lessons, and a ban for the whole day ends the argument over when they are allowed.",
+            "context": "Teachers would no longer have to decide case by case.",
+            "cites": [
+              "https://www.pewresearch.org/short-reads/2024/06/12/72-percent-of-us-high-school-teachers-say-cellphone-distraction-is-a-major-problem-in-the-classroom/",
+              "https://www.edweek.org/technology/most-students-now-face-cellphone-limits-at-school-what-happens-next/2025/07"
+            ]
+          },
+          {
+            "wording": "Students talk to each other more at lunch when nobody has a phone out.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      },
+      {
+        "name": "Let each school set its own rules",
+        "arguments": [
+          {
+            "wording": "Schools know their own students, so a school should choose the rule that fits it.",
+            "context": "",
+            "cites": []
+          },
+          {
+            "wording": "Some students need a phone to reach family or to manage a health condition.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      }
+    ],
+    "row": {
+      "option": 0,
+      "argument": 0,
+      "note": "Look for what teachers say."
+    },
+    "side": {
+      "option": 1,
+      "note": ""
+    }
+  },
+  {
+    "id": "congestion",
+    "invented": true,
+    "question": "Should the city charge drivers to enter the city centre at busy times?",
+    "options": [
+      {
+        "name": "Charge drivers",
+        "arguments": [
+          {
+            "wording": "A charge at busy times would mean fewer cars in the centre, and the people who still drive would get there faster.",
+            "context": "Other cities have tried it and measured the traffic.",
+            "cites": [
+              "https://www.governor.ny.gov/news/less-traffic-better-transit-its-first-anniversary-governor-hochul-celebrates-transformational",
+              "https://en.wikipedia.org/w/index.php?title=London_congestion_charge&oldid=1390274539"
+            ]
+          },
+          {
+            "wording": "The money could pay for better buses.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      },
+      {
+        "name": "Keep entry free",
+        "arguments": [
+          {
+            "wording": "A charge falls hardest on people with low pay who have to drive to work.",
+            "context": "",
+            "cites": []
+          },
+          {
+            "wording": "Shops in the centre could lose customers who drive in.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      }
+    ],
+    "row": {
+      "option": 0,
+      "argument": 0,
+      "note": ""
+    },
+    "side": {
+      "option": 1,
+      "note": "Look into what happened to shops."
+    }
+  },
+  {
+    "id": "rents",
+    "invented": true,
+    "question": "Should the city cap yearly rent increases?",
+    "options": [
+      {
+        "name": "Cap rent increases",
+        "arguments": [
+          {
+            "wording": "A cap lets people who rent stay in their homes and plan ahead.",
+            "context": "",
+            "cites": []
+          },
+          {
+            "wording": "Families move less often, so children can stay at the same school.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      },
+      {
+        "name": "Don't cap rents",
+        "arguments": [
+          {
+            "wording": "When rents are capped, some owners sell or stop renting out, so there are fewer homes to rent.",
+            "context": "The question is what happens to the number of homes over time.",
+            "cites": [
+              "https://web.stanford.edu/~diamondr/DMQ.pdf",
+              "https://www.bruegel.org/blog-post/its-hard-live-city-berlins-rent-freeze-and-economics-rent-control"
+            ]
+          },
+          {
+            "wording": "Owners have less reason to repair a building.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      }
+    ],
+    "row": {
+      "option": 1,
+      "argument": 0,
+      "note": "Make it plainer."
+    },
+    "side": {
+      "option": 0,
+      "note": ""
+    }
+  },
+  {
+    "id": "nuclear",
+    "invented": true,
+    "question": "Should the state build new nuclear power plants?",
+    "options": [
+      {
+        "name": "Build new nuclear plants",
+        "arguments": [
+          {
+            "wording": "Nuclear power causes far fewer deaths than coal for the same amount of electricity, so it is one of the safest ways to make power.",
+            "context": "",
+            "cites": [
+              "https://ourworldindata.org/safest-sources-of-energy",
+              "https://en.wikipedia.org/w/index.php?title=Nuclear_power_in_France&oldid=1386459717"
+            ]
+          },
+          {
+            "wording": "A nuclear plant makes power at night and when there is no wind.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      },
+      {
+        "name": "Don't build new nuclear plants",
+        "arguments": [
+          {
+            "wording": "New nuclear plants often open years late and cost more than planned.",
+            "context": "",
+            "cites": []
+          },
+          {
+            "wording": "There is still no permanent place to put the waste.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      }
+    ],
+    "row": {
+      "option": 0,
+      "argument": 0,
+      "note": ""
+    },
+    "side": {
+      "option": 1,
+      "note": ""
+    }
+  },
+  {
+    "id": "wage",
+    "invented": true,
+    "question": "Should the federal minimum wage rise to $15 an hour?",
+    "options": [
+      {
+        "name": "Raise it to $15",
+        "arguments": [
+          {
+            "wording": "People who work full time should earn enough to live on.",
+            "context": "",
+            "cites": []
+          },
+          {
+            "wording": "Workers who earn more spend more in local shops.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      },
+      {
+        "name": "Keep it where it is",
+        "arguments": [
+          {
+            "wording": "Many workers at the minimum wage are young and are in their first jobs, so a higher wage could cost them the chance to start.",
+            "context": "",
+            "cites": [
+              "https://www.bls.gov/opub/reports/minimum-wage/2023/home.htm"
+            ]
+          },
+          {
+            "wording": "Prices differ between states, so one wage doesn't fit all of them.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      }
+    ],
+    "row": {
+      "option": 1,
+      "argument": 0,
+      "note": ""
+    },
+    "side": {
+      "option": 0,
+      "note": "Look for a reason about jobs or hours."
+    }
+  },
+  {
+    "id": "fourday",
+    "invented": true,
+    "question": "Should employers move to a four-day week with no cut in pay?",
+    "options": [
+      {
+        "name": "Move to four days",
+        "arguments": [
+          {
+            "wording": "Companies that tried a four-day week mostly kept it, because people got the same work done and were less worn out.",
+            "context": "This is about trials where pay stayed the same.",
+            "cites": [
+              "https://autonomy.work/wp-content/uploads/2023/02/The-results-are-in-The-UKs-four-day-week-pilot.pdf"
+            ]
+          },
+          {
+            "wording": "Parents would spend less on childcare.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      },
+      {
+        "name": "Keep five days",
+        "arguments": [
+          {
+            "wording": "Jobs that need someone present every day, such as nursing, would need more staff.",
+            "context": "",
+            "cites": []
+          },
+          {
+            "wording": "A shorter week can mean longer and harder days.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      }
+    ],
+    "row": {
+      "option": 0,
+      "argument": 0,
+      "note": ""
+    },
+    "side": {
+      "option": 1,
+      "note": ""
+    }
+  },
+  {
+    "id": "ai-law",
+    "invented": true,
+    "question": "Should the US pass a binding law that regulates AI?",
+    "options": [
+      {
+        "name": "Pass a binding AI law",
+        "arguments": [
+          {
+            "wording": "Most people want the government to do more about AI, and voluntary rules leave the choice to the companies.",
+            "context": "",
+            "cites": [
+              "https://www.pewresearch.org/internet/2025/04/03/how-the-us-public-and-ai-experts-view-artificial-intelligence/",
+              "https://en.wikipedia.org/w/index.php?title=Artificial_Intelligence_Act&oldid=1389921636"
+            ]
+          },
+          {
+            "wording": "One national law is easier to follow than fifty state laws.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      },
+      {
+        "name": "Don't pass a new AI law",
+        "arguments": [
+          {
+            "wording": "Laws about fraud, safety, and discrimination already cover many harms from AI.",
+            "context": "",
+            "cites": []
+          },
+          {
+            "wording": "A law written now could be out of date in a few years.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      }
+    ],
+    "row": {
+      "option": 0,
+      "argument": 0,
+      "note": ""
+    },
+    "side": {
+      "option": 1,
+      "note": ""
+    }
+  },
+  {
+    "id": "sundays",
+    "invented": true,
+    "question": "Should the town library open on Sundays?",
+    "options": [
+      {
+        "name": "Open on Sundays",
+        "arguments": [
+          {
+            "wording": "Many people work all week, so Sunday is the only day they can visit the library.",
+            "context": "",
+            "cites": []
+          },
+          {
+            "wording": "Students need a quiet place to study before Monday.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      },
+      {
+        "name": "Stay closed on Sundays",
+        "arguments": [
+          {
+            "wording": "Staff need a day off together each week.",
+            "context": "",
+            "cites": []
+          },
+          {
+            "wording": "The money for Sunday hours could buy more books instead.",
+            "context": "",
+            "cites": []
+          }
+        ]
+      }
+    ],
+    "row": {
+      "option": 0,
+      "argument": 0,
+      "note": ""
+    },
+    "side": {
+      "option": 0,
+      "note": "Look for what other towns found."
+    }
+  }
+]

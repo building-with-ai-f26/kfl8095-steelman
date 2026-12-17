@@ -28,41 +28,41 @@ const spendOf = async (job: string) => (await db.client.query("select amount fro
 const balanceOf = async (person: string) => (await db.client.query("select balance from credit_account where account_id = $1", [person])).rows[0].balance as number;
 
 describe("a start reads the table", () => {
-  test("M4j-5, K-04: a draft started after a row of 12 credits takes effect is charged 12 with a 90¢ cap, the list shows 12, and the job records that row as its version", async () => {
+  test("M4j-5, K-04: a draft started after a row of 12 credits takes effect is charged 12 with a 108¢ cap, the list shows 12, and the job records that row as its version", async () => {
     const b = await draftBoard(db.client, api, ids, 40);
     const before = await api.draft(b.board, b.argument, { focus: "" }, b.ben);
-    expect(before.body.job.price).toBe(10);
+    expect(before.body.job.price).toBe(6);
     api.clock.advance(60_000);
 
     const row = await addRow("wording_draft", 12, 0.9, api.clock.now());
     const list = await api.call("GET", "/api/account/jobs", b.ben);
     expect(list.body.draftPrices.wording_draft).toBe(12);
-    expect(list.body.draftPrices.argument_draft).toBe(10);
+    expect(list.body.draftPrices.argument_draft).toBe(6);
 
     const side = await api.sideDraft(b.board, b.yes, { focus: "" }, b.ben);
-    expect(side.body.job.price).toBe(10);
+    expect(side.body.job.price).toBe(6);
     await stopJob(api.services, before.body.job.job, b.ben);
     const after = await api.draft(b.board, b.argument, { focus: "" }, b.ben);
 
     expect(after.status).toBe(200);
     expect(after.body.job.price).toBe(12);
-    expect(await jobRow(after.body.job.job)).toEqual({ price: 12, price_version: `${PRICE_LIST.version}+ai_price-${row}`, cost_cap_usd: "0.9" });
+    expect(await jobRow(after.body.job.job)).toEqual({ price: 12, price_version: `${PRICE_LIST.version}+ai_price-${row}`, cost_cap_usd: "1.08" });
     expect(await spendOf(after.body.job.job)).toBe(-12);
     // The job started before the row keeps its old price, cap, and version.
-    expect(await jobRow(before.body.job.job)).toEqual({ price: 10, price_version: PRICE_LIST.version, cost_cap_usd: "0.75" });
+    expect(await jobRow(before.body.job.job)).toEqual({ price: 6, price_version: PRICE_LIST.version, cost_cap_usd: "0.54" });
   });
 
   test("M4j-5, K-04: a job started before a rise is refunded what its own spend took, not the new price", async () => {
     const b = await draftBoard(db.client, api, ids, 30);
     const started = await api.sideDraft(b.board, b.yes, { focus: "" }, b.ben);
-    expect(started.body.job.price).toBe(10);
-    expect(await balanceOf(b.ben)).toBe(20);
+    expect(started.body.job.price).toBe(6);
+    expect(await balanceOf(b.ben)).toBe(24);
 
     await addRow("argument_draft", 12, 0.9, api.clock.now());
     await stopJob(api.services, started.body.job.job, b.ben);
 
     expect(await balanceOf(b.ben)).toBe(30);
-    expect(await jobRow(started.body.job.job)).toMatchObject({ price: 10, cost_cap_usd: "0.75" });
+    expect(await jobRow(started.body.job.job)).toMatchObject({ price: 6, cost_cap_usd: "0.54" });
   });
 
   test("M4j-5, K-04: a row whose time is still ahead leaves the face and the charge at the old price", async () => {
@@ -89,9 +89,9 @@ describe("a start reads the table", () => {
       for (const started of [wording, side]) {
         expect(started.status).toBe(200);
         const job = await jobRow(started.body.job.job);
-        expect([10, 12, 14]).toContain(job.price);
+        expect([6, 12, 14]).toContain(job.price);
         expect(await spendOf(started.body.job.job)).toBe(-job.price);
-        expect(Number(job.cost_cap_usd)).toBe(job.price === 14 ? 1.05 : job.price === 12 ? 0.9 : 0.75);
+        expect(Number(job.cost_cap_usd)).toBe(job.price === 14 ? 1.26 : job.price === 12 ? 1.08 : 0.54);
         expect(job.price_version.startsWith(PRICE_LIST.version)).toBe(true);
       }
       expect(await balanceOf(b.ben)).toBe(40 - wording.body.job.price - side.body.job.price);

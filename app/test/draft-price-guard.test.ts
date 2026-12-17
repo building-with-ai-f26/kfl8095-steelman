@@ -12,8 +12,8 @@ import { PRICE_LIST, type Price } from "../server/src/runner/prices.ts";
 const withKind = (kind: string, price: Price): PriceListToCheck => ({ ...PRICE_LIST, kinds: { ...PRICE_LIST.kinds, [kind]: price } });
 
 describe("the wording draft's price", () => {
-  test("M4f-1, K-04: the price list holds the wording draft at 10 credits, a 75¢ cap, and 20 minutes, as an estimate, under a new version", () => {
-    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20, measured: { estimate: true } });
+  test("M4f-1, K-04: the price list holds the wording draft at 6 credits, a 54¢ cap, and 20 minutes, with its measured cost, under a new version", () => {
+    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 6, costCapUsd: 0.54, timeCapMinutes: 20, measured: { estimate: false } });
     expect(PRICE_LIST.version).not.toBe("2026-12-11-check-estimate");
   });
 
@@ -25,20 +25,20 @@ describe("the wording draft's price", () => {
     expect(Math.round(3 * cheapestCreditNetValueUsd(PACK_LIST.packs) * 1000) / 10).toBe(28.6);
   });
 
-  test("M4f-1, K-04: a wording draft with a cap above 95.5¢ fails the guard", () => {
-    const problems = checkPriceList(PACK_LIST.packs, withKind("wording_draft", { ...PRICE_LIST.kinds.wording_draft, costCapUsd: 0.96 }));
+  test("M4f-1, K-04: a wording draft with a cap above 57.3¢ fails the guard", () => {
+    const problems = checkPriceList(PACK_LIST.packs, withKind("wording_draft", { ...PRICE_LIST.kinds.wording_draft, costCapUsd: 0.58 }));
     expect(problems).toEqual([expect.stringMatching(/^The kind wording_draft .*cap/)]);
   });
 });
 
 // The side's argument draft (K-04, M4g-1; the M4g backlog's "The kind and its
-// price"): 10 credits, a cost cap of 75¢, and a time cap of 20 minutes, inside
-// Cloud Tasks' 30, with its measured cost an estimate. 10 credits of the
-// cheapest credit sold bring in about 95.5¢, so a cap above that fails.
+// price"): 6 credits, a cost cap of 54¢, and a time cap of 20 minutes, inside
+// Cloud Tasks' 30, with its measured cost an estimate. 6 credits of the
+// cheapest credit sold bring in about 57.3¢, so a cap above that fails.
 
 describe("the argument draft's price", () => {
-  test("M4g-1, K-04: the price list holds the argument draft at 10 credits, a 75¢ cap, and 20 minutes, as an estimate, under a new version", () => {
-    expect(PRICE_LIST.kinds.argument_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20, measured: { meanUsd: 0.14, p95Usd: 0.356, notChargedShare: 0.3, estimate: true } });
+  test("M4g-1, K-04: the price list holds the argument draft at 6 credits, a 54¢ cap, and 20 minutes, with its measured cost, under a new version", () => {
+    expect(PRICE_LIST.kinds.argument_draft).toMatchObject({ credits: 6, costCapUsd: 0.54, timeCapMinutes: 20, measured: { meanUsd: 0.0489, p95Usd: 0.073, notChargedShare: 0.5, estimate: false } });
     expect(PRICE_LIST.version).not.toBe("2026-12-11-wording-draft-estimate");
   });
 
@@ -46,12 +46,12 @@ describe("the argument draft's price", () => {
     expect(checkPriceList(PACK_LIST.packs, PRICE_LIST)).toEqual([]);
   });
 
-  test("M4g-1, K-04: 10 credits bring in 95.5¢ at the cheapest credit sold", () => {
-    expect(Math.round(10 * cheapestCreditNetValueUsd(PACK_LIST.packs) * 1000) / 10).toBe(95.5);
+  test("M4g-1, K-04: 6 credits bring in 57.3¢ at the cheapest credit sold", () => {
+    expect(Math.round(6 * cheapestCreditNetValueUsd(PACK_LIST.packs) * 1000) / 10).toBe(57.3);
   });
 
-  test("M4g-1, K-04: an argument draft with a cap above 95.5¢ fails the guard", () => {
-    const problems = checkPriceList(PACK_LIST.packs, withKind("argument_draft", { ...PRICE_LIST.kinds.argument_draft, costCapUsd: 0.96 }));
+  test("M4g-1, K-04: an argument draft with a cap above 57.3¢ fails the guard", () => {
+    const problems = checkPriceList(PACK_LIST.packs, withKind("argument_draft", { ...PRICE_LIST.kinds.argument_draft, costCapUsd: 0.58 }));
     expect(problems).toEqual([expect.stringMatching(/^The kind argument_draft .*cap/)]);
   });
 });

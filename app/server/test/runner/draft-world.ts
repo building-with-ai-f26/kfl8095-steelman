@@ -18,14 +18,14 @@ import type { CheckBoard, Cited } from "./check-world.ts";
 
 export const link = (n: number): string => `https://news.example/story-${n}`;
 
-/** A board whose first wording, in the row `argument`, cites these sources, with AI on and 12 credits for Ben: the check's 5 and 7 more, so a draft of 10 credits leaves him 2 (M4f-6). */
+/** A board whose first wording, in the row `argument`, cites these sources, with AI on and 12 credits for Ben: the check's 5 and 7 more, so a draft of 6 credits leaves him 6 (M4f-6). */
 export async function draftBoard(client: pg.Client, appDb: Db, ids: IdSource, clock: FakeClock, cited: Cited[] = [link(1)]): Promise<CheckBoard> {
   const b = await checkBoard(client, appDb, ids, clock, cited);
   await appDb.transaction().execute((trx) => grantCredits(trx, { account: b.ben, amount: 7, causedBy: null, at: clock.now() }));
   return b;
 }
 
-/** Ben starts a draft of the row, which spends 10 credits and queues the job. */
+/** Ben starts a draft of the row, which spends 6 credits and queues the job. */
 export async function queuedDraft(services: JobServices, b: CheckBoard, focus = ""): Promise<string> {
   const started = await startJob(services, { kind: "wording_draft", board: b.board, person: b.ben, argument: b.argument, focus }, () => {});
   if (started.status !== "started") throw new Error(`The start was refused: ${JSON.stringify(started)}`);

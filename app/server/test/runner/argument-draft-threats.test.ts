@@ -243,7 +243,7 @@ describe("cost and time", () => {
     await expectNothing(b, job, "failed");
   });
 
-  test("M4g-4, K-04: the price guard's numbers show the 75¢ cap under what 10 credits bring in", () => {
+  test("M4g-4, K-04: the price guard's numbers show the 54¢ cap under what 6 credits bring in", () => {
     const price = priceOf("argument_draft");
     expect(price.costCapUsd).toBeLessThan(price.credits * cheapestCreditNetValueUsd(PACK_LIST.packs));
   });
