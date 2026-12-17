@@ -37,16 +37,16 @@ const cents = (usd: number) => Math.round(usd * 10_000) / 100;
 
 describe("the cap at each price", () => {
   test("M4j-5, K-04: at the floor each kind keeps its decided cap", () => {
-    expect(capFor("wording_draft", 10)).toBe(0.75);
-    expect(capFor("argument_draft", 10)).toBe(0.75);
+    expect(capFor("wording_draft", 6)).toBe(0.54);
+    expect(capFor("argument_draft", 6)).toBe(0.54);
     expect(capFor("check", 1)).toBe(0.095);
     expect(capFor("wording_sketch", 1)).toBe(0.09);
     expect(capFor("argument_sketch", 1)).toBe(0.09);
   });
 
-  test("M4j-5, K-04: above the floor the cap grows in proportion: a draft at 12 credits has 90¢, and a draft without sources at 2 has 18¢", () => {
-    expect(capFor("wording_draft", 12)).toBe(0.9);
-    expect(capFor("argument_draft", 20)).toBe(1.5);
+  test("M4j-5, K-04: above the floor the cap grows in proportion: a draft at 12 credits has 108¢, and a draft without sources at 2 has 18¢", () => {
+    expect(capFor("wording_draft", 12)).toBe(1.08);
+    expect(capFor("argument_draft", 20)).toBe(1.8);
     expect(capFor("wording_sketch", 2)).toBe(0.18);
     expect(capFor("argument_sketch", 2)).toBe(0.18);
   });
@@ -84,13 +84,13 @@ describe("the price at a time", () => {
     const row = await addRow("wording_draft", 12, 0.9, at(1));
 
     const price = await currentPrice(appDb, "wording_draft", at(2));
-    expect(price).toEqual({ kind: "wording_draft", credits: 12, costCapUsd: 0.9, version: `${PRICE_LIST.version}+ai_price-${row}`, row, paused: false });
+    expect(price).toEqual({ kind: "wording_draft", credits: 12, costCapUsd: 1.08, version: `${PRICE_LIST.version}+ai_price-${row}`, row, paused: false });
   });
 
   test("M4j-5, K-04: a row whose time is still ahead doesn't apply until then", async () => {
     await addRow("argument_draft", 12, 0.9, at(30), { written: at(0) });
 
-    expect((await currentPrice(appDb, "argument_draft", at(29))).credits).toBe(10);
+    expect((await currentPrice(appDb, "argument_draft", at(29))).credits).toBe(6);
     expect((await currentPrice(appDb, "argument_draft", at(30))).credits).toBe(12);
   });
 

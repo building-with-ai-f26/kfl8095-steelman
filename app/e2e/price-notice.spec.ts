@@ -78,7 +78,7 @@ test.describe("a rise waiting", () => {
       await shot(page, "start-hint", width);
       // Search on is the researched draft, which has no rise waiting.
       await aiForm(page).getByRole("switch", { name: "Search", exact: true }).click();
-      await expect(price(page)).toHaveText("10 credits");
+      await expect(price(page)).toHaveText("6 credits");
       await expect(start(page)).toHaveAttribute("data-tooltip", "Start");
 
       await page.goto("/account");

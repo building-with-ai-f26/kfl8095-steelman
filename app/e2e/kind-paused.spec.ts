@@ -36,7 +36,7 @@ for (const width of [1280, 375]) {
     await aiForm(page).locator(".sm-ai-start").click();
 
     await expect(aiForm(page).getByRole("status")).toHaveText(PAUSED);
-    await expect(aiForm(page).locator(".sm-ai-price")).toHaveText("10 credits");
+    await expect(aiForm(page).locator(".sm-ai-price")).toHaveText("6 credits");
     await expect(aiForm(page).getByRole("switch", { name: "Search", exact: true })).toHaveCount(0);
     expect(((await board.api("jordan_w").get("../../account/jobs")) as { balance: number; running: unknown[]; paused: string[] }).balance).toBe(12);
     expect(((await board.api("jordan_w").get("../../account/jobs")) as { running: unknown[] }).running).toEqual([]);

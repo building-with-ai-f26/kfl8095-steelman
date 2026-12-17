@@ -64,7 +64,7 @@ describe("Gemini 4 Hydrogen writes every AI draft", () => {
     }
     for (const kind of ["wording_draft", "argument_draft"] as const) {
       expect(priceOf(kind).measured?.estimate, kind).toBe(false);
-      expect(PRICE_LIST.kinds[kind]).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20 });
+      expect(PRICE_LIST.kinds[kind]).toMatchObject({ credits: 6, costCapUsd: 0.54, timeCapMinutes: 20 });
     }
     expect(checkPriceList(PACK_LIST.packs, PRICE_LIST)).toEqual([]);
   });

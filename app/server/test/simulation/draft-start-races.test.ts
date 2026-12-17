@@ -70,7 +70,7 @@ describe("starting a wording draft under races", () => {
     expect(ended.find((answer) => answer.status === "refused")).toEqual({ status: "refused", reason: "already_drafting" });
     expect(await draftsOf(b)).toHaveLength(1);
     expect(await spendsOf(b)).toBe(1);
-    expect((await db.client.query("select balance from credit_account where account_id = $1", [b.ben])).rows[0].balance).toBe(7);
+    expect((await db.client.query("select balance from credit_account where account_id = $1", [b.ben])).rows[0].balance).toBe(11);
   });
 });
 
@@ -100,6 +100,6 @@ describe("starting a side's argument draft under races", () => {
     expect(ended.find((answer) => answer.status === "refused")).toEqual({ status: "refused", reason: "already_drafting" });
     expect(await sideDraftsOf(b)).toHaveLength(1);
     expect(await spendsOf(b)).toBe(1);
-    expect((await db.client.query("select balance from credit_account where account_id = $1", [b.ben])).rows[0].balance).toBe(15);
+    expect((await db.client.query("select balance from credit_account where account_id = $1", [b.ben])).rows[0].balance).toBe(19);
   });
 });

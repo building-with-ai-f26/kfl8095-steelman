@@ -202,11 +202,11 @@ describe("the limits", () => {
     expect(second.spentUsd).toBeLessThanOrEqual(limitUsd);
   });
 
-  test("K-04: a draft that could pass the app's own 75¢ cap stops the run before the call", async () => {
-    const fake = pretend({ writeUsd: 0.74 });
+  test("K-04: a draft that could pass the app's own 54¢ cap stops the run before the call", async () => {
+    const fake = pretend({ writeUsd: 0.53 });
     const result = await run(fake, { limitUsd: 10 });
     expect(fake.sent.map((call) => call.step)).toEqual(["search", "write"]);
-    expect(result.stopped).toMatch(/75¢/);
+    expect(result.stopped).toMatch(/54¢/);
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]!.complete).toBe(false);
   });

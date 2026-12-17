@@ -64,9 +64,9 @@ const CLOSED: Record<Persona, { status: number; reason: string }> = {
 };
 
 describe("who may ask for a wording draft", () => {
-  test("M4f-1, K-03, K-04: on an open steelman, a Contributor and every role above start a draft for 10 credits, and the others are refused and spend nothing", async () => {
+  test("M4f-1, K-03, K-04: on an open steelman, a Contributor and every role above start a draft for 6 credits, and the others are refused and spend nothing", async () => {
     const { b, person } = await cast();
-    // 7 credits more than cast's 5, so a draft of 10 credits leaves 2 (M4f-6).
+    // 7 credits more than cast's 5, so a draft of 6 credits leaves 6 (M4f-6).
     for (const persona of PERSONAS) if (person[persona]) await api.grant(person[persona]!, 7);
     for (const persona of PERSONAS) {
       const account = person[persona];
@@ -74,7 +74,7 @@ describe("who may ask for a wording draft", () => {
       const expected = OPEN[persona];
       expect(answer.status, persona).toBe(expected.status);
       if (expected.status === 200) {
-        expect(answer.body, persona).toMatchObject({ status: "started", balance: 2, job: { kind: "wording_draft", board: b.board, argument: b.argument, revision: null, state: "queued", price: 10 } });
+        expect(answer.body, persona).toMatchObject({ status: "started", balance: 6, job: { kind: "wording_draft", board: b.board, argument: b.argument, revision: null, state: "queued", price: 6 } });
         expect(answer.body.job, persona).not.toHaveProperty("option");
         expect(api.queued, persona).toContain(answer.body.job.job);
         // Stopped at once, so the next persona's start isn't the same thing twice.
@@ -106,16 +106,16 @@ describe("who may ask for a wording draft", () => {
 
 // The side's draft (K-03, K-04, M4g-1; the M4g backlog's "Who may ask, and
 // the limits"): POST /api/boards/:board/options/:option/drafts, with the same
-// roles and refusals as a row's draft, for 10 credits. It refuses an option
+// roles and refusals as a row's draft, for 6 credits. It refuses an option
 // that isn't on the steelman (404) or is deleted (option_deleted), and a
 // running draft of the same person for the same side (already_drafting).
 // Wording drafts and argument drafts count together toward the 5 an hour.
 
-const SIDE_PRICE = 10;
+const SIDE_PRICE = 6;
 
 /**
  * Stops every job still queued or running, as the person who asked, after each of the side's tests. A queued job counts
- * toward the daily ceiling at its cap, and an argument draft's cap is 75¢, so jobs left queued would add up to the
+ * toward the daily ceiling at its cap, and an argument draft's cap is 54¢, so jobs left queued would add up to the
  * ceiling across the file's tests.
  */
 async function stopActive(): Promise<void> {
@@ -126,7 +126,7 @@ async function stopActive(): Promise<void> {
 describe("who may ask for a side's argument draft", () => {
   afterEach(stopActive);
 
-  test("M4g-1, K-03, K-04: on an open steelman, a Contributor and every role above start a side's draft for 10 credits, and the others are refused and spend nothing", async () => {
+  test("M4g-1, K-03, K-04: on an open steelman, a Contributor and every role above start a side's draft for 6 credits, and the others are refused and spend nothing", async () => {
     const { b, person } = await cast();
     for (const persona of PERSONAS) {
       const account = person[persona];
@@ -190,20 +190,20 @@ async function pastJob(b: SeededBoard, kind: string, minutesAgo: number): Promis
 describe("starting a side's argument draft", () => {
   afterEach(stopActive);
 
-  test("M4g-1, K-03, K-04: Ben asks for a side's draft with a note, pays 10 credits, and the draft is queued for that option with the note trimmed", async () => {
+  test("M4g-1, K-03, K-04: Ben asks for a side's draft with a note, pays 6 credits, and the draft is queued for that option with the note trimmed", async () => {
     const b = await sideWorld();
     const answer = await askSide(b, { body: { focus: "  Look into what families say.  " } });
     expect(answer.status).toBe(200);
     expect(answer.body).toEqual({
       status: "started",
-      balance: 5,
+      balance: 9,
       job: expect.objectContaining({ kind: "argument_draft", board: b.board, option: b.yes, revision: null, state: "queued", step: null, price: SIDE_PRICE }),
     });
     expect(answer.body.job).not.toHaveProperty("argument");
     expect(answer.body.job).not.toHaveProperty("focus");
     const row = (await db.client.query("select argument_id, option_id, focus, version_id, rev, price, price_version, cost_cap_usd from ai_job where id = $1", [answer.body.job.job])).rows[0];
     expect(row).toMatchObject({ argument_id: null, option_id: b.yes, focus: "Look into what families say.", version_id: null, rev: null, price: SIDE_PRICE });
-    expect(Number(row.cost_cap_usd)).toBe(0.75);
+    expect(Number(row.cost_cap_usd)).toBe(0.54);
   });
 
   test("M4g-1, K-03: a deleted option answers option_deleted, and another steelman's option, or an ID that isn't one, answers 404", async () => {
@@ -263,17 +263,17 @@ describe("each refusal of a side's draft answers its reason and spends nothing",
 
   test("M4g-1, K-04: too few credits answers short with the price and the balance", async () => {
     const b = await sideWorld();
-    await api.db.transaction().execute((trx) => spendCredits(trx, { account: b.ben, price: 6, at: api.clock.now() }));
-    await sideRefused(b, await askSide(b), 409, { reason: "short", price: SIDE_PRICE, balance: 9 }, { balance: 9, jobs: 0 });
+    await api.db.transaction().execute((trx) => spendCredits(trx, { account: b.ben, price: 10, at: api.clock.now() }));
+    await sideRefused(b, await askSide(b), 409, { reason: "short", price: SIDE_PRICE, balance: 5 }, { balance: 5, jobs: 0 });
   });
 
   test("M4g-1, K-03, K-04: a draft of the same side by the same person, queued or running, answers already_drafting", async () => {
     const b = await sideWorld(30);
     const first = await askSide(b);
     expect(first.status).toBe(200);
-    await sideRefused(b, await askSide(b), 409, { reason: "already_drafting" }, { balance: 20, jobs: 1 });
+    await sideRefused(b, await askSide(b), 409, { reason: "already_drafting" }, { balance: 24, jobs: 1 });
     expect(await claimJob(api.services, first.body.job.job)).toBe("claimed");
-    await sideRefused(b, await askSide(b), 409, { reason: "already_drafting" }, { balance: 20, jobs: 1 });
+    await sideRefused(b, await askSide(b), 409, { reason: "already_drafting" }, { balance: 24, jobs: 1 });
   });
 
   test("M4g-1, K-03: another person's draft of the side, Ben's of the other side, and Ben's wording draft of a row on the side don't stop Ben's", async () => {

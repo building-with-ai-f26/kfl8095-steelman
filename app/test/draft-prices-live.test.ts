@@ -49,8 +49,8 @@ describe("the drafts with sources have measured prices", () => {
     }
   });
 
-  test("K-04: the builder's 10 credits, 75¢ cap, and 20 minutes stay, and both price guards pass", () => {
-    for (const kind of KINDS) expect(PRICE_LIST.kinds[kind], kind).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20 });
+  test("K-04: the builder's 6 credits, 54¢ cap, and 20 minutes hold, and both price guards pass", () => {
+    for (const kind of KINDS) expect(PRICE_LIST.kinds[kind], kind).toMatchObject({ credits: 6, costCapUsd: 0.54, timeCapMinutes: 20 });
     expect(checkPriceList(PACK_LIST.packs, PRICE_LIST)).toEqual([]);
     expect(checkPriceBands(PACK_LIST.packs, PRICE_LIST)).toEqual([]);
   });

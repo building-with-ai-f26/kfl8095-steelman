@@ -12,7 +12,7 @@ import { addSpace, addSpaceMember } from "../support/space.ts";
 // Starting a wording draft (K-03, K-04, M4f-1; the M4f backlog's opening
 // paragraphs). POST /api/boards/:board/arguments/:argument/drafts takes the
 // asker's note, `{ focus }`, trimmed and at most 200 characters, and starts
-// one draft of the row for 10 credits. Besides M4c's refusals (AI off, too
+// one draft of the row for 6 credits. Besides M4c's refusals (AI off, too
 // few credits, the hourly limit, and the daily ceiling), it refuses a
 // deleted argument, a row with no wording anyone can read, a draft of the
 // same row by the same person already queued or running, and a sixth draft
@@ -48,21 +48,21 @@ async function pastJob(b: SeededBoard, kind: string, minutesAgo: number): Promis
 }
 
 describe("starting a wording draft", () => {
-  test("M4f-1, K-03, K-04: Ben asks for a draft of a row with a note, pays 10 credits, and the draft is queued for that argument with the note trimmed", async () => {
+  test("M4f-1, K-03, K-04: Ben asks for a draft of a row with a note, pays 6 credits, and the draft is queued for that argument with the note trimmed", async () => {
     const b = await world();
     const answer = await ask(b, { body: { focus: "  Make it shorter and plainer.  " } });
     expect(answer.status).toBe(200);
     expect(answer.body).toEqual({
       status: "started",
-      balance: 2,
-      job: expect.objectContaining({ kind: "wording_draft", board: b.board, argument: b.argument, revision: null, state: "queued", step: null, price: 10 }),
+      balance: 6,
+      job: expect.objectContaining({ kind: "wording_draft", board: b.board, argument: b.argument, revision: null, state: "queued", step: null, price: 6 }),
     });
     expect(answer.body.job).not.toHaveProperty("option");
     expect(answer.body.job).not.toHaveProperty("focus");
     expect(api.queued).toContain(answer.body.job.job);
-    expect(await balance(b.ben)).toBe(2);
+    expect(await balance(b.ben)).toBe(6);
     const row = (await db.client.query("select argument_id, option_id, focus, version_id, rev, price, price_version from ai_job where id = $1", [answer.body.job.job])).rows[0];
-    expect(row).toMatchObject({ argument_id: b.argument, option_id: null, focus: "Make it shorter and plainer.", version_id: null, rev: null, price: 10 });
+    expect(row).toMatchObject({ argument_id: b.argument, option_id: null, focus: "Make it shorter and plainer.", version_id: null, rev: null, price: 6 });
     expect(row.price_version).toMatch(/wording-draft/);
   });
 
@@ -119,7 +119,7 @@ describe("starting a wording draft", () => {
 
 /**
  * Stops every job still queued or running, as the person who asked, after each test (M4f-6), as the matrix file's
- * stopActive does. A queued draft counts toward the daily ceiling at its 75¢ cap, so drafts left queued by the tests
+ * stopActive does. A queued draft counts toward the daily ceiling at its 54¢ cap, so drafts left queued by the tests
  * before would reach the ceiling across the file.
  */
 async function stopActive(): Promise<void> {
@@ -168,7 +168,7 @@ describe("each refusal answers its reason and spends nothing", () => {
   test("M4f-1, K-04: too few credits answers short with the price and the balance", async () => {
     const b = await world();
     await api.db.transaction().execute((trx) => spendCredits(trx, { account: b.ben, price: 10, at: api.clock.now() }));
-    await refusedForNothing(b, await ask(b), 409, { reason: "short", price: 10, balance: 2 }, { balance: 2, jobs: 0 });
+    await refusedForNothing(b, await ask(b), 409, { reason: "short", price: 6, balance: 2 }, { balance: 2, jobs: 0 });
   });
 
   test("M4f-1, K-03: a deleted argument answers argument_deleted", async () => {
@@ -207,9 +207,9 @@ describe("each refusal answers its reason and spends nothing", () => {
     const b = await world(17);
     const first = await ask(b);
     expect(first.status).toBe(200);
-    await refusedForNothing(b, await ask(b), 409, { reason: "already_drafting" }, { balance: 7, jobs: 1 });
+    await refusedForNothing(b, await ask(b), 409, { reason: "already_drafting" }, { balance: 11, jobs: 1 });
     expect(await claimJob(api.services, first.body.job.job)).toBe("claimed");
-    await refusedForNothing(b, await ask(b), 409, { reason: "already_drafting" }, { balance: 7, jobs: 1 });
+    await refusedForNothing(b, await ask(b), 409, { reason: "already_drafting" }, { balance: 11, jobs: 1 });
   });
 
   test("M4f-1, K-03: another person's draft of the row, or Ben's of another row, doesn't stop Ben's", async () => {
