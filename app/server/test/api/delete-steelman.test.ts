@@ -369,6 +369,66 @@ describe("AI jobs on a steelman that is deleted", () => {
     expect(await spendTheDay(b.ben)).toMatchObject({ status: "started" });
   });
 
+  /** A steelman of Ana's with AI on, where Ben may ask. */
+  const anasSteelman = async () => {
+    const s = await seedBoard(db.client, ids);
+    await db.client.query("update board set ai_on = true where id = $1", [s.board]);
+    await db.client.query("update board_member set account_id = $2 where board_id = $1 and role = 'owner'", [s.board, b.ana]);
+    await addMember(db.client, s.board, b.ben, "editor");
+    return s.board;
+  };
+  const startOn = (board: string, person: string) => startJob(services, { kind: "test", board, person });
+  /** Starts this many of the person's jobs, then has Ana delete the steelman while they run, each having cost this much. */
+  const endedByAna = async (board: string, person: string, costs: number[]) => {
+    const jobs: string[] = [];
+    while (jobs.length < costs.length) {
+      const answer = await startOn(board, person);
+      if (answer.status !== "started") return answer;
+      await claimJob(services, answer.job.job);
+      jobs.push(answer.job.job);
+    }
+    api.clock.advance(1000);
+    expect((await remove(b.ana, board)).status).toBe(200);
+    for (const [index, job] of jobs.entries()) await recordLateCost(services, job, costs[index]!);
+    await restore(b.ana, board);
+    return { status: "started" };
+  };
+  const newDay = async () => {
+    api.clock.advance(DAY);
+    for (const person of [b.ana, b.ben]) await appDb.transaction().execute((trx) => grantCredits(trx, { account: person, amount: 20, causedBy: null, at: api.clock.now() }));
+  };
+
+  test("I-08, K-04: only the first deletion by someone else in a day is excused, however many of the person's jobs it ended, and tomorrow there is one again", async () => {
+    await newDay();
+    const board = await anasSteelman();
+    await endedByAna(board, b.ben, [DAILY_UNPAID_USD, DAILY_UNPAID_USD]);
+    // The first is excused whole. The second counts, and one more job is refused.
+    expect(await endedByAna(board, b.ben, [DAILY_UNPAID_USD])).toEqual({ status: "started" });
+    expect(await startOn(board, b.ben)).toEqual({ status: "refused", reason: "unpaid_limit" });
+    await newDay();
+    expect(await endedByAna(board, b.ben, [DAILY_UNPAID_USD])).toEqual({ status: "started" });
+    expect(await startOn(board, b.ben)).toMatchObject({ status: "started" });
+  });
+
+  test("I-08, K-04: two people who start and delete in turn are refused, on one steelman or on a new one each time", async () => {
+    for (const fresh of [false, true]) {
+      await newDay();
+      let board = await anasSteelman();
+      const answers: string[] = [];
+      let ran = 0;
+      for (let round = 0; round < 8; round++) {
+        if (fresh) board = await anasSteelman();
+        const answer = await endedByAna(board, b.ben, [0.2]);
+        answers.push(answer.status === "started" ? "started" : (answer as { reason: string }).reason);
+        if (answer.status === "started") ran++;
+        else break;
+      }
+      // One excused, then three that cost 60 cents together, as three jobs that Ben stopped himself would.
+      expect(answers, fresh ? "new steelmen" : "one steelman").toEqual(["started", "started", "started", "started", "unpaid_limit"]);
+      expect(ran).toBe(4);
+    }
+  });
+
   test("I-08, K-04: a job that the asker's own deletion ended counts, so deleting and restoring doesn't run AI for nothing", async () => {
     expect(await spendTheDay(b.ana)).toEqual({ status: "refused", reason: "unpaid_limit" });
     // Deleting it again, or someone else's deletion, later, doesn't take that back.

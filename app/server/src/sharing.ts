@@ -96,8 +96,8 @@ export async function setBoardSpace({ db, clock }: Services, boardId: string, pe
           // UPDATE) is waited for and the visibility it leaves is what's checked. This write holds its board already,
           // which reverses Make public's order of the space and then its boards. Against Make public it stays safe
           // because this board isn't in the space yet: a move into the space it is in answered already done above,
-          // before this lock, and Make public takes only the boards already in its space. The rule, and the one
-          // circle it leaves, are at spaces.ts's boardsAfter (M3d-43).
+          // before this lock, and Make public takes only the boards already in its space. The rule, and the
+          // circles it leaves, are at spaces.ts's boardsAfter (M3d-43).
           .forShare("s")
           .executeTakeFirst();
         if (!mine || canInSpace(person, asSpaceRole(mine.role), "space_read") !== null) return { refused: "no_space" };

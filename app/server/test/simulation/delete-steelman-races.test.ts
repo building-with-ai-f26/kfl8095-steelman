@@ -7,6 +7,7 @@ import { grantCredits } from "../../src/credits.ts";
 import { createDatabase } from "../../src/db/database.ts";
 import type { Db } from "../../src/db/database.ts";
 import { deleteSteelman, eraseSteelman } from "../../src/deleted-boards.ts";
+import { takeUpInvite } from "../../src/invites.ts";
 import { startJob } from "../../src/runner/jobs.ts";
 import type { JobServices } from "../../src/runner/jobs.ts";
 import { joinSpace, setSpaceAi } from "../../src/spaces.ts";
@@ -138,6 +139,30 @@ describe("with Delete account at the same moment", () => {
     const name = await username(b.ana);
     expect(await together("select 1 from option where board_id = $1 for update", [b.board], [() => eraseSteelman(services, b.board, b.ana), () => deleteAccount(appDb, clock, b.ana, name)])).toEqual(["done", "done"]);
     expect((await rows("select question from board where id = $1", [b.board]))[0].question).toBe("");
+  });
+
+  test("I-08, H-01: erasing a steelman, while someone with an invitation to it opens it, finishes both, and lets nobody in", async () => {
+    const invitee = await addAccount(db.client, ids, "invitee", { confirmed: true });
+    await db.client.query("insert into invite (id, board_id, email, role, invited_by, invited_at) select $1, $2, lower(email), 'voter', $3, $4 from account where id = $5", [ids.itemId(), b.board, b.ana, clock.now(), invitee]);
+    // The test holds the invitation, so the one who opens the steelman stops at it, and then the erasure does what it does
+    // up to the same invitation.
+    const open = () => takeUpInvite(appDb, clock, b.board, invitee).then(() => "done");
+    const name = await username(b.ana);
+    await db.client.query("delete from board_member where board_id = $1 and role <> 'owner'", [b.board]);
+    expect(await together("select 1 from invite where board_id = $1 for update", [b.board], [open, () => deleteAccount(appDb, clock, b.ana, name)])).toEqual(["done", "done"]);
+    expect(await rows("select question from board where id = $1", [b.board])).toEqual([{ question: "" }]);
+    expect(await rows("select 1 from board_member where board_id = $1", [b.board])).toEqual([]);
+    expect(await rows("select 1 from invite where board_id = $1", [b.board])).toEqual([]);
+  });
+
+  test("I-08, H-01: someone with an invitation who opens a steelman while it is being erased waits, and isn't let in", async () => {
+    const invitee = await addAccount(db.client, ids, "invitee", { confirmed: true });
+    await db.client.query("insert into invite (id, board_id, email, role, invited_by, invited_at) select $1, $2, lower(email), 'voter', $3, $4 from account where id = $5", [ids.itemId(), b.board, b.ana, clock.now(), invitee]);
+    await db.client.query("delete from board_member where board_id = $1 and role <> 'owner'", [b.board]);
+    const name = await username(b.ana);
+    const open = () => takeUpInvite(appDb, clock, b.board, invitee).then(() => "done");
+    expect(await together("select 1 from option where board_id = $1 for update", [b.board], [() => deleteAccount(appDb, clock, b.ana, name), open])).toEqual(["done", "done"]);
+    expect(await rows("select 1 from board_member where board_id = $1", [b.board])).toEqual([]);
   });
 
   test("M-07: Delete account waits for a vote that is still being saved, though nothing yet says where it is, and takes it back", async () => {

@@ -562,21 +562,26 @@ export async function finishJobIn(trx: Trx, job: string, done: { costUsd: number
 
 /**
  * Whether the person's unpaid jobs that ended today (UTC) have cost DAILY_UNPAID_USD. The caller holds their credit
- * account row. A job that ended because someone else deleted the steelman isn't their doing, so it doesn't count. One
- * that their own deletion ended does, or an Owner could start a job, delete the steelman, restore it, and start again,
- * and run paid AI for nothing (I-08). A deletion's change row has the moment its jobs ended and names who made it.
+ * account row. Jobs that ended because someone else deleted the steelman aren't their doing, so the first such deletion
+ * in a day is excused, with every job of theirs it ended, whatever the steelman. Every later one counts, or two people,
+ * or one with two accounts, could start and delete in turn and run paid AI for nothing (I-08). One's own deletion always
+ * counts. A deletion's change row has the moment its jobs ended and names who made it.
  */
 async function pastUnpaidLimit(trx: Trx, person: string, now: Date): Promise<boolean> {
   const unpaid: JobState[] = ["failed", "stopped", "cancelled"];
+  const today = startOfDay(now);
   const spent = await trx
     .selectFrom("ai_job")
     .select((eb) => eb.fn.sum<string | null>("cost_usd").as("usd"))
     .where("asked_by", "=", person)
     .where("state", "in", unpaid)
-    .where("ended_at", ">=", startOfDay(now))
+    .where("ended_at", ">=", today)
     .where(
-      sql<boolean>`(ended_reason is distinct from ${STEELMAN_DELETED}
-        or exists (select 1 from change c where c.board_id = ai_job.board_id and c.kind = 'board_deleted' and c.at = ai_job.ended_at and c.actor_id = ai_job.asked_by))`,
+      sql<boolean>`(ended_reason is distinct from ${STEELMAN_DELETED} or not exists (select 1 from (
+        select j.board_id, j.ended_at from ai_job j
+        where j.asked_by = ${person} and j.ended_reason = ${STEELMAN_DELETED} and j.ended_at >= ${today}
+          and not exists (select 1 from change c where c.board_id = j.board_id and c.kind = 'board_deleted' and c.at = j.ended_at and c.actor_id = j.asked_by)
+        order by j.ended_at, j.board_id limit 1) excused where excused.board_id = ai_job.board_id and excused.ended_at = ai_job.ended_at))`,
     )
     .executeTakeFirstOrThrow();
   return Number(spent.usd ?? 0) >= DAILY_UNPAID_USD;

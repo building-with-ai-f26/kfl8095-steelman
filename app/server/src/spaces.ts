@@ -76,9 +76,12 @@ interface SpaceWriteSteps<Loaded> {
    * and turning off a space's AI takes its space before the jobs that a board write may hold, so both hold the space
    * FOR NO KEY UPDATE too (I-08).
    *
-   * One circle is left, and in it Postgres aborts one of the writes, which answers a 500 that can be retried, as
-   * the builder accepts for removals (answer 9 of Nov 29). Nothing retries a write itself. It needs two spaces to go
-   * public at once while two boards cross between them, one each way.
+   * Two circles are known to be left, and in each Postgres aborts one of the writes, which answers a 500 that can be
+   * retried, as the builder accepts for removals (answer 9 of Nov 29). Nothing retries a write itself. The first needs
+   * two spaces to go public at once while two boards cross between them, one each way. The second needs three writes at
+   * once (I-08): a steelman in a space is deleted, restored, or erased, which holds the board and then needs its key to
+   * the space; someone on it who isn't in that space deletes their account, which holds the account and waits on the
+   * board; and an invitation of that same person holds the space FOR UPDATE and waits on their account.
    */
   boardsAfter?: true;
   /** Step 4. Null when the thing isn't there. */
