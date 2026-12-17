@@ -561,7 +561,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   // price. Without a queue there is nothing to run it, so the route isn't there. Each refusal carries its reason and
   // its numbers (jobStartReply); an old revision answers revision_changed, so the browser refreshes.
   app.post<{ Params: { board: string; version: string } }>("/api/boards/:board/versions/:version/checks", async (request, reply) => {
-    if (!jobs) return reply.code(404).send({ reason: "not_found" });
+    if (!jobs || !aiStarts?.checks) return reply.code(404).send({ reason: "not_found" });
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const { board, version } = request.params;
     if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(version).success) return reply.code(404).send({ reason: "not_found" });
