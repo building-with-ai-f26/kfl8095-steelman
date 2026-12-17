@@ -33,6 +33,19 @@ export const MAX_HTML_CHARS = 2 * 1024 * 1024;
 /** Below this many characters of body text, after spacing is collapsed, a page has too little text to judge. */
 export const MIN_TEXT_CHARS = 600;
 
+/**
+ * A page that says it isn't free to read is read only when it also states how many words the article has, and holds
+ * between these shares of them. Under the first, part of the article is missing. Over the second, so much else is on
+ * the page that it may hide the gap.
+ */
+export const WHOLE_ARTICLE_SHARES = { least: 0.9, most: 1.2 } as const;
+
+/** A stated length under this many words doesn't count: it may be the preview's own, or a preview and a few notes may reach it. */
+export const MIN_STATED_WORDS = 800;
+
+/** Below this many words a line is a heading, a link, or a caption, so it isn't counted as part of the article. */
+export const MIN_PROSE_LINE_WORDS = 12;
+
 /** The saved text is cut to this many UTF-8 bytes, which bounds what a model is sent. */
 export const MAX_TEXT_BYTES = 60_000;
 
