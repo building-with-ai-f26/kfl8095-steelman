@@ -47,6 +47,6 @@ test("M4j-7, K-04: with the credits short too, the hint says both, the lock firs
 
 test("M4j-7, K-04: with no notice, Start is as it was", () => {
   const html = renderToString(<DraftStart price={10} balance={20} canBuy={false} sending={false} noteId="note" onStart={() => {}} />);
-  expect(html).not.toContain("data-tooltip");
+  expect(html).toContain('data-tooltip="Start"');
   expect(html).not.toContain("aria-describedby");
 });

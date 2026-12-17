@@ -34,7 +34,7 @@ test("M4j-5, K-04: Start with an old price is refused and spends nothing, says t
   await leadRow(page).getByRole("button", { name: "Compare 2 wordings of this argument" }).click();
   await leadRow(page).locator(".sm-track").getByRole("button", { name: "Suggest a better version" }).click();
   await page.getByRole("form", { name: "Suggest a version" }).getByRole("button", { name: "AI draft", exact: true }).click();
-  await expect(start(page)).toHaveText("Start · 1 credit");
+  await expect(aiForm(page).locator(".sm-ai-price")).toHaveText("1 credit");
 
   // A reprice moves the draft without sources to 2 credits while the form is open.
   await board.inDatabase((db) =>
@@ -45,7 +45,7 @@ test("M4j-5, K-04: Start with an old price is refused and spends nothing, says t
   );
   await start(page).click();
   await expect(aiForm(page)).toContainText(SAID);
-  await expect(start(page)).toHaveText("Start · 2 credits");
+  await expect(aiForm(page).locator(".sm-ai-price")).toHaveText("2 credits");
   expect(await balanceOf(board)).toBe(12);
   // The 409 is the refusal the form shows, not a fault.
   board.errors.splice(0);

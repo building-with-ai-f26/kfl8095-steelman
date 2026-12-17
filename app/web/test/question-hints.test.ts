@@ -1,13 +1,12 @@
 // Question wording hints (F-02), the prototype's createHints as a pure
-// function: a loaded word, a question that starts with "Why", and an option
-// named Yes or No.
+// function: a loaded word, and a question that starts with "Why". An option
+// named Yes or No has no hint (the builder, Dec 16).
 
 import { expect, test } from "vitest";
 import { questionHints } from "../src/questionHints.ts";
 
 const LOADED_WORDS = ["obviously", "clearly", "finally", "ridiculous", "stupid", "just", "really", "still", "even"];
 const WHY = "A question that starts with “Why” assumes an answer. Try starting it with “Should”.";
-const YES_NO = "Name options as positions, not Yes or No.";
 
 test("F-02: a neutral question with named options gets no hints", () => {
   expect(questionHints("Should our school start an hour later?", ["Start later", "Keep the time"])).toEqual([]);
@@ -44,16 +43,16 @@ test("F-02: Why anywhere but at the start, or as part of a longer word, gets no 
   expect(questionHints("Whyte Street or Main Street for the new park?", ["A", "B"])).toEqual([]);
 });
 
-test("F-02: an option named exactly Yes or No gets the hint, once", () => {
-  expect(questionHints("Should we start later?", ["Yes", "Keep the time"])).toEqual([YES_NO]);
-  expect(questionHints("Should we start later?", ["Start later", "  no "])).toEqual([YES_NO]);
-  expect(questionHints("Should we start later?", ["YES", "No"])).toEqual([YES_NO]);
+test("F-02: an option named exactly Yes or No gets no hint", () => {
+  expect(questionHints("Should we start later?", ["Yes", "Keep the time"])).toEqual([]);
+  expect(questionHints("Should we start later?", ["Start later", "  no "])).toEqual([]);
+  expect(questionHints("Should we start later?", ["YES", "No"])).toEqual([]);
 });
 
 test("F-02: an option that only begins with Yes or No gets no hint", () => {
   expect(questionHints("Should we start later?", ["Yes please", "Not now", "Nope"])).toEqual([]);
 });
 
-test("F-02: all three rules give three hints, in order", () => {
-  expect(questionHints("Why is this clearly better?", ["Yes", "No"])).toEqual(["“clearly” may tilt the question.", WHY, YES_NO]);
+test("F-02: both rules give two hints, in order", () => {
+  expect(questionHints("Why is this clearly better?", ["Yes", "No"])).toEqual(["“clearly” may tilt the question.", WHY]);
 });

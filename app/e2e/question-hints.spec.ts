@@ -8,7 +8,6 @@ import { expect, test } from "./support/board.ts";
 import type { TestBoard } from "./support/board.ts";
 
 const WHY = "A question that starts with “Why” assumes an answer. Try starting it with “Should”.";
-const YES_NO = "Name options as positions, not Yes or No.";
 
 async function sheet(board: TestBoard, width = 1280): Promise<Page> {
   const page = await board.open("lin.zhao", { width });
@@ -43,12 +42,12 @@ test("F-02: the hints sit between the question and the options", async ({ board 
   expect(list!.y + list!.height).toBeLessThanOrEqual(first!.y);
 });
 
-test("F-02: an option named No shows its hint", async ({ board }) => {
+test("F-02: an option named No shows no hint", async ({ board }) => {
   const page = await sheet(board);
 
   await question(page).fill("Should our school start later?");
   await option(page, 2).fill("No");
-  await expect(hints(page).getByRole("listitem")).toHaveText([YES_NO]);
+  await expect(hints(page).getByRole("listitem")).toHaveCount(0);
 });
 
 test("F-02: with hints showing, Create steelman still makes the board, and the hints send and store nothing", async ({ board }) => {
@@ -62,7 +61,7 @@ test("F-02: with hints showing, Create steelman still makes the board, and the h
   await question(page).fill("Why is this clearly better?");
   await option(page, 1).fill("Yes");
   await option(page, 2).fill("No");
-  await expect(hints(page).getByRole("listitem")).toHaveCount(3);
+  await expect(hints(page).getByRole("listitem")).toHaveCount(2);
   expect(sent).toEqual([]);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual(stored);
 
@@ -89,7 +88,7 @@ for (const width of [1280, 375]) {
 
     await question(page).fill("Why is this obviously the best plan for everyone at our school?");
     await option(page, 1).fill("Yes");
-    await expect(hints(page).getByRole("listitem")).toHaveCount(3);
+    await expect(hints(page).getByRole("listitem")).toHaveCount(2);
 
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
