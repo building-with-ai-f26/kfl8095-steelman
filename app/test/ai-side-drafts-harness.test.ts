@@ -148,13 +148,13 @@ describe("live search", () => {
     expect(JSON.stringify(summarizeSideDrafts(run.rows))).not.toContain("quer");
   });
 
-  test("M4g-6, K-03: a live run's result says its page text was search snippets and its checks ran on the draft's model while the check names none", async () => {
+  test("M4g-6, K-03: a live run's result says its page text was search snippets and its checks ran on the evidence check's model", async () => {
     const run = await runSideDrafts({ cases: loadSideCases(CASES).slice(0, 1), models: [MODEL_A], mode: "live", send: scripted().send, newTag });
     const summary = summarizeSideDrafts(run.rows);
-    expect(summary.models[0]!.live).toMatchObject({ pageTextFromSnippets: true, checksOnDraftModel: true });
+    expect(summary.models[0]!.live).toMatchObject({ pageTextFromSnippets: true, checksOnDraftModel: false });
     expect(draftEvalResultProblems("argument_draft", MODEL_A.id, JSON.stringify(summary))).toEqual([]);
     expect(sideSummaryText(summary)).toContain("The page text was the search's snippets, not the pages themselves, so these shares aren't what the app would measure.");
-    expect(sideSummaryText(summary)).toContain(`The checks ran on ${MODEL_A.id}, because the evidence check names no model yet.`);
+    expect(sideSummaryText(summary)).toContain("The checks ran on anthropic/claude-haiku-5.5, the evidence check's model.");
     const recorded = await runSideDrafts({ cases: loadSideCases(CASES).slice(0, 1), models: [MODEL_A], mode: "recorded", send: scripted().send, newTag });
     expect(summarizeSideDrafts(recorded.rows).models[0]!.recorded).toMatchObject({ pageTextFromSnippets: false });
   });

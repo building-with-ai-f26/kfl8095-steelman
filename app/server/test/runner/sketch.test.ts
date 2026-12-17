@@ -82,9 +82,9 @@ async function expectRefunded(b: CheckBoard, job: string, reason: string) {
 }
 
 describe("the draft without sources' kinds", () => {
-  test("M4g-7, K-04: each kind costs 1 credit with a 9¢ cap and a 5-minute time cap, as an estimate, and has the one step write", () => {
+  test("M4g-7, K-04: each kind costs 1 credit with a 9¢ cap and a 5-minute time cap, with its measured cost, and has the one step write", () => {
     for (const kind of ["wording_sketch", "argument_sketch"] as const) {
-      expect(priceOf(kind)).toMatchObject({ credits: 1, costCapUsd: 0.09, timeCapMinutes: 5, measured: { estimate: true } });
+      expect(priceOf(kind)).toMatchObject({ credits: 1, costCapUsd: 0.09, timeCapMinutes: 5, measured: { estimate: false } });
       expect(JOB_STEPS[kind]).toEqual(["write"]);
     }
   });

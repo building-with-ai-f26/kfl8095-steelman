@@ -86,9 +86,9 @@ async function run(job: string, reader: Reader, answers?: RecordedAnswer[]) {
 }
 
 describe("the parts of a check", () => {
-  test("M4e-5, K-02, K-04: a check reads up to 10 sources for 1 credit, may cost 9.5¢ and run 10 minutes, and its measured cost is marked as an estimate", () => {
+  test("M4e-5, K-02, K-04: a check reads up to 10 sources for 1 credit, may cost 9.5¢ and run 10 minutes, and its measured cost comes from the evaluation's result file", () => {
     expect(JOB_STEPS.check).toEqual(["read", "judge", "save"]);
-    expect(PRICE_LIST.kinds.check).toMatchObject({ credits: 1, costCapUsd: 0.095, timeCapMinutes: 10, measured: { estimate: true } });
+    expect(PRICE_LIST.kinds.check).toMatchObject({ credits: 1, costCapUsd: 0.095, timeCapMinutes: 10, measured: { estimate: false, source: `evals/results/${CHECK.promptVersion}.json` } });
     // The price changed on Dec 12, so the list has a new version. Later kinds change it again, so the old one is what is ruled out.
     expect(PRICE_LIST.version).not.toBe("2026-12-11-check-estimate");
     expect(MAX_CHECK_SOURCES).toBe(10);
