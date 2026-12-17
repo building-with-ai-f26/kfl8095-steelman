@@ -16,6 +16,12 @@ export const POLL_MS = 3_000;
 /** …and this often while the tab is hidden, then not at all after this many (ten minutes). */
 const HIDDEN_POLL_MS = 30_000;
 const HIDDEN_POLLS = 20;
+/**
+ * While the steelman is deleted (I-08), whose Owner can restore it, ask this many times as often as the board does: half
+ * a minute, which covers the Owner's Undo. Then ask as a hidden tab does, for ten minutes, and then not at all until
+ * the reader comes back to the tab, so one left open for days costs little.
+ */
+const SOON_RESTORED_POLLS = 10;
 /** How many regular polls in a row wait for a write still on its way, before the board asks anyway (pollDue). */
 const WRITE_HOLDS = 3;
 /** How long "Back online · N sent" stays up. */
@@ -50,7 +56,10 @@ export interface Restructured {
 }
 
 export interface SessionState {
-  /** Ready, or why the board can't be shown: no such board, no access to it, or signed out. */
+  /**
+   * Ready, or why the board can't be shown: no such board, no access to it, or signed out. While it's "deleted", which
+   * its Owner can undo (I-08), the view and everything else here stay as they were, for when it comes back.
+   */
   phase: "loading" | Closed | "ready";
   view: ReaderView | null;
   /** The board's question: as it was when the board opened, then as the Owner renames it (M3b-2). */
@@ -164,6 +173,8 @@ export class BoardSession {
   private tooManyTimer: number | undefined;
   /** Polls since the tab was hidden. */
   private hiddenPolls = 0;
+  /** Polls since the steelman was deleted, or since the reader last came back to the tab on it. */
+  private deletedPolls = 0;
   /** Regular polls held back in a row for a write on its way (pollDue). */
   private heldForWrite = 0;
   private stopped = false;
@@ -234,7 +245,7 @@ export class BoardSession {
     try {
       const snapshot = await this.firstRead();
       if (this.stopped) return;
-      if (!this.opened(snapshot)) return;
+      this.opened(snapshot);
     } catch (error) {
       if (!(error instanceof Unreachable)) throw error;
       // Opened while offline: try again on the next poll.
@@ -259,11 +270,41 @@ export class BoardSession {
   /** Shows the board just read, or why it can't be. Returns whether it's showing. */
   private opened(snapshot: (BoardSnapshot & Standing) | Closed): boolean {
     if (typeof snapshot === "string") {
-      this.set({ phase: snapshot, view: null });
+      this.closedAs(snapshot);
       return false;
     }
     this.set({ phase: "ready", view: openView(snapshot), question: snapshot.board.question, access: snapshot.access, role: snapshot.role, space: snapshot.space ?? null, closing: snapshot.closing ?? null, spaceClosed: snapshot.spaceClosed === true, ai: snapshot.ai ?? null });
     return true;
+  }
+
+  /**
+   * The board can't be shown any more, and why. A deleted steelman may come back (I-08), so what the reader had open,
+   * was typing, and had done is kept, and an Undo that was counting down waits.
+   */
+  private closedAs(phase: Closed): void {
+    if (phase !== "deleted") return this.set({ phase, view: null });
+    if (this.state.phase === "deleted") return;
+    this.deletedPolls = 0;
+    for (const timer of [this.undoTimer, this.optionTimer, this.restructureTimer]) window.clearTimeout(timer);
+    this.set({ phase });
+  }
+
+  /** The Owner restored the steelman: what was waiting goes on. */
+  private cameBack(): void {
+    if (this.state.undo) this.undoTimer = window.setTimeout(() => this.sendHeld(), UNDO_MS);
+    if (this.state.optionGone) this.optionTimer = window.setTimeout(() => this.sendHeldOption(), UNDO_MS);
+    if (this.state.restructured) this.restructureTimer = window.setTimeout(() => this.endRestructured(), UNDO_MS);
+    this.announce("The steelman is back.");
+    void this.flush();
+  }
+
+  /** Whether a write found nothing because the steelman was deleted, which its answer alone doesn't say. */
+  private async deletedMeanwhile(): Promise<boolean> {
+    if (this.state.phase === "ready" && this.state.view && (await readChanges(this.board, this.state.view.seq)) === "deleted") {
+      this.closedAs("deleted");
+      this.schedulePoll();
+    }
+    return this.state.phase === "deleted";
   }
 
   stop(): void {
@@ -647,6 +688,8 @@ export class BoardSession {
     let answer: Answer;
     try {
       answer = await request();
+      // The screen says that the steelman was deleted, so nothing more is said, and what they did is there to do again.
+      if (answer.status === "not_found" && (await this.deletedMeanwhile())) return null;
     } catch (error) {
       if (!(error instanceof Unreachable)) throw error;
       this.fail("Couldn’t reach Steelman. Try again.");
@@ -827,6 +870,7 @@ export class BoardSession {
     let answer: Answer;
     try {
       answer = await addComment(this.board, { id, ...on, body: text });
+      if (answer.status === "not_found" && (await this.deletedMeanwhile())) return "The steelman was deleted, so your comment wasn’t sent. It is still in the box.";
     } catch (error) {
       if (!(error instanceof Unreachable)) throw error;
       return "You’re offline, so your comment wasn’t sent. It is still in the box.";
@@ -853,6 +897,7 @@ export class BoardSession {
     let answer: Answer;
     try {
       answer = await addComment(this.board, { id, ...on, parentId, body: text });
+      if (answer.status === "not_found" && (await this.deletedMeanwhile())) return "The steelman was deleted, so your reply wasn’t sent. It is still in the box.";
     } catch (error) {
       if (!(error instanceof Unreachable)) throw error;
       return "You’re offline, so your reply wasn’t sent. It is still in the box.";
@@ -1069,7 +1114,7 @@ export class BoardSession {
 
   // ── Sending ──
   private async flush(): Promise<void> {
-    if (this.sending || this.state.offline || this.state.tooMany !== null) return;
+    if (this.sending || this.state.offline || this.state.tooMany !== null || this.state.phase === "deleted") return;
     this.sending = true;
     let sentNow = 0;
     try {
@@ -1078,6 +1123,8 @@ export class BoardSession {
         let answer: Answer;
         try {
           answer = await send(this.board, action);
+          // On a deleted steelman the action stays queued, with the rest, until it is restored (I-08).
+          if (answer.status === "not_found" && (await this.deletedMeanwhile())) return;
         } catch (error) {
           if (!(error instanceof Unreachable)) throw error;
           this.set({ offline: true });
@@ -1126,11 +1173,14 @@ export class BoardSession {
   // ── Polling ──
   private schedulePoll(): void {
     window.clearTimeout(this.pollTimer);
-    // A board that can't be shown has nothing to ask about.
-    if (this.stopped || (this.state.phase !== "ready" && this.state.phase !== "loading")) return;
+    const deleted = this.state.phase === "deleted";
+    // A board that can't be shown has nothing to ask about, unless its Owner may restore it.
+    if (this.stopped || (this.state.phase !== "ready" && this.state.phase !== "loading" && !deleted)) return;
     const hidden = document.visibilityState === "hidden";
     if (hidden && ++this.hiddenPolls > HIDDEN_POLLS) return;
-    this.pollTimer = window.setTimeout(() => this.pollDue(), hidden ? HIDDEN_POLL_MS : POLL_MS);
+    if (deleted && ++this.deletedPolls > SOON_RESTORED_POLLS + HIDDEN_POLLS) return;
+    const slow = hidden || (deleted && this.deletedPolls > SOON_RESTORED_POLLS);
+    this.pollTimer = window.setTimeout(() => this.pollDue(), slow ? HIDDEN_POLL_MS : POLL_MS);
   }
 
   /**
@@ -1158,7 +1208,7 @@ export class BoardSession {
   private async poll(): Promise<void> {
     window.clearTimeout(this.pollTimer);
     try {
-      if (this.state.phase === "loading") {
+      if (this.state.phase === "loading" || (this.state.phase === "deleted" && !this.state.view)) {
         if (!this.opened(await this.firstRead())) return;
       } else if (this.state.view) {
         const shares = this.shareCount;
@@ -1166,7 +1216,8 @@ export class BoardSession {
         const asked = new Set(this.sent);
         const changes = await readChanges(this.board, this.state.view.seq);
         // Access can end while the board is open: the owner turned the link off.
-        if (typeof changes === "string") return this.set({ phase: changes, view: null });
+        if (typeof changes === "string") return this.closedAs(changes);
+        const back = this.state.phase === "deleted";
         this.sent = this.sent.filter((action) => !asked.has(action));
         const accessSettled = !this.sharing && shares === this.shareCount;
         const wasModerator = moderates(this.state.role);
@@ -1182,7 +1233,8 @@ export class BoardSession {
         }
         const wasClosed = this.state.closing?.closed ?? false;
         const closing = changes.closing ?? null;
-        this.set({ view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ai: changes.ai ?? null, ...(accessSettled ? { access: changes.access, spaceClosed: changes.spaceClosed === true } : {}), ...(changes.question === undefined ? {} : { question: changes.question }) });
+        this.set({ phase: "ready", view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ai: changes.ai ?? null, ...(accessSettled ? { access: changes.access, spaceClosed: changes.spaceClosed === true } : {}), ...(changes.question === undefined ? {} : { question: changes.question }) });
+        if (back) this.cameBack();
         // Said once, when it changes: the board closed, by hand or by its time, or opened again (M3b-5).
         if ((closing?.closed ?? false) !== wasClosed && !this.closingOwn) this.announce(closing?.closed ? "This board is closed." : "This board is open again.");
         // Reports are sent only to an Editor or the owner (M2-3): becoming one, or no longer being one, needs every wording again.
@@ -1260,6 +1312,7 @@ export class BoardSession {
 
   private readonly visibilityChanged = () => {
     this.hiddenPolls = 0;
+    this.deletedPolls = 0;
     if (document.visibilityState === "hidden") this.schedulePoll();
     // Coming back asks at once.
     else void this.poll();

@@ -19,6 +19,10 @@ const menuButton = (page: Page): Locator => page.getByRole("button", { name: `Op
 const dialog = (page: Page): Locator => page.getByRole("dialog", { name: "Delete this steelman?" });
 const undoBar = (page: Page): Locator => page.locator(".sm-undo");
 const deletedLink = (page: Page): Locator => page.locator("#sm-side").getByRole("link", { name: "Recently deleted" });
+const gone = (page: Page): Locator => page.getByRole("heading", { level: 1, name: "This steelman was deleted." });
+const back = (page: Page): Locator => page.getByRole("heading", { level: 1, name: QUESTION });
+/** The polls a deleted steelman refuses, which the browser logs. */
+const onlyRefused = (errors: string[]) => expect(errors.splice(0).filter((error) => !error.includes("status of 404"))).toEqual([]);
 
 async function deleteFromHome(page: Page): Promise<void> {
   await menuButton(page).click();
@@ -197,6 +201,63 @@ for (const width of SIZES) {
   });
 }
 
+// ── Delete forever, when something else happened to the steelman first ──
+
+for (const [what, first, said] of [
+  ["restored in another tab", "restore", "The steelman was restored, so it wasn’t deleted."],
+  ["erased in another tab", "erase", "The steelman is deleted forever."],
+  ["past its 30 days", "wait", "The steelman’s 30 days are up, and it is erased within a day."],
+] as const) {
+  test(`I-08: Delete forever on a steelman ${what} says what is true of it`, async ({ board }) => {
+    await board.api("maya.chen").delete(`../${board.demo.board}`);
+    const page = await board.open("maya.chen", { at: "/deleted", missingBoards: true });
+    const row = page.getByRole("list", { name: "Recently deleted" }).getByRole("listitem");
+    await row.getByRole("button", { name: `Delete ${QUESTION} forever` }).click();
+    if (first === "restore") await board.api("maya.chen").put("restore", {});
+    if (first === "erase") await board.api("maya.chen").delete(`../deleted/${board.demo.board}`);
+    if (first === "wait") board.clock.advance(30 * DAY);
+    await page.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();
+    await expect(page.getByRole("status").filter({ hasText: said })).toHaveText(said);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    if (first === "restore") {
+      const open = row.getByRole("link", { name: `Open ${QUESTION}` });
+      await expect(open).toBeFocused();
+      await open.click();
+      await expect(back(page)).toBeVisible();
+    } else {
+      await expect(page.getByText("You have no recently deleted steelmen.")).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    }
+    onlyRefused(board.errors);
+  });
+}
+
+test("I-08: Delete forever that can't learn what happened says it failed, and keeps the steelman in the list", async ({ board }) => {
+  await board.api("maya.chen").delete(`../${board.demo.board}`);
+  const page = await board.open("maya.chen", { at: "/deleted", missingBoards: true });
+  const row = page.getByRole("list", { name: "Recently deleted" }).getByRole("listitem");
+  await row.getByRole("button", { name: `Delete ${QUESTION} forever` }).click();
+  await board.api("maya.chen").put("restore", {});
+  await page.route("**/api/boards/deleted", (route) => route.abort());
+  await page.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("Steelman couldn’t delete it. Try again.");
+  await expect(row).toHaveCount(1);
+  expect(board.errors.splice(0).filter((error) => !error.includes("status of 404") && !error.includes("ERR_FAILED"))).toEqual([]);
+});
+
+test("I-08: Delete on the card of a steelman that was erased in another tab says it was already deleted, and offers no Undo", async ({ board }) => {
+  const page = await board.open("maya.chen", { missingBoards: true });
+  await page.goto("/");
+  await menuButton(page).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await board.api("maya.chen").delete(`../${board.demo.board}`);
+  await board.api("maya.chen").delete(`../deleted/${board.demo.board}`);
+  await dialog(page).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(dialog(page).getByRole("alert")).toHaveText("This steelman was already deleted.");
+  await expect(undoBar(page)).toHaveCount(0);
+  onlyRefused(board.errors);
+});
+
 test("I-08: Delete says why it failed and keeps the steelman when Steelman can't be reached", async ({ board }) => {
   const page = await board.open("maya.chen");
   await page.goto("/");
@@ -218,4 +279,90 @@ test("I-08, J-03: History says who deleted and who restored the steelman", async
   await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.locator("#sm-history, .sm-drawer").first()).toContainText("deleted the steelman.");
   await expect(page.locator("#sm-history, .sm-drawer").first()).toContainText("restored the steelman.");
+});
+
+// ── An open tab, while the steelman is deleted and then restored ──
+
+for (const width of SIZES) {
+  test(`I-08, M-02, A-03: a new argument being typed when the steelman is deleted is there, with the cursor in it, once it is restored, at ${width} px`, async ({ board }) => {
+    const page = await board.open("jordan_w", { width, missingBoards: true });
+    await page.locator(".sm-add-idea").first().click();
+    const wording = page.locator(".sm-draft-claim").first();
+    await wording.fill("Students need a quiet room at weekends.");
+    await wording.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(8, 8));
+
+    await board.api("maya.chen").delete(`../${board.demo.board}`);
+    await poll(page);
+    await expect(gone(page)).toBeFocused();
+    await expect(wording).toBeHidden();
+    // The board is hidden with everything on it: the keyboard reaches none of it, and Escape closes nothing there.
+    await expect(page.getByRole("button", { name: "History", exact: true })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Tab");
+    await expect(page.locator(":focus")).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+
+    await board.api("maya.chen").put("restore", {});
+    await poll(page);
+    await expect(back(page)).toBeVisible();
+    await expect(gone(page)).toHaveCount(0);
+    await expect(wording).toHaveValue("Students need a quiet room at weekends.");
+    await expect(wording).toBeFocused();
+    await page.keyboard.type(" and parents");
+    await expect(wording).toHaveValue("Students and parents need a quiet room at weekends.");
+    onlyRefused(board.errors);
+  });
+}
+
+test("I-08, M-02, A-06, D-01: an edit and a comment being typed are kept the same way", async ({ board }) => {
+  const page = await board.open("maya.chen", { missingBoards: true });
+  // Her own wording, being edited, and then a comment in the panel beside it.
+  await page.getByRole("button", { name: "Options for this version" }).first().click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const edit = page.locator(".sm-draft-claim").first();
+  await edit.fill("An edit that isn't saved yet.");
+  await page.locator(".sm-head").getByRole("button", { name: /comments? on this question$/i }).click();
+  const comment = page.getByRole("dialog", { name: "Comments" }).getByRole("textbox");
+  await comment.fill("Is this about every branch?");
+  // The same Owner deletes it from somewhere else, as from their phone.
+  await board.api("maya.chen").delete(`../${board.demo.board}`);
+  await poll(page);
+  await expect(gone(page)).toBeVisible();
+  await expect(comment).toBeHidden();
+  await board.api("maya.chen").put("restore", {});
+  await poll(page);
+  await expect(comment).toHaveValue("Is this about every branch?");
+  await expect(comment).toBeFocused();
+  await expect(edit).toHaveValue("An edit that isn't saved yet.");
+  onlyRefused(board.errors);
+});
+
+test("I-08, M-02, B-01: a vote pressed after the deletion waits, and counts once the steelman is restored", async ({ board }) => {
+  const page = await board.open("jordan_w", { missingBoards: true });
+  const vote = page.getByRole("group", { name: /^Importance: / }).first().getByRole("button").first();
+  const pressed = await vote.getAttribute("aria-pressed");
+  await board.api("maya.chen").delete(`../${board.demo.board}`);
+  await vote.click();
+  await expect(gone(page)).toBeVisible();
+  await board.api("maya.chen").put("restore", {});
+  await poll(page);
+  await expect(back(page)).toBeVisible();
+  await expect(vote).not.toHaveAttribute("aria-pressed", pressed!);
+  await poll(page);
+  await page.reload();
+  await expect(vote).not.toHaveAttribute("aria-pressed", pressed!);
+  onlyRefused(board.errors);
+});
+
+test("I-08, M-02: a menu that was open doesn't stay over the message", async ({ board }) => {
+  const page = await board.open("jordan_w", { missingBoards: true });
+  await page.getByRole("button", { name: "Options for this version" }).first().click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await board.api("maya.chen").delete(`../${board.demo.board}`);
+  await poll(page);
+  await expect(gone(page)).toBeVisible();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.locator(".sm-menu")).toBeHidden();
+  onlyRefused(board.errors);
 });

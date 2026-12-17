@@ -13,7 +13,6 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import type { RefObject } from "react";
 import { createPortal } from "react-dom";
 import { DELETED_STEELMAN_KEPT_DAYS } from "@steelman/shared";
-import type { Answer } from "./api.ts";
 import { deleteSteelman, eraseSteelman } from "./api.ts";
 import { useExit } from "./board/drawer.ts";
 import { busyButton } from "./busy.ts";
@@ -29,15 +28,18 @@ export function daysLeft(erasedAt: string, now: string): string {
   return `${days} ${days === 1 ? "day" : "days"} left`;
 }
 
-const gone = (answer: Answer) => answer.status === "done" || answer.status === "already_done" || answer.status === "not_found";
-
 interface QuestionProps {
   steelman: { id: string; question: string };
   /** Deletes it for good, from Recently deleted, rather than for 30 days. */
   forever?: boolean;
   onCancel(): void;
-  /** It's gone, by this press or before it. */
+  /** It's deleted, by this press or by one just before it. */
   onDeleted(): void;
+  /**
+   * There was nothing here to delete: someone restored it, or erased it, first. Shows what is true of it now, and
+   * answers false when that can't be learnt.
+   */
+  onMissing?(): Promise<boolean>;
 }
 
 /**
@@ -45,21 +47,22 @@ interface QuestionProps {
  * steelman's own question, one sentence, Cancel, and the button with its verb. The keyboard starts on Cancel. It's
  * drawn on the page rather than where it was asked, since a drawer scrolls and clips what is inside it.
  */
-export function DeleteQuestion({ steelman, forever = false, onCancel, onDeleted }: QuestionProps) {
+export function DeleteQuestion({ steelman, forever = false, onCancel, onDeleted, onMissing }: QuestionProps) {
   const box = useRef<HTMLElement>(null);
   const titleId = useId();
   const whatId = useId();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   useModalKeys(box, "[data-cancel]", onCancel);
   async function confirm() {
     if (busy) return;
     setBusy(true);
-    setFailed(false);
-    const done = await (forever ? eraseSteelman : deleteSteelman)(steelman.id).then(gone, () => false);
-    if (done) return onDeleted();
+    setProblem(null);
+    const status = await (forever ? eraseSteelman : deleteSteelman)(steelman.id).then((answer) => answer.status, () => "failed");
+    if (status === "done" || status === "already_done") return onDeleted();
+    if (status === "not_found" && onMissing && (await onMissing())) return;
     setBusy(false);
-    setFailed(true);
+    setProblem(status === "not_found" && !onMissing ? "This steelman was already deleted." : "Steelman couldn’t delete it. Try again.");
   }
   const page = document.getElementById("steelman-study");
   if (!page) return null;
@@ -72,9 +75,9 @@ export function DeleteQuestion({ steelman, forever = false, onCancel, onDeleted 
           <blockquote className="ph-no-capture">{steelman.question}</blockquote>
         </div>
         <p id={whatId}>{forever ? "You can’t undo this." : `It disappears for everyone, and you can restore it for ${DELETED_STEELMAN_KEPT_DAYS} days.`}</p>
-        {failed ? (
+        {problem ? (
           <div className="sm-field-error" role="alert">
-            Steelman couldn’t delete it. Try again.
+            {problem}
           </div>
         ) : null}
         <div className="sm-preview-actions">

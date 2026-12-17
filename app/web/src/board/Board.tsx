@@ -31,7 +31,7 @@
 // bar's breadcrumb, and takes the space's canvas, read from the reader's own
 // spaces, since only a member is told the board's space.
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Activity, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { OPTIONS_PER_BOARD, can, cleanText, isExamplePerson, leaveOut, openCount } from "@steelman/shared";
 import type { ArgumentRow, CaseItem, CommentLinkState, CommentTarget, OptionRow, ReaderView, VersionRow } from "@steelman/shared";
@@ -128,13 +128,38 @@ export function Board({ boardId, version = null, comment = null, zoom = "read", 
   // The reader's own deletions are off the screen at once: wordings, and options (M3a-2).
   const view = useMemo(() => (state.view ? leaveOptionsOut(leaveOut(state.view, state.leftOut), state.optionsLeftOut) : null), [state.view, state.leftOut, state.optionsLeftOut]);
 
+  const deleted = state.phase === "deleted";
+  usePlaceKept(deleted);
   if (state.phase === "missing") return <NotFound />;
-  if (state.phase === "deleted") return <Deleted />;
+  if (deleted && !view) return <Deleted />;
   if (state.phase === "no_access") return <NoAccess />;
   if (state.phase === "signed_out") return <p className="sm-meta">You’ve been signed out. Reload the page to sign in.</p>;
   // Until the first read arrives, skeleton cards stand where the board will be (M3d-10).
   if (!view) return <BoardSkeleton />;
-  return <BoardView boardId={boardId} linked={version} linkedComment={comment} view={view} state={state} session={session} zoom={zoom} onZoom={onZoom} onShown={onShown} onSpace={onSpace} onDeleted={onDeleted} />;
+  // A deleted steelman may be restored (I-08), so the board is hidden and not taken down: what the reader had open and
+  // was typing is there when it comes back. Hidden, it listens to nothing and draws nothing.
+  return (
+    <>
+      {deleted ? <Deleted /> : null}
+      <Activity mode={deleted ? "hidden" : "visible"}>
+        <BoardView boardId={boardId} linked={version} linkedComment={comment} view={view} state={state} session={session} zoom={zoom} onZoom={onZoom} onShown={onShown} onSpace={onSpace} onDeleted={onDeleted} />
+      </Activity>
+    </>
+  );
+}
+
+/** Puts the cursor and the page's scroll back where they were, once a steelman deleted while it was open is restored (I-08). */
+function usePlaceKept(deleted: boolean): void {
+  const kept = useRef<{ focused: Element | null; top: number } | null>(null);
+  // Read while the board is still drawn: hiding it takes the cursor away and can shorten the page.
+  if (deleted && !kept.current) kept.current = { focused: document.activeElement, top: window.scrollY };
+  useEffect(() => {
+    if (deleted || !kept.current) return;
+    const { focused, top } = kept.current;
+    kept.current = null;
+    if (focused instanceof HTMLElement && focused !== document.body) focused.focus({ preventScroll: true });
+    window.scrollTo(0, top);
+  }, [deleted]);
 }
 
 interface BoardViewProps {

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DELETED_STEELMAN_KEPT_DAYS } from "@steelman/shared";
 import type { DeletedSteelman } from "@steelman/shared";
-import { listBoards, listDeletedSteelmen, listSpaces, restoreSteelman } from "./api.ts";
+import { listBoards, listDeletedSteelmen, listSpaces, readBoard, restoreSteelman } from "./api.ts";
 import { busyButton } from "./busy.ts";
 import { DeleteQuestion, daysLeft } from "./DeleteSteelman.tsx";
 import { Icon } from "./icons.tsx";
@@ -53,10 +53,36 @@ export function RecentlyDeleted() {
     const back = await restoreSteelman(id).then((answer) => answer.status === "done" || answer.status === "already_done", () => false);
     setRestoring(null);
     if (!back) return setProblem(true);
+    isBack(id, "The steelman is back.");
+  }
+
+  function isBack(id: string, words: string) {
     setRestored((was) => new Set(was).add(id));
     setJustRestored(id);
-    setSaid("The steelman is back.");
+    setSaid(words);
     loadYours();
+  }
+
+  function leaves(id: string, words: string) {
+    setDeleted(left.filter((each) => each.id !== id));
+    setAsking(null);
+    setSaid(words);
+    title.current?.focus();
+  }
+
+  /**
+   * Delete forever found nothing to delete (I-08): in another tab, or from somewhere else, the Owner restored it or
+   * erased it first. The service is asked what is true of it now, and the page says that. False when it can't be asked.
+   */
+  async function readAgain({ id }: DeletedSteelman): Promise<boolean> {
+    const [now, opens] = await Promise.all([listDeletedSteelmen(), readBoard(id).catch(() => null)]);
+    if (now === null || opens === null || opens === "signed_out" || now.some((each) => each.id === id)) return false;
+    if (typeof opens === "object") {
+      setAsking(null);
+      isBack(id, "The steelman was restored, so it wasn’t deleted.");
+    } else if (opens === "no_access") leaves(id, "The steelman was restored, so it wasn’t deleted.");
+    else leaves(id, opens === "deleted" ? `The steelman’s ${DELETED_STEELMAN_KEPT_DAYS} days are up, and it is erased within a day.` : "The steelman is deleted forever.");
+    return true;
   }
 
   const left = Array.isArray(deleted) ? deleted : [];
@@ -130,12 +156,8 @@ export function RecentlyDeleted() {
               setAsking(null);
               document.querySelector<HTMLElement>(`[data-erase="${id}"]`)?.focus();
             }}
-            onDeleted={() => {
-              setDeleted(left.filter((each) => each.id !== asking.id));
-              setAsking(null);
-              setSaid("The steelman is deleted forever.");
-              title.current?.focus();
-            }}
+            onDeleted={() => leaves(asking.id, "The steelman is deleted forever.")}
+            onMissing={() => readAgain(asking)}
           />
         ) : null}
       </main>
