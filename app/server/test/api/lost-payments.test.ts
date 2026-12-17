@@ -5,7 +5,7 @@ import { buildApp } from "../../src/app.ts";
 import { createDatabase } from "../../src/db/database.ts";
 import type { Db } from "../../src/db/database.ts";
 import { finishStartedPurchases } from "../../src/payments/recover.ts";
-import type { RecoveredAlert } from "../../src/payments/recover.ts";
+import type { LookupFailure, RecoveredAlert } from "../../src/payments/recover.ts";
 import type { RefundAlert } from "../../src/payments/refunds.ts";
 import { fakePayments, stripePayments } from "../../src/payments/stripe.ts";
 import type { FoundCharge } from "../../src/payments/stripe.ts";
@@ -210,6 +210,37 @@ describe("a purchase that wasn't paid", () => {
     stripe.failLookupsWith("api_connection_error");
 
     expect(await listOf(b.person)).toMatchObject([{ state: "started" }]);
+  });
+});
+
+describe("a lookup that fails", () => {
+  test("K-04: one line a look says how many purchases Stripe couldn't be asked about and why, and names no purchase or person", async () => {
+    const b = await started("lp_lee");
+    hold(b);
+    clock.advance(60_001);
+    stripe.failLookupsWith("permission_denied");
+    const failures: LookupFailure[] = [];
+
+    await finishStartedPurchases({ db: kysely, clock, ids: createSeededIds(6104) }, { stripe, lookupFailures: (line) => failures.push(line) }, { person: b.person });
+
+    expect(failures).toEqual([{ event: "stripe_lookup_failed", purchases: 1, reason: "permission_denied", message: expect.stringMatching(/^Steelman couldn't ask Stripe about 1 purchase left started \(permission_denied\)\./) }]);
+    expect(JSON.stringify(failures)).not.toContain(b.purchase);
+  });
+
+  test("K-04: a look that Stripe answers prints no such line", async () => {
+    const b = await started("lp_max");
+    clock.advance(60_001);
+    const failures: LookupFailure[] = [];
+
+    await finishStartedPurchases({ db: kysely, clock, ids: createSeededIds(6105) }, { stripe, lookupFailures: (line) => failures.push(line) }, { person: b.person });
+
+    expect(failures).toEqual([]);
+  });
+
+  test("K-04: a key that may not read sessions is told apart from any other refusal", async () => {
+    const fetch = (async () => new Response(JSON.stringify({ error: { type: "invalid_request_error", message: "The provided key does not have the required permissions" } }), { status: 403, headers: { "content-type": "application/json" } })) as typeof globalThis.fetch;
+
+    expect(await stripePayments(["rk", "test", "standin"].join("_"), { fetch }).findCheckout!("cs_test_1")).toEqual({ status: "failed", reason: "permission_denied" });
   });
 });
 

@@ -255,7 +255,8 @@ Every step below is the builder's, and staging comes first.
    charge's payment when a dispute names only its charge (`paymentOfCharge` in `app/server/src/payments/stripe.ts`),
    and lists a payment's refunds to finish a refund Stripe didn't answer (`findRefund`). It also reads a Checkout
    Session, to find a payment whose webhook was lost (`findCheckout`). Write access should include reading, and a
-   test purchase confirms it. It needs nothing else. The
+   test purchase confirms it. If the key can't, the service's log has a `stripe_lookup_failed` line with the reason
+   `permission_denied`. It needs nothing else. The
    agent couldn't open Stripe's dashboard, so check the exact names of these permissions there. A test-mode
    restricted key starts with `rk_test_`.
 

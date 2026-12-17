@@ -239,7 +239,9 @@ export function stripePayments(secretKey: string, { fetch, webhookSecret }: { fe
         const paid = charges.data.find((charge) => charge.status === "succeeded");
         return { status: "found", session: { ...found }, charge: paid ? { paidAt: new Date(paid.created * 1000), refundedCents: paid.amount_refunded, disputed: paid.disputed } : null };
       } catch (error) {
-        return { status: "failed", reason: reasonOf(error) };
+        // A key that may not read sessions or charges fails every lookup until the builder changes it, so it is named.
+        const denied = error instanceof Stripe.errors.StripeError && error.statusCode === 403;
+        return { status: "failed", reason: denied ? "permission_denied" : reasonOf(error) };
       }
     },
     async createCheckout(request) {
