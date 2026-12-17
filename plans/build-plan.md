@@ -537,6 +537,8 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 
 **Done when (person):** after the apply, the key, `ai_model_on` on staging, and the deploy edits, the builder runs real checks on staging on the class boards' sources, reads them against the evaluation, marks a dead link from a check's panel, and reads `check-report` for the share of sources read from Cloud Run.
 
+> **December 17: real AI on staging is prepared.** Staging's Terraform sets `ai_model_on` to `true`. Nothing changes until the builder creates the key, merges, and applies (`infra/README.md`, "The fetcher and the OpenRouter key", steps 5 to 11). Production stays off. Two gaps are found by reading and not fixed. No alert says that the key is refused or at its limit, because the runner drops the gateway's reason. A call that OpenRouter refuses is counted at its worst case, so an outage uses up a person's 50¢ of unpaid jobs and the day's $5 though nothing was charged.
+
 **Gate to production** (ai-buildout.md §10): record 007 names the check's model with a result file for its fingerprint, and the builder accepts its numbers; Phase 0's measured cost replaces the estimate on the price list; production's OpenRouter key has its cap; the privacy page names OpenRouter and the model's maker; record 010 is decided; and the release's deploy edits are approved. Buying credits goes to production with M4e (M4d's gate).
 
 **Cost:** a little more hosting for the fetcher, which scales to zero. Model calls on staging come from a key with a cap of a few dollars, and in production people's credits pay for them.

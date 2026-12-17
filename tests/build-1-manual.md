@@ -5699,6 +5699,19 @@ Measured in Chromium with a hardware GPU on the builder's Mac at 1280×900, on t
 | Checked by machine | 68 browser tests about drafts and prices passed at 1280 and 375 px, with the full Vitest suite, typecheck, and ESLint |
 | Not checked | Staging, which has the old holds |
 
+## December 17 — Real AI on staging is prepared, and not applied (K-02, K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The switch | `ai_model_on` is `true` in staging's Terraform and `false` in production's. `terraform fmt` and `terraform validate`, without a backend, pass for both. No plan or apply ran, and no secret was read |
+| The runner starts | Run on a laptop with staging's settings and a made-up key of the right shape, it listens, answers its health route, and names the openrouter gateway. No model was called |
+| The key's shape | The runner refuses a missing key, the placeholder, and a key that doesn't start with `sk-or-`. A wrong key of the right shape starts, so the builder's step 7 asks OpenRouter first |
+| OpenRouter refuses or is down | With pretend answers of 401, 402, 429, and 502, and no answer at all, every call fails and its credits come back. Each is counted at its worst case: 0.4¢ for a check of a short page, 2.6¢ for a draft with Search off, and 10¢ for a search, though OpenRouter would charge nothing |
+| What the builder hears | No email says that the key is refused or used up, and the runner's log says only `failed` |
+| Tests first | `staging-real-ai.test.ts` has 2 tests. The one about the switch failed before the change |
+| Existing tests changed | None. One test each in `runner-ceilings.test.ts`, `fetcher-terraform.test.ts`, and `check-model-haiku.test.ts` says that staging's switch is off. They fail and wait for the builder |
+| Not checked | Staging itself: the key, the apply, and a real check there |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
