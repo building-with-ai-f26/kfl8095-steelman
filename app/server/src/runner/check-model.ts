@@ -1,10 +1,14 @@
 // The evidence check's model, and the fingerprint that ties it to an
 // evaluation (M4e-4, K-02; plans/ai-buildout.md §9, "In CI", and record 007).
 //
-// The model's name is empty until record 007 names it, and no default model is
-// written anywhere else. While it is empty, the OpenRouter gateway doesn't
-// start (runner/settings.ts) and the guard (app/test/eval-fingerprint.test.ts)
-// has nothing to check.
+// The model is Claude Haiku 5.5, as the builder decided on December 16, 2026:
+// "Use Haiku for checks." (record 007). It runs the evidence check and the
+// check that AI drafts run on the sources they cite. No default model is
+// written anywhere else. Its result file is evals/results/<fingerprint>.json,
+// from the evaluation of that day, and the guard
+// (app/test/eval-fingerprint.test.ts) checks that it is there. Naming the model
+// sends nothing by itself: the runner uses OpenRouter only when AI_GATEWAY is
+// openrouter, which Terraform sets only once the builder turns ai_model_on on.
 //
 // The fingerprint is the hash of the check's whole request with no wording, no
 // context, and no source in it: the prompt, the context's frame, the answer's
@@ -18,8 +22,8 @@
 import { LIMITS } from "@steelman/shared";
 import { EFFORT, MODELS, buildCheckRequest, contextGap, sha256, worstCaseCost, type ContextCount, type Effort } from "../ai/model.ts";
 
-/** The check's model as OpenRouter names it, empty until record 007 names one. */
-const MODEL: string = "";
+/** The check's model as OpenRouter names it (record 007, the builder's decision of December 16, 2026). */
+const MODEL: string = "anthropic/claude-haiku-5.5";
 
 /** Works out the fingerprint of the check's request for a model and an effort. */
 export function checkFingerprint(model: string, effort: Effort = EFFORT): string {

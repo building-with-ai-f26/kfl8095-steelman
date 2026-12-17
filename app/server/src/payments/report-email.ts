@@ -54,7 +54,7 @@ export type MarginDelivery = { to: string; sender: MarginReportSender } | null;
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** The models a feature names today: the evidence check's, which is empty until record 007 names one. */
+/** The models a feature names today: the evidence check's, Claude Haiku 5.5 (record 007). The drafts' models aren't decided yet. */
 export const NAMED_MODELS: readonly string[] = [CHECK.model];
 
 /** Whether the daily job sends the email today: on Mondays, in UTC. */
