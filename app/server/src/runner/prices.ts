@@ -21,15 +21,16 @@
 // minutes, inside Cloud Tasks' 30, because each draft searches the web, opens
 // pages, and checks them. The wording draft rose from 3 credits and 25¢, and
 // the rise needs no 30 days' notice, because no one holds credits while
-// payments are off everywhere. Their measured costs are the pricing analysis's
-// estimates on Gemini 4 Hydrogen until the evaluation, so, as for the check,
-// no real model is asked to write one on a guessed price (M4f-3).
+// payments are off everywhere. Their measured costs are still the pricing
+// analysis's estimates on Gemini 4 Hydrogen. The evaluation of December 16
+// replayed saved search answers, so it didn't measure what a live search
+// costs, and no real model is asked to write one on a guessed price (M4f-3).
 //
 // `wording_sketch` and `argument_sketch` are the drafts without sources
 // (M4g-7, the builder's decision of December 15): 1 credit each, a cost cap
 // of 9¢, and a time cap of 5 minutes. They read no source and search nothing,
-// so their cost is one model call: the analysis's estimate on Gemini 4
-// Hydrogen, about 1¢ and 2¢, until the evaluation.
+// so their cost is one model call, which the evaluation of December 16 measured
+// on Gemini 4 Hydrogen (record 007).
 //
 // Each kind also carries its measured cost from an evaluation run (M4d-2;
 // ai-buildout.md §9, "Cost"), which the price guard checks against the packs
@@ -98,19 +99,23 @@ const KINDS = {
     timeCapMinutes: 20,
     measured: { meanUsd: 0.14, p95Usd: 0.356, notChargedShare: 0.3, source: "plans/reviews/ai-pricing-2026-12-12.md", estimate: true },
   },
-  // One call with the steelman's first wordings and no source: about 1¢, with 10% not charged for (a duplicate).
+  // One call with the steelman's first wordings and no source. On 10 small invented steelmen it cost 0.62¢ on average
+  // and 0.73¢ at the 95th percentile, rounded up here. A long steelman costs more to read: the most a draft is sent,
+  // about 30,000 characters, adds about 1¢. That 10% aren't charged for (a duplicate) is still an assumption.
   wording_sketch: {
     credits: 1,
     costCapUsd: 0.09,
     timeCapMinutes: 5,
-    measured: { meanUsd: 0.01, p95Usd: 0.02, notChargedShare: 0.1, source: "plans/build-plan.md, M4g-7", estimate: true },
+    measured: { meanUsd: 0.0062, p95Usd: 0.0074, notChargedShare: 0.1, source: "evals/results/wording-sketch-e2a3ed2b9a49c465.json", estimate: false },
   },
-  // The same call writing a context too: about 2¢, with 20% not charged for (an argument the side already makes).
+  // The same call writing a context too. Two runs of 10 invented sides cost 0.94¢ and 0.90¢ on average, and 1.04¢ and
+  // 1.06¢ at the 95th percentile, and the higher of each is used. The result file is the second run's, on the cases
+  // against. That 20% aren't charged for (an argument the side already makes) is still an assumption.
   argument_sketch: {
     credits: 1,
     costCapUsd: 0.09,
     timeCapMinutes: 5,
-    measured: { meanUsd: 0.02, p95Usd: 0.04, notChargedShare: 0.2, source: "plans/build-plan.md, M4g-7", estimate: true },
+    measured: { meanUsd: 0.0094, p95Usd: 0.0107, notChargedShare: 0.2, source: "evals/results/argument-sketch-3265274599e32412.json", estimate: false },
   },
 } as const;
 
