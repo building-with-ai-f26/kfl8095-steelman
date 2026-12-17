@@ -47,6 +47,21 @@ for (const width of [1280, 375]) {
     await expect(tag).toHaveText("Example");
     await expect(page.getByRole("list", { name: "About this question" }).getByRole("button")).toHaveText("Invited only");
 
+    // Example people voted on each side, both hints read well, and the reader's own controls aren't pressed (B-10). A
+    // phone shows one side at a time.
+    for (const [side, agree, hint] of [
+      ["Yes", 6, "5 of 6 voters who agree say the strongest arguments are below. Agree first to vote."],
+      ["No", 5, "3 of 5 voters who agree say the strongest arguments are below. Agree first to vote."],
+    ] as const) {
+      if (width === 375) await page.getByRole("tab", { name: new RegExp(`^${side}`) }).click();
+      await expect(page.getByRole("button", { name: `I agree with the case for ${side}. ${agree} people agree with this case.` })).toHaveAttribute("aria-pressed", "false");
+      const hexagon = page.locator(`button.hx[data-tooltip="${hint}"]`);
+      await expect(hexagon).toBeVisible();
+      await expect(hexagon).not.toHaveAttribute("data-answered");
+      await picture(page, `steelman-${side.toLowerCase()}-${width}`);
+    }
+    if (width === 375) await page.getByRole("tab", { name: /^Yes/ }).click();
+
     // The wording that says it best leads, and its writer is plainly an example, with no profile to open.
     const best = page.locator(".sm-card").filter({ hasText: "A sandwich is a filling between slices of bread or inside a split roll." }).first();
     await expect(best).toBeVisible();

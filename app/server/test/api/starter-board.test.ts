@@ -116,6 +116,20 @@ describe("a new account's starter steelman", () => {
     expect(body.ai?.on ?? false).toBe(false);
   });
 
+  test("M-09, B-10: six example people agree with Yes and five with No, they differ on whether the strongest arguments are there, and the owner's own votes are empty", async () => {
+    const cookie = await api.signedIn("eve@x.edu", "sb_eve");
+    const [{ id }] = await home(cookie);
+    const votes = async () => (await api.request("GET", `/api/boards/${id}`, { cookie })).body.options.map((option: { caseVotes: object }) => option.caseVotes);
+    expect(await votes()).toEqual([
+      { agree: 6, yes: 5, no: 1, myAgree: false, myStrongest: null },
+      { agree: 5, yes: 3, no: 2, myAgree: false, myStrongest: null },
+    ]);
+    // The owner agrees too, as on any steelman, and only their own side's count moves.
+    const [yes] = (await api.request("GET", `/api/boards/${id}`, { cookie })).body.options;
+    expect((await api.request("PUT", `/api/boards/${id}/options/${yes.id}/agreement`, { cookie, body: { agree: true } })).body.status).toBe("done");
+    expect(await votes()).toMatchObject([{ agree: 7, myAgree: true }, { agree: 5, myAgree: false }]);
+  });
+
   test("M-09: its owner can vote, assess, comment, add, invite, and rename, as on any steelman they made", async () => {
     const cookie = await api.signedIn("fay@x.edu", "sb_fay");
     await api.signedIn("fin@x.edu", "sb_fin");
@@ -206,7 +220,7 @@ describe("who gets it, and how often", () => {
 });
 
 describe("the example people", () => {
-  test("M-09: there are six of them in all, whoever signs up, and no person can sign in as one or pick such a name", async () => {
+  test("M-09: there are eleven of them in all, whoever signs up, and no person can sign in as one or pick such a name", async () => {
     await api.signedIn("ned@x.edu", "sb_ned");
     const people = await rows("select id, username, email, email_verified, deleted_at is not null as closed from account where id like 'example.%' order by id");
     expect(people).toEqual(STARTER_PEOPLE.map((id) => ({ id, username: id, email: null, email_verified: false, closed: true })));
@@ -272,7 +286,7 @@ describe("what it leaves alone", () => {
     const [{ id }] = await home(cookie);
     expect((await api.request("POST", "/api/account/delete", { cookie, body: { username: "sb_wes" } })).status).toBe(200);
     expect(await rows("select question, deleted_at is not null as gone from board where id = $1", [id])).toEqual([{ question: "", gone: true }]);
-    for (const table of ["importance_vote", "articulation_vote", "assessment", "board_member"]) expect(await rows(`select 1 from ${table} where board_id = $1`, [id]), table).toEqual([]);
+    for (const table of ["importance_vote", "articulation_vote", "assessment", "case_vote", "board_member"]) expect(await rows(`select 1 from ${table} where board_id = $1`, [id]), table).toEqual([]);
     expect(await rows("select 1 from version_revision where board_id = $1 and wording is not null", [id])).toEqual([]);
     expect(await rows("select 1 from comment where board_id = $1 and body is not null", [id])).toEqual([]);
     expect(await home(other)).toHaveLength(1);

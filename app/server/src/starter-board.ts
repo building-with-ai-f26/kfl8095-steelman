@@ -14,10 +14,10 @@
 //      rules it holds every write to (migrations 0002 and 0005): each line of
 //      the change log is saved under its own change number, and everything on
 //      the board is stamped with the last one, as if one write had added it.
-// Writing it afresh for each account took 622 statements and about 280 ms on
+// Writing it afresh for each account took more than 600 statements and about 300 ms on
 // a laptop, which a person signing in would notice. Copying takes about 20 ms.
 //
-// Six shared example people wrote it and voted on it. Like the two stand-ins
+// Eleven shared example people wrote it and voted on it. Like the two stand-ins
 // (account.ts), each is an account marked deleted, with no email: it can't
 // sign in, and nothing that looks for a person finds it. They are members only
 // while the steelman is being written, so no copy lists them, and none of them
@@ -32,7 +32,7 @@ import { publishOrderIfDue } from "./order.ts";
 import { addSource, citeSource } from "./sources.ts";
 import { STARTER, STARTER_PEOPLE, examplePerson } from "./starter-content.ts";
 import type { StarterSource } from "./starter-content.ts";
-import { setArticulation, setAssessment, setImportance } from "./votes.ts";
+import { setAgreement, setArticulation, setAssessment, setImportance, setStrongest } from "./votes.ts";
 import type { Trx, WriteResult } from "./write-path.ts";
 import { addArgument, addWording } from "./writing.ts";
 
@@ -91,6 +91,7 @@ const TABLES = [
   "importance_vote",
   "articulation_vote",
   "assessment",
+  "case_vote",
   "comment",
   "published_order",
 ] as const;
@@ -213,6 +214,10 @@ export async function writeStarterBoard(trx: Trx, clock: Clock, ids: IdSource, o
       }
       for (const person of argument.important.up) ok(await setImportance(services, board, examplePerson(person), argumentId, 1));
       for (const person of argument.important.down ?? []) ok(await setImportance(services, board, examplePerson(person), argumentId, -1));
+    }
+    for (const { by, strongest } of option.agree) {
+      ok(await setAgreement(services, board, examplePerson(by), options[o]!.id, true));
+      ok(await setStrongest(services, board, examplePerson(by), options[o]!.id, strongest));
     }
   }
   await publishOrderIfDue(trx, clock, board);

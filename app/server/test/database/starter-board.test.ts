@@ -40,17 +40,17 @@ describe("giving it", () => {
     expect((await db.client.query("select role from board_member where account_id = $1", [account])).rows).toEqual([{ role: "owner" }]);
   });
 
-  test("M-09: ten new people at once get one each, and share the same six example people", async () => {
+  test("M-09: ten new people at once get one each, and share the same eleven example people", async () => {
     const accounts = [];
     for (let n = 0; n < 10; n++) accounts.push(await addAccount(db.client, ids, `sd_new_${n}`, { confirmed: true }));
     await Promise.all(accounts.map((account) => giveStarterBoard({ db: kysely, clock, ids }, account)));
     for (const account of accounts) expect(await boardsOf(account)).toHaveLength(1);
-    expect((await db.client.query("select id from account where id like 'example.%'")).rows).toHaveLength(6);
+    expect((await db.client.query("select id from account where id like 'example.%'")).rows).toHaveLength(11);
   });
 
   test("M-09: a crash at any point leaves nothing, not even the note that it was given, and the next try gives it whole", async () => {
     const account = await addAccount(db.client, ids, "sd_crash", { confirmed: true });
-    for (const table of ["board", "option", "version_revision", "assessment", "change", "published_order"]) {
+    for (const table of ["board", "option", "version_revision", "assessment", "case_vote", "change", "published_order"]) {
       await db.client.query(`create function stop_here() returns trigger language plpgsql as $$ begin raise exception 'stopped'; end $$`);
       await db.client.query(`create trigger stop_here before insert on ${table} for each row execute function stop_here()`);
       await expect(giveStarterBoard({ db: kysely, clock, ids }, account), table).rejects.toThrow("stopped");
@@ -117,7 +117,7 @@ describe("a copy", () => {
     }
     const expected = await contents(written, "d", direct);
     expect(await contents(copy!, "c", copied)).toEqual(expected);
-    for (const table of ["board_member", "option", "argument", "version", "version_revision", "source", "revision_source", "importance_vote", "articulation_vote", "assessment", "comment", "change", "published_order"]) {
+    for (const table of ["board_member", "option", "argument", "version", "version_revision", "source", "revision_source", "importance_vote", "articulation_vote", "assessment", "case_vote", "comment", "change", "published_order"]) {
       expect(expected[table]!.length, table).toBeGreaterThan(0);
     }
   });
@@ -128,7 +128,7 @@ describe("a copy", () => {
     const watched = kysely.withPlugin({ transformQuery: ({ node }) => (asked.push(node.kind), node), transformResult: async ({ result }) => result });
     await giveStarterBoard({ db: watched, clock, ids }, account);
     expect(await boardsOf(account)).toHaveLength(1);
-    expect(asked.length).toBeLessThanOrEqual(30);
+    expect(asked.length).toBeLessThanOrEqual(31);
     asked.length = 0;
     await giveStarterBoard({ db: watched, clock, ids }, account);
     expect(asked).toHaveLength(1);
@@ -149,7 +149,7 @@ describe("what it says", () => {
         expect(webLink(locator)).toMatch(/^https:\/\//);
       }
     }
-    expect(STARTER_PEOPLE).toHaveLength(6);
+    expect(STARTER_PEOPLE).toHaveLength(11);
   });
 });
 

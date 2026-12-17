@@ -2,7 +2,8 @@
 // sandwich?", the question the builder chose, with Yes and No. Everyone's
 // account starts with a copy (starter-board.ts).
 //
-// Six shared example people wrote it and voted on it. Each is named after what
+// Eleven shared example people are on it: six wrote it and voted on its
+// arguments, and all of them voted on a side (B-10). Each is named after what
 // goes on a hot dog, with "example." first, which no one can pick as a
 // username (USERNAME in shared/src/inputs.ts takes no dots), so their names
 // say what they are wherever the app shows them.
@@ -13,7 +14,7 @@
 
 import { EXAMPLE_PREFIX } from "@steelman/shared";
 
-const TOPPINGS = ["ketchup", "kraut", "mustard", "onion", "pickle", "relish"] as const;
+const TOPPINGS = ["cheese", "chili", "ketchup", "kraut", "mayo", "mustard", "onion", "pickle", "relish", "slaw", "tomato"] as const;
 export type Topping = (typeof TOPPINGS)[number];
 
 /** An example person's ID, which is also their username, as the stand-ins' are (account.ts). */
@@ -57,11 +58,26 @@ export interface StarterArgument {
   wordings: [StarterWording, ...StarterWording[]];
 }
 
-export const STARTER: { question: string; options: { name: string; arguments: StarterArgument[] }[] } = {
+export interface StarterOption {
+  name: string;
+  /** Who agrees with the side's whole case, each person with one side at most, and their answer to whether its strongest arguments are there (B-10). At least five a side, so its hexagon shows its colour. */
+  agree: { by: Topping; strongest: boolean }[];
+  arguments: StarterArgument[];
+}
+
+export const STARTER: { question: string; options: StarterOption[] } = {
   question: "Does a hot dog count as a sandwich?",
   options: [
     {
       name: "Yes",
+      agree: [
+        { by: "ketchup", strongest: true },
+        { by: "onion", strongest: true },
+        { by: "relish", strongest: true },
+        { by: "cheese", strongest: true },
+        { by: "chili", strongest: true },
+        { by: "slaw", strongest: false },
+      ],
       arguments: [
         {
           important: { up: ["ketchup", "onion", "relish", "pickle", "mustard"] },
@@ -104,6 +120,13 @@ export const STARTER: { question: string; options: { name: string; arguments: St
     },
     {
       name: "No",
+      agree: [
+        { by: "kraut", strongest: true },
+        { by: "mustard", strongest: true },
+        { by: "pickle", strongest: false },
+        { by: "mayo", strongest: true },
+        { by: "tomato", strongest: false },
+      ],
       arguments: [
         {
           important: { up: ["mustard", "kraut", "pickle", "onion", "relish", "ketchup"] },
