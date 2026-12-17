@@ -2,8 +2,9 @@
 // pinned while the page scrolls past it, and it's drawn again for wherever the reader is. Under reduced motion
 // nothing is pinned, and the same stage is drawn still at each step, one below the other.
 
+import { drift } from "./drift.ts";
 import { Scene } from "./scene.ts";
-import { clamp, ease, mix, stills, times } from "./story.ts";
+import { clamp, ease, mix, pace, stills, times } from "./story.ts";
 
 /** The address's #example, where "How it works" leads: the moment the example appears. */
 export const EXAMPLE = "example";
@@ -65,9 +66,12 @@ export function play({ top, track, stills: frames, after, signIn }: Parts): () =
   let size = "";
   /** The height of a screen when the picture was last fitted to one. */
   let tall = 0;
+  /** Stops the page from moving by itself. */
+  let rest = () => {};
 
   function build(): void {
     cancelAnimationFrame(frame);
+    if (still.matches) rest();
     t = times(narrow.matches);
     track.replaceChildren();
     frames.replaceChildren();
@@ -162,8 +166,15 @@ export function play({ top, track, stills: frames, after, signIn }: Parts): () =
   tall = screen.offsetHeight;
   // The browser looked for the address's #example or #about before this page was there.
   if (window.location.hash && window.scrollY === 0) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  // It ends with the example questions in the middle of the screen, where they roll by themselves.
+  const questions = () => {
+    const { top: edge, height } = after.getBoundingClientRect();
+    return window.scrollY + edge + Math.min(0, (height - screen.offsetHeight) / 2);
+  };
+  if (!still.matches) rest = drift({ screen: () => screen.offsetHeight, end: questions, pace: (at) => pace(t, at) });
 
   return () => {
+    rest();
     cancelAnimationFrame(frame);
     watching.disconnect();
     window.removeEventListener("scroll", follow);

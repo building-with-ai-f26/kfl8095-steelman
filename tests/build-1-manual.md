@@ -5791,6 +5791,19 @@ The builder ran a real AI draft on staging and said that the step indicators loo
 
 Google's and GitHub's progress circles turn the same way (from memory). `app/e2e/working-step.spec.ts` has two tests: the turning test failed on the old style and passes now.
 
+## December 17 — The first page moves down by itself (M6-6; L-10)
+
+The builder asked that the opening screen "automatically start smoothly moving down if you don't do anything for 5 seconds".
+
+- **It scrolls the page itself,** so the story plays as it does for a reader. It slows where a step is done and can be read, and it stops at the example questions, which roll by themselves.
+- **The reader takes over at once** by scrolling, pressing, touching, or typing, and the page doesn't move by itself again on that visit.
+- **Before it starts,** moving the mouse or pressing something, such as the analytics notice's OK, starts the 5 seconds again.
+- **It never starts** under reduced motion, for someone going through the page by keyboard, for someone who has already scrolled, or at a link to a place on the page.
+
+Timed in real time in headless Chromium at 1280 by 800 and 375 by 812: it started after 5.0 seconds, reached the questions at about 50 seconds, never moved back, and drew a frame every 16.7 ms (16.8 ms at the 95th percentile). It wasn't tried on a real phone.
+
+`app/e2e/first-page-drift.spec.ts` has eight tests; seven failed before the change, and the reduced-motion one passed. All 44 of the first page's tests pass, the older ones unchanged.
+
 ## December 17 — The rewrite ran on real AI, and the search step's output cap is 2,000 tokens (K-03, K-04, K-02)
 
 | Check | Observed result |
