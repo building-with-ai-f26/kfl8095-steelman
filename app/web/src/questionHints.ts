@@ -6,7 +6,12 @@
 /** Words that lean a question one way, in the order the prototype checks them. */
 const LOADED = ["obviously", "clearly", "finally", "ridiculous", "stupid", "just", "really", "still", "even"];
 
-/** The hints for a question and its options, in the prototype's order: a loaded word, Why, then Yes or No. */
+/**
+ * The hints for a question, in the prototype's order: a loaded word, then Why. The prototype's third, for an option named
+ * Yes or No, is gone (the builder, Dec 16: "People can do what they want.").
+ */
+// The options stay in the signature, so New steelman and the existing tests call it as before.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function questionHints(question: string, options: readonly string[]): string[] {
   const q = question.trim();
   const hints: string[] = [];
@@ -14,6 +19,5 @@ export function questionHints(question: string, options: readonly string[]): str
   if (loaded) hints.push(`“${loaded}” may tilt the question.`);
   // Two sentences, where the prototype had a fragment (AGENTS.md rule 13).
   if (/^why\b/i.test(q)) hints.push("A question that starts with “Why” assumes an answer. Try starting it with “Should”.");
-  if (options.some((option) => /^(yes|no)$/i.test(option.trim()))) hints.push("Name options as positions, not Yes or No.");
   return hints;
 }
