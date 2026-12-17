@@ -157,6 +157,7 @@ Checked by the coding agent at 1280 px and 390 px. Most interactions were script
 | Narrow | At 390 px the drawer covers the full width; no horizontal overflow with it open or closed |
 | Browser errors | No prototype errors in the console |
 
+
 ## November 7 — Comments (batch 2)
 
 Checked by the coding agent at 390, 1024, 1280 and 1400 px. Thread actions were scripted on an unsandboxed copy of the synced page; placement and persistence were also checked with pointer clicks on the sandboxed standalone page.
@@ -1563,6 +1564,7 @@ Build plan M2-5, with Q22 (Nov 11): the "edited" mark explains itself on hover, 
 | Tests first | `server/test/api/edited-counts.test.ts`, 5 tests seen to fail first, and a sixth added after the second reader (a change of sources before and after an edit): the counts just before the edit, not after later votes; none for a wording never edited; after a second edit, the counts just before it; an edit sent twice keeps one revision and the same counts; none once deleted. `web/test/card-menu.test.ts` gains one: the reader's own edit, before the service has it, shows no counts. `e2e/edited-counts.spec.ts`, 2 tests seen to fail with the card's change set aside (hover and leave with a mouse; tap and tap again on a 375 px touch screen), and 2 added after the second reader: the pointer can move onto what it shows, and Escape hides it; a click keeps it open after the pointer leaves, and a second click closes it |
 | Second reader | A fresh agent found nothing blocking, and confirmed the counts are the ones saved just before the edit, a change of sources around an edit picks the right ones, nothing shows for a hidden or deleted wording, live changes carry them, and no saved screenshot shows an edited wording. Fixed: what "edited" showed vanished as the pointer moved onto it, and Escape didn't hide it (WCAG 1.4.13); with a mouse, a click after hovering seemed to do nothing, and `aria-expanded` followed the pointer, not the click; the build plan's row said a migration was needed. Noted: an argument's importance votes belong to the argument, so on an argument with several wordings they include votes cast while another wording led, as the data model decided. M2-4 will show a hidden wording's counts to Editors |
 | After the builder's review, Nov 20 | The builder asked for the earlier wording to look designed: inset from the card's edges, a background that says it's the past, and the votes in a different type from the text. It's now a panel inside the card, 18 px from its sides, warm light gray (#f3f1ec) with a hairline border; a small "Before this edit" label in the board's tracked capitals; the wording struck through; and, under a rule, each count in the serif with its words in small sans. The test's expected text changed with it (new in this pull request). Types, lint, and the edited-counts and menu browser tests pass |
+
 
 ## November 21 — Sign out and the analytics switch on Your account (L-04, M-08)
 
@@ -4013,6 +4015,7 @@ The builder decided on December 12 that deleting an account no longer refunds un
 | Waits for the builder | Reading record 008 (decision 18). The test-mode refund on staging. |
 | Not checked | I didn't see the dialog on staging, and no person tried it. The warning counts unused credits as the service reports them. A purchase whose 12 months have passed still counts until the daily job writes its expiry, which matches what the write-off would take. |
 
+
 ## December 12 — Ten sources a check (M4e-5; K-02, K-04)
 
 One evidence check now reads up to 10 sources for 1 credit, as the builder decided (decision 8). `MAX_CHECK_SOURCES` in `shared/src/check.ts` is 10, the price list's version is `2026-12-12-check-ten-sources-estimate`, and the measured cost stays §7's estimate, marked as one, so the OpenRouter gateway still refuses to start on it. The cost cap is 9.5¢, not the 10¢ the builder chose, because the price guard refuses a cap above what one credit brings in, and the cheapest credit sold ($50 pack, after Stripe's fee and the 2% allowance) brings in 9.55¢. With a 10¢ cap the guard says: "The kind check has a cost cap of $0.1000, which is more than the $0.0955 its 1 credits bring in."
@@ -4119,6 +4122,7 @@ The second reader found that the check's fingerprint always covers the context's
 | Departures from the decisions | None. The record lines stay as they were for a recordable run. No test that exists on `main` was edited, and none pinned the changed sentence. |
 | Waits for the builder | A recordable run needs pairs with `question` and `side` filled, such as the builder's own pairs in `eval/private/`. A run on the hard pairs alone can't unlock the guard. |
 | Not checked | The script wasn't run end to end, because that would call a model. |
+
 
 ## December 12 — A card opened again during its check, and a stopped check, announce the right verdict (M4e-8; K-02)
 
@@ -4244,6 +4248,7 @@ The new ochre against `--sm-ai-ink` is 2.15:1 (was 2.99:1), so text and its robo
 | Waits for the builder | The builder may want to see the darker ochre on staging. |
 | Not checked | No person has looked at the new shade. The rendered pixels with the card's grain overlay were not measured; the grain is faint, and the ratios use the flat card colour. |
 
+
 ## December 12 — A backlog item to explore votes on a side's whole case (M5-1; B-10, B-08)
 
 The builder asked for a backlog item, to take up relatively soon, that explores two votes on a side as a whole: "I agree with this case", and, from the people who agree, that the current arguments steelman the case. Only the plan changed.
@@ -4256,6 +4261,7 @@ The builder asked for a backlog item, to take up relatively soon, that explores 
 | Compared first (AGENTS.md rule 12) | Nothing was compared yet. The item names four products to read live (Pol.is, Kialo, X's Community Notes, and GitHub's pull-request review), and they are from memory until it does. |
 | Checks | `python3 scripts/build-feature-audit.py` rebuilt the audit with 97 features, and `git diff --check` is clean. No code changed, so no test was written or run locally. |
 | Not checked | Whether the two votes are a good idea, and how they read to a person. That is what the item is for. |
+
 
 ## December 12 — A clickable mock-up of the two votes on a side's case (M5-1; B-10)
 
@@ -5436,7 +5442,8 @@ The builder asked for "a rapid fire list of example questions", each labeled wit
 
 | Check | Observed result |
 |---|---|
-| New tests | 7 browser tests in `first-page-questions.spec.ts` and 2 in `first-page-questions.test.ts` pass. Each browser test failed before the section was built |
+| New tests | 11 browser tests in `first-page-questions.spec.ts` and 2 in `first-page-questions.test.ts` pass, and the browser tests pass three times in a row. The first seven failed before the section was built. Three of the other four failed before the second reader's findings were fixed, and the fourth covers something that already worked |
+| Second reader | A second agent read the change and found nothing serious. All eight of its findings are fixed: the list could be scrolled out of its box for good, Pause let the first run go on for up to 1.7 seconds, the list never started on a screen under 180 px tall, the button stood far from the questions on a tall window, the observer could read an old entry, a comment was wrong, and two tests checked less than their names say |
 | The page's existing tests | All 25 in `first-page.spec.ts` pass, unedited. In one earlier run, on a Mac at about 130 load, "nothing jumps" timed out waiting for the page to catch up. It passed three times out of three right after |
 | Unit tests | 3,975 tests in `test` and `web/test` pass |
 | In screenshots | At 1280×800, 375×812, and 320×568, and with reduced motion at 1280 and 375 px, the box hugs each question, nothing is cut off, and no two labels in a row share a color |

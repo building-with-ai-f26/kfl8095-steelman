@@ -4,11 +4,15 @@
 
 import { COPIES, home } from "./questions.ts";
 
-/** How long each question stands in the box, and how long the next one takes to get there, in milliseconds. */
+/** How often the next question comes, and how much of that its turn takes, in milliseconds. */
 const EVERY = 1700;
 const TURN = 480;
 /** The first time it comes into sight, it runs past this many questions and slows to a stop. */
 const RUN = { rows: 8, takes: 1700 };
+/** Pausing settles the list on a question within this long. */
+const SETTLE = 240;
+/** The list is in sight when this share of it shows, or when it fills this share of a screen too short for that. */
+const ENOUGH = 0.6;
 /** The space between a question and the edge of its box, in pixels. */
 const PAD = { x: 34, y: 24 };
 
@@ -18,7 +22,8 @@ export interface Wheel {
 }
 
 export function wheel(host: HTMLElement, count: number): Wheel {
-  const rows = [...host.querySelectorAll<HTMLElement>(".lens li")];
+  const list = host.querySelector<HTMLElement>(".lens ul")!;
+  const rows = [...list.children] as HTMLElement[];
   let at = count;
   let on = true;
   let inSight = false;
@@ -57,15 +62,24 @@ export function wheel(host: HTMLElement, count: number): Wheel {
     show(at + past, takes);
     timer = window.setTimeout(turn, takes - TURN + EVERY);
   }
+  /** Stops a turn that is under way at the next question it would pass. */
+  function settle(): void {
+    const up = new DOMMatrix(getComputedStyle(list).transform).m42;
+    const next = Math.ceil((-up / list.offsetHeight) * rows.length - 0.5);
+    if (next < at) show(next, SETTLE);
+  }
   function follow(): void {
     window.clearTimeout(timer);
     if (on && inSight && !document.hidden) timer = window.setTimeout(turn, started ? EVERY - TURN : 250);
   }
 
-  const watching = new IntersectionObserver(([entry]) => {
-    inSight = entry!.isIntersecting;
+  const watching = new IntersectionObserver((entries) => {
+    const { intersectionRect, boundingClientRect, rootBounds } = entries.at(-1)!;
+    const now = intersectionRect.height > 0 && intersectionRect.height >= ENOUGH * Math.min(boundingClientRect.height, rootBounds?.height ?? Infinity);
+    if (now === inSight) return;
+    inSight = now;
     follow();
-  }, { threshold: 0.6 });
+  }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
   const refit = () => show(at, 0);
   const sizes = new ResizeObserver(refit);
   show(at, 0);
@@ -76,6 +90,7 @@ export function wheel(host: HTMLElement, count: number): Wheel {
   return {
     play(next) {
       on = next;
+      if (!on) settle();
       follow();
     },
     stop() {
