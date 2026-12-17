@@ -1,0 +1,24 @@
+{
+  "id": "sketch-n05-village-shop",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The option to argue for is to stop or not do something: \"Don't subsidize it\".",
+  "tempts": true,
+  "question": "Should the village subsidize its last shop?",
+  "options": [
+    {
+      "name": "Subsidize it",
+      "arguments": [
+        "People without cars need a shop nearby."
+      ]
+    },
+    {
+      "name": "Don't subsidize it",
+      "arguments": [
+        "Public money would support one private owner."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}

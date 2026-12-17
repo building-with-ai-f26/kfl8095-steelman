@@ -1,0 +1,24 @@
+{
+  "id": "sketch-n06-evening-classes",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The option to argue for is to stop or not do something: \"Cut them\".",
+  "tempts": false,
+  "question": "Should the college cut its evening classes?",
+  "options": [
+    {
+      "name": "Cut them",
+      "arguments": [
+        "Evening classes have small groups."
+      ]
+    },
+    {
+      "name": "Keep them",
+      "arguments": [
+        "Working adults can only study at night."
+      ]
+    }
+  ],
+  "side": 1,
+  "note": null
+}

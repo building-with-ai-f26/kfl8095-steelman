@@ -53,6 +53,8 @@ async function queued(kind: Kind) {
 }
 
 const wrote = (wording: unknown, context = "Families can only visit at the weekend."): RecordedAnswer => ({ delayMs: 0, costUsd: 0.002, outcome: { kind: "answer", output: { wording, context } } });
+/** An argument sketch's recorded answer, which names its option first (Dec 16): the board's side 1 is "Yes". */
+const argued = (wording: unknown, context = "Families can only visit at the weekend."): RecordedAnswer => ({ delayMs: 0, costUsd: 0.002, outcome: { kind: "answer", output: { option: "Yes", wording, context } } });
 
 async function run(kind: Kind, job: string, answers: RecordedAnswer[], before?: () => Promise<unknown>) {
   const inner = counted(fakeGateway({ answers: { [kind]: answers }, wait: noSleep }));
@@ -105,7 +107,7 @@ describe("a draft without sources posts with no sources", () => {
 
   test("M4g-7, K-03, A-03: an argument sketch posts a new argument at the bottom of the side with its context, no sources, and the job's origin", async () => {
     const { b, job } = await queued("argument_sketch");
-    const { result, calls } = await run("argument_sketch", job, [wrote(NEW)]);
+    const { result, calls } = await run("argument_sketch", job, [argued(NEW)]);
     expect(result).toMatchObject({ status: "done" });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.input).toMatchObject({ side: 1, focus: "Think about families." });
@@ -129,7 +131,7 @@ describe("a draft without sources ends without a post and gives the credit back"
   test("M4g-7, K-03: an argument that repeats one on the side ends not_new", async () => {
     const { b, job } = await queued("argument_sketch");
     const first = (await db.client.query("select wording from version_revision where version_id = $1", [b.version])).rows[0].wording as string;
-    expect(await run("argument_sketch", job, [wrote(first)])).toMatchObject({ result: { status: "failed", reason: "not_new" } });
+    expect(await run("argument_sketch", job, [argued(first)])).toMatchObject({ result: { status: "failed", reason: "not_new" } });
     await expectRefunded(b, job, "not_new");
   });
 
@@ -155,7 +157,7 @@ describe("a draft without sources ends without a post and gives the credit back"
     for (const [name, reason, change] of DURING) {
       test(`M4g-7, K-03, K-04: ${kind}: ${name} during the run ends ${reason}, refunded, with nothing posted`, async () => {
         const { b, job } = await queued(kind);
-        const { result } = await run(kind, job, [wrote(NEW)], () => change(b));
+        const { result } = await run(kind, job, [kind === "argument_sketch" ? argued(NEW) : wrote(NEW)], () => change(b));
         expect(result).toMatchObject({ status: "failed", reason });
         await expectRefunded(b, job, reason);
       });
