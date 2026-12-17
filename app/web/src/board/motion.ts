@@ -98,7 +98,9 @@ export function curve(name: "settle" | "ease", from: Element): string {
  */
 export function play(element: Element, keyframes: Keyframe[] | PropertyIndexedKeyframes, options: KeyframeAnimationOptions = {}): Animation | null {
   if (reducedMotion()) return null;
-  const animation = element.animate(keyframes, { duration: duration("medium", element), easing: curve("ease", element), ...options });
+  // The tokens are read only when they're needed: reading a style after another element has started to move makes the
+  // browser work out the page's styles again, once for each of the many parts that start together in a glide.
+  const animation = element.animate(keyframes, { ...options, duration: options.duration ?? duration("medium", element), easing: options.easing ?? curve("ease", element) });
   animation.finished.catch(() => undefined);
   return animation;
 }

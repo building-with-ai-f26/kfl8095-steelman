@@ -139,7 +139,7 @@ function clickAndCatch(page: Page, name: string, selector: string): Promise<Caug
       const on = (element: Element): string => {
         if (element.matches(".sm-board")) return "board";
         if (element.matches(".sm-col-hidden")) return `strip:${(element as HTMLElement).dataset.option}`;
-        return element.className;
+        return element.getAttribute("class") ?? element.tagName;
       };
       return held.map((animation) => {
         const effect = animation.effect as KeyframeEffect;
@@ -208,7 +208,11 @@ function wireProblems(page: Page, within: number): Promise<string[]> {
       }
       return at;
     };
-    const drawn = new Map([...document.querySelectorAll(".sm-links path")].map((path) => [path.getAttribute("data-to") ?? "", end(path.getAttribute("d") ?? "")]));
+    // A wire moves by a transform (glide.ts), so its end is where the transform draws it.
+    const drawn = new Map([...document.querySelectorAll(".sm-links path")].map((path) => {
+      const { x, y } = new DOMMatrix(getComputedStyle(path).transform).transformPoint(end(path.getAttribute("d") ?? ""));
+      return [path.getAttribute("data-to") ?? "", { x, y }];
+    }));
     const problems: string[] = [];
     for (const column of document.querySelectorAll<HTMLElement>(".sm-board .sm-column")) {
       if (column.offsetParent === null || !column.dataset.option) continue;
@@ -542,24 +546,26 @@ test("M3d-6, A-08: no request reaches the service when a column is hidden or sho
   expect(await page.evaluate((board) => localStorage.getItem(`steelman-hidden-columns:${board}`), board.demo.board)).not.toBeNull();
 });
 
-test("M3d-6, A-08, M-15: the columns play one width animation on the settle curve, the strip fades in, wires stay on their cards, and it ends at a reload's layout", async ({ board }) => {
+test("M3d-6, A-08, M-15: the columns move as one by transforms alone on the settle curve, the strip fades in, wires stay on their cards, and it ends at a reload's layout", async ({ board }) => {
   const page = await board.open("tess.b");
   await page.evaluate(() => document.fonts.ready);
   const before = await places(page);
   await viewButton(page, "Yes").click();
 
   const caught = await clickAndCatch(page, "hide", '[role="menu"] [data-action="hide-col"]');
-  const columns = caught.filter((c) => c.on === "board");
-  expect(columns).toHaveLength(1);
-  expect(columns[0]!.keyframes[0]!.gridTemplateColumns).not.toBe(columns[0]!.keyframes.at(-1)!.gridTemplateColumns);
-  expect(columns[0]!.duration).toBe(420);
-  expect(columns[0]!.easing).toBe(columns[0]!.settle);
+  // Nothing lays the page out again: no column, width, or height is animated (the builder, December 16).
+  const smooth = new Set(["offset", "transform", "clipPath", "opacity"]);
+  const changes = (all: Caught[]) => all.flatMap((c) => c.keyframes.flatMap((keyframe) => Object.keys(keyframe)));
+  expect(changes(caught).filter((property) => !smooth.has(property))).toEqual([]);
+  const moves = caught.filter((c) => !c.on.startsWith("strip:"));
+  expect(moves.length).toBeGreaterThan(0);
+  expect(moves.filter((c) => c.duration !== 420)).toEqual([]);
+  // What sits in a stretched card plays the same curve in short straight pieces.
+  expect(moves.filter((c) => c.easing !== c.settle && !(c.easing === "linear" && c.keyframes.length > 2))).toEqual([]);
   const fades = caught.filter((c) => c.on.startsWith("strip:"));
   expect(fades).toHaveLength(1);
   expect(fades[0]!.keyframes[0]!.opacity).toBe("0");
   expect(fades[0]!.keyframes.at(-1)!.opacity).toBe("1");
-  // Nothing else moves: no card crosses a column.
-  expect(caught.map((c) => c.on).filter((on) => on !== "board" && !on.startsWith("strip:"))).toEqual([]);
 
   // Partway, the wires follow the cards and reach the strip.
   await frameAt(page, "hide", 210);
@@ -576,10 +582,10 @@ test("M3d-6, A-08, M-15: the columns play one width animation on the settle curv
   await settled(page);
   expect(near(await places(page), hidden, 1)).toEqual([]);
 
-  // The strip brings the column back with one width animation, back to the layout the board had.
+  // The strip brings the column back in the same way, back to the layout the board had.
   const shown = await clickAndCatch(page, "show", ".sm-col-hidden .sm-column-head");
-  expect(shown.filter((c) => c.on === "board")).toHaveLength(1);
-  expect(shown.filter((c) => c.on !== "board")).toEqual([]);
+  expect(shown.length).toBeGreaterThan(0);
+  expect(changes(shown).filter((property) => !smooth.has(property))).toEqual([]);
   await frameAt(page, "show", 210);
   expect(await wireProblems(page, 1)).toEqual([]);
   await finish(page, "show");

@@ -5613,6 +5613,39 @@ The builder asked for "a rapid fire list of example questions", each labeled wit
 
 Pull request 234 deployed on December 17 (UTC). The address, `/sign-in`, and the link preview's image answered on staging, and the image's address in the page is complete.
 
+## December 17 — A row opens and closes smoothly (M7; A-04, A-08, A-01, M-15)
+
+The builder, on December 16: "The animation between expanding and collapsing a row needs to be smoother / higher frame rate or something. It feels choppy."
+
+**The cause.** The move eased the columns' widths, the lead card's width, and the rows' heights and spaces. Each step of those made the browser lay out the whole board, wrap every wording again, and paint it, and the wires measured the page on every frame as well. A fold also ran in two stages, so it stopped for a moment halfway.
+
+**The change.** The board's final layout is now drawn once. Each part then moves from where it was to where it is with a transform (`web/src/board/glide.ts`), which the browser can move without laying out or painting the page again. Boxes are scaled, and words and icons are never stretched. The wires move in the same way. Rows far outside the window don't animate. A fold is one motion of 300 ms, and opening still takes 420 ms. Hiding and showing a column had the same cause and has the same fix. The new tests were written first and failed on the old code.
+
+The comparisons are from memory: Framer Motion's layout animations for the method, macOS stacks for the fan, and Material Design for a collapse that is quicker than an expand.
+
+Measured in Chromium with a hardware GPU on the builder's Mac at 1280×900, on the busy sample board. Each figure is the median of six runs, and before and after took turns. A late frame took more than 20 ms.
+
+| Move | Late frames, before → after | Layout work after the first frame, before → after | Paint, before → after | Length, before → after |
+|---|---|---|---|---|
+| Unfold | 2.5 → 0 | 68 → 3 ms | 241 → 61 ms | 534 → 582 ms |
+| Fold | 1.5 → 1 | 72 → 2 ms | 301 → 23 ms | 701 → 442 ms |
+| Open another row | 0.5 → 1 | 28 → 3 ms | 254 → 66 ms | 617 → 651 ms |
+| Unfold, processor slowed 4 times | 9.5 → 2 (the median frame 67 → 17 ms) | 101 → 10 ms | 331 → 208 ms | 716 → 758 ms |
+| Fold, processor slowed 4 times | 14 → 2 (50 → 17 ms) | 100 → 5 ms | 420 → 76 ms | 867 → 642 ms |
+
+| Check | Observed result |
+|---|---|
+| Late frames that are left | Without slowing, no frame is late while the board moves. Some runs have one frame of 33 ms, and rarely 50 ms, at the click, and some have one or two of 33 ms as the move ends, when the board is redrawn at rest |
+| Recordings | Recordings of both on the busy board, and strips of frames at 1280 and 375 px, were looked at. The old fold stands still for several frames halfway, and the new one doesn't. The wires stay on their cards. Two faults were found this way and fixed: the wires trailed the cards by a frame or two, and a row leaving the window started at its new width |
+| New tests | 7 browser tests in `smooth-rows.spec.ts` and 6 in `wires-between.test.ts` pass. Six of the browser tests were also run on the old code, and five failed there. The sixth, on far rows, already passed. The seventh was added for the second fault above and failed before its fix |
+| Related tests | 351 browser tests, these and the related files, were run with the proposed edits in place, and 347 passed. Of the four others, one needed one more proposed edit. Three measured the board during its opening rise while the machine was busy, and they passed twice each when run alone |
+
+**Older tests that expect the old motion.** Five fail, because they name the eased widths and the fold's two stages: "Compare eases the board's width…" and "Fold closes the row at once…" in `app/e2e/unfold-motion.spec.ts`, each at 1280 and 375 px, and "the columns play one width animation…" in `app/e2e/hide-columns.spec.ts`. They are not edited here. The proposed edits wait for the builder's approval, and the tests pass with them.
+
+**What looks different.** Each wording wraps for its new width on the first frame and is uncovered as its card grows, so its lines can be cut off for about a tenth of a second. When a hidden column comes back, the question's branch to the other column fades in again at its new place. Before, the words wrapped again and again on the way. The click itself takes a little longer before anything moves, about 55 ms in place of about 43 on the busy board, because the final layout and its texture are drawn first.
+
+**Not checked:** a display faster than 60 Hz, Safari, Firefox, and a real phone. A card's details (the chevron) are unchanged, since they had no late frame without slowing.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
