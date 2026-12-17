@@ -9,10 +9,11 @@
 #
 # Run in one job, each kind took about 20 minutes, almost all of it browser
 # tests (measured Dec 11). So each kind is split into jobs that run side by
-# side, and the whole check finishes in about 7 minutes:
+# side. With four browser parts the check had grown to about 9 minutes by
+# December 17, so there are eight now (the builder's yes, December 17):
 #
 # - One job runs the types, lint, and unit tests.
-# - Four jobs each run a quarter of the browser tests (`--shard=N/4`). Each
+# - Eight jobs each run an eighth of the browser tests (`--shard=N/8`). Each
 #   test runs exactly as before; only the runner it lands on changes.
 # - One last job carries the name `main` requires: `npm run check (docker)`
 #   or `npm run check (embedded-offline)`. It passes only when every job of
@@ -74,13 +75,13 @@ jobs:
           docker compose down --volumes
 
   docker-browser:
-    name: docker / browser tests ${{ matrix.shard }}/4
+    name: docker / browser tests ${{ matrix.shard }}/8
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         working-directory: app
@@ -96,8 +97,8 @@ jobs:
       # the one download besides `npm ci`.
       - run: npx playwright install --with-deps chromium
 
-      - name: Browser tests, part ${{ matrix.shard }} of 4 (test database in Docker)
-        run: npm run test:browser -- --shard=${{ matrix.shard }}/4
+      - name: Browser tests, part ${{ matrix.shard }} of 8 (test database in Docker)
+        run: npm run test:browser -- --shard=${{ matrix.shard }}/8
         env:
           TEST_DATABASE: docker
 
@@ -108,7 +109,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-tests-docker-${{ matrix.shard }}-of-4
+          name: browser-tests-docker-${{ matrix.shard }}-of-8
           path: |
             app/e2e/results/
             app/e2e/report/
@@ -163,13 +164,13 @@ jobs:
           sudo unshare --net sh -c "ip link set lo up && exec sudo --user=$USER env PATH=\"$PATH\" sh scripts/ci-check-offline.sh unit"
 
   offline-browser:
-    name: embedded-offline / browser tests ${{ matrix.shard }}/4
+    name: embedded-offline / browser tests ${{ matrix.shard }}/8
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         working-directory: app
@@ -185,18 +186,18 @@ jobs:
       # the one download besides `npm ci`; it comes before the network is cut.
       - run: npx playwright install --with-deps chromium
 
-      - name: Browser tests, part ${{ matrix.shard }} of 4 (Docker stopped, no network)
+      - name: Browser tests, part ${{ matrix.shard }} of 8 (Docker stopped, no network)
         run: |
           sudo systemctl stop docker.socket docker.service
           # The same network cut as in offline-unit above.
-          sudo unshare --net sh -c "ip link set lo up && exec sudo --user=$USER env PATH=\"$PATH\" sh scripts/ci-check-offline.sh browser ${{ matrix.shard }}/4"
+          sudo unshare --net sh -c "ip link set lo up && exec sudo --user=$USER env PATH=\"$PATH\" sh scripts/ci-check-offline.sh browser ${{ matrix.shard }}/8"
 
       # What the browser tests leave, as in docker-browser above.
       - name: Keep the browser tests' results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-tests-embedded-offline-${{ matrix.shard }}-of-4
+          name: browser-tests-embedded-offline-${{ matrix.shard }}-of-8
           path: |
             app/e2e/results/
             app/e2e/report/
