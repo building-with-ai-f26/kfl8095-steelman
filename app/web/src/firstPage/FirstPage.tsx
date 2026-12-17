@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
 import { Logo } from "../icons.tsx";
 import { SIGN_IN_PATH } from "../links.ts";
 import { plainClick } from "../opening.ts";
+import { Questions } from "./Questions.tsx";
 import { EXAMPLE, STORY, play } from "./play.ts";
 import { SOURCE } from "./story.ts";
 import "./firstPage.css";
@@ -24,11 +25,11 @@ export function FirstPage() {
   const top = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const stills = useRef<HTMLDivElement>(null);
-  const about = useRef<HTMLElement>(null);
+  const questions = useRef<HTMLElement>(null);
   const signIn = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    if (!top.current || !track.current || !stills.current || !about.current || !signIn.current) return;
-    return play({ top: top.current, track: track.current, stills: stills.current, after: about.current, signIn: signIn.current });
+    if (!top.current || !track.current || !stills.current || !questions.current || !signIn.current) return;
+    return play({ top: top.current, track: track.current, stills: stills.current, after: questions.current, signIn: signIn.current });
   }, []);
   useEffect(() => {
     // The browser tests build without web fonts, so that they need no network (vite.config.ts).
@@ -83,7 +84,8 @@ export function FirstPage() {
         </section>
         <div className="fp-track ph-no-capture" ref={track} />
         <div className="stills ph-no-capture" ref={stills} />
-        <section className="about" id="about" tabIndex={-1} aria-label="About" ref={about}>
+        <Questions section={questions} />
+        <section className="about" id="about" tabIndex={-1} aria-label="About">
           <p className="serif">A steelman is the strongest version of an argument.</p>
           <a className="btn ink" href={SIGN_IN_PATH} ref={signIn}>
             Sign in

@@ -36,6 +36,9 @@ const PATHS = {
   // Download under Share's QR code (M3d-47), from Lucide's download.
   download: ["M12 15V3", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5"],
   check: ["M20 6 9 17l-5-5"],
+  // Stopping and starting the first page's questions (M6-5), from Lucide's pause and play, pause's bars drawn as paths.
+  pause: ["M7 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M15 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"],
+  play: ["M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"],
   // A pending invitation by email on Share (M3e-4), as the prototype's row draws it, from Lucide's mail, its box drawn as a path.
   mail: ["M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"],
   x: ["M18 6 6 18", "m6 6 12 12"],
