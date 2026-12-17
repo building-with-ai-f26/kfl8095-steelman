@@ -2,14 +2,14 @@
 //
 // A run counts as the evaluation of the check's prompt only when every check it
 // sent to a model carried both a question and a side (M4e-4). These tests check
-// the two files of pairs built for such a run: eval/hard-pairs-context.csv,
+// the two files of pairs built for such a run: evals/check/hard-pairs-context.csv,
 // which is the hard set with a question and a side added, and
-// eval/public-pairs.csv, which pairs real public sources with wordings the agent
+// evals/check/public-pairs.csv, which pairs real public sources with wordings the agent
 // wrote. Every label in both files is the agent's until the builder confirms it.
 // Nothing here touches a real network: the public sources are answered by a
 // pretend network, and the hard set is served from its saved pages.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { contextGap, VERDICTS } from "../server/src/ai/model.ts";
@@ -18,14 +18,18 @@ import { summarize, summaryMarkdown } from "../server/src/ai/summary.ts";
 import { checkFingerprint } from "../server/src/runner/check-model.ts";
 import { fakeNetwork, reply } from "../server/test/ai/fake-network.ts";
 import { MODEL_A, answer, scriptedSend, slice } from "../server/test/ai/slice-support.ts";
+import { loadCases, loadSketchCases } from "../scripts/ai-drafts-lib.ts";
 import { pdfToText } from "../scripts/ai-pdf.ts";
+import { loadSideCases } from "../scripts/ai-side-drafts-lib.ts";
 
-const EVAL = join(import.meta.dirname, "..", "eval");
-const read = (name: string) => parsePairs(readFileSync(join(EVAL, name), "utf8"), `eval/${name}`);
+const APP = join(import.meta.dirname, "..");
+const EVAL = join(APP, "eval");
+/** Reads a file of pairs by its path from app/. */
+const read = (path: string) => parsePairs(readFileSync(join(APP, path), "utf8"), path);
 
-const hard = read("hard-pairs.csv");
-const hardWithContext = read("hard-pairs-context.csv");
-const publicPairs = read("public-pairs.csv");
+const hard = read("eval/hard-pairs.csv");
+const hardWithContext = read("evals/check/hard-pairs-context.csv");
+const publicPairs = read("evals/check/public-pairs.csv");
 
 /** A plain readable page, long enough to pass the reading rule, for the pretend network. */
 const PAGE = `<html><head><title>A public page</title></head><body><article><p>${"This page stands in for a public source in a test that never reaches the network. ".repeat(12)}</p></article></body></html>`;
@@ -110,5 +114,16 @@ describe("the files of pairs for a recordable evaluation", () => {
     const send = scriptedSend(() => answer({ verdict: "not enough to judge" }));
     const result = await slice({ pairs, net: withSavedPages(join(EVAL, "pages"), publicNetwork()), send });
     expect(contextGap(contextCounts(pairs, result.rows))).toBe("sent 1 of its 2 checks without a question and a side");
+  });
+});
+
+describe("the check's own folder of pairs", () => {
+  test("M4a-3, K-02: evals/check holds the check's pairs, and nothing the drafts' scripts read picks any of them up", () => {
+    const folder = join(APP, "evals", "check");
+    expect(readdirSync(folder).sort()).toEqual(["README.md", "hard-pairs-context.csv", "public-pairs-review.md", "public-pairs.csv"]);
+    // The drafts' scripts read only .json files, so even a run pointed at this folder by mistake finds no case.
+    expect(readdirSync(folder).filter((name) => name.endsWith(".json"))).toEqual([]);
+    const read = [...loadCases(folder), ...loadSketchCases(folder, "argument_sketch"), ...loadSketchCases(folder, "wording_sketch"), ...loadSideCases(folder)];
+    expect(read).toEqual([]);
   });
 });
