@@ -5297,6 +5297,24 @@ The demo is `docs/design/explorations/first-page.html`, one file with no build s
 
 **Not checked:** a real phone, Safari, Firefox, and a screen reader. The smallest text, in the claim that falls back, is about 11 px. Its votes and percentages are made up, and the page says the votes are.
 
+## December 16 — The first page in the app (M6-2, M6-3, M6-4; L-10, L-01, M-08)
+
+After the builder looked at the demo, three things changed in it before it was built: "Together." is in black italics with nothing behind it, a phone shows both sides with the board's own switch and the result shows one side and then the other, and the example opens with stronger arguments on both sides. The page in `app/` is the demo's, in TypeScript. The tests were written first and failed first.
+
+| Check | Observed result |
+|---|---|
+| New tests | 25 browser tests in `first-page.spec.ts`, 5 in `first-page.test.ts`, and 3 in `link-preview.test.ts` pass |
+| The app beside the demo | Seven moments at 1280×800 and 375×812 were compared in screenshots. Two differences were fixed: the app's text cut of the serif was used where the demo has the display cut, and the axes had no lines |
+| A jump in the demo | The contour map moved 360 px in one frame as the evidence step began. A test now checks that nothing jumps, and both the page and the demo are fixed |
+| Safari | In Safari on an iPhone 17 Pro simulator (iOS 26.2), the opening, the three steps, and the end were scrolled through and look right. The address `/#example` opens at the example |
+| The analytics notice | The picture makes room for it at 1280 and 375 px. Where a screen is too short for both, the notice covers the sentence under the picture until it's answered |
+| Second reader | A second agent read the change. It found no security, privacy, or redirect defect. Its other findings were fixed: a board that could turn upside down on a very short screen, the header's name at the end on some phones, losing the place when a phone is turned, `/#example` on a fresh load, the story for screen readers after How it works, and a kept copy of the page after signing in |
+| Related tests | 369 browser tests that start signed out or at the address pass |
+
+**Three older tests expect the sign-in card at the address,** and fail with the first page there: both in `app/e2e/sign-out.spec.ts`, and "with no boards yet" in `app/e2e/list.spec.ts`. They're left as they are for the builder to decide (AGENTS.md rule 9).
+
+**Not checked:** a real phone, Firefox, and a screen reader. On a phone held sideways, the board in the example is drawn at about a third of its size.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
