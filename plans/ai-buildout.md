@@ -345,7 +345,7 @@ The prototype has screens the app hasn't built, and the app arranges some differ
 | **Agent registration used the same way** *(new)* | MCP's preferred registration makes our sign-in server fetch an address the client supplies. That fetch would happen in the main service, which holds the database and the secrets | The main service never opens an address somebody else supplied. It asks the fetcher for the registration document, under the same guards and the same trick-address suite |
 | **Draft citations the model invented** | The model cites a page that doesn't exist or doesn't say what it claims | A draft keeps only citations that our fetcher opened and that a separate evidence check found to support the wording. The rest are dropped, and if none are left, there is no draft and the credits come back |
 | **Running up a bill** | A person's script, or a stolen session, starts hundreds of jobs | A person spends only their own credits, so nobody can spend anyone else's. Fixed prices, a spend before every job, a per-account hourly limit on jobs started (proposed: 20 checks and 5 drafts), at most one running draft per person per side, the service's daily ceiling in dollars, and the cap on the provider key |
-| **Running up our bill** *(new)* | Someone starts and stops drafts all day, or Cloud Tasks delivers a job twice | A stopped job counts toward the hourly limit and the daily ceiling, and one person's unpaid jobs may cost 50¢ a day. A call that OpenRouter turned away before any work counts as nothing, and one that may have run counts its worst case (record 008). A job runs once (§4) |
+| **Running up our bill** *(new)* | Someone starts and stops drafts all day, or Cloud Tasks delivers a job twice | A stopped job counts toward the hourly limit and the daily ceiling, and one person's unpaid jobs may cost 50¢ a day. Since December 17 every account starts with 25 credits, so each new account can do this. The daily ceiling is what bounds many accounts together (record 008). A call that OpenRouter turned away before any work counts as nothing, and one that may have run counts its worst case (record 008). A job runs once (§4) |
 | **Payment fraud** | Stolen cards buy credits | Stripe Checkout and Stripe Radar handle the card. Credits are added only for `checkout.session.completed` with `payment_status` paid, from a webhook whose signature checks out, once per event, or after the service asks Stripe about a payment whose event never came (record 008). Refunds and disputes reverse credits (§4). A person gets at most 3 refunds in 30 days, because Stripe keeps its fee on each one. A new buyer can spend only a set amount a day for their first week (proposed) |
 | **A stolen agent token** | A token leaks from someone's agent setup | Tokens are short-lived (1 hour) with rotating refresh tokens, stored hashed, bound to our MCP endpoint (we never accept or pass on another service's token), limited to the person's scope, rate-limited, and revoked by Disconnect. The endpoint accepts a token only, never the browser's cookie. An agent can never vote, change settings, invite, buy credits, or delete |
 | **A malicious agent client** | A client pretends to be a well-known agent to get consent | The consent screen names the client as it registered and shows its address. Consent is per client, with exact redirect matching and a `state` value, as MCP's security guidance asks (checked Dec 10). Client names are never shown as verified unless we verified them |
@@ -397,7 +397,7 @@ The second audit read how sign-in is wired today. Each of these is work the firs
 
 ## 7. Payments
 
-Payments are Phase 2. They come before any AI feature reaches people, because the builder funds no trial (§13).
+Payments are Phase 2. They came before any AI feature reached people, because the builder funded no trial until December 17 (§13, answer 8).
 
 - **Who pays:** each person has their own credits, and the person who clicks pays, wherever the board is. A space has no credits. Its Owner and Admins decide only whether AI is allowed there, and which features. *(The builder's decision, December 10. It removes space budgets, limits that Admins set per person, and every question about who may spend a space's money.)*
 - **Who buys:** anyone, for themselves.
@@ -405,7 +405,8 @@ Payments are Phase 2. They come before any AI feature reaches people, because th
 - **Expiry and refunds:** credits last 12 months from purchase (the builder's choice), unused credits are refundable for 14 days, at most 3 times in 30 days for one person (the builder, December 16), and spent credits are not. A bought balance left in a deleted account is forfeited, and the delete dialog warns first (the builder, December 12). A payment that arrives after its account was deleted is refunded in full. These need the terms of service the memo already lists as missing. Prepaid balances that expire are regulated in some places, and Stripe itself forbids using its own credits as stored value, so someone qualified should read the terms, expiry included, before live payments.
 - **Tax:** selling credits may mean collecting sales tax on digital goods in some states. Stripe Tax can calculate it. Whether to register anywhere is the builder's decision, with advice.
 - **Test and live:** staging only ever uses Stripe's test mode. Live mode is turned on by the builder at a release, after the gate in §10.
-- **No free credits** (the builder's choice). Nobody starts with any. The builder can still grant credits to one person by hand for a stated reason, with a new command of the operator job that already suspends accounts. Each grant is a ledger row with the builder as its cause, and it shows in the margin report.
+- **Every account starts with 25 free credits** (the builder, December 17: "I think we should give everyone like 25 credits by default on account creation."). This replaces their choice of December 10, which was none. An account gets them once, before its first session is made, whichever way it signed up, and the accounts that were already there got the same 25 from migration 0036. They are a `grant` row in the ledger that the account's own person caused. They are spent before bought credits, they don't expire, and they are never refunded as money. The margin report counts them as given away, apart from the builder's grants. Record 008 has what they can cost and what limits someone who makes many accounts.
+- **The builder's own grants.** The builder can also grant credits to one person by hand for a stated reason, with a new command of the operator job that already suspends accounts. Each grant is a ledger row with the builder as its cause, and it shows in the margin report.
 
 ### What a credit costs
 
@@ -440,7 +441,7 @@ The builder's rule (December 10): the price brings back **all** the costs, and m
 | Refunds | Stripe keeps its fee when we refund a purchase | Checked Dec 10 |
 | Disputes | $15 for each, plus the purchase, and the credits may already be spent | Checked Dec 10 |
 | The tax service | Stripe Tax takes 0.5% of a sale where we're registered. The tax itself is added on top of the price and passed on, so it isn't a cost | Checked Dec 10 |
-| Credits we give away | A grant costs us the provider's price and brings in nothing | None planned (§13) |
+| Credits we give away | A grant costs us the provider's price and brings in nothing | 25 for each account (§13, answer 8). Measured on December 17, they cost about 6¢ to 32¢ to serve, and $2.38 at most (record 008) |
 | Evaluation runs | A few dollars each time a prompt or model changes | *Estimate* |
 | Hosting | The service, the database, the fetcher, the domain, and email, every month whether or not anyone buys | Single-digit to low tens of dollars a month (architecture.md §1) |
 
@@ -657,7 +658,7 @@ From AGENTS.md's Ask first list and architecture.md §8:
 | 5 | What is a credit? | **1 credit is 1 evidence check.** The dollar price of a credit is what moves. | §7 |
 | 6 | What does a credit sell for if a cheap model passes? | **10¢ at least.** | §7 |
 | 7 | Which packs? | **$10, $25, and $50, with a bulk bonus.** | §7 |
-| 8 | Free credits? | **None.** | §7 |
+| 8 | Free credits? | **25 for every account, once** *(December 17. The answer of December 10 was none.)* | §7, record 008 |
 | 9 | How long do credits last? | **12 months,** pending a legal read. | §7 |
 | 10 | Who may spend a space's credits, and does a person have their own? | **Everyone has their own credits. A space has none.** A space only switches AI on or off. | §1, §3, §4, §5, §7 |
 | 11 | Should checks run by themselves? | **Never.** A check runs when a person clicks. | §5, §10 |

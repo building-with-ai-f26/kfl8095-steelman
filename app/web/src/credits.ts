@@ -18,11 +18,11 @@ export const HISTORY_FIRST = 5;
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 
 /** What happened, as a sentence: "The builder gave you 50 credits.", "You spent 1 credit.", "Steelman gave 1 credit back." */
-export function creditSentence(row: Pick<CreditRow, "reason" | "amount">): string {
+export function creditSentence(row: Pick<CreditRow, "reason" | "amount" | "start">): string {
   const size = credits(Math.abs(row.amount));
   switch (row.reason) {
     case "grant":
-      return `The builder gave you ${size}.`;
+      return row.start ? `Steelman gave you ${Math.abs(row.amount)} free credits to start with.` : `The builder gave you ${size}.`;
     case "spend":
       return `You spent ${size}.`;
     case "refund":
