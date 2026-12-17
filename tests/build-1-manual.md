@@ -5373,6 +5373,21 @@ The builder's note: "Remove the 'You can add source links after you save' or may
 
 **Not checked:** a real phone and a screen reader.
 
+## December 16 — The AI draft uses the written draft's card (M7-1; K-03, K-04, K-01, M-05)
+
+The builder's note on the form that asks for an AI draft: it should look like the written draft in its fonts, sizes, sections, and buttons; Search should be a switch beside the cost; the dotted line around Start should go; and the background should be a little whiter. Both forms, on a side and in a row, now share one card (`DraftShell` in `Forms.tsx`), so they can't drift apart. The field's label is its placeholder. Search is the same switch AI has in a steelman's settings, and the price beside it goes from "1 credit" to "10 credits" when it's on. The ✓ starts the draft, and its name says the price. The AI tint went from `#f3efe7` to `#f9f7f2`, for this form and for every card AI wrote. The tests were written first and failed first. The comparison with ChatGPT's and Gemini's message boxes and Google's settings is from memory.
+
+| Check | Observed result |
+|---|---|
+| The two cards compared | At 1280, 375, and 320 px, on a side and in a row, the toggle, the field's font, color, and padding, the footer, the ✕, and the ✓ are the same and in the same place, and the card's height is within 1 px |
+| Narrow cards | A row's card is 214 px wide on a computer. There and on phones, Search and the price sit on their own line just above the footer, inside the same height. Only a row's card on a 320 px phone (147 px) drops the word "Search" and keeps the globe |
+| Short credits | The ✓ turns grey, shows the lock on hover, or always on a touch screen, and says why |
+| Contrast on the new tint | The ochre has 3.49:1 (it was 3.26:1), AI text 7.51:1, and the switch when off 4.24:1 |
+| New tests | 12 browser tests in `ai-draft-card.spec.ts`, 4 in `ai-draft-card.test.tsx`, and 2 in `ai-tint-whiter.test.ts` pass |
+| Older tests | 39 browser tests and 8 unit tests describe the old form, the old tint, or the printed note on sources. They fail and wait for the builder, with the exact edits proposed |
+
+**Not checked:** a real phone, Safari, Firefox, and a screen reader. At 320 px on staging, the header's test-person picker reaches past the screen's edge. It isn't part of this change.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
