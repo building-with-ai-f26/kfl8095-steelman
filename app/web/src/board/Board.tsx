@@ -151,7 +151,7 @@ interface BoardViewProps {
 function BoardView({ boardId, linked, linkedComment, view, state, session, zoom, onZoom, onShown, onSpace }: BoardViewProps) {
   const options = columns(view);
   const [arrival] = useState(() => (linkedComment ? commentArrivalFor(view, linkedComment, state.commentLink) : arrivalFor(view, linked)));
-  /** At 860 px and narrower: the board shows one side at a time, and the Settings button is its icon alone. */
+  /** At 860 px and narrower: the board shows one side at a time. */
   const [narrow, setNarrow] = useState(isNarrow);
   useEffect(() => {
     const query = window.matchMedia(NARROW_QUERY);
@@ -1063,8 +1063,6 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
   useEffect(() => {
     if (state.role !== "owner") setSettingsOpen(false);
   }, [state.role]);
-  /** On a phone the Settings button is its icon alone, so its name shows in the hint box; with its word, none is needed. */
-  const iconOnly = narrow;
   const openSettings = () => {
     setHistoryOpenNow(false);
     setCommentsOn(null);
@@ -1187,9 +1185,11 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
             <button
               ref={historyButton}
               type="button"
-              className="sm-head-button sm-history-button cursor-interaction"
+              className="sm-head-button cursor-interaction"
               aria-expanded={historyOpen}
               aria-controls={historyOpen ? "sm-history" : undefined}
+              aria-label="History"
+              data-tooltip="History"
               onClick={() => {
                 if (historyOpen) return closeHistory();
                 setHistoryOpen(true);
@@ -1197,23 +1197,21 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
               }}
             >
               <Icon name="history" />
-              <span>History</span>
             </button>
-            {/* The Owner's only, as Google Docs hides what you can't use. Its word goes on a phone, where its icon is
-                named Settings, as the prototype's head buttons are; History keeps its word (the builder, Nov 22). */}
+            {/* The Owner's only, as Google Docs hides what you can't use. Both are icons with a hint, as the comment
+                button is (the builder, Dec 16: "The icon is enough."). */}
             {state.role === "owner" ? (
               <button
                 ref={settingsButton}
                 type="button"
-                className="sm-head-button sm-settings-button cursor-interaction"
+                className="sm-head-button cursor-interaction"
                 aria-expanded={settingsOpen}
                 aria-controls={settingsOpen ? "sm-settings" : undefined}
                 aria-label="Settings"
-                data-tooltip={iconOnly ? "Settings" : undefined}
+                data-tooltip="Settings"
                 onClick={() => (settingsOpen ? closeSettings() : openSettings())}
               >
                 <Icon name="settings" />
-                <span aria-hidden="true">Settings</span>
               </button>
             ) : null}
           </div>

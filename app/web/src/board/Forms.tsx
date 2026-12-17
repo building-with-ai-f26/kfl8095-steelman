@@ -4,8 +4,9 @@
 // author's edit (A-06) uses the same card in the wording's place.
 
 import { useEffect, useId, useRef } from "react";
-import type { ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { LIMITS, contextInput, wordingInput } from "@steelman/shared";
+import { InfoHint } from "../AiHeading.tsx";
 import { Icon } from "../icons.tsx";
 import { blockedProps } from "./display.ts";
 import type { Blocked } from "./display.ts";
@@ -24,6 +25,68 @@ export function cleanDraft(draft: DraftText): DraftText | null {
   return wording.success && context.success ? { wording: wording.data, context: context.data } : null;
 }
 
+interface DraftShellProps {
+  label: string;
+  /** Classes the card adds: a wording in an unfolded row's, or the AI's tint (sm-ai). */
+  className?: string;
+  /** What sits above the field: the pen and the robot, where AI drafts are on (M4f-4). */
+  top?: ReactNode;
+  /** The field or fields. */
+  children: ReactNode;
+  /** What sits at the footer's left: the "?" for a written draft's note, or Search and the price for an AI draft (M7-1). */
+  footStart?: ReactNode;
+  closeLabel: string;
+  closeTooltip?: string;
+  /** The ✓ at the footer's right (DraftCheck). */
+  check: ReactNode;
+  onSubmit?(): void;
+  onClose(): void;
+}
+
+/**
+ * The card every draft is drawn in (the prototype's sm-compose-card): the toggle at its top, its fields, and a footer
+ * with something at its left and ✕ and ✓ at its right. A written draft and an AI draft both use it, so switching from
+ * the pen to the robot keeps the toggle, the footer, and ✕ and ✓ where they are (the builder's note of Dec 16, M7-1).
+ */
+export function DraftShell({ label, className, top, children, footStart, closeLabel, closeTooltip, check, onSubmit, onClose }: DraftShellProps) {
+  return (
+    <form
+      className={`sm-card sm-compose-card${className ? ` ${className}` : ""}`}
+      aria-label={label}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit?.();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onClose();
+        }
+      }}
+    >
+      {top}
+      {children}
+      <div className="sm-card-meta sm-draft-foot">
+        <div className="sm-draft-foot-start">{footStart}</div>
+        <button type="button" className="sm-icon-button cursor-interaction" aria-label={closeLabel} data-tooltip={closeTooltip ?? "Close"} onClick={onClose}>
+          <Icon name="x" />
+        </button>
+        {check}
+      </div>
+    </form>
+  );
+}
+
+/** The ✓ in a draft's footer, filled black. Extra attributes are passed on, such as the AI draft's lock. */
+export function DraftCheck(props: ButtonHTMLAttributes<HTMLButtonElement> & { "data-tooltip"?: string; "data-locked"?: string }) {
+  const { className, ...rest } = props;
+  return (
+    <button type="submit" className={`sm-icon-button sm-primary cursor-interaction${className ? ` ${className}` : ""}`} {...rest}>
+      <Icon name="check" />
+    </button>
+  );
+}
+
 interface DraftCardProps {
   label: string;
   wordingLabel: string;
@@ -38,6 +101,8 @@ interface DraftCardProps {
   className?: string;
   /** A warning above the buttons. */
   note?: ReactNode;
+  /** A sentence behind the "?" at the footer's left, which ✓ is also described by (M7-1, A-03). */
+  hint?: string;
   /** What sits above the fields: the toggle to an AI draft, where drafts are on (M4f-4). */
   top?: ReactNode;
   draft: DraftText;
@@ -46,29 +111,27 @@ interface DraftCardProps {
   onAdd(draft: DraftText): void;
 }
 
-/** The draft card both forms use (the prototype's sm-compose-card). */
+/** The written draft both forms use (the prototype's sm-compose-card). */
 export function DraftCard(props: DraftCardProps) {
   const { draft, onChange, onClose, onAdd } = props;
   const wording = useRef<HTMLTextAreaElement>(null);
   useEffect(() => wording.current?.focus(), []);
   const ready = cleanDraft(draft);
   const noteId = useId();
+  const hintId = useId();
+  const describedBy = [props.note ? noteId : null, props.hint ? hintId : null].filter((id) => id !== null).join(" ") || undefined;
   return (
-    <form
-      className={`sm-card sm-compose-card${props.className ? ` ${props.className}` : ""}`}
-      aria-label={props.label}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (ready) onAdd(ready);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          onClose();
-        }
-      }}
+    <DraftShell
+      label={props.label}
+      className={props.className}
+      top={props.top}
+      footStart={props.hint ? <InfoHint id={hintId} about="source links" text={props.hint} icon="circle-help" /> : null}
+      closeLabel={props.closeLabel}
+      closeTooltip={props.closeTooltip}
+      check={<DraftCheck aria-label={props.addLabel} data-tooltip={props.addTooltip ?? "Add"} aria-describedby={describedBy} disabled={!ready} />}
+      onSubmit={() => ready && onAdd(ready)}
+      onClose={onClose}
     >
-      {props.top}
       <textarea
         ref={wording}
         className="sm-draft-claim"
@@ -87,15 +150,7 @@ export function DraftCard(props: DraftCardProps) {
         onChange={(event) => onChange({ ...draft, context: event.target.value })}
       />
       {props.note ? <div id={noteId}>{props.note}</div> : null}
-      <div className="sm-card-meta">
-        <button type="button" className="sm-icon-button cursor-interaction" aria-label={props.closeLabel} data-tooltip={props.closeTooltip ?? "Close"} onClick={onClose}>
-          <Icon name="x" />
-        </button>
-        <button type="submit" className="sm-icon-button sm-primary cursor-interaction" aria-label={props.addLabel} data-tooltip={props.addTooltip ?? "Add"} aria-describedby={props.note ? noteId : undefined} disabled={!ready}>
-          <Icon name="check" />
-        </button>
-      </div>
-    </form>
+    </DraftShell>
   );
 }
 
@@ -109,10 +164,11 @@ interface SlotProps {
 }
 
 /**
- * A new card takes its sources only once it exists, so its draft says so in one quiet line, as GOV.UK's hint text
- * sits small and grey and is read out with the control it explains (the builder, Nov 29).
+ * A new card takes its sources only once it exists, so its draft says so (the builder, Nov 29): since Dec 16 behind a
+ * "?" at the footer's left, on hover, focus, and a press, and read out with ✓, as GOV.UK ties a hint to its control
+ * (M7-1).
  */
-const AFTER_SAVE = <p className="sm-draft-hint">You can add source links after you save.</p>;
+export const AFTER_SAVE = "You can add source links after you save.";
 
 /** The words of a row's form to write a better version, which the AI draft's toggle shares (M4f-4). */
 export const WORDING_CARD = {
@@ -123,7 +179,7 @@ export const WORDING_CARD = {
   contextPlaceholder: "What it improves",
   closeLabel: "Close draft",
   addLabel: "Add your version",
-  note: AFTER_SAVE,
+  hint: AFTER_SAVE,
 } as const;
 
 /** The last place in an unfolded row: a better version of this argument. */
@@ -164,7 +220,7 @@ export function ArgumentSlot({ optionName, open, draft, onOpen, onChange, onClos
           contextPlaceholder="Context: why it matters (optional)"
           closeLabel="Close draft"
           addLabel="Add your argument"
-          note={AFTER_SAVE}
+          hint={AFTER_SAVE}
           top={top}
           draft={draft}
           onChange={onChange}
@@ -172,9 +228,9 @@ export function ArgumentSlot({ optionName, open, draft, onOpen, onChange, onClos
           onAdd={onAdd}
         />
       ) : (
-        <button type="button" className="sm-add-card sm-add-idea cursor-interaction" aria-label={`Add an argument for ${optionName}`} {...blockedProps(blocked)} onClick={() => blocked || onOpen()}>
+        // The plus alone, as a row's plus for a wording is: its name and hover say what it adds (M7-1).
+        <button type="button" className="sm-add-card sm-add-idea cursor-interaction" aria-label={`Add an argument for ${optionName}`} data-tooltip="Add an argument" {...blockedProps(blocked)} onClick={() => blocked || onOpen()}>
           <Icon name="plus" />
-          <span>Add an argument</span>
         </button>
       )}
     </div>

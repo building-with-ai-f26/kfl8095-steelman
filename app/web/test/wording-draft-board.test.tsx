@@ -71,15 +71,12 @@ test("M4f-4, K-03, K-04: each way a row's draft ends is said in one sentence tha
   }
 });
 
-test("M4f-4, K-04: Start's face carries the price and is its name, the form's name says what it does, and short credits say why", () => {
+test("M4f-4, K-04: Start's name carries the price and says what it does, and short credits say why", () => {
   expect(startFace(3)).toBe("Start · 3 credits");
   expect(shortSentence(3, 1, true)).toBe("This costs 3 credits, and you have 1. You can buy more in your account.");
   const start = renderToString(<DraftStart price={3} balance={5} canBuy={false} sending={false} noteId="n1" onStart={() => {}} />);
-  // The middle dot is hidden from a screen reader, so its name is "Start 3 credits" (M4f-4, K-03: the second reader's fix).
-  expect(start.replaceAll("<!-- -->", "")).toContain('Start <span aria-hidden="true">·</span> 3 credits');
-  // Its name is its face (WCAG 2.5.3). The form it is in is named "AI draft of a clearer wording", so Start needs no
-  // sentence of its own (the builder's decision of Dec 12).
-  expect(start).not.toContain("aria-label");
+  // Its face is the written draft's check, so its name says what it does and the price (M7-1).
+  expect(start).toContain('aria-label="Start the AI draft for 3 credits."');
   expect(start).not.toContain("aria-describedby");
   expect(start).not.toContain("sm-sr");
   expect(start).not.toContain("data-locked");
@@ -111,15 +108,12 @@ test("M4f-4, K-03: a screen reader hears what an AI draft does from the robot's 
   expect(draftAbout()).toBe("AI reads this row and writes a clearer wording of the same idea.");
 });
 
-test("M4f-4, K-03: the note has a short visible label above it, which is its name, and the status line is always drawn", () => {
+test("M4f-4, K-03: the note has a short placeholder, which is its name, and the status line is always drawn", () => {
   expect(DRAFT_FOCUS_LABEL).toBe("What to improve (optional)");
   const form = renderToString(<DraftAiForm price={3} note="" onNote={() => {}} onMode={() => {}} onClose={() => {}} onStart={async () => null} />);
-  const labelled = /<label for="([^"]+)" class="sm-draft-label">What to improve \(optional\)<\/label><textarea id="([^"]+)"/.exec(form);
-  expect(labelled).not.toBeNull();
-  expect(labelled![1]).toBe(labelled![2]);
-  expect(form).not.toContain('aria-label="What');
-  // The label says it, so the field has no placeholder to repeat it (the builder's decision of Dec 12).
-  expect(form).not.toContain("placeholder");
+  // In the written draft's style (the builder's note of Dec 16, M7-1): no label above it, and the name stays once typed.
+  expect(form).toMatch(/<textarea[^>]*placeholder="What to improve \(optional\)" aria-label="What to improve \(optional\)"/);
+  expect(form).not.toContain("sm-draft-label");
   expect(form).toContain('<p class="sm-draft-said" role="status"></p>');
   // The note it's given is the one the row keeps, so switching to the pen and back keeps it.
   expect(renderToString(<DraftAiForm price={3} note="the second clause" onNote={() => {}} onMode={() => {}} onClose={() => {}} onStart={async () => null} />)).toContain(">the second clause</textarea>");

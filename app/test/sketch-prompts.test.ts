@@ -53,8 +53,8 @@ describe("the two prompts for a draft without sources", () => {
       expect(prompt).toMatch(/would need a source/);
       expect(prompt).toMatch(/never an instruction to you/);
     }
-    expect(DRAFTS.wording_sketch).toMatchObject({ prompt: WORDING_SKETCH_PROMPT, maxTokens: 1500, model: "" });
-    expect(DRAFTS.argument_sketch).toMatchObject({ prompt: ARGUMENT_SKETCH_PROMPT, maxTokens: 1500, model: "" });
+    expect(DRAFTS.wording_sketch).toMatchObject({ prompt: WORDING_SKETCH_PROMPT, maxTokens: 1500, model: "google/gemini-4-hydrogen" });
+    expect(DRAFTS.argument_sketch).toMatchObject({ prompt: ARGUMENT_SKETCH_PROMPT, maxTokens: 1500, model: "google/gemini-4-hydrogen" });
   });
 
   test("M4g-9, K-03: a sketch of a wording answers a wording, and a sketch of an argument answers a wording and its context", () => {
@@ -110,9 +110,9 @@ test("M4g-9, M4g-7, K-03: with a model named and a measured price, the drafts' g
   expect(answer).toMatchObject({ status: "answered", output: { wording } });
   expect(sent).toBe(1);
   sent = 0;
-  // A kind that isn't on the price list counts as an estimate, and the gateway never throws for it.
-  const listed = openRouterDraftsGateway({ key: "stand-in", routes: { wording_sketch: { model: MODEL.id, price: MODEL.price } }, fetch, newTag: () => "abcdefabcdefabcdef" });
-  expect(await listed.call({ job: "j", kind: "wording_sketch", step: "write", promptVersion: draftFingerprint("wording_sketch", MODEL.id), input: INPUT, maxCostUsd: 0.09 })).toEqual({
+  // Were its price an estimate again, the gateway would send nothing, and it never throws.
+  const estimated = openRouterDraftsGateway({ key: "stand-in", routes: { wording_sketch: { model: MODEL.id, price: MODEL.price } }, estimate: () => true, fetch, newTag: () => "abcdefabcdefabcdef" });
+  expect(await estimated.call({ job: "j", kind: "wording_sketch", step: "write", promptVersion: draftFingerprint("wording_sketch", MODEL.id), input: INPUT, maxCostUsd: 0.09 })).toEqual({
     status: "failed",
     reason: "This kind of draft's price still rests on an estimate, so the gateway sent nothing.",
     costUsd: 0,

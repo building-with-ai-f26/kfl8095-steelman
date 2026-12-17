@@ -8,7 +8,9 @@
 // field has a label and no placeholder, Start has no sentence of its own (its
 // form's name says what it does), the running card's title is the byline, and
 // the note shows in quotes after an icon named "Your note". How a draft ends is
-// said by the progress card (jobs/words.ts).
+// said by the progress card (jobs/words.ts). Since the builder's note of Dec 16
+// (M7-1), the field's name is its placeholder, in the written draft's style,
+// and the price shows beside Search in the footer, so ✓'s name says it too.
 
 import type { DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
 import { priceChangedSentence, refusalSentence, shortSentence } from "../jobs/words.ts";
@@ -39,7 +41,7 @@ export function draftChoice({ search, price, searchPrice, sources = true }: { se
   return { price, research: sources };
 }
 
-/** The note's visible label above the field, which is also its name. */
+/** The note field's placeholder, which is also its name (M7-1). */
 export const DRAFT_FOCUS_LABEL = "What to improve (optional)";
 
 /** Whose AI: "lin_zhao’s AI", or "Your AI" before the reader's username is known. */
@@ -116,7 +118,7 @@ export interface DraftWords {
   groupLabel: string;
   /** The robot's hover and description. */
   about: string;
-  /** The note's visible label. */
+  /** The note field's placeholder and name. */
   fieldLabel: string;
   /** The globe's hover and description: what Search adds to this kind of draft (M4g-8). */
   searchAbout: string;

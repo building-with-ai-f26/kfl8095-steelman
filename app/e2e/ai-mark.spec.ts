@@ -68,7 +68,7 @@ for (const width of [1280, 375]) {
 
     await expect(card(page, version)).toHaveClass(/\bsm-ai\b/);
     const background = await card(page, version).evaluate((element) => getComputedStyle(element).backgroundColor);
-    expect(background).toBe("rgb(243, 239, 231)");
+    expect(background).toBe("rgb(249, 247, 242)");
     await expect(card(page, version).locator(".sm-ai-byline")).toHaveText("lin.zhao’s AI");
     await expect(card(page, version).locator(".sm-ai-byline").getByRole("link", { name: "lin.zhao’s AI" })).toHaveAttribute("href", "/u/lin.zhao");
     // An ordinary card keeps its byline as it was.
@@ -90,7 +90,7 @@ for (const width of [1280, 375]) {
     const box = await about.boundingBox();
     expect(box!.y).toBeGreaterThanOrEqual(claim!.y + claim!.height);
     expect(await about.evaluate((element) => [getComputedStyle(element).textAlign, getComputedStyle(element).fontWeight])).toEqual(["left", "400"]);
-    // The robot is drawn in the AI's ochre (--sm-ai, #A87D24), as every robot is, which has 3.26:1 on the AI tint.
+    // The robot is drawn in the AI's ochre (--sm-ai, #A87D24), as every robot is, which has 3.49:1 on the AI tint.
     expect(await robot(page, version).evaluate((element) => getComputedStyle(element).color)).toBe("rgb(168, 125, 36)");
     await shot(page, "byline-hint", width);
     await cleanScan(page);

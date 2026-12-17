@@ -101,7 +101,7 @@ describe("with no evaluation result committed, nothing is sent", () => {
     if (SKETCHES.every((kind) => DRAFTS[kind].model === "")) expect(fake.sent).toEqual([]);
   });
 
-  test("M4g-7, K-03, K-04: a route with a price that is still an estimate, or a job started for another prompt version, sends nothing", async () => {
+  test("M4g-7, K-03, K-04: a route with a price that is an estimate, or a job started for another prompt version, sends nothing, and both prices are measured now", async () => {
     const fake = fakeFetch(() => answered(OUTPUT));
     for (const kind of SKETCHES) {
       expect(await gatewayWith(fake, { estimate: true }).call(call(kind))).toEqual({ status: "failed", reason: "This kind of draft's price still rests on an estimate, so the gateway sent nothing.", costUsd: 0 });
@@ -111,8 +111,8 @@ describe("with no evaluation result committed, nothing is sent", () => {
         costUsd: 0,
       });
     }
-    expect(PRICE_LIST.kinds.wording_sketch.measured.estimate).toBe(true);
-    expect(PRICE_LIST.kinds.argument_sketch.measured.estimate).toBe(true);
+    expect(PRICE_LIST.kinds.wording_sketch.measured.estimate).toBe(false);
+    expect(PRICE_LIST.kinds.argument_sketch.measured.estimate).toBe(false);
     expect(fake.sent).toEqual([]);
   });
 });
