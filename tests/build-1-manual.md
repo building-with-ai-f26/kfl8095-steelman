@@ -5658,6 +5658,12 @@ The coordinating session made these checks on `https://staging.steelman-argument
 | The drafts form (229) | It opens. |
 | Not checked | The other notes of pull request 239: the "?" for the note on sources, New steelman without its Yes or No hint, the option menu, the statistics tiles, and Strongest case. The smooth rows of pull request 242. No draft was run with the new prompts, and no real model ran. A real phone and a screen reader. |
 
+## December 17 — A press on History that did nothing, once (J-03, A-08; open)
+
+On pull request 249, `app/e2e/hide-columns.spec.ts`, "opening a wording in a hidden column from Strongest case or from History shows the column", failed once in the Docker group 4 of 8. The test hides a column and then presses History. The recording shows the press 87 ms after the menu's Hide press had finished, at the History button's place, and History neither opened nor said that it was open. The page had been scrolled 321 px just before the column was hidden.
+
+It didn't happen again: 40 runs with the change and 40 without it passed, and so did 92 presses at different moments, some on a page slowed 4 to 8 times. **The cause isn't known.** The change doesn't touch History or hiding a column. The builder agreed to run that group once more. If it fails again, look first at the press that lands while the page scrolls or the columns move (`app/web/src/board/glide.ts`).
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
