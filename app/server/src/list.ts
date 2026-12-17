@@ -64,7 +64,8 @@ export async function listBoards(db: Db, clock: Clock, person: string): Promise<
       exists (select 1 from version v where v.board_id = b.id and v.author_id = any(${[...STARTER_PEOPLE]})) as example,
       greatest(
         b.created_at,
-        (select max(at) from change where board_id = b.id),
+        -- Deleting it and restoring it change nothing on it (I-08), so a restored one keeps its place.
+        (select max(at) from change where board_id = b.id and kind not in ('board_deleted', 'board_restored')),
         (select max(created_at) from argument where board_id = b.id),
         (select max(created_at) from version where board_id = b.id),
         (select max(voted_at) from importance_vote where board_id = b.id),

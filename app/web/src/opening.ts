@@ -16,7 +16,7 @@
 // waiting is left by loading the page, which brings up the browser's leave
 // prompt as before.
 
-import type { BoardList } from "@steelman/shared";
+import type { BoardList, BoardListing } from "@steelman/shared";
 import type { Rect } from "./board/motion.ts";
 import type { Closing } from "./board/zoom.ts";
 
@@ -56,6 +56,34 @@ export function heldList(): BoardList | null {
   const moved = list.boards.filter((board) => written.has(board.id)).map((board) => ({ ...board, changedAt: list.now }));
   if (!moved.length) return list;
   return { ...list, boards: [...moved, ...list.boards.filter((board) => !written.has(board.id))] };
+}
+
+/** A steelman its Owner just deleted (I-08), with its listing and where it stood when the list held it, for Home's Undo bar. */
+export interface JustDeleted {
+  id: string;
+  listing: BoardListing | null;
+  at: number;
+}
+let deleted: JustDeleted | null = null;
+
+/** The Owner deleted the board, in its Settings or from its card: the held list drops it, so Home doesn't draw it, and Home offers Undo. */
+export function noteDeleted(board: string): JustDeleted {
+  // The deletion was a write to it, which would move it to the top first.
+  written.delete(board);
+  const boards = heldList()?.boards ?? [];
+  const at = boards.findIndex((each) => each.id === board);
+  deleted = { id: board, listing: boards[at] ?? null, at: Math.max(0, at) };
+  if (held) held = { ...held, board: null, list: { ...held.list, boards: held.list.boards.filter((each) => each.id !== board), deleted: (held.list.deleted ?? 0) + 1 } };
+  return deleted;
+}
+
+/** The steelman just deleted, until Home has drawn its Undo bar (forgetDeleted). */
+export function justDeleted(): JustDeleted | null {
+  return deleted;
+}
+
+export function forgetDeleted(): void {
+  deleted = null;
 }
 
 /** How far down the list was scrolled when a board was opened from it. */

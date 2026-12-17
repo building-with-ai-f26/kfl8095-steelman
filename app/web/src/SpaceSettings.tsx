@@ -85,6 +85,8 @@ function problemOf(answer: SpaceAnswer, fallback: string): string {
 export function SpaceSettings({ space: id }: { space: string | null }) {
   const [spaces, setSpaces] = useState<Spaces>(null);
   const [boards, setBoards] = useState<BoardListing[] | null>(null);
+  /** How many steelmen are in Recently deleted, for the sidebar (I-08). */
+  const [deleted, setDeleted] = useState(0);
   /** The space this page is about: the one in the address, or the one just made here. */
   const [made, setMade] = useState<string | null>(id);
   /**
@@ -96,13 +98,16 @@ export function SpaceSettings({ space: id }: { space: string | null }) {
   const loadSpaces = useCallback(() => void listSpaces().then((answer) => setSpaces(answer ?? "failed")), []);
   useEffect(() => {
     loadSpaces();
-    void listBoards().then((answer) => setBoards(typeof answer === "object" ? answer.boards : []));
+    void listBoards().then((answer) => {
+      setBoards(typeof answer === "object" ? answer.boards : []);
+      setDeleted(typeof answer === "object" ? (answer.deleted ?? 0) : 0);
+    });
   }, [loadSpaces]);
   const space = spaceOf(spaces, made);
   const at = made === null ? ({ kind: "new-space" } as const) : ({ kind: "space", space: made } as const);
   return (
     <div className="sm-home sm-space-page" data-canvas={(made === null || spaces === null || space ? canvas : null) ?? undefined}>
-      <Sidebar spaces={spaces} counts={boards ? countsBySpace(boards) : null} at={at} />
+      <Sidebar spaces={spaces} counts={boards ? countsBySpace(boards) : null} at={at} deleted={deleted} />
       {made === null ? (
         <SpaceForm
           onCanvas={setCanvas}

@@ -1,0 +1,221 @@
+// Deleting a steelman (I-08; the builder, December 17). Its Owner deletes it
+// from its card's ⋯ menu on Your steelmen or from the bottom of its Settings,
+// after one small question. Undo follows for ten seconds, and for 30 days it
+// waits in Recently deleted, where it can be restored or deleted forever.
+// Google Drive, Notion, Figma, GitHub, and Trello are compared in
+// plans/build-plan.md.
+
+import AxeBuilder from "@axe-core/playwright";
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./support/board.ts";
+import { poll } from "./support/screen.ts";
+
+const SIZES = [1280, 375] as const;
+const QUESTION = "Should our library open on Sundays?";
+const DAY = 86_400_000;
+
+const posts = (page: Page): Locator => page.locator(".sm-feed-list > .sm-post");
+const menuButton = (page: Page): Locator => page.getByRole("button", { name: `Options for ${QUESTION}` });
+const dialog = (page: Page): Locator => page.getByRole("dialog", { name: "Delete this steelman?" });
+const undoBar = (page: Page): Locator => page.locator(".sm-undo");
+const deletedLink = (page: Page): Locator => page.locator("#sm-side").getByRole("link", { name: "Recently deleted" });
+
+async function deleteFromHome(page: Page): Promise<void> {
+  await menuButton(page).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await dialog(page).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(undoBar(page)).toBeVisible();
+}
+
+test("I-08, E-03: the Owner deletes a steelman from its card's menu, and Undo brings it back where it was", async ({ board }) => {
+  const page = await board.open("maya.chen");
+  await page.goto("/");
+  await expect(posts(page)).toHaveCount(1);
+  await expect(deletedLink(page)).toHaveCount(0);
+
+  // The keyboard opens the menu on Delete, and Escape goes back to the button.
+  await menuButton(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(menuButton(page)).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(dialog(page)).toContainText(QUESTION);
+  await expect(dialog(page).locator("p")).toHaveText("It disappears for everyone, and you can restore it for 30 days.");
+  await expect(dialog(page).getByRole("button")).toHaveText(["Cancel", "Delete"]);
+  // The keyboard starts on Cancel, and cancelling changes nothing.
+  await expect(dialog(page).getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(menuButton(page)).toBeFocused();
+  await expect(posts(page)).toHaveCount(1);
+
+  await deleteFromHome(page);
+  await expect(posts(page)).toHaveCount(0);
+  await expect(undoBar(page)).toContainText("You deleted the steelman.");
+  await expect(undoBar(page).getByRole("button", { name: "Undo" })).toBeFocused();
+  await expect(deletedLink(page)).toBeVisible();
+
+  await undoBar(page).getByRole("button", { name: "Undo" }).click();
+  await expect(posts(page)).toHaveCount(1);
+  await expect(undoBar(page)).toHaveCount(0);
+  await expect(deletedLink(page)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: QUESTION })).toBeFocused();
+  await page.getByRole("link", { name: QUESTION }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(QUESTION);
+  expect(board.errors).toEqual([]);
+});
+
+test("I-08, E-03: the Undo bar stands where the steelman's card was, and the cards around it stay", async ({ board }) => {
+  for (const question of ["Should the café stay open late?", "Should the gym open at six?"]) {
+    board.clock.advance(60_000);
+    await board.api("maya.chen").post("../../boards", { question, options: ["Yes", "No"], access: { general: "invited", linkRole: "voter" } });
+  }
+  const page = await board.open("maya.chen");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Options for Should the café stay open late?" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await dialog(page).getByRole("button", { name: "Delete", exact: true }).click();
+  const items = page.locator(".sm-feed-list > li");
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0)).toContainText("Should the gym open at six?");
+  await expect(items.nth(1)).toContainText("You deleted the steelman.");
+  await expect(items.nth(2)).toContainText(QUESTION);
+});
+
+test("I-08: the Undo bar goes after ten seconds, and the list then says it is empty", async ({ board }) => {
+  const page = await board.open("maya.chen");
+  await page.goto("/");
+  await deleteFromHome(page);
+  await page.clock.runFor(10_000);
+  await expect(undoBar(page)).toHaveCount(0);
+  await expect(page.getByText("You have no steelmen yet.")).toBeVisible();
+  await expect(deletedLink(page)).toBeVisible();
+});
+
+test("I-08, H-03: nobody but the Owner is offered Delete, on the card or on the board", async ({ board }) => {
+  await board.setRole("jordan_w", "editor");
+  const page = await board.open("jordan_w");
+  await expect(page.getByRole("button", { name: "Settings", exact: true })).toHaveCount(0);
+  await page.goto("/");
+  await expect(posts(page)).toHaveCount(1);
+  await expect(menuButton(page)).toHaveCount(0);
+});
+
+for (const width of SIZES) {
+  test(`I-08, I-01: Settings ends with Delete steelman, which leads to Your steelmen with Undo, at ${width} px`, async ({ board }) => {
+    const page = await board.open("maya.chen", { width });
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const button = page.locator("#sm-settings").getByRole("button", { name: "Delete steelman" });
+    await button.click();
+    await expect(dialog(page)).toContainText(QUESTION);
+    const { violations } = await new AxeBuilder({ page }).include(".sm-preview").analyze();
+    expect(violations).toEqual([]);
+    await dialog(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(button).toBeFocused();
+
+    await button.click();
+    await dialog(page).getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(undoBar(page)).toContainText("You deleted the steelman.");
+    await expect(posts(page)).toHaveCount(0);
+    await undoBar(page).getByRole("button", { name: "Undo" }).click();
+    await expect(posts(page)).toHaveCount(1);
+    expect(board.errors).toEqual([]);
+  });
+}
+
+test("I-08, I-05: a closed steelman is deleted the same way", async ({ board }) => {
+  await board.api("maya.chen").put("closed", {});
+  const page = await board.open("maya.chen");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.locator("#sm-settings").getByRole("button", { name: "Delete steelman" }).click();
+  await dialog(page).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(undoBar(page)).toBeVisible();
+});
+
+test("I-08, M-06: an open tab says the steelman was deleted at its next poll, and so does its link; someone it was never shared with learns nothing", async ({ board }) => {
+  await board.api("maya.chen").put("access", { general: "invited", linkRole: "voter" });
+  const page = await board.open("jordan_w", { missingBoards: true });
+  await board.api("maya.chen").delete(`../${board.demo.board}`);
+  await poll(page);
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("This steelman was deleted.");
+  await expect(heading).toBeFocused();
+  await page.reload();
+  await expect(heading).toHaveText("This steelman was deleted.");
+  await expect(page.getByRole("main").getByRole("link")).toHaveText(["Go to Your steelmen"]);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+
+  // Someone with no way in reads what they would for a link that never was one.
+  await board.inDatabase((db) => db.deleteFrom("board_member").where("account_id", "=", board.demo.people.jordan_w).execute());
+  await page.reload();
+  await expect(heading).toHaveText("This steelman doesn’t exist");
+  // The open tab's poll, which learned of it.
+  expect(board.errors.splice(0).every((error) => error.includes("status of 404"))).toBe(true);
+});
+
+for (const width of SIZES) {
+  test(`I-08: Recently deleted lists it with its days left, restores it, and deletes it forever, at ${width} px`, async ({ board }) => {
+    await board.api("maya.chen").delete(`../${board.demo.board}`);
+    board.clock.advance(3 * DAY);
+    const page = await board.open("maya.chen", { width, at: "/deleted" });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recently deleted");
+    const row = page.getByRole("list", { name: "Recently deleted" }).getByRole("listitem");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText(QUESTION);
+    await expect(row).toContainText("27 days left");
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+    await row.getByRole("button", { name: `Restore ${QUESTION}` }).click();
+    const open = row.getByRole("link", { name: `Open ${QUESTION}` });
+    await expect(open).toBeFocused();
+    await open.click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(QUESTION);
+
+    await board.api("maya.chen").delete(`../${board.demo.board}`);
+    await page.goto("/deleted");
+    const forever = row.getByRole("button", { name: `Delete ${QUESTION} forever` });
+    await forever.click();
+    const asked = page.getByRole("dialog", { name: "Delete this steelman forever?" });
+    await expect(asked.locator("p")).toHaveText("You can’t undo this.");
+    await expect(asked.getByRole("button")).toHaveText(["Cancel", "Delete forever"]);
+    await asked.getByRole("button", { name: "Cancel" }).click();
+    await expect(forever).toBeFocused();
+    await forever.click();
+    await asked.getByRole("button", { name: "Delete forever" }).click();
+    await expect(page.getByText("You have no recently deleted steelmen.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("You have no recently deleted steelmen.")).toBeVisible();
+    expect(board.errors).toEqual([]);
+  });
+}
+
+test("I-08: Delete says why it failed and keeps the steelman when Steelman can't be reached", async ({ board }) => {
+  const page = await board.open("maya.chen");
+  await page.goto("/");
+  await page.route("**/api/boards/*", (route) => (route.request().method() === "DELETE" ? route.abort() : route.continue()));
+  await menuButton(page).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await dialog(page).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(dialog(page).getByRole("alert")).toHaveText("Steelman couldn’t delete it. Try again.");
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(posts(page)).toHaveCount(1);
+  // The one request the test refused.
+  expect(board.errors.splice(0)).toEqual(["maya.chen: Failed to load resource: net::ERR_FAILED"]);
+});
+
+test("I-08, J-03: History says who deleted and who restored the steelman", async ({ board }) => {
+  await board.api("maya.chen").delete(`../${board.demo.board}`);
+  await board.api("maya.chen").put("restore", {});
+  const page = await board.open("jordan_w");
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await expect(page.locator("#sm-history, .sm-drawer").first()).toContainText("deleted the steelman.");
+  await expect(page.locator("#sm-history, .sm-drawer").first()).toContainText("restored the steelman.");
+});

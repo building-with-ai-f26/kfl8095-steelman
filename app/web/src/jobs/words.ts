@@ -39,6 +39,9 @@ export const WAITING = "The test job is waiting to start.";
 /** What the card says when the service didn't take a Stop. */
 export const STOP_FAILED = "Steelman couldn’t stop the test job. Try again.";
 
+/** The reason of a job that deleting its steelman ended, queued or running (I-08; runner/jobs.ts cancelJobsOfDeletedBoard). */
+const DELETED = "steelman_deleted";
+
 const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
 
 /** The job's name as a label: "Test job". A kind this page doesn't know yet is an "AI job". */
@@ -98,6 +101,7 @@ function draftOutcome(job: JobView): string {
   const back = `your ${credits(job.price)} came back`;
   const notPosted = (why: string) => `${why}, so AI’s wording wasn’t posted, and ${back}.`;
   if (job.state === "done") return "AI added a wording at the end of the row.";
+  if (job.endedReason === DELETED) return notPosted("The steelman was deleted");
   // A switch cancels only a queued draft (runner/jobs.ts cancelQueuedJobs): ai_off_reader is the asker's own switch.
   if (job.state === "cancelled") return job.endedReason === "ai_off_reader" ? `You turned your AI off before the draft started, and ${back}.` : `AI was turned off before the draft started, and ${back}.`;
   // Only a person's Stop stops a job the card shows: Delete account's stop (account_deleted) never shows.
@@ -130,6 +134,7 @@ function argumentOutcome(job: JobView): string {
   const back = `your ${credits(job.price)} came back`;
   const notPosted = (why: string) => `${why}, so AI’s argument wasn’t posted, and ${back}.`;
   if (job.state === "done") return "AI added an argument at the bottom of the side.";
+  if (job.endedReason === DELETED) return notPosted("The steelman was deleted");
   if (job.state === "cancelled") return job.endedReason === "ai_off_reader" ? `You turned your AI off before the draft started, and ${back}.` : `AI was turned off before the draft started, and ${back}.`;
   if (job.state === "stopped") return `You stopped the AI draft, and ${back}.`;
   switch (job.endedReason) {
@@ -161,6 +166,7 @@ export function outcomeSentence(job: JobView): string {
   if (job.kind === "wording_draft" || job.kind === "wording_sketch") return draftOutcome(job);
   if (job.kind === "argument_draft" || job.kind === "argument_sketch") return argumentOutcome(job);
   const name = jobNamed(job.kind);
+  if (job.endedReason === DELETED) return job.kind === "check" ? "The steelman was deleted, so the check wasn’t saved, and your credit came back." : `The steelman was deleted, so ${name} stopped, and your credit came back.`;
   if (job.kind === "check" && job.state === "failed") return (job.endedReason !== null && Object.hasOwn(CHECK_FAILED, job.endedReason) ? CHECK_FAILED[job.endedReason] : undefined) ?? "AI couldn’t check this wording, and your credit came back.";
   if (job.state === "done") return `${name.charAt(0).toUpperCase() + name.slice(1)} finished.`;
   if (job.state === "stopped" && job.endedReason === "stopped_by_person") return `You stopped ${name}, and your credit came back.`;
@@ -252,6 +258,7 @@ const NOTES: Record<string, string> = {
   ran_too_long: "The AI job ran too long.",
   queued_too_long: "The AI job waited too long to start.",
   account_deleted: "The account was deleted.",
+  steelman_deleted: "The steelman was deleted, so the AI job stopped.",
   // The evidence check's own reasons (M4e-8).
   read_nothing: "AI couldn’t judge any source, so the check cost nothing.",
   wording_gone: "The wording was deleted, so the check wasn’t saved.",

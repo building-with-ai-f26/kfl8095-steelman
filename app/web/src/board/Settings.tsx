@@ -7,12 +7,13 @@
 // write per letter. Instead Enter or leaving the field saves once, as the
 // app's option rename and GitHub's Rename button do, and Escape puts the old
 // text back. Space, How it runs, Who's weighed in, and the prototype's reset
-// are left out; closing the board (M3b-6) goes below these.
+// are left out; closing the board (M3b-6) and deleting it (I-08) go below these.
 
 import { useEffect, useRef, useState } from "react";
 import { LIMITS, cleanText } from "@steelman/shared";
 import type { BoardAi, Closing } from "@steelman/shared";
 import { AiHeading } from "../AiHeading.tsx";
+import { DeleteQuestion } from "../DeleteSteelman.tsx";
 import { TestJobRow } from "../jobs/TestJobRow.tsx";
 import { browserNow } from "../system.ts";
 import { closedDay, momentWithZone, zoneName } from "../when.ts";
@@ -35,9 +36,11 @@ interface SettingsProps {
   onClose(): void;
   /** Closes the panel and opens Share. */
   onShare(): void;
+  /** The steelman is deleted (I-08), so there is no board to go back to. */
+  onDeleted(): void;
 }
 
-export function Settings({ board, question, closed, closing, ai, session, onClose, onShare }: SettingsProps) {
+export function Settings({ board, question, closed, closing, ai, session, onClose, onShare, onDeleted }: SettingsProps) {
   const [text, setText] = useState(question);
   const [empty, setEmpty] = useState(false);
   const drawer = useRef<HTMLDivElement>(null);
@@ -142,8 +145,9 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
           </button>
         </div>
         <AiGroup board={board} ai={ai} closed={closed} session={session} onStarted={onClose} />
-        {/* Closing comes last, as GitHub's settings keep such actions last (M3b-6). */}
         <Timing closing={closing} session={session} />
+        {/* Deleting comes last, set apart by the rule that ends Timing, as GitHub's settings keep such actions last (M3b-6, I-08). */}
+        <DeleteRow steelman={{ id: board, question }} onDeleted={onDeleted} />
       </div>
     </div>
   );
@@ -181,6 +185,30 @@ function AiGroup({ board, ai, closed, session, onStarted }: { board: string; ai:
       {/* A start that worked closes the drawer, so the progress card shows. */}
       {ai?.on ? <TestJobRow board={board} onStarted={onStarted} /> : null}
     </section>
+  );
+}
+
+/** Delete steelman (I-08): the Owner's, on an open or a closed steelman, with its question asked first (DeleteSteelman.tsx). */
+function DeleteRow({ steelman, onDeleted }: { steelman: { id: string; question: string }; onDeleted(): void }) {
+  const [asking, setAsking] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <div className="sm-settings-delete">
+      <button ref={button} type="button" className="sm-text-button cursor-interaction" onClick={() => setAsking(true)}>
+        <Icon name="trash-2" />
+        Delete steelman
+      </button>
+      {asking ? (
+        <DeleteQuestion
+          steelman={steelman}
+          onCancel={() => {
+            setAsking(false);
+            button.current?.focus();
+          }}
+          onDeleted={onDeleted}
+        />
+      ) : null}
+    </div>
   );
 }
 

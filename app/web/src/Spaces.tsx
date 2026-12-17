@@ -50,7 +50,7 @@ import { removeFromSpace } from "./api.ts";
 import type { SpaceAnswer } from "./api.ts";
 import { busyButton } from "./busy.ts";
 import { Icon } from "./icons.tsx";
-import { FIND_SPACES_PATH, NEW_SPACE_PATH, boardPath, spacePath, spaceSettingsPath } from "./links.ts";
+import { DELETED_PATH, FIND_SPACES_PATH, NEW_SPACE_PATH, boardPath, spacePath, spaceSettingsPath } from "./links.ts";
 import { useReader } from "./reader.ts";
 import { boardsIn, helpEmpty, helpSentence, membersLabel, needsYourHelp, visibilityLabel } from "./spaces.ts";
 
@@ -69,14 +69,15 @@ export function spaceOf(spaces: Spaces, id: string | null | undefined): SpaceSum
 const FOLDED = "(max-width: 900px)";
 
 /** Where the reader is, for the sidebar's current link. */
-export type SidebarAt = { kind: "home" } | { kind: "space"; space: string } | { kind: "new-space" } | { kind: "find-spaces" };
+export type SidebarAt = { kind: "home" } | { kind: "space"; space: string } | { kind: "new-space" } | { kind: "find-spaces" } | { kind: "deleted" };
 
 /**
  * The sidebar (G-01): Home, "Your spaces" with each space's swatch, name, and board count, New space, and Find spaces
  * (G-07). The count
- * waits for the list; the sidebar's width never does, so the list doesn't move when it arrives.
+ * waits for the list; the sidebar's width never does, so the list doesn't move when it arrives. Recently deleted ends
+ * it, where Notion's and Figma's Trash are, while the reader has a steelman to restore (I-08; `deleted` counts them).
  */
-export function Sidebar({ spaces, counts, at }: { spaces: Spaces; counts: Map<string, number> | null; at: SidebarAt }) {
+export function Sidebar({ spaces, counts, at, deleted = 0 }: { spaces: Spaces; counts: Map<string, number> | null; at: SidebarAt; deleted?: number }) {
   const nav = useRef<HTMLElement>(null);
   const { open, setOpen } = useContext(NavContext);
   // Folded, it opens on where you are; Escape or a click outside it closes it, and the cursor goes back to its button.
@@ -151,6 +152,12 @@ export function Sidebar({ spaces, counts, at }: { spaces: Spaces; counts: Map<st
         <Icon name="globe" />
         <span>Find spaces</span>
       </a>
+      {deleted > 0 || at.kind === "deleted" ? (
+        <a className="sm-side-link sm-side-find cursor-interaction" href={DELETED_PATH} {...current(at.kind === "deleted")}>
+          <Icon name="trash-2" />
+          <span>Recently deleted</span>
+        </a>
+      ) : null}
     </nav>
   );
 }

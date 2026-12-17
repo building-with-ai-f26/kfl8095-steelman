@@ -38,7 +38,8 @@ import type { ArgumentRow, CaseItem, CommentLinkState, CommentTarget, OptionRow,
 import { Icon } from "../icons.tsx";
 import type { IconName } from "../icons.tsx";
 import { NoAccess } from "../NoAccess.tsx";
-import { NotFound } from "../NotFound.tsx";
+import { Deleted, NotFound } from "../NotFound.tsx";
+import { UndoBar } from "../UndoBar.tsx";
 import { useReader } from "../reader.ts";
 import { boardPath, commentPath, versionPath } from "../links.ts";
 import { browserIds } from "../system.ts";
@@ -110,9 +111,11 @@ interface BoardProps {
   onShown?(shown: boolean): void;
   /** Told the board's space, for a reader who is in it (M3d-19), and null when it has none or it's gone. */
   onSpace?(space: { id: string; name: string } | null): void;
+  /** Told that the Owner deleted it here, in Settings (I-08), so the page leads to Your steelmen. */
+  onDeleted?(): void;
 }
 
-export function Board({ boardId, version = null, comment = null, zoom = "read", onZoom = () => {}, onShown = () => {}, onSpace = () => {} }: BoardProps) {
+export function Board({ boardId, version = null, comment = null, zoom = "read", onZoom = () => {}, onShown = () => {}, onSpace = () => {}, onDeleted = () => {} }: BoardProps) {
   const [session] = useState(() => new BoardSession(boardId, comment));
   useEffect(() => {
     void session.start();
@@ -126,11 +129,12 @@ export function Board({ boardId, version = null, comment = null, zoom = "read", 
   const view = useMemo(() => (state.view ? leaveOptionsOut(leaveOut(state.view, state.leftOut), state.optionsLeftOut) : null), [state.view, state.leftOut, state.optionsLeftOut]);
 
   if (state.phase === "missing") return <NotFound />;
+  if (state.phase === "deleted") return <Deleted />;
   if (state.phase === "no_access") return <NoAccess />;
   if (state.phase === "signed_out") return <p className="sm-meta">You’ve been signed out. Reload the page to sign in.</p>;
   // Until the first read arrives, skeleton cards stand where the board will be (M3d-10).
   if (!view) return <BoardSkeleton />;
-  return <BoardView boardId={boardId} linked={version} linkedComment={comment} view={view} state={state} session={session} zoom={zoom} onZoom={onZoom} onShown={onShown} onSpace={onSpace} />;
+  return <BoardView boardId={boardId} linked={version} linkedComment={comment} view={view} state={state} session={session} zoom={zoom} onZoom={onZoom} onShown={onShown} onSpace={onSpace} onDeleted={onDeleted} />;
 }
 
 interface BoardViewProps {
@@ -146,9 +150,10 @@ interface BoardViewProps {
   onZoom(zoom: Zoom, card?: string | null): void;
   onShown(shown: boolean): void;
   onSpace(space: { id: string; name: string } | null): void;
+  onDeleted(): void;
 }
 
-function BoardView({ boardId, linked, linkedComment, view, state, session, zoom, onZoom, onShown, onSpace }: BoardViewProps) {
+function BoardView({ boardId, linked, linkedComment, view, state, session, zoom, onZoom, onShown, onSpace, onDeleted }: BoardViewProps) {
   const options = columns(view);
   const [arrival] = useState(() => (linkedComment ? commentArrivalFor(view, linkedComment, state.commentLink) : arrivalFor(view, linked)));
   /** At 860 px and narrower: the board shows one side at a time. */
@@ -1281,6 +1286,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
             ai={state.ai}
             session={session}
             onClose={closeSettings}
+            onDeleted={onDeleted}
             onShare={() => {
               setSettingsOpen(false);
               session.announce("The settings panel is closed.");
@@ -2031,23 +2037,6 @@ function OptionName({ initial, onDone, onCancel }: { initial: string; onDone(nam
 
 /** What the Undo bar says after an option is deleted (M3a-2). */
 const OPTION_DELETED = "You deleted the option.";
-
-/**
- * What happened, and Undo, for ten seconds; the status line announces it. "Version deleted." sits where the deletion
- * was, and "You combined the arguments." under the row the wording joined (M3a-7). `above`: over the whole board, as
- * "You deleted the option." is (M3a-2).
- */
-function UndoBar({ label, onUndo, above = false }: { label: string; onUndo(): void; above?: boolean }) {
-  const bar = (
-    <div className="sm-undo">
-      <span>{label}</span>
-      <button type="button" className="sm-link-button cursor-interaction" onClick={onUndo}>
-        Undo
-      </button>
-    </div>
-  );
-  return above ? <div className="sm-board-undo sm-option-undo">{bar}</div> : bar;
-}
 
 /**
  * The stack beside a card: how many wordings it has, and a chevron pointing the way they unfold. An unfolded row's
