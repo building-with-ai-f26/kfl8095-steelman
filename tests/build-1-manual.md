@@ -5362,6 +5362,17 @@ The builder's note: "Remove the text 'Add an argument' in the dotted rectangle f
 
 **Not checked:** a real phone and a screen reader.
 
+## December 16 — The note on sources is behind a question mark (M7-1; A-03, A-05)
+
+The builder's note: "Remove the 'You can add source links after you save' or maybe like hide it under a hoverable '?' icon or something." A small "?" at the left of both written drafts' footers shows the sentence on hover, keyboard focus, and a press. It is the settings' info button with another icon. The ✓ is still described by the sentence for a screen reader. The bubble opens above the footer, so a row that scrolls sideways doesn't cut it. The tests were written first and failed first. The comparison with GitHub's and Figma's help icons is from memory.
+
+| Check | Observed result |
+|---|---|
+| New tests | 2 browser tests in `draft-source-question.spec.ts`, at 1280 and 375 px, and 1 in `draft-source-question.test.tsx` pass. Escape closes the bubble and leaves the draft open |
+| Older test | `draft-source-hint.spec.ts` expects the sentence printed on the card. It fails and waits for the builder, with the edit proposed |
+
+**Not checked:** a real phone and a screen reader.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

@@ -782,9 +782,17 @@ body { margin:0; }
   #steelman-study .sm-fold-count::before { inset:-11px -6px; }
 }
 
-/* A new argument's or version's draft says, in one small light line under its fields, that sources come after saving
-   (the builder, Nov 29), as GOV.UK's hint text does. */
-#steelman-study .sm-compose-card .sm-draft-hint { margin:0; padding:2px 18px 10px; font:300 12px/1.45 var(--sm-sans); color:var(--sm-quiet); }
+/* Every draft's footer (M7-1): something at its left, and ✕ and ✓ at its right, in one line that never
+   wraps. A written draft's left holds the "?" whose bubble says that sources come after saving (the builder, Nov 29 and
+   Dec 16). The bubble opens above the footer, over the card's own fields, so
+   a row's scrolling track never clips it. */
+#steelman-study .sm-compose-card .sm-draft-foot { position:relative; flex-wrap:nowrap; }
+#steelman-study .sm-draft-foot > button { flex:none; }
+#steelman-study .sm-draft-foot-start { display:flex; align-items:center; gap:10px; min-width:0; margin-right:auto; }
+#steelman-study .sm-draft-foot .sm-info-bubble { top:auto; bottom:calc(100% + 2px); left:6px; right:6px; }
+#steelman-study .sm-draft-foot .sm-info[aria-expanded="true"]::after { top:auto; bottom:100%; }
+@media(pointer:coarse) { #steelman-study .sm-draft-foot .sm-info { width:44px; height:44px; } }
+@container (max-width:172px) { #steelman-study .sm-compose-card .sm-draft-foot { gap:2px; padding-left:4px; padding-right:4px; } }
 
 /* The evidence check on the card (M4e-8), in the prototype's AI styles: the robot and its verdict dot (.sm-ai-glyph,
    .sm-ai-dot) beside the meter and beside "Does the evidence back this wording?", Check with its price on its face in

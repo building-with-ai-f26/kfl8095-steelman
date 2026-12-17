@@ -6,6 +6,7 @@
 import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { LIMITS, contextInput, wordingInput } from "@steelman/shared";
+import { InfoHint } from "../AiHeading.tsx";
 import { Icon } from "../icons.tsx";
 import { blockedProps } from "./display.ts";
 import type { Blocked } from "./display.ts";
@@ -38,6 +39,8 @@ interface DraftCardProps {
   className?: string;
   /** A warning above the buttons. */
   note?: ReactNode;
+  /** A sentence behind the "?" at the footer's left, which ✓ is also described by (M7-1, A-03). */
+  hint?: string;
   /** What sits above the fields: the toggle to an AI draft, where drafts are on (M4f-4). */
   top?: ReactNode;
   draft: DraftText;
@@ -53,6 +56,8 @@ export function DraftCard(props: DraftCardProps) {
   useEffect(() => wording.current?.focus(), []);
   const ready = cleanDraft(draft);
   const noteId = useId();
+  const hintId = useId();
+  const describedBy = [props.note ? noteId : null, props.hint ? hintId : null].filter((id) => id !== null).join(" ") || undefined;
   return (
     <form
       className={`sm-card sm-compose-card${props.className ? ` ${props.className}` : ""}`}
@@ -87,11 +92,12 @@ export function DraftCard(props: DraftCardProps) {
         onChange={(event) => onChange({ ...draft, context: event.target.value })}
       />
       {props.note ? <div id={noteId}>{props.note}</div> : null}
-      <div className="sm-card-meta">
+      <div className="sm-card-meta sm-draft-foot">
+        <div className="sm-draft-foot-start">{props.hint ? <InfoHint id={hintId} about="source links" text={props.hint} icon="circle-help" /> : null}</div>
         <button type="button" className="sm-icon-button cursor-interaction" aria-label={props.closeLabel} data-tooltip={props.closeTooltip ?? "Close"} onClick={onClose}>
           <Icon name="x" />
         </button>
-        <button type="submit" className="sm-icon-button sm-primary cursor-interaction" aria-label={props.addLabel} data-tooltip={props.addTooltip ?? "Add"} aria-describedby={props.note ? noteId : undefined} disabled={!ready}>
+        <button type="submit" className="sm-icon-button sm-primary cursor-interaction" aria-label={props.addLabel} data-tooltip={props.addTooltip ?? "Add"} aria-describedby={describedBy} disabled={!ready}>
           <Icon name="check" />
         </button>
       </div>
@@ -109,10 +115,11 @@ interface SlotProps {
 }
 
 /**
- * A new card takes its sources only once it exists, so its draft says so in one quiet line, as GOV.UK's hint text
- * sits small and grey and is read out with the control it explains (the builder, Nov 29).
+ * A new card takes its sources only once it exists, so its draft says so (the builder, Nov 29): since Dec 16 behind a
+ * "?" at the footer's left, on hover, focus, and a press, and read out with ✓, as GOV.UK ties a hint to its control
+ * (M7-1).
  */
-const AFTER_SAVE = <p className="sm-draft-hint">You can add source links after you save.</p>;
+export const AFTER_SAVE = "You can add source links after you save.";
 
 /** The words of a row's form to write a better version, which the AI draft's toggle shares (M4f-4). */
 export const WORDING_CARD = {
@@ -123,7 +130,7 @@ export const WORDING_CARD = {
   contextPlaceholder: "What it improves",
   closeLabel: "Close draft",
   addLabel: "Add your version",
-  note: AFTER_SAVE,
+  hint: AFTER_SAVE,
 } as const;
 
 /** The last place in an unfolded row: a better version of this argument. */
@@ -164,7 +171,7 @@ export function ArgumentSlot({ optionName, open, draft, onOpen, onChange, onClos
           contextPlaceholder="Context: why it matters (optional)"
           closeLabel="Close draft"
           addLabel="Add your argument"
-          note={AFTER_SAVE}
+          hint={AFTER_SAVE}
           top={top}
           draft={draft}
           onChange={onChange}
