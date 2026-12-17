@@ -5708,6 +5708,21 @@ The check on a pull request had grown to about 9 minutes, and nearly all of it w
 | No test is lost | Playwright's own list has 1,253 browser tests, and the lists of the eight parts together hold the same 1,253, each once |
 | The checks `main` requires | `npm run check (docker)` and `npm run check (embedded-offline)` keep their names, and each still passes only when every part of its kind passed |
 
+## December 17 — The hexagon's hint explains the vote (M7-10; B-10, B-08)
+
+The builder looked at the busy example and said that the hexagon's hint "needs to explain that the vote represents that people who agree with the argument say the strongest arguments are represented below", and that it must be concise. Their screenshot also showed the end of the hint under the page's scrollbar.
+
+| Reader | The hint now |
+|---|---|
+| Hasn't agreed | "3 of 5 voters who agree say the strongest arguments are below. Agree first to vote." |
+| Hasn't agreed, and nobody has voted | "People who agree can vote on whether the strongest arguments are below." |
+| Can't vote | The reason, then "1 of 2 voters who agree says the strongest arguments are below." |
+| Agrees, or has voted | Unchanged: the question with the count, or "4 of 5 people say yes, including you." |
+
+It says "voters" because some people who agree haven't voted, and the number beside the thumbs-up counts everyone who agrees. The hint box now measures the page without its scrollbar.
+
+`app/e2e/hexagon-explained.spec.ts` has four tests, which failed on the old code and pass now. Nine runs of older tests in `case-votes.spec.ts` and `case-vote-hint.spec.ts` expect the old sentences, and their edits wait for the builder.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
