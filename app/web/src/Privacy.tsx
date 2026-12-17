@@ -156,8 +156,8 @@ export function Privacy() {
         {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
         <li>
           When you ask for an AI evidence check, Steelman sends the wording, its steelman’s question and side, and the text of its sources to OpenRouter, which passes them to the company that makes the AI model. Neither receives your email or your account details.
-          {/* Record 007, the builder's decision of December 16, 2026: "Use Haiku for checks." */} For the evidence check, that company is Anthropic, which makes Claude Haiku 5.5. AI drafts check each source
-          they cite in the same way, so Anthropic also receives each draft, its steelman’s question and side, and the text of the sources it cites.
+          {/* Record 007, the builder's decision of December 16, 2026: "Use Haiku for checks." */} For the evidence check, that company is Anthropic, which makes Claude Haiku 5.5. OpenRouter may send the text
+          to Microsoft or Google instead, because their clouds also run that model. AI drafts check each source they cite in the same way, so one of these companies also receives each draft, its steelman’s question and side, and the text of the sources it cites.
         </li>
         {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
         <li>
@@ -176,6 +176,11 @@ export function Privacy() {
         <li>
           When you ask AI for a draft with Search off, Steelman sends OpenRouter the steelman’s question, each option’s name, the first wording of every visible argument, the row’s visible wordings when
           the draft is for a row, and your note if you wrote one, and it sends no source text and no search queries.
+        </li>
+        {/* Record 007, the builder's decision of December 16, 2026: "Stick with Gemini for now." */}
+        <li>
+          Gemini 4 Hydrogen, which Google makes, writes every AI draft, with Search on or off, so OpenRouter passes what it receives for a draft to Google. None of these requests holds your email or your
+          account details.
         </li>
         <li>
           <b>Cloudflare</b> manages our web addresses. If you visit our old address or the www address, Cloudflare sees that visit and sends you on to Steelman.
