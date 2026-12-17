@@ -3,7 +3,7 @@
 // shows version history as a clock icon with a tooltip, and Figma's toolbar keeps its icons unlabelled with tooltips
 // (from memory).
 
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./support/board.ts";
 
 const tools = (page: Page) => page.locator(".sm-head .sm-head-tools");
@@ -11,7 +11,16 @@ const comment = (page: Page) => tools(page).getByRole("button", { name: /^Commen
 const history = (page: Page) => tools(page).getByRole("button", { name: "History", exact: true });
 const settings = (page: Page) => tools(page).getByRole("button", { name: "Settings", exact: true });
 
-const box = async (control: Locator) => (await control.boundingBox())!;
+/** The controls' boxes, read at one moment, since the header rises into place as the board opens. */
+const boxes = (page: Page) =>
+  tools(page)
+    .locator("> button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
 
 for (const width of [1280, 375]) {
   test(`M7-8, J-03, I-01: at ${width} px, History and Settings are icons with a name and a hint, the comment button's size, evenly spaced`, async ({ board }) => {
@@ -23,7 +32,10 @@ for (const width of [1280, 375]) {
       expect((await control.innerText()).trim(), name).toBe("");
       await expect(control.locator("svg")).toHaveCount(1);
     }
-    const [c, h, s] = [await box(comment(page)), await box(history(page)), await box(settings(page))];
+    await expect(comment(page)).toBeVisible();
+    const drawn = await boxes(page);
+    expect(drawn).toHaveLength(3);
+    const [c, h, s] = [drawn[0]!, drawn[1]!, drawn[2]!];
     for (const each of [h, s]) {
       expect(Math.round(each.width)).toBe(Math.round(c.width));
       expect(Math.round(each.height)).toBe(Math.round(c.height));

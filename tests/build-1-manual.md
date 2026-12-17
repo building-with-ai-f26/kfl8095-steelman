@@ -5386,6 +5386,17 @@ The builder's note 7 of December 16: Hide this column, Show only this column, an
 | Existing tests | Four tests in `e2e/hide-columns.spec.ts` and two in `e2e/options.spec.ts` expect the old text under the items. They are not changed; the exact edits wait for the builder. Three motion and layout tests in `hide-columns.spec.ts` failed once with four workers and pass when run alone. |
 | Not checked | Staging, and a screen reader. |
 
+## December 16 — History and Settings as icons in the question's header (M7-8; J-03, I-01)
+The builder's note 8 of December 16: "the history and settings buttons don't need text. The icon is enough."
+
+| Check | Observed result |
+|---|---|
+| The buttons | At 1280 and 375 px, History and Settings are icons of 32 by 32 px, 2 px apart, as the comment button beside them is. Each keeps its name and shows it as a hint on hover and focus. The words were the only difference between the wide and the phone layouts, so their own styles are gone. Neither button had a count or a dot. |
+| Products compared | Google Docs shows version history as a clock icon with a tooltip, and Figma's toolbar has icons with tooltips (both from memory). |
+| Tests first | `e2e/head-icons.spec.ts` (3 tests) failed before the change and passes now. |
+| Existing tests | Two tests in `e2e/board-settings.spec.ts` and one in `e2e/history.spec.ts` expect the words. They are not changed; the exact edits wait for the builder. |
+| Not checked | Staging, a screen reader, and a real phone. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
