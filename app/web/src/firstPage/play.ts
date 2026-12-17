@@ -20,7 +20,7 @@ export interface Parts {
   track: HTMLElement;
   /** Where the still pictures go. */
   stills: HTMLElement;
-  /** What comes after the story, with its own Sign in. */
+  /** What comes after the story. The end of the page has its own Sign in. */
   after: HTMLElement;
   signIn: HTMLElement;
 }

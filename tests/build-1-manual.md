@@ -5386,6 +5386,25 @@ After the builder looked at the demo, three things changed in it before it was b
 
 **Not checked:** a real phone, Firefox, and a screen reader. On a phone held sideways, the board in the example is drawn at about a third of its size.
 
+## December 17 — Example questions on the first page (M6-5; L-10)
+
+The builder asked for "a rapid fire list of example questions", each labeled with who would be having the discussion. It was shown running locally first. The builder then cut its heading, and asked for better spacing in the box and a little color on the labels: "Otherwise good!"
+
+**Products compared,** read live on December 17: Claude's product page labels each example prompt with a role, such as "Finance", and Loomio's home page names the kinds of groups it's for. From these come one label on each example, and labels that name a kind of group. The button follows W3C's carousel pattern: its name says what it will do, and it comes before what moves. One part wasn't taken: the pattern also pauses on hover, and here a mouse resting mid-page would make the list look stuck.
+
+| Check | Observed result |
+|---|---|
+| New tests | 7 browser tests in `first-page-questions.spec.ts` and 2 in `first-page-questions.test.ts` pass. Each browser test failed before the section was built |
+| The page's existing tests | All 25 in `first-page.spec.ts` pass, unedited. In one earlier run, on a Mac at about 130 load, "nothing jumps" timed out waiting for the page to catch up. It passed three times out of three right after |
+| Unit tests | 3,975 tests in `test` and `web/test` pass |
+| In screenshots | At 1280×800, 375×812, and 320×568, and with reduced motion at 1280 and 375 px, the box hugs each question, nothing is cut off, and no two labels in a row share a color |
+
+**Not checked:** Safari, Firefox, a real phone, and a screen reader.
+
+## December 17 — Staging: the first page (M6-2, M6-4; L-10)
+
+Pull request 234 deployed on December 17 (UTC). The address, `/sign-in`, and the link preview's image answered on staging, and the image's address in the page is complete.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
