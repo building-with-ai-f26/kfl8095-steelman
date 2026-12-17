@@ -49,14 +49,24 @@ const plain = (html: string) =>
 const SENTENCES = [
   "The owner of a steelman can delete it, and then nobody can open it.",
   `We keep a deleted steelman for ${DELETED_STEELMAN_KEPT_DAYS} days so that its owner can restore it, and then we erase what everyone wrote on it.`,
-  "After that, we keep only the record of who changed it and when, without any of its words.",
-  "Deleting your account erases the steelmen you deleted at once.",
+  "After that, we keep only a record of who did what on it and when, and of what the AI jobs on it cost, with none of its words.",
+  "If you delete your account, we erase your deleted steelmen right away.",
 ];
+/** How long a backup keeps it, as Terraform sets it (privacy-periods.test.ts reads the same for the app's page). */
+async function backupSentences(): Promise<string[]> {
+  const terraform = await readFile(join(import.meta.dirname, "..", "..", "..", "infra", "modules", "steelman", "main.tf"), "utf8");
+  const setting = (key: string) => Number(new RegExp(`\\b${key}\\s*=\\s*(\\d+)`).exec(terraform)![1]);
+  return [
+    `We keep daily backups of the database for ${setting("retained_backups")} days and weekly backups for ${setting("num_newer_versions")} weeks.`,
+    "Something deleted stays in a backup until it expires.",
+    `The database can also be restored to any moment in the last ${setting("transaction_log_retention_days")} days.`,
+  ];
+}
 
-test("I-08, M-07: both privacy pages say what deleting a steelman does and when it is erased, in whole sentences", async () => {
+test("I-08, M-07: both privacy pages say what deleting a steelman does, when it is erased, what stays, and how long backups keep it, in whole sentences", async () => {
   const pages = [plain(renderToString(createElement(Privacy))), plain(await readFile(join(import.meta.dirname, "..", "..", "..", "docs", "privacy.html"), "utf8"))];
   for (const text of pages) {
-    for (const sentence of SENTENCES) {
+    for (const sentence of [...SENTENCES, ...(await backupSentences())]) {
       expect(sentence).toMatch(/^[A-Z][^.?!]*[a-z]\.$/);
       expect(text).toContain(sentence);
     }

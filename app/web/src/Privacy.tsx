@@ -222,8 +222,8 @@ export function Privacy() {
         {/* I-08: deleting a steelman. A draft for the builder to approve before it reaches production. */}
         <li>
           The owner of a steelman can delete it, and then nobody can open it. We keep a deleted steelman for 30 days so that its owner can restore it, and then we erase what everyone wrote on
-          it. After that, we keep only the record of who changed it and when, without any of its words. Deleting your account erases the steelmen you deleted at once. A deleted steelman can
-          also stay longer on our test site.
+          it. After that, we keep only a record of who did what on it and when, and of what the AI jobs on it cost, with none of its words. If you delete your account, we erase your deleted
+          steelmen right away. A deleted steelman can also stay longer on our test site.
         </li>
         {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
         <li>Steelman opens the links people cite from its own servers and keeps the text it read for 30 days. Then it deletes the text and keeps the page’s address, status, type, and size, and a fingerprint of the text.</li>
