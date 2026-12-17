@@ -9,10 +9,11 @@
 // credit for up to 10 sources, a cost cap of 9.5¢, and a time cap of 10
 // minutes. The builder chose 10¢ on Dec 12; 9.5¢ is the most the price guard
 // allows while the cheapest credit sold brings in 9.55¢, and it still holds 10
-// worst-case model calls on the cheapest model. Until record 007's
-// evaluation run, its measured cost is §7's estimate for the cheapest model,
-// marked as an estimate: the price guard accepts it, and the OpenRouter
-// gateway doesn't start on it, so no real check runs on a guessed price.
+// worst-case model calls on the cheapest model. Its measured cost comes from
+// record 007's evaluation of December 16, 2026, on Claude Haiku 5.5
+// (evals/results/check-e6c5b014f7161a0d.json), so it is no longer an
+// estimate, and the OpenRouter gateway may start on it once AI_GATEWAY says
+// openrouter.
 //
 // `wording_draft` is a row's AI draft (M4f-1) and `argument_draft` a side's
 // (M4g-1). Both prices are the builder's of December 15 (ai-buildout.md §13,
@@ -65,13 +66,20 @@ type PriceKinds<T> = { [K in keyof T]: K extends "test" ? Price : Price & { meas
 
 const KINDS = {
   test: { credits: 1, costCapUsd: 0.01, timeCapMinutes: 2, measured: null },
-  // §7's estimate for a check on the cheapest model is 0.25¢, and its worked example assumes 15% of jobs aren't
-  // charged for. The 95th percentile is taken as twice the mean until the evaluation measures it.
+  // The evaluation of December 16, 2026 (record 007) sent one source on each request. On the 25 real pages it read,
+  // Claude Haiku 5.5 cost a mean of 0.126¢ a source and 0.233¢ at the 95th percentile, as OpenRouter reported. The
+  // invented hard pages cost less, so they are left out. One credit covers a check of up to 10 sources, and the list
+  // assumes every check reads all 10: the mean is 10 times a source's mean, and the 95th percentile is 10 times a
+  // source's 95th percentile, which is more than the 95th percentile of a sum of 10. Most wordings cite fewer, so the
+  // real cost of a check should be lower. A check that reads none of its sources is given back. The run left 6 of 31
+  // real sources unread, about 19%, so 20% of checks are taken as not charged for, and the mean is still that of a
+  // check that read all 10, which overstates what the uncharged ones cost. The weekly margin report and the reprice
+  // use the jobs' recorded costs, not these figures.
   check: {
     credits: 1,
     costCapUsd: 0.095,
     timeCapMinutes: 10,
-    measured: { meanUsd: 0.0025, p95Usd: 0.005, notChargedShare: 0.15, source: "plans/ai-buildout.md §7", estimate: true },
+    measured: { meanUsd: 0.0126, p95Usd: 0.0234, notChargedShare: 0.2, source: "evals/results/check-e6c5b014f7161a0d.json" },
   },
   // The pricing analysis's figure for a draft that researches on Gemini 4 Hydrogen: 10.4¢ on average and 33.1¢ at its
   // worst case, with 15% of jobs not charged for (a draft that couldn't be written or matched the row gives its credits
