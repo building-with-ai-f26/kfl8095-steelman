@@ -234,11 +234,28 @@ describe("the row drafts' checks on the evidence check's model", () => {
       citations: [{ page: (user.match(/<source_/g)?.length ?? 0) + 1, title: "A page" }],
     }));
     const run = await runDrafts({ cases: loadCases(CASES).slice(0, 1), models: [MODEL_B], send, newTag });
-    expect(run.rows[0]).toMatchObject({ model: MODEL_B.id, newCitations: 1, newCitationsPassed: 1 });
+    expect(run.rows[0]).toMatchObject({ model: MODEL_B.id, newCitations: 1 });
     expect(sent.filter((one) => one.kind === "wording_draft").map((one) => one.model)).toEqual([MODEL_B.id]);
     const checks = sent.filter((one) => one.kind !== "wording_draft").map((one) => one.model);
     expect(checks).toHaveLength(run.rows[0]!.sourcesChecked + 1);
     expect(new Set(checks)).toEqual(new Set(["anthropic/claude-haiku-5.5"]));
     expect(summaryText(summarizeDrafts(run.rows))).toContain("- The checks ran on anthropic/claude-haiku-5.5, the evidence check's model.");
+  });
+
+  test("K-02, K-03: a new citation passes only as in the app, when the check says supports and its quote is word for word on the page", async () => {
+    const onPage = "A county library that opened on Sunday afternoons counted more visits from working parents";
+    const passed = async (verdict: string, quote: string) => {
+      const { send } = scripted((user) => ({
+        wording: "Many people can only come on the weekend.",
+        citations: [{ page: (user.match(/<source_/g)?.length ?? 0) + 1, title: "A page" }],
+      }), { verdict, quote });
+      const run = await runDrafts({ cases: loadCases(CASES).slice(0, 1), models: [MODEL_B], send, newTag });
+      expect(run.rows[0]!.newCitations).toBe(1);
+      return run.rows[0]!.newCitationsPassed;
+    };
+    expect(await passed("supports", onPage)).toBe(1);
+    expect(await passed("supports", onPage.replace("more visits", "many more visits"))).toBe(0);
+    expect(await passed("supports", "")).toBe(0);
+    expect(await passed("partly", onPage)).toBe(0);
   });
 });
