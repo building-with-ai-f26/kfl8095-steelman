@@ -5646,6 +5646,18 @@ Measured in Chromium with a hardware GPU on the builder's Mac at 1280×900, on t
 
 **Not checked:** a display faster than 60 Hz, Safari, Firefox, and a real phone. A card's details (the chevron) are unchanged, since they had no late frame without slowing.
 
+## December 17 — Staging: the first page, the AI card, the example questions, and the drafts form (L-10, K-03, A-03, B-10, J-03, I-01)
+
+The coordinating session made these checks on `https://staging.steelman-argument.com` after the deploys of pull requests 229, 234, 239, and 240 (rule 14). The session that built pull request 240 checked its row.
+
+| Check | Observed result |
+|---|---|
+| The first page (234) | It was checked signed out at 1280 and 375 px. |
+| The UI notes (239), on a steelman | The AI card, the box for a new argument with only the plus, the icons in the question's header, and the hexagon's short hint are there. The service logged no errors. |
+| The example questions (240) | They roll, pause, and play at laptop and phone widths. With reduced motion they are a plain list. |
+| The drafts form (229) | It opens. |
+| Not checked | The other notes of pull request 239: the "?" for the note on sources, New steelman without its Yes or No hint, the option menu, the statistics tiles, and Strongest case. The smooth rows of pull request 242. No draft was run with the new prompts, and no real model ran. A real phone and a screen reader. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
