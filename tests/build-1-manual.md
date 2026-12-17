@@ -5308,8 +5308,24 @@ The builder said on December 16: "Let's backlog the Claude & ChatGPT plan, for n
 | Feature audit | K-08 stays Simulated. Its design gap now says that M4h is backlogged. |
 | Tests first | None. The change is to the plans only. |
 | Existing tests changed | None. |
-| Checked by machine | See the entry for organization plans below, which ran the tests that read the plans on this branch. |
+| Checked by machine | The tests that read the plans ran with the next entry's change, on the same branch, and pass. |
 | Not checked | No app was connected to anything, and no package was installed or run. The estimate that 15 to 20 of 20 classmates could connect is an inference. |
+
+## December 16 — Seats for any organization: the strategy, record 011, and a first slice in drafts (M8; M-16, M-11)
+
+The builder said on December 16: "Don't think of it as a school plan, think of it as an enterprise client plan. It could be a company or a school or a law firm or a whatever. Someone who wants several seats in a private space." An agent recast M8 from schools to any organization. Nothing in `app/` changes, nobody was contacted, and nothing is approved to build.
+
+| Check | Observed result |
+|---|---|
+| What changed | `plans/organization-plans.md` and `plans/decisions/011-organization-plans.md` are new drafts. They replace the school drafts on the local branch `m8-schools`, which never reached `main`, and keep their school research in a short section. M8's row and section in `plans/build-plan.md` are rewritten, with M8-2 to M8-7 as draft rows that wait for the builder's four decisions. M-16 is renamed "Seats for an organization", and M-11 notes that a plan needs terms and an order form. |
+| The price | $10 a seat a month, with 99 pooled credits and at least 5 seats. The seat sells a credit for 10.10¢, as the $50 pack does. Five seats bring in 4,725¢ for 495 credits after Stripe's fee and the allowance, which is 9.545¢ a credit, the $50 pack's figure, so the evidence check's 9.5¢ cap and the 3× rule hold. One seat would bring in 9.30¢. |
+| What exists and what's missing | Read in the code: private spaces with Owner, Admin, and Member; space invitations by username and board invitations by email; AI switches on a space, a board, and a person; credits for each person only; and a space change log no screen shows. Missing: a plan, seats, a seat list, a pool, a billing contact, invoices, a space export, and a way to hand over a departing member's boards or the Owner's role. |
+| Products compared (rule 12) | Notion, Slack, Linear, Figma, GitHub, Claude, and ChatGPT pricing pages, and Notion's, Slack's, Linear's, and ChatGPT's billing help, read live on December 16. GitHub's proration is from memory, and Claude's and ChatGPT's pages didn't say how a seat added mid-month is billed. |
+| Feature audit | `python3 scripts/build-feature-audit.py` rebuilt the workbook with 99 features. |
+| Tests first | None. The change is to the plans only. |
+| Existing tests changed | None. |
+| Checked by machine | The 24 test files in `app/test` that read `plans/` or this log, the feature-test guards and the price guard among them, pass under Node 22 (177 tests). `git diff --check` is clean. |
+| Not checked | Nothing was tried in Stripe, not even test mode. The legal questions (terms, an order form, a data agreement, a law firm's confidentiality, and tax) are left for a lawyer. Whether OpenRouter can route only to providers that keep nothing is still not checked. |
 
 ## Limits
 
