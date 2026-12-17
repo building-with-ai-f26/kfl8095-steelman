@@ -5351,6 +5351,17 @@ After the builder looked at the demo, three things changed in it before it was b
 
 **Not checked:** a real phone, Firefox, and a screen reader. On a phone held sideways, the board in the example is drawn at about a third of its size.
 
+## December 16 — The plus alone in the box for a new argument (M7-1; A-03)
+
+The builder's note: "Remove the text 'Add an argument' in the dotted rectangle for arguments. The Plus is enough." The dashed box now shows only the plus, as the box for a better version does. Its name is still "Add an argument for Yes", and its hover is "Add an argument". Someone who may not add an argument still sees why on hover. The tests were written first and failed first. The comparison with the plus-only "new" tiles in Google Docs and Figma is from memory.
+
+| Check | Observed result |
+|---|---|
+| New tests | 2 browser tests in `add-argument-plus.spec.ts`, at 1280 and 375 px, and 1 in `add-argument-plus.test.tsx` pass |
+| Older tests that press the plus | The related specs find it by its name, which hasn't changed, and pass |
+
+**Not checked:** a real phone and a screen reader.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

@@ -172,9 +172,9 @@ export function ArgumentSlot({ optionName, open, draft, onOpen, onChange, onClos
           onAdd={onAdd}
         />
       ) : (
-        <button type="button" className="sm-add-card sm-add-idea cursor-interaction" aria-label={`Add an argument for ${optionName}`} {...blockedProps(blocked)} onClick={() => blocked || onOpen()}>
+        // The plus alone, as a row's plus for a wording is: its name and hover say what it adds (M7-1).
+        <button type="button" className="sm-add-card sm-add-idea cursor-interaction" aria-label={`Add an argument for ${optionName}`} data-tooltip="Add an argument" {...blockedProps(blocked)} onClick={() => blocked || onOpen()}>
           <Icon name="plus" />
-          <span>Add an argument</span>
         </button>
       )}
     </div>
