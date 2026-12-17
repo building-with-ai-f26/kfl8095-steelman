@@ -137,6 +137,10 @@ siteTest("E-03: with no boards yet, the list says so and offers New steelman", a
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByLabel("Username").fill("new_person");
   await page.getByRole("button", { name: "Continue" }).click();
+  // Every new account starts with a steelman (M-09), so this takes the person off it.
+  await expect(questions(page)).toHaveCount(1);
+  await site.sql("delete from board_member where account_id = (select id from account where username = 'new_person')");
+  await page.reload();
 
   await expect(page.locator(".sm-feed-empty")).toContainText("You have no steelmen yet.");
   const results = await new AxeBuilder({ page }).analyze();
@@ -176,8 +180,11 @@ siteTest("E-03: someone who signs in from a board's link finds it in their list"
 
   await page.goto("/");
 
-  await expect(questions(page)).toHaveText([QUESTION]);
-  await expect(posts(page).locator(".sm-post-meta .sm-post-owner")).toHaveText("maya.chen");
+  // Beside the steelman every new account starts with (M-09).
+  await expect(posts(page)).toHaveCount(2);
+  const joined = posts(page).filter({ hasText: QUESTION });
+  await expect(joined).toHaveCount(1);
+  await expect(joined.locator(".sm-post-meta .sm-post-owner")).toHaveText("maya.chen");
 });
 
 for (const size of SIZES) {
