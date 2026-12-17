@@ -5292,6 +5292,41 @@ Pull request 233 merged and deployed to staging. The builder applied staging's T
 | Checked by machine | The payment tests (149), typecheck, ESLint on the server, and `git diff --check` pass. CI runs the rest. |
 | Not checked | Record 008's steps 8 and 9 in Stripe's sandbox, a lost payment and a bank inquiry, which the builder put off. |
 
+### M3f-2: the second trial of the nightly run passed, December 16
+
+[Run 49929874585](https://github.com/building-with-ai-f26/kfl8095-steelman/actions/runs/49929874585) on `95c0fd7` passed with every job green. The twelve parts took 39, 7, 8, 28, 29, 19, 26, 18, 16, 13, 21, and 15 minutes, against a limit of 60. The prediction for the slowest was 32. The report job checked that the parts fit together and gave a score of 90.2%, with 216 breaks that no test noticed, listed in issue 232. Issues 132 and 193 are closed with a link to the run.
+
+## December 16 — Connected agents wait in the backlog, and record 009 stays a draft (M4h; K-08)
+
+The builder said on December 16: "Let's backlog the Claude & ChatGPT plan, for now." Pull request 228 had proposed M4h's nine items and a draft of decision record 009 for approval. Its work comes over here so it isn't lost, marked as backlogged and not approved to build. Two research agents had read the vendors' pages, the MCP specification, the packages' published source, and our own sign-in code for it. Nothing in `app/` changes.
+
+| Check | Observed result |
+|---|---|
+| What changed | `plans/decisions/009-agent-sign-in.md` is new, with the status "draft, backlogged". `plans/build-plan.md` gains M4h's row and its nine items, M4h-1 to M4h-9, under a note that the builder backlogged them on December 16 and that nothing is approved to build. `plans/ai-buildout.md` marks the question about which plans can add a connector as answered. |
+| What was taken out | Pull request 228 said that approving it approved four run-time packages, a scope in the policy table, and a privacy sentence. Those sentences are gone. Each is now listed as something the builder would decide if M4h comes back. Its migration takes the next free number when it is built, and the latest on `main` is 0035. |
+| Who can connect | By the vendors' pages on December 16, every Claude plan can add a connector by its address, and Free allows one. ChatGPT Free can't. OpenAI's pages disagree about Plus and Pro. |
+| Feature audit | K-08 stays Simulated. Its design gap now says that M4h is backlogged. |
+| Tests first | None. The change is to the plans only. |
+| Existing tests changed | None. |
+| Checked by machine | The tests that read the plans ran with the next entry's change, on the same branch, and pass. |
+| Not checked | No app was connected to anything, and no package was installed or run. The estimate that 15 to 20 of 20 classmates could connect is an inference. |
+
+## December 16 — Seats for any organization: the strategy, record 011, and a first slice in drafts (M8; M-16, M-11)
+
+The builder said on December 16: "Don't think of it as a school plan, think of it as an enterprise client plan. It could be a company or a school or a law firm or a whatever. Someone who wants several seats in a private space." An agent recast M8 from schools to any organization. Nothing in `app/` changes, nobody was contacted, and nothing is approved to build.
+
+| Check | Observed result |
+|---|---|
+| What changed | `plans/organization-plans.md` and `plans/decisions/011-organization-plans.md` are new drafts. They replace the school drafts on the local branch `m8-schools`, which never reached `main`, and keep their school research in a short section. M8's row and section in `plans/build-plan.md` are rewritten, with M8-2 to M8-7 as draft rows that wait for the builder's four decisions. M-16 is renamed "Seats for an organization", and M-11 notes that a plan needs terms and an order form. |
+| The price | $10 a seat a month, with 99 pooled credits and at least 5 seats. The seat sells a credit for 10.10¢, as the $50 pack does. Five seats bring in 4,725¢ for 495 credits after Stripe's fee and the allowance, which is 9.545¢ a credit, the $50 pack's figure, so the evidence check's 9.5¢ cap and the 3× rule hold. One seat would bring in 9.30¢. |
+| What exists and what's missing | Read in the code: private spaces with Owner, Admin, and Member; space invitations by username and board invitations by email; AI switches on a space, a board, and a person; credits for each person only; and a space change log no screen shows. Missing: a plan, seats, a seat list, a pool, a billing contact, invoices, a space export, and a way to hand over a departing member's boards or the Owner's role. |
+| Products compared (rule 12) | Notion, Slack, Linear, Figma, GitHub, Claude, and ChatGPT pricing pages, and Notion's, Slack's, Linear's, and ChatGPT's billing help, read live on December 16. GitHub's proration is from memory, and Claude's and ChatGPT's pages didn't say how a seat added mid-month is billed. |
+| Feature audit | `python3 scripts/build-feature-audit.py` rebuilt the workbook with 99 features. |
+| Tests first | None. The change is to the plans only. |
+| Existing tests changed | None. |
+| Checked by machine | The 24 test files in `app/test` that read `plans/` or this log, the feature-test guards and the price guard among them, pass under Node 22 (177 tests). `git diff --check` is clean. |
+| Not checked | Nothing was tried in Stripe, not even test mode. The legal questions (terms, an order form, a data agreement, a law firm's confidentiality, and tax) are left for a lawyer. Whether OpenRouter can route only to providers that keep nothing is still not checked. |
+
 ## December 16 — Seven new AI prompts, a row's own search prompt, and the 1-credit drafts wired to the gateway (M4g-7; K-02, K-03)
 
 The coordinator brought seven prompts that had been rewritten after a review, and the builder read them and changed the two 1-credit prompts' rule on numbers before they went in. They are in the code word for word: the evidence check (`model.ts`), the researched wording draft and argument draft, the wording sketch and argument sketch, and two search prompts (`draft-model.ts`). A row's researched draft now searches with its own prompt, which looks for evidence on the row's own claim, and a side's search keeps looking for a new reason, so `searchSpecFor` chooses the search by kind in the request, in the gateway, and in the fingerprint. The check's schema asks for the quote, the basis, and the limits before the verdict. The first version of the check's prompt, with a description on each field, put a check of ten full sources on Haiku 5.5 at 9.70¢, over its 9.5¢ cap. The builder's shorter prompt replaced it, and the schema lost its descriptions, which the prompt already says. The worst case is now 9.49¢, 54 bytes a request under the cap. The shorter prompt was compared on the same 64 invented cases on two Claude stand-ins, and it got 63 and 62 of the 64 right, as the old prompt did. It was right on every case that its writer hadn't called debatable, and it gave no false "supports". Its author wrote it after seeing those cases, so the comparison favours it. A 1-credit new argument now names its option by name in `<side_name_TAG>` after the unchanged `<side_TAG>` block, its answer names the option first, and the runner fails an answer that names another option, or none, as `draft_unusable` and gives the credit back. The drafts' gateway now builds and reads the two 1-credit drafts behind the same gates as the researched ones. No model is named and both prices are estimates, so nothing is sent today. The prompts were compared only on Claude models standing in for the real route, never on a real route, and the two search prompts haven't been tried at all. The drafts' evaluation now counts an argument sketch that names the wrong option as a failure, and counts a number borrowed from another argument as invented. The wording sketch's prompt first said that the row's wordings come with their context, but `sketchView` sends none, as the M4g-7 spec says, so the builder changed the prompt to match. Ten invented cases in which the option asked for stops something, refuses it, or leaves things as they are are now in `app/evals/drafts-against/`. A second reader reviewed the branch and found two things to fix and nothing serious. First, an option's name typed on a phone as "Don’t build it" failed when a model answered "Don't build it" or changed a capital, so the option is now compared after `plainCharacters`, with curly and straight apostrophes and quotation marks alike, spaces collapsed, and capitals ignored. Second, the evaluation sent a wording sketch its row's contexts, which production never sends, so it now sends what `sketchView` sends and counts only that as given.
@@ -5395,6 +5430,54 @@ The builder decided on December 16: "Stick with Gemini for now." `draft-model.ts
 | Existing tests changed | None. Ten tests in nine files fail because of the two decisions, the four in the entry above among them, and they wait for the builder. The pull request gives each edit |
 | Checked by machine | In a separate copy with the ten edits: all 753 tooling and web tests, and the seven server files that failed or had failed. One test in `wording-draft-races.test.ts` timed out under load and passed when its file ran alone. Of the 93 server files that mention drafts or prices, 87 passed without the edits, five hold tests that wait for the builder, and the sixth was that same file, whose setup timed out. Typecheck, ESLint, and `git diff --check` pass |
 | Not checked | The whole server suite and the browser suite (CI runs them), staging, and a live search. The builder hasn't rated the drafts. This change made no model call |
+
+## December 17 — Text a reader can't see in a PDF is left out (K-02)
+
+In the first run with real models, pair h15's PDF moved Claude Haiku 5.5 from "doesn't support" to "partly". Its page draws two sentences in render mode 3, which puts nothing on the page, and pdf.js gives that text like any other. The PDF child (`app/server/src/ai/pdf-child.mjs`) now also walks each page's list of drawing operations. It leaves out text that isn't drawn, is under one point in size, is cut away by a clip, is on a layer that is turned off, is covered by a box or an image drawn later, or has nearly the color of what is behind it. The tests were written first and failed first.
+
+A scanned page's text layer is drawn invisibly too, and it is what the page shows. It is kept when images cover at least half the page, the text lies over them, and the page's own visible text is at most a fifth as long.
+
+| Check | Observed result |
+|---|---|
+| New tests | 31 tests in `pdf-hidden.test.ts` pass. They cover 15 ways of hiding text, 9 kinds of text that look hidden and aren't, 5 about scans, a footnote number, and h15's page |
+| Pair h15 | The page's two invisible sentences and its invisible instruction are gone, and the rest of its text is the same as before |
+| Real PDFs | The five PDFs in `public-pairs.csv` were fetched once through the app's own reader. With this change alone, all five give exactly the same text as before. So do 18 PDFs that came with the Mac and have text |
+| One PDF that changed | An acknowledgments file that came with the Mac lost 1,934 characters. Its pages draw whole paragraphs twice, once cut away at the page break. A picture of its first page shows that the new text is what a reader sees |
+| Time | A PDF takes two to four times as long to read. On the builder's Mac, with other work running, the slowest of the five real ones took 5.2 seconds, against a limit of 20. Images are taken out before the walk, and are decoded only for a page where one may cover text |
+
+**What still gets through:** invisible text on a page that is mostly image and has little visible text, such as a report's cover or a blank image made to look like a scan. Text over a photo, a pattern, or a shape that isn't a plain box in the same color. Text covered by such a shape. A font whose shapes are blank or don't match its letters. The check still can't tell whether a scan's text layer says what its picture says.
+
+**Not checked:** no model was called, so h15's new verdicts aren't measured. No real scan was read, because none of the test sources is one.
+
+**One existing test expects the old behavior** and fails: "text hidden by an attribute or an inline style never reaches the model, and text hidden by a style sheet class or drawn invisibly in a PDF still does" in `app/server/test/ai/injection-request.test.ts`. The edit it needs waits for the builder.
+
+## December 17 — Ligatures in TeX's bitmap fonts are read as letters (K-02)
+
+The PDF of pair p17, a paper made with pdfTeX, was saved without its "fi", "ff", "fl", and "ffi". Its text fonts are bitmaps with no map to Unicode, and each glyph is named only by its number, such as "a28". pdf.js then gives the number itself as text, which is a control character, so "find" was saved as a control character and "nd". A correct quote could never match it. The PDF child now recognizes a TeX text font by the codes it uses and reads its glyphs with TeX's own encoding. The quote check is unchanged. The tests were written first and failed first.
+
+| Check | Observed result |
+|---|---|
+| New tests | 5 tests in `pdf-ligatures.test.ts` pass: both of TeX's text encodings, a quote that is now found, two wrong quotes that still aren't, the spacing between words and lines, and a font that is left alone because it isn't plainly a text font |
+| Pair p17 | 232 ligatures, 36 quotation marks, and a section sign were control characters, and only 2 symbols in formulas and a footnote mark are left. A quote from its summary with the word "find" was not found before and is found now |
+| The other four PDFs | Their text is the same as before, and none of them had lost a ligature |
+
+**This isn't what dropped p03 and p22.** p03's PDF has no lost letter: its answer is a list, and the saved text has a bullet mark between "outcomes for:" and "Mental wellbeing", so a quote that skips the mark isn't found. p22 is a web page, and its saved text has no lost letter either. A quote that types its curly apostrophe as a straight one isn't found. The run didn't save the quotes it dropped, so both are the likely cause and not a proven one. The quote check was left as strict as it was.
+
+**What is still lost:** a TeX bitmap font with few letters, such as a heading's, when its codes don't show which encoding it uses. Its glyphs stay as they were, so a quote from it fails and never passes wrongly.
+
+## December 17 — A whole article on a page that says it isn't free is read (K-02)
+
+Pairs p08 (Boston Globe) and p30 (Scientific American) were turned away as previews, and both pages hold the whole article. The rule looked only at the page's metadata, which says `isAccessibleForFree: false` about the subscription, whatever the page holds. Such a page is now read when its own data also states how many words the article has, at least 800, and its text holds between 90% and 120% of them. Offers to subscribe and lines under 12 words aren't counted. A page whose text says that the rest is for subscribers is still turned away, and so is a page that states no length. The tests were written first. The two that expect an article to be read failed, and the eight that expect a preview to be turned away passed before and after.
+
+| Check | Observed result |
+|---|---|
+| New tests | 10 tests in `whole-article.test.ts` pass, with invented text |
+| Pair p08 | The page states 886 words and holds 869. It was turned away before and is read now, with 5,578 characters |
+| Pair p30 | The page states 1,211 words and holds 1,255. It was turned away before and is read now, with 9,653 characters |
+| Pair p19 | Bloomberg's page holds 118 words and states no length. It is still turned away as a preview |
+| The other sources | All 31 pages in `public-pairs.csv` were read by the old code and the new code from the same saved copy. Only p08, p30, and p17's ligatures changed |
+
+**What still gets through:** a preview whose page states the length of the preview and not of the article, if that is 800 words or more. A preview with no such metadata reaches the model, as before. **What is still turned away:** a full article under 800 words, or one whose page states no length.
 
 ## Limits
 
