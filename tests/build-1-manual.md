@@ -5280,6 +5280,18 @@ A reviewer who hadn't seen the AI plan read its security and payments sections a
 | Not checked | The browser tests, which CI runs. Staging. Stripe's sandbox: whether it sends `charge.dispute.closed` for an inquiry, what it sends when a closed inquiry becomes a dispute, and whether the restricted key can read a Checkout Session. The two new alerts arrive only with the builder's next Terraform apply. |
 | Still open | A page over about 33 KB goes unread at Hydrogen's price, because the builder kept the cap (December 15). A paused action still has no alert. "Ask the person who runs Steelman" names no address, because the app has none. |
 
+## December 16 — Staging after the audit's seven fixes, and a log line for a failed Stripe lookup (K-04)
+Pull request 233 merged and deployed to staging. The builder applied staging's Terraform (2 added, 1 changed, 0 destroyed).
+
+| Check | Observed result |
+|---|---|
+| Staging | Every deploy step passed. The health route answers 200, the webhook refuses an unsigned body with 400, and the account page shows the builder's purchases and 80 credits. After the apply, all traffic is on the new version, with no errors logged. |
+| An unfinished purchase | A $10 purchase started on December 15 was marked expired when Stripe's session ended, 24 hours after it was made. Stripe's webhook did it, so the new lookup wasn't proven. |
+| A gap found there | A lookup that failed wrote nothing, so a key that may not read Checkout Sessions would have left lost payments lost with nobody told. Now each look in which Stripe couldn't be asked prints one line, `stripe_lookup_failed`, with how many purchases and the reason. A key without the right reads `permission_denied`. No alert is sent on it. |
+| Tests first | Two of the three new tests in `lost-payments.test.ts` failed before the code. The third checks that a look Stripe answers prints nothing. |
+| Checked by machine | The payment tests (149), typecheck, ESLint on the server, and `git diff --check` pass. CI runs the rest. |
+| Not checked | Record 008's steps 8 and 9 in Stripe's sandbox, a lost payment and a bank inquiry, which the builder put off. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
