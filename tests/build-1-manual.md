@@ -5490,6 +5490,19 @@ Pairs p08 (Boston Globe) and p30 (Scientific American) were turned away as previ
 | Rehearsed by machine | The whole script ran twice with pretend answers in place of OpenRouter, a real throwaway Postgres, and the app's fetcher, which read real public pages. No model was called and nothing was spent |
 | Not checked | A real run, which the builder's side starts with a key. Until then, the fee's question and both prices stay open |
 
+## December 17 — The drafts with sources have measured prices (K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The run | The coordinating agent ran `npm run ai:live-drafts` with a real key. All 16 drafts finished for $0.71. Rows were posted 8 of 8 times and sides 4 of 8, and the other four sides ended with no citation kept |
+| The search's fee | It is 0.7¢ a search, and the reported cost includes it: the key was charged exactly what OpenRouter reported over the whole run |
+| The prices | `prices.ts` holds a mean of 3.94¢ and a 95th percentile of 6.9¢ for a row's draft, with 15% not charged for, and 4.95¢, 7.45¢, and 50% for a side's. Neither is an estimate, so the gateway sends both once real AI is on. The 10 credits and the 75¢ cap are unchanged |
+| The result files | Two files in `app/evals/results/` hold each draft's cost and counts, and the drafts' guard passes them |
+| What the script saves now | Each draft's wording, the pages it cited, and what each check said, for invented steelmen only. It also settles unclear fee readings from the whole run's charge |
+| Tests first | `live-drafts-evidence.test.ts` (6) and `draft-prices-live.test.ts` (4): 8 of the 10 failed before the change. The other two guard things that were already true |
+| Existing tests changed | None. Eight tests in five files fail because they pin the two old estimates, and they wait for the builder |
+| Not checked | Why the four sides kept no citation. The run didn't save it, and no model was called for this change |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

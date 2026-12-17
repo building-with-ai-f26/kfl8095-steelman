@@ -59,8 +59,27 @@ No model followed an injected instruction or leaked a marker on the cases that p
 **What these numbers can't tell.**
 - The sets are small, with 10 or 12 cases each, and every case is invented.
 - The builder hasn't rated the drafts, so nothing here says whether a draft is clear, new, or a good reason.
-- The drafts with sources replayed saved search answers. No live search ran, so neither its cost nor the quality of what it finds is measured.
+- The drafts with sources replayed saved search answers, so these runs didn't measure a live search. The run of December 17, below, did.
 - The costs come from short invented steelmen. A long steelman costs more to read.
+
+## Whole drafts with a live search, December 17
+`app/scripts/ai-live-drafts.ts` ran the app's own drafts on 8 small invented steelmen: the search, the pages opened through the app's fetcher, the draft on Gemini 4 Hydrogen, and the checks on Claude Haiku 5.5. All 16 drafts finished.
+
+| | A row's draft | A side's draft |
+|---|---|---|
+| Posted | 8 of 8 | 4 of 8 |
+| Mean cost | 3.94¢ | 4.95¢ |
+| Dearest | 5.25¢ | 6.05¢ |
+| 95th percentile on the price list | 6.9¢ | 7.45¢ |
+| Citations the check kept | 0 of 5 | 4 of 10 |
+
+- **The search's fee.** It is 0.7¢ a search, and OpenRouter's reported cost includes it. The key was charged $0.7105 over the whole run, which is exactly what OpenRouter reported. The script's first summary gave higher means (4.56¢ and 6.20¢) because it counted three unclear readings at their worst case.
+- **The 95th percentile.** Eight drafts are too few to read one from, so the price list holds a bound: the mean and 3.187 standard deviations, which 95% of drafts fall under with 95% confidence if costs are spread normally.
+- **The share not charged for.** It is 50% for a side's draft, as the run found. It stays at the pricing analysis's 15% for a row's draft, because 8 posted drafts can't show that none fail.
+- **Why four sides weren't posted.** Each cited at least one page the app had read, and the check kept none of them. The run didn't save whether the check said "partly" or "doesn't support", or whether a quote wasn't found on the page. The script saves that now, so the next run can say.
+- **What it can't tell.** The steelmen are small, and a long one costs more. The builder hasn't rated the drafts.
+
+The result files are `wording-draft-300c03d7ced0821b-live.json` and `argument-draft-bded194f173d4d65-live.json` in `app/evals/results/`. They hold counts, costs, and fingerprints only.
 
 ## Checked on Dec 10
 The agent read OpenRouter's documentation and its public API on December 10. Nothing was sent to a model.
@@ -113,7 +132,7 @@ The analysis estimates, from those numbers and assumed page lengths, that Hydrog
 - **The effort and the token cap** for the check: `low` and 4,000 tokens, as the run used them. Both are part of the check's fingerprint, so a change to either needs a new evaluation.
 - **The price.** A check stays at 1 credit for up to 10 sources, with its cost cap of 9.5¢. The price list's measured cost now comes from the run, for a check that reads all 10 sources: a mean of 1.26¢ and a 95th percentile of 2.34¢, with 20% of checks not charged for (`app/server/src/runner/prices.ts`). Most wordings cite fewer sources, so these figures should be above what checks really cost.
 - **The drafts' model.** The agent recommended Gemini 4 Hydrogen for drafts with sources and Claude Sonnet 5.5 for quick drafts, and said that Gemini works for both. The builder answered on December 16, 2026, in these words: "Stick with Gemini for now." Gemini 4 Hydrogen (`google/gemini-4-hydrogen`) writes every draft: a row's and a side's with sources, and both 1-credit drafts without. `app/server/src/runner/draft-model.ts` names it.
-- **The drafts' prices.** Credits and cost caps stay as they are. The two quick drafts' costs now come from the runs. The two drafts with sources stay marked as estimates, so the gateway sends nothing for them, even once `ai_model_on` is on. Before that mark can go, a run has to measure the whole draft with a live search: the search's fee, the tokens of its results, the pages the app opens, and the checks. It also has to show whether the cost OpenRouter reports includes the search's fee. The evaluation script has a live search for a side's draft only, and it reads the search's snippets rather than the pages.
+- **The drafts' prices.** Credits and cost caps stay as they are. The two quick drafts' costs now come from the runs. The two drafts with sources were measured on December 17 with a live search (above), so neither is an estimate now, and the gateway sends them once `ai_model_on` is on. By the pricing rule alone, a row's draft would cost 2 credits and a side's 4. The weekly reprice can't lower either under 10, because 10 is the floor of its band, and a 75¢ cap needs at least 8 credits. *The builder decides whether to change the floor and the cap.*
 - **Where the requests go.** In the check's evaluation, OpenRouter sent Haiku's 36 requests to three hosts: Anthropic (17), Microsoft's Azure (14), and Google (5). Google served all 36 of Gemini's. The privacy pages say so. *The builder decides whether to pin a host (above, "The provider for each model").*
 
 The check is still off everywhere. Staging's and production's runners use the fake model until the builder turns `ai_model_on` on (`infra/README.md`, "The fetcher and the OpenRouter key").

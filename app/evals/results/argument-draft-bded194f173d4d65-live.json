@@ -1,0 +1,32 @@
+{
+  "kind": "argument_draft",
+  "fingerprints": {
+    "google/gemini-4-hydrogen": "argument-draft-bded194f173d4d65"
+  },
+  "models": [
+    {
+      "model": "google/gemini-4-hydrogen",
+      "live": {
+        "drafts": 8,
+        "posted": 4,
+        "noCitation": 4,
+        "checks": 10,
+        "citationsKept": 4,
+        "meanCostUsd": 0.049451,
+        "costsUsd": [
+          0.038788,
+          0.039707,
+          0.046632,
+          0.047679,
+          0.051196,
+          0.053078,
+          0.057982,
+          0.060545
+        ],
+        "meanSearchFeeUsd": 0.007,
+        "meanInputTokens": 24786,
+        "meanOutputTokens": 2164
+      }
+    }
+  ]
+}

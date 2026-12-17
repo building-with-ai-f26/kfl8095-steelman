@@ -21,10 +21,10 @@
 // minutes, inside Cloud Tasks' 30, because each draft searches the web, opens
 // pages, and checks them. The wording draft rose from 3 credits and 25¢, and
 // the rise needs no 30 days' notice, because no one holds credits while
-// payments are off everywhere. Their measured costs are still the pricing
-// analysis's estimates on Gemini 4 Hydrogen. The evaluation of December 16
-// replayed saved search answers, so it didn't measure what a live search
-// costs, and no real model is asked to write one on a guessed price (M4f-3).
+// payments are off everywhere. Their measured costs come from the run of
+// December 17, which ran 8 whole drafts of each kind with a live search on
+// Gemini 4 Hydrogen (scripts/ai-live-drafts.ts; record 007), so the gateway
+// may send them once real AI is on.
 //
 // `wording_sketch` and `argument_sketch` are the drafts without sources
 // (M4g-7, the builder's decision of December 15): 1 credit each, a cost cap
@@ -82,22 +82,24 @@ const KINDS = {
     timeCapMinutes: 10,
     measured: { meanUsd: 0.0126, p95Usd: 0.0234, notChargedShare: 0.2, source: "evals/results/check-e6c5b014f7161a0d.json", estimate: false },
   },
-  // The pricing analysis's figure for a draft that researches on Gemini 4 Hydrogen: 10.4¢ on average and 33.1¢ at its
-  // worst case, with 15% of jobs not charged for (a draft that couldn't be written or matched the row gives its credits
-  // back).
+  // Eight whole drafts with a live search, on December 17, 2026, cost 3.94¢ on average and 5.25¢ at most. The key was
+  // charged exactly what OpenRouter reported, the search's fee of 0.7¢ included. The dearest of 8 isn't a 95th
+  // percentile, so this is the bound that 95% of drafts fall under with 95% confidence, if costs are spread normally:
+  // the mean and 3.187 standard deviations. The steelmen were small and invented, so a long one can cost more. All 8
+  // were posted, which can't show a share of failures this small, so the analysis's 15% stays as the cautious figure.
   wording_draft: {
     credits: 10,
     costCapUsd: 0.75,
     timeCapMinutes: 20,
-    measured: { meanUsd: 0.104, p95Usd: 0.331, notChargedShare: 0.15, source: "plans/reviews/ai-pricing-2026-12-12.md", estimate: true },
+    measured: { meanUsd: 0.0394, p95Usd: 0.069, notChargedShare: 0.15, source: "evals/results/wording-draft-300c03d7ced0821b-live.json", estimate: false },
   },
-  // The analysis's figure for an argument draft on Gemini 4 Hydrogen: 14.0¢ on average and 35.6¢ at its worst case, with
-  // 30% of jobs not charged for (a draft with no citation the check kept gives its credits back).
+  // The same run's 8 drafts for a side cost 4.95¢ on average and 6.05¢ at most, and the 95th percentile is the same kind
+  // of bound. Four of the 8 kept no citation, so they weren't posted and their credits would have come back: 50%.
   argument_draft: {
     credits: 10,
     costCapUsd: 0.75,
     timeCapMinutes: 20,
-    measured: { meanUsd: 0.14, p95Usd: 0.356, notChargedShare: 0.3, source: "plans/reviews/ai-pricing-2026-12-12.md", estimate: true },
+    measured: { meanUsd: 0.0495, p95Usd: 0.0745, notChargedShare: 0.5, source: "evals/results/argument-draft-bded194f173d4d65-live.json", estimate: false },
   },
   // One call with the steelman's first wordings and no source. On 10 small invented steelmen it cost 0.62¢ on average
   // and 0.73¢ at the 95th percentile, rounded up here. A long steelman costs more to read: the most a draft is sent,
