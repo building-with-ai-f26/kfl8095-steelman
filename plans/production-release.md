@@ -106,7 +106,13 @@ You should see every step turn green. The last release took about 8 minutes. If 
 3. Open https://steelman-argument.com signed out, on a computer and a phone. The first page should show, its questions should roll, and Sign in should lead to `/sign-in`.
 4. Sign in with Google, and once with a code by email. Open a steelman, vote, and press the thumbs-up on one side.
 5. Sign up with an address that production has never seen. Home should show the hot dog steelman. Delete it, press Undo, delete it again, and restore it from Recently deleted.
-6. Open Your account. Email notifications should show two switches, and there should be no "Buy credits" button.
+6. Open Your account. Email notifications should show two switches, and nothing should say AI or credits.
+
+   ```bash
+   curl -s https://steelman-argument.com/api/config
+   ```
+
+   It should show the PostHog key and no `ai`.
 7. Invite an email address of your own from Share. The email should arrive, and its link should let you in. No invitation has been opened from a real inbox yet.
 8. Send yourself the weekly report, which proves the jobs' email settings. It should arrive in your inbox.
 
