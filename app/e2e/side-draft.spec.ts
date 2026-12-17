@@ -36,7 +36,7 @@ const column = (page: Page): Locator => page.locator("section.sm-column[aria-lab
 const plus = (page: Page): Locator => page.getByRole("button", { name: "Add an argument for Yes" });
 const writeForm = (page: Page): Locator => page.getByRole("form", { name: "New argument for Yes" });
 const aiForm = (page: Page): Locator => page.getByRole("form", { name: "AI draft of a new argument" });
-const start = (page: Page): Locator => aiForm(page).getByRole("button", { name: "Start the AI draft for 10 credits.", exact: true });
+const start = (page: Page): Locator => aiForm(page).getByRole("button", { name: "Start the AI draft for 6 credits.", exact: true });
 const note = (page: Page): Locator => aiForm(page).getByRole("textbox", { name: "What should it look into? (optional)" });
 const running = (page: Page): Locator => page.locator(".sm-new-idea .sm-research");
 const progress = (page: Page): Locator => page.getByRole("region", { name: "AI argument" });
@@ -98,7 +98,7 @@ test.describe("with the fake model's answers held", () => {
       await toAi(page);
       await expect(note(page)).toHaveAttribute("placeholder", "What should it look into? (optional)");
       await expect(note(page)).toHaveAttribute("maxlength", "200");
-      await expect(aiForm(page).locator(".sm-ai-price")).toHaveText("10 credits");
+      await expect(aiForm(page).locator(".sm-ai-price")).toHaveText("6 credits");
       await cleanScan(page);
       await shot(page, "side-ai-form", width);
 
@@ -113,7 +113,7 @@ test.describe("with the fake model's answers held", () => {
       // The card sits above the plus.
       const [cardBox, plusBox] = [await running(page).boundingBox(), await plus(page).boundingBox()];
       expect(cardBox!.y).toBeLessThan(plusBox!.y);
-      expect(await balanceOf(board)).toBe(2);
+      expect(await balanceOf(board)).toBe(6);
       await cleanScan(page);
       await shot(page, "side-running", width);
 
@@ -135,7 +135,7 @@ test.describe("with the fake model's answers held", () => {
       await expect(drafted(page).getByRole("region", { name: "Evidence and its assessment" })).toBeVisible();
       await expect(drafted(page).getByRole("region", { name: "Evidence and its assessment" })).toContainText("Page 1 title");
       await expect(drafted(page).locator(".sm-card-meta .sm-ai-glyph")).toBeVisible();
-      expect(await balanceOf(board)).toBe(2);
+      expect(await balanceOf(board)).toBe(6);
       await page.clock.runFor(1_000);
       await cleanScan(page);
       await shot(page, "side-landed", width);
@@ -156,7 +156,7 @@ test.describe("with the fake model's answers held", () => {
     await expect.poll(async () => (await tick(page), await step(page).textContent())).toBe("Searching the web for a reason none of these arguments makes");
     await expect(running(page).locator(".sm-research-focus")).toHaveCount(0);
     await running(page).getByRole("button", { name: "Stop the AI draft" }).click();
-    await expect.poll(async () => (await tick(page), await progress(page).textContent())).toContain("You stopped the AI draft, and your 10 credits came back.");
+    await expect.poll(async () => (await tick(page), await progress(page).textContent())).toContain("You stopped the AI draft, and your 6 credits came back.");
     await expect(running(page)).toHaveCount(0);
     await expect(plus(page)).toBeFocused();
     expect(await balanceOf(board)).toBe(12);
@@ -172,7 +172,7 @@ test.describe("with a check that finds no support", () => {
     await openPlus(page, 1280);
     await toAi(page);
     await start(page).click();
-    await expect.poll(async () => (await tick(page), await progress(page).textContent()), { timeout: 20_000 }).toContain("AI found no source that supports a new argument, so it wrote none, and your 10 credits came back.");
+    await expect.poll(async () => (await tick(page), await progress(page).textContent()), { timeout: 20_000 }).toContain("AI found no source that supports a new argument, so it wrote none, and your 6 credits came back.");
     await expect(drafted(page)).toHaveCount(0);
     expect(await balanceOf(board)).toBe(12);
   });
@@ -188,7 +188,7 @@ test.describe("with the fake model", () => {
       await openPlus(page, width);
       await toAi(page);
       await expect(start(page)).toHaveAttribute("data-locked", "");
-      await expect(start(page)).toHaveAttribute("data-tooltip", "This costs 10 credits, and you have 1.");
+      await expect(start(page)).toHaveAttribute("data-tooltip", "This costs 6 credits, and you have 1.");
       await start(page).click({ force: true });
       await tick(page);
       await expect(aiForm(page)).toBeVisible();

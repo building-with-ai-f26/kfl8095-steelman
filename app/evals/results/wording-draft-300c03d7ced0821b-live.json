@@ -1,0 +1,49 @@
+{
+  "kind": "wording_draft",
+  "fingerprints": {
+    "google/gemini-4-hydrogen": "wording-draft-300c03d7ced0821b"
+  },
+  "models": [
+    {
+      "model": "google/gemini-4-hydrogen",
+      "live": {
+        "drafts": 8,
+        "posted": 8,
+        "noCitation": 0,
+        "checks": 5,
+        "citationsKept": 0,
+        "meanCostUsd": 0.039364,
+        "costsUsd": [
+          0.02352,
+          0.032265,
+          0.033621,
+          0.038615,
+          0.043289,
+          0.044917,
+          0.046165,
+          0.052521
+        ],
+        "meanSearchFeeUsd": 0.007,
+        "meanInputTokens": 18292,
+        "meanOutputTokens": 1284
+      },
+      "liveRepeat": {
+        "drafts": 4,
+        "posted": 4,
+        "noCitation": 0,
+        "checks": 2,
+        "citationsKept": 0,
+        "meanCostUsd": 0.042653,
+        "costsUsd": [
+          0.032044,
+          0.038213,
+          0.047496,
+          0.05286
+        ],
+        "meanSearchFeeUsd": 0.007,
+        "meanInputTokens": 20129,
+        "meanOutputTokens": 1274
+      }
+    }
+  ]
+}

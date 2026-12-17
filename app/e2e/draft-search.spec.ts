@@ -126,7 +126,7 @@ test.describe("with the fake model", () => {
         // By mouse.
         await globe(page, where).click();
         await expect(globe(page, where)).toHaveAttribute("aria-checked", "true");
-        await expect(price(page, where)).toHaveText("10 credits");
+        await expect(price(page, where)).toHaveText("6 credits");
         await oneLine(page, where);
         await cleanScan(page);
         await shot(page, `${where}-form-search-on`, width);
@@ -160,18 +160,18 @@ test.describe("with the fake model", () => {
     await expect(start(page, "row")).not.toHaveAttribute("data-locked");
     await globe(page, "row").click();
     await expect(start(page, "row")).toHaveAttribute("data-locked", "");
-    await expect(start(page, "row")).toHaveAttribute("data-tooltip", "This costs 10 credits, and you have 5.");
+    await expect(start(page, "row")).toHaveAttribute("data-tooltip", "This costs 6 credits, and you have 5.");
     await globe(page, "row").click();
     await expect(start(page, "row")).not.toHaveAttribute("data-locked");
   });
 
-  test("M4g-8, K-04: a row's draft with Search on spends 10 credits", async ({ board }) => {
+  test("M4g-8, K-04: a row's draft with Search on spends 6 credits", async ({ board }) => {
     await ready(board);
     const page = await board.open("jordan_w");
     await openAi(page, "row", 1280);
     await globe(page, "row").click();
     await start(page, "row").click();
-    await expect.poll(() => balanceOf(board)).toBe(2);
+    await expect.poll(() => balanceOf(board)).toBe(6);
     const jobs = (await board.api("jordan_w").get("../../account/jobs")) as { running: { kind: string }[] };
     expect(jobs.running.map((job) => job.kind)).toEqual(["wording_draft"]);
   });

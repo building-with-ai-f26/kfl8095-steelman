@@ -52,7 +52,7 @@ describe("Gemini 4 Hydrogen writes every AI draft", () => {
     expect(CHECK.model).toBe("anthropic/claude-haiku-5.5");
   });
 
-  test("K-03, K-04: the drafts without sources carry their measured cost, never under the result file's, and the drafts with sources stay estimates", () => {
+  test("K-03, K-04: the drafts without sources carry their measured cost, never under the result file's, and the drafts with sources are measured too", () => {
     for (const kind of ["wording_sketch", "argument_sketch"] as const) {
       const measured = PRICE_LIST.kinds[kind].measured;
       const run = (JSON.parse(resultOf(kind)) as { models: { model: string; meanCostUsd: number; p95CostUsd: number }[] }).models.find((one) => one.model === GEMINI)!;
@@ -63,13 +63,13 @@ describe("Gemini 4 Hydrogen writes every AI draft", () => {
       expect(PRICE_LIST.kinds[kind]).toMatchObject({ credits: 1, costCapUsd: 0.09, timeCapMinutes: 5 });
     }
     for (const kind of ["wording_draft", "argument_draft"] as const) {
-      expect(priceOf(kind).measured?.estimate, kind).toBe(true);
-      expect(PRICE_LIST.kinds[kind]).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20 });
+      expect(priceOf(kind).measured?.estimate, kind).toBe(false);
+      expect(PRICE_LIST.kinds[kind]).toMatchObject({ credits: 6, costCapUsd: 0.54, timeCapMinutes: 20 });
     }
     expect(checkPriceList(PACK_LIST.packs, PRICE_LIST)).toEqual([]);
   });
 
-  test("K-03, K-04: with the committed models and prices, the gateway sends a draft without sources to Gemini and sends nothing for a draft with sources", async () => {
+  test("K-03, K-04: with the committed models and prices, the gateway sends a draft without sources to Gemini, and holds back no kind for its price", async () => {
     const sent: string[] = [];
     const gateway = openRouterDraftsGateway({
       key: "stand-in",
@@ -81,10 +81,7 @@ describe("Gemini 4 Hydrogen writes every AI draft", () => {
     });
     for (const kind of KINDS) {
       const answer = await gateway.call({ job: "job", kind, step: "write", promptVersion: draftFingerprint(kind), input: VIEW, maxCostUsd: 0.09 } as never);
-      if (kind === "wording_draft" || kind === "argument_draft") {
-        expect(answer).toEqual({ status: "failed", reason: "This kind of draft's price still rests on an estimate, so the gateway sent nothing.", costUsd: 0 });
-        expect(sent, kind).toEqual([]);
-      }
+      expect((answer as { reason?: string }).reason, kind).not.toBe("This kind of draft's price still rests on an estimate, so the gateway sent nothing.");
     }
     // The argument's draft needs a side, so only the wording's is whole here.
     expect(sent).toEqual([GEMINI]);

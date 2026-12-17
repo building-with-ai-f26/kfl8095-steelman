@@ -5,7 +5,7 @@
 // padding, the same height and footer, and the same ✕ and ✓, filled black.
 // Its field's name is its placeholder. At the footer's left, the globe and
 // "Search" label the settings' switch (Switch.tsx), with the price right
-// beside it, "1 credit" or "10 credits". No dotted line is drawn on the form.
+// beside it, "1 credit" or "6 credits". No dotted line is drawn on the form.
 // Switching the pen to the robot moves nothing. Short credits keep the lock on
 // ✓. Each check runs at 1280 px, and at 375 px and 320 px on a touch screen.
 //
@@ -201,8 +201,8 @@ for (const width of [1280, 375, 320]) {
         if (touch) await search(page, where).tap();
         else await search(page, where).click();
         await expect(search(page, where)).toHaveAttribute("aria-checked", "true");
-        await expect(aiForm(page, where).locator(".sm-ai-price")).toHaveText("10 credits");
-        await expect(check(page, where)).toHaveAccessibleName("Start the AI draft for 10 credits.");
+        await expect(aiForm(page, where).locator(".sm-ai-price")).toHaveText("6 credits");
+        await expect(check(page, where)).toHaveAccessibleName("Start the AI draft for 6 credits.");
         const on = await look(aiForm(page, where));
         expect(on.footInside, "the footer keeps to one line with Search on").toBe(true);
         expect({ x: on.check.x, y: on.check.y }).toEqual({ x: ai.check.x, y: ai.check.y });
