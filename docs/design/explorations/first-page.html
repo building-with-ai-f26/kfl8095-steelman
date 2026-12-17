@@ -75,6 +75,7 @@
   @keyframes rise { from { opacity: 0; transform: translateY(.28em); } }
   .purpose { position: absolute; left: 0; right: 0; top: 0; margin: 0 auto; padding: 0 24px; max-width: 12.5em; text-align: center; text-wrap: balance; font-weight: 600; font-size: clamp(44px, min(8.2vw, 13.2vh), 120px); line-height: 1.02; letter-spacing: -.026em; }
   .purpose span { display: inline-block; white-space: pre; }
+  .together { position: absolute; left: 50%; top: 0; color: #fff; white-space: nowrap; font-weight: 600; font-size: clamp(44px, min(8.2vw, 13.2vh), 120px); line-height: 1; letter-spacing: -.022em; }
   .cue { position: absolute; left: 50%; bottom: calc(100lvh - 100svh + 22px); display: grid; place-items: center; width: 46px; height: 52px; margin-left: -23px; color: #fff; }
   .cue .hx { position: absolute; inset: 0; width: 100%; height: 100%; }
   .cue .dn { position: relative; width: 20px; height: 20px; }
@@ -217,7 +218,7 @@
 <main>
 <section class="sr" aria-label="Introduction">
   <h1>Steelman</h1>
-  <p>Build the strongest case for every side.</p>
+  <p>Build the strongest case for every side, together.</p>
   <p>Here is an example. The question is whether we should slow down AI, and each side has its own column of arguments.</p>
   <p>People vote up and down on how much an argument matters. The most important arguments rise to the top.</p>
   <p>People vote left and right on how well an argument is worded. The best wording moves to the front.</p>
@@ -237,7 +238,6 @@
     <span>The votes in the example are made up.</span>
     <a href="#example">How it works</a>
     <a href="../../privacy.html">Privacy</a>
-    <a href="../../index.html">Class project</a>
   </div></footer>
 </div>
 </main>
@@ -283,12 +283,12 @@
 
   // ---------- Timing, in screens scrolled ----------
   const T = {
-    markOut: [.12, .62], purposeIn: [.5, 1.1], purposeOut: [1.4, 1.75], flat: [1.4, 2.25],
-    board: [1.9, 2.6], rank: [2.7, 4.3], turn: [4.6, 5.2], word: [5.25, 6.35],
-    tilt: [6.65, 7.35], weigh: [7.4, 8.6], back: [8.95, 9.6], end: [10.1, 10.8],
-    last: 11.1,
+    markOut: [.12, .62], purposeIn: [.5, 1.1], meet: [1.4, 1.95], purposeOut: [2.3, 2.65], flat: [2.3, 3.15],
+    board: [2.8, 3.5], rank: [3.6, 5.2], turn: [5.5, 6.1], word: [6.15, 7.25],
+    tilt: [7.55, 8.25], weigh: [8.3, 9.5], back: [9.85, 10.5], end: [11, 11.7],
+    last: 12,
   };
-  const STILLS = [0, 1.25, 4.45, 6.5, 8.8, 9.85, 11.1];
+  const STILLS = [0, 2.1, 5.35, 7.4, 9.7, 10.75, 12];
 
   // ---------- Small maths ----------
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -367,6 +367,7 @@
           <div class="mark serif" data-k="mark">${[...'steelman.'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</div>
           <canvas data-k="land"></canvas>
           <div class="purpose serif" data-k="purpose">${words('Build the strongest case for every side.')}</div>
+          <div class="together serif" data-k="together">Together.</div>
           <div class="cue" data-k="cue">${hexSvg('hx')}<span class="dn">${icon(['m6 9 6 6 6-6'])}</span></div>
           <div class="world" data-k="world">
             <div class="panel" data-k="panel0"></div><div class="panel" data-k="panel1"></div>
@@ -490,9 +491,11 @@
 
       const row = this.camT; this.rowCard = { x: (W - W * row.s) / 2 + this.t.x * row.s, y: row.y + this.t.y * row.s, k: tw * row.s / ew };
       this.rowLine = { x: (W - W * row.s) / 2 + this.t.x * row.s, y: row.y + this.t.line * row.s, w: (phone ? W - this.t.x + 20 : this.t.w) * row.s };
+      this.dotX = phone ? 13 : 16; // between dots
       this.markH = n.mark.offsetHeight; this.purposeH = n.purpose.offsetHeight;
       const wide = el => { const a = [...el.children].map(c => [c.offsetLeft, c.offsetLeft + c.offsetWidth]); return Math.max(...a.map(q => q[1])) - Math.min(...a.map(q => q[0])); };
       this.markW = wide(n.mark); this.purposeW = wide(n.purpose);
+      this.wordW = n.together.offsetWidth; this.em = n.together.offsetHeight;
       // The ending: the name is exactly as wide as the drawing above it.
       n.name.style.fontSize = '100px'; const range = document.createRange(); range.selectNodeContents(n.name);
       const ratio = range.getBoundingClientRect().width / 100 - .026, figW = 329, figH = 340, room2 = H - 150;
@@ -528,15 +531,22 @@
       this.view = { pitch, cy, F: this.FL };
       n.map.style.top = (cy - this.mapUp) + 'px';
       n.map.style.transform = `perspective(${this.FL}px) rotateX(${(90 - pitch * 180 / Math.PI).toFixed(3)}deg) translateY(${(clamp(p / T.last) * 110).toFixed(1)}px)`;
-      const mapIn = smooth(span(p, [T.flat[1] - .4, T.flat[1]])); n.map.style.opacity = mapIn.toFixed(3); n.map.style.visibility = mapIn ? '' : 'hidden'; // the opening has its own ground
-      const tints = [smooth(span(p, [1.9, 2.6])) * (1 - smooth(span(p, T.turn))), smooth(span(p, T.turn)) * (1 - tilt), low];
+      const mapIn = smooth(span(p, [T.flat[0] + .3, T.flat[1]])); n.map.style.opacity = mapIn.toFixed(3); n.map.style.visibility = mapIn ? '' : 'hidden'; // the opening has its own ground
+      const tints = [smooth(span(p, T.board)) * (1 - smooth(span(p, T.turn))), smooth(span(p, T.turn)) * (1 - tilt), low];
       tints.forEach((o, i) => { n['tint' + (i + 1)].style.opacity = o.toFixed(3); });
 
       // Title, purpose
       this.put(n.mark, 0, H * (phone ? .24 : .2) - out * H * .16, 1 - smooth(span(p, [T.markOut[0] + .1, T.markOut[1]])));
       this.put(n.cue, 0, 0, 1 - span(p, [.04, .22]));
       const pin = span(p, T.purposeIn), pout = smooth(span(p, T.purposeOut));
-      this.put(n.purpose, 0, H * (phone ? .36 : .37) - this.purposeH / 2 - pout * H * .1, pin > 0 ? 1 - pout : 0);
+      // The two sides' rings meet under the sentence and join into solid ink, and the last word stands on it in white.
+      const meet = span(p, T.meet), part = span(p, [T.purposeOut[0], T.purposeOut[0] + .34]), em = this.em, lift = inout(clamp(meet * 1.5)) * em * .72, sy = H * (phone ? .36 : .37) - lift;
+      const row = this.dotX * Math.sqrt(3) / 2, rows = v => Math.round(v / row) * row, ty = this.FH - row / 2 - rows(this.FH - row / 2 - (H * (phone ? .36 : .37) - em * .72 + this.purposeH / 2 + em * .7 + this.dotX * 2.7)); // its middle is on a row of dots, so its edges match
+      const come = ease(clamp(meet * 2.6 - 1.6)), said = come * (1 - smooth(clamp(part * 2.4))); // the word leaves before its ground does
+      this.join = { y: ty, hw: this.wordW / 2 + em * .72, hh: rows(em * .46), on: inout(meet), stay: 1 - smooth(clamp(part * 1.7 - .7)) };
+      this.put(n.together, -this.wordW / 2, ty - em * .53 + (1 - come) * em * .16, said);
+      this.sentence = sy - pout * H * .1;
+      this.put(n.purpose, 0, this.sentence - this.purposeH / 2, pin > 0 ? 1 - pout : 0);
       this.wordsEl.forEach((w, i, all) => { const e = ease(clamp(pin * 1.9 - i / all.length * .9)); w.style.opacity = e.toFixed(3); w.style.transform = `translateY(${((1 - e) * .34).toFixed(3)}em)`; });
       this.land(p, t, grow);
 
@@ -552,7 +562,7 @@
       this.evidence(p, tilt, back);
 
       // The sentence and its arrow: up, then left, then both
-      const sIn = smooth(span(p, [2.45, 2.75])), so = sIn * (1 - smooth(span(p, [T.end[0], T.end[0] + .3])));
+      const sIn = smooth(span(p, [T.rank[0] - .25, T.rank[0] + .05])), so = sIn * (1 - smooth(span(p, [T.end[0], T.end[0] + .3])));
       this.put(n.say, 0, (1 - sIn) * 30, so);
       // The arrow turns up, left, and then toward the reader; a check mark closes the example.
       const done = smooth(clamp(back * 2 - .5));
@@ -751,15 +761,15 @@
     }
 
     // The land: a honeycomb of columns whose two hills are the two sides. Summits are solid ink, as the logo's strongest cell is.
-    // Behind it lies a flat ground of dots or characters.
+    // Behind it lies a flat ground of dots.
     land(p, t, grow) {
       const cv = this.n.land, sink = smooth(span(p, [T.flat[0], T.flat[1] - .2])), melt = span(p, [T.flat[0] + .15, T.flat[1] - .1]);
-      const bare = 1 - smooth(span(p, [T.flat[1] - .45, T.flat[1] - .05])); // how much of the ground is left
+      const bare = 1 - smooth(span(p, [T.flat[0] + .05, T.flat[0] + .45])); // how much of the ground is left
       cv.style.visibility = melt < 1 || bare > 0 ? 'visible' : 'hidden';
       if (melt >= 1 && bare <= 0) return;
       const { W, FH, dpr, phone } = this, ctx = cv.getContext('2d'), { pitch, cy, F } = this.view;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, FH);
-      const R = (phone ? 25 : 40) * this.sc, dx = R * Math.sqrt(3), dz = R * 1.5, split = smooth(span(p, [.15, 1.05]));
+      const R = (phone ? 25 : 40) * this.sc, dx = R * Math.sqrt(3), dz = R * 1.5, split = smooth(span(p, [.15, 1.05])) - .1 * this.join.on * this.join.stay; // the two sides lean in when they meet
       const sin = Math.sin(pitch), cos = Math.cos(pitch), cx = W / 2, U = (phone ? 150 : 250) * this.sc; // U: how wide a hill is
       const amp = (phone ? 215 : 300) * this.sc * grow * (1 - sink), L = 9, top = phone ? 10.4 : 9; // heights move in L steps, and no summit reaches the words
       // Two hills [x, z, width, depth, height]. They start side by side, and part to make room for the sentence.
@@ -768,8 +778,8 @@
         : [[mix(-1.05, -2.15, split) * U, 1.75 * U, 1.15 * U, 1.2 * U, mix(.82, .98, split)], [mix(.75, 2.15, split) * U, 1.9 * U, 1.1 * U, 1.25 * U, 1]];
       const px = (X, dZ, h) => F * X / (F - h * sin + dZ * cos) + cx, py = (dZ, h) => cy - F * (h * cos + dZ * sin) / (F - h * sin + dZ * cos);
       const gone = smooth(span(p, T.markOut)), left = smooth(span(p, T.purposeOut));
-      this.quiet = [[this.H * ((phone ? .24 : .2) - gone * .16) + this.markH * .55, this.markW / 2, this.markH * .42, 1 - gone], [this.H * ((phone ? .36 : .37) - left * .1), this.purposeW / 2, this.purposeH / 2, smooth(span(p, T.purposeIn)) * (1 - left)]];
-      this[GROUND](ctx, { t, from: hills.map(([x, z, , , h]) => [px(x, z, h * amp * .5), py(z, h * amp * .5)]), show: bare * clamp(grow * 1.6) });
+      this.quiet = [[this.H * ((phone ? .24 : .2) - gone * .16) + this.markH * .55, this.markW / 2, this.markH * .42, 1 - gone], [this.sentence, this.purposeW / 2, this.purposeH / 2, smooth(span(p, T.purposeIn)) * (1 - left)]];
+      this.dots(ctx, { t, from: hills.map(([x, z, , , h]) => [px(x, z, h * amp * .5), py(z, h * amp * .5)]), show: bare * clamp(grow * 1.6) });
       const face = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]].map(([a, b], k) => { const n = Math.PI / 3 + k * Math.PI / 3; return { a, b, nx: Math.cos(n), nz: -Math.sin(n) }; }); // each side and the way it faces
       const stone = [222, 218, 209], crest = [250, 249, 246], ink = [38, 38, 38];
       const j1 = Math.ceil(5 * U / dz), j0 = -Math.ceil(2.2 * U / dz), i1 = Math.ceil((phone ? 3.4 : 5.2) * U / dx);
@@ -816,28 +826,21 @@
       return clamp((.5 + .5 * w) * (.12 + .88 * near) + noise(x / 170 + 9, y / 170 - t * .05) * .22 * near) * (1 - .62 * hush);
     }
 
-    // Dots on a honeycomb grid, flat like the page. They swell as a ring passes.
+    // Dots on a honeycomb grid, flat like the page. They swell as a ring passes, and where the two sides meet they swell until they join.
     dots(ctx, { t, from, show }) {
-      const { W, FH, phone } = this, ax = phone ? 13 : 16, ay = ax * Math.sqrt(3) / 2, bins = Array.from({ length: 12 }, () => []), nx = Math.ceil(W / 2 / ax) + 1;
-      for (let v = 0, y = FH - ay / 2; y > -4; v++, y -= ay) for (let u = -nx; u <= nx; u++) { const x = W / 2 + (u + (v & 1) / 2) * ax, w = this.ripple(x, y, t, from); bins[Math.min(11, w * 12 | 0)].push(x, y, .75 + 1.75 * w * w); }
+      const { W, FH, join, dotX: ax } = this, ay = ax * Math.sqrt(3) / 2, bins = Array.from({ length: 25 }, () => []), nx = Math.ceil(W / 2 / ax) + 1, soft = ax * 3.9;
+      for (let v = 0, y = FH - ay / 2; y > -4; v++, y -= ay) for (let u = -nx; u <= nx; u++) {
+        const x = W / 2 + (u + (v & 1) / 2) * ax, w = this.ripple(x, y, t, from); let size = .75 + 1.75 * w * w, dark = .2 + .42 * w;
+        if (join.on > 0 && join.stay > 0) { // a long hexagon of ink, which closes from its two ends to its middle
+          const ex = Math.abs(x - W / 2), ey = Math.abs(y - join.y), d = Math.max(ey - join.hh, (ex - join.hw) * .866 + ey * .5);
+          if (d < soft) { const k = smooth(clamp(1 - d / soft)) * smooth(clamp(join.on * 2 - 1 + Math.min(1, ex / join.hw))) * join.stay; size = mix(size, ax * .64, k); dark = mix(dark, 1, Math.min(1, k * 1.6)); }
+        }
+        bins[Math.round(dark * 24)].push(x, y, size);
+      }
       ctx.fillStyle = '#242424';
-      bins.forEach((b, i) => { ctx.globalAlpha = (.2 + (i + .5) / 12 * .42) * show; ctx.beginPath(); for (let q = 0; q < b.length; q += 3) { ctx.moveTo(b[q] + b[q + 2], b[q + 1]); ctx.arc(b[q], b[q + 1], b[q + 2], 0, 7); } ctx.fill(); });
-    }
-
-    // The same rings as characters, the way a terminal would draw them.
-    ascii(ctx, { t, from, show }) {
-      const { W, FH, phone, dpr } = this, cw = phone ? 9 : 11, ch = phone ? 14 : 17, marks = ['·', '·', '·', ':', '+', '+', '×', '#'], T8 = Math.round(t * 8) / 8, nx = Math.ceil(W / cw / 2) + 1;
-      if (!this.type || this.type.dpr !== dpr) { // each character is drawn once, then stamped
-        const c = this.type = document.createElement('canvas'), q = c.getContext('2d'); c.dpr = dpr; c.width = cw * dpr * marks.length; c.height = ch * dpr; q.scale(dpr, dpr);
-        q.font = `500 ${phone ? 12 : 14}px ui-monospace, Menlo, Consolas, monospace`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#242424'; marks.forEach((m, i) => q.fillText(m, (i + .5) * cw, ch / 2));
-      }
-      for (let y = FH - ch / 2; y > -ch; y -= ch) for (let u = -nx; u <= nx; u++) {
-        const x = W / 2 + u * cw, w = this.ripple(x, y, T8, from); ctx.globalAlpha = (.24 + .34 * w) * show;
-        ctx.drawImage(this.type, Math.min(7, w * 8.2 | 0) * cw * dpr, 0, cw * dpr, ch * dpr, x - cw / 2, y - ch / 2, cw, ch);
-      }
+      bins.forEach((b, i) => { if (!b.length) return; ctx.globalAlpha = i / 24 * show; ctx.beginPath(); for (let q = 0; q < b.length; q += 3) { ctx.moveTo(b[q] + b[q + 2], b[q + 1]); ctx.arc(b[q], b[q + 1], b[q + 2], 0, 7); } ctx.fill(); });
     }
   }
-  const GROUND = new URLSearchParams(location.search).get('ground') === 'ascii' ? 'ascii' : 'dots'; // add ?ground=ascii to the address to compare
 
   // ---------- Running it ----------
   const track = $('#track'), stills = $('#stills'), top = $('#top'), site = $('#site');
