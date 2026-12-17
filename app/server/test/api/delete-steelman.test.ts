@@ -1,16 +1,18 @@
+import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { DELETED_STEELMAN_KEPT_DAYS } from "@steelman/shared";
 import { createSeededIds } from "@steelman/shared/testing";
 import { grantCredits } from "../../src/credits.ts";
+import { saveSnapshot } from "../../src/check-results.ts";
 import { createDatabase } from "../../src/db/database.ts";
 import type { Db } from "../../src/db/database.ts";
 import { eraseDeletedBoards } from "../../src/deleted-boards.ts";
 import { dailyRun } from "../../src/jobs/daily.ts";
 import { sendDigests } from "../../src/jobs/digest.ts";
-import { claimJob, finishJob, startJob } from "../../src/runner/jobs.ts";
+import { DAILY_UNPAID_USD, claimJob, finishJob, recordLateCost, startJob, stopJob } from "../../src/runner/jobs.ts";
 import type { JobServices } from "../../src/runner/jobs.ts";
 import { useApi } from "../support/api.ts";
-import { addAccount, addMember, seedBoard } from "../support/board.ts";
+import { NOON, addAccount, addMember, seedBoard, write } from "../support/board.ts";
 import type { SeededBoard } from "../support/board.ts";
 import { useTestDatabase } from "../support/database.ts";
 import { addSpace, addSpaceMember } from "../support/space.ts";
@@ -208,6 +210,27 @@ describe("while a steelman is deleted", () => {
     expect((await api.get("/api/account/statistics", { as: b.ana })).body).toEqual(before.statistics);
   });
 
+  test("I-08, E-03: a restored steelman keeps its place in everyone's list, between one changed after it and one changed before it", async () => {
+    const older = await seedBoard(db.client, ids);
+    const newer = await seedBoard(db.client, ids);
+    for (const s of [older, newer]) {
+      await addMember(db.client, s.board, b.ana, "editor");
+      await addMember(db.client, s.board, b.ben, "voter");
+    }
+    for (const s of [older, b, newer]) {
+      api.clock.advance(1000);
+      expect((await api.put(`/api/boards/${s.board}/arguments/${s.argument}/importance`, { as: b.ben, body: { value: 1 } })).status).toBe(200);
+    }
+    const order = async (who: string) => (await list(who)).boards.map((board: { id: string; changedAt: string }) => [board.id, board.changedAt]);
+    const before = [await order(b.ana), await order(b.ben)];
+    expect(before[0]!.map(([id]: [string]) => id)).toEqual([newer.board, b.board, older.board]);
+    api.clock.advance(DAY);
+    await remove();
+    api.clock.advance(DAY);
+    await restore();
+    expect([await order(b.ana), await order(b.ben)]).toEqual(before);
+  });
+
   test("I-08: the Owner's list says how many are in Recently deleted, only when there are some, and it lists each with when it goes", async () => {
     expect(await list(b.ana)).not.toHaveProperty("deleted");
     await remove();
@@ -313,22 +336,156 @@ describe("AI jobs on a steelman that is deleted", () => {
       expect((await rows("select balance from credit_account where account_id = $1", [s.ben]))[0].balance).toBe(5);
     }
   });
+
+  // The day's allowance of unpaid jobs (K-04, December 16), and a job that a deletion ended.
+  const spendTheDay = async (person: string) => {
+    api.clock.advance(DAY);
+    await db.client.query("update board set ai_on = true where id = $1", [b.board]);
+    await appDb.transaction().execute((trx) => grantCredits(trx, { account: person, amount: 5, causedBy: null, at: api.clock.now() }));
+    const answer = await startJob(services, { kind: "test", board: b.board, person });
+    if (answer.status !== "started") throw new Error(JSON.stringify(answer));
+    await claimJob(services, answer.job.job);
+    await remove();
+    // Its run was out, and it records what it spent once it ends.
+    await recordLateCost(services, answer.job.job, DAILY_UNPAID_USD);
+    await restore();
+    return startJob(services, { kind: "test", board: b.board, person });
+  };
+
+  test("I-08, K-04: a job that someone else's deletion ended doesn't count toward the asker's unpaid jobs for the day", async () => {
+    expect(await spendTheDay(b.ben)).toMatchObject({ status: "started" });
+  });
+
+  test("I-08, K-04: a job that the asker's own deletion ended counts, so deleting and restoring doesn't run AI for nothing", async () => {
+    expect(await spendTheDay(b.ana)).toEqual({ status: "refused", reason: "unpaid_limit" });
+    // Deleting it again, or someone else's deletion, later, doesn't take that back.
+    api.clock.advance(1000);
+    await remove();
+    await restore();
+    expect(await startJob(services, { kind: "test", board: b.board, person: b.ana })).toEqual({ status: "refused", reason: "unpaid_limit" });
+    // Nor does erasing it: the person is still refused on another steelman that day.
+    await remove();
+    await eraseNow();
+    const other = await seedBoard(db.client, ids);
+    await db.client.query("update board set ai_on = true where id = $1", [other.board]);
+    await addMember(db.client, other.board, b.ana, "editor");
+    expect(await startJob(services, { kind: "test", board: other.board, person: b.ana })).toEqual({ status: "refused", reason: "unpaid_limit" });
+  });
+
+  test("I-08, K-04: a job the asker stopped themselves still counts after someone else deletes the steelman", async () => {
+    api.clock.advance(DAY);
+    await db.client.query("update board set ai_on = true where id = $1", [b.board]);
+    await appDb.transaction().execute((trx) => grantCredits(trx, { account: b.ben, amount: 5, causedBy: null, at: api.clock.now() }));
+    const answer = await startJob(services, { kind: "test", board: b.board, person: b.ben });
+    if (answer.status !== "started") throw new Error(JSON.stringify(answer));
+    await claimJob(services, answer.job.job);
+    await stopJob(services, answer.job.job, b.ben);
+    await recordLateCost(services, answer.job.job, DAILY_UNPAID_USD);
+    await remove();
+    await restore();
+    expect(await startJob(services, { kind: "test", board: b.board, person: b.ben })).toEqual({ status: "refused", reason: "unpaid_limit" });
+  });
 });
 
-describe("after 30 days", () => {
-  /** A steelman with text of every kind from two people. */
-  async function full(): Promise<void> {
-    await api.post(`/api/boards/${b.board}/comments`, { as: b.ben, body: { id: ids.itemId(), body: "Ben's comment." } });
-    await api.put(`/api/boards/${b.board}/versions/${b.version}/report`, { as: b.ben, body: { reason: "other", note: "Ben's note." } });
-    await api.post(`/api/boards/${b.board}/invites`, { as: b.ana, body: { email: `${ids.itemId().toLowerCase()}@example.test`, role: "voter" } });
+/** Words a person or an AI job left on the steelman, each planted once, in every place that holds some. */
+const PLANTED = ["question", "option", "wording", "context", "source-name", "source-link", "source-finding", "source-backs", "source-limits", "comment", "report", "invited", "focus", "asked-address", "final-address", "page-text", "quote", "basis", "result-limits"].map((what) => `zq-${what}-zq`);
+/** The tables whose rows go with the steelman, and those whose rows stay, with their words taken out (invariant 6). */
+const ERASED = ["ai_result", "ai_result_source", "source_snapshot", "importance_vote", "combine_vote", "articulation_vote", "assessment", "case_vote", "report", "board_member", "invite"];
+const ROWS_STAY = ["option", "argument", "version", "version_revision", "source", "revision_source", "comment", "published_order", "change", "ai_job"];
+
+/** Ben's marks on the steelman, and planted words, in every table that names one. */
+async function fill(): Promise<void> {
+  const at = `/api/boards/${b.board}`;
+  const ok = async (answer: Promise<{ status: number; body: unknown }>) => {
+    const { status, body } = await answer;
+    expect(status, JSON.stringify(body)).toBe(200);
+  };
+  await ok(api.put(`${at}/arguments/${b.argument}/importance`, { as: b.ben, body: { value: 1 } }));
+  await ok(api.put(`${at}/versions/${b.version}/articulation`, { as: b.ben, body: { value: 1 } }));
+  await ok(api.put(`${at}/versions/${b.version}/assessment`, { as: b.ben, body: { rev: 1, supported: true } }));
+  await ok(api.put(`${at}/options/${b.yes}/agreement`, { as: b.ben, body: { agree: true } }));
+  await ok(api.post(`${at}/comments`, { as: b.ben, body: { id: ids.itemId(), body: "zq-comment-zq" } }));
+  await ok(api.put(`${at}/versions/${b.version}/report`, { as: b.ben, body: { reason: "other", note: "zq-report-zq" } }));
+  await ok(api.post(`${at}/invites`, { as: b.ana, body: { email: `zq-invited-zq@${ids.itemId().toLowerCase().replace(/[^a-z0-9]/g, "x")}.test`, role: "voter" } }));
+  const job = ids.itemId();
+  await write(db.client, b.board, async (seq) => {
+    await db.client.query("update board set question = 'zq-question-zq' where id = $1", [b.board]);
+    await db.client.query("update option set name = 'zq-option-zq', changed_seq = $2 where id = $1", [b.yes, seq]);
+    await db.client.query("insert into version_revision (version_id, board_id, rev, wording, context, why, created_by, created_at) values ($1, $2, 2, 'zq-wording-zq', 'zq-context-zq', 'edited', $3, $4)", [b.version, b.board, b.ana, NOON]);
     await db.client.query(
-      "insert into source_snapshot (board_id, source_id, asked_url, final_url, fetched_at, status, content_type, size_bytes, read, text_hash, text) values ($1, $2, 'https://example.test', 'https://example.test', $3, 200, 'text/html', 4, true, 'x', 'Text')",
-      [b.board, b.source, api.clock.now()],
+      "update source set name = 'zq-source-name-zq', locator = 'zq-source-link-zq', finding = 'zq-source-finding-zq', backs_up = 'zq-source-backs-zq', limits = 'zq-source-limits-zq', changed_seq = $2 where id = $1",
+      [b.source, seq],
     );
-  }
+    await db.client.query("insert into combine_vote (board_id, seq, account_id, from_id, into_id, from_value, into_value, after_value, asked_again) values ($1, $2, $3, $4, $4, 1, null, 1, false)", [b.board, seq, b.ben, b.argument]);
+    // A check that ended, its page, and its result; and a draft still queued, with the asker's note.
+    await db.client.query("insert into ai_job (id, kind, board_id, version_id, rev, asked_by, price, price_version, cost_cap_usd, cost_usd, state, created_at, ended_at) values ($1, 'check', $2, $3, 1, $4, 1, 'v1', 0.01, 0.001, 'done', $5, $5)", [job, b.board, b.version, b.ben, NOON]);
+    await db.client.query("insert into ai_job (id, kind, board_id, argument_id, asked_by, price, price_version, cost_cap_usd, state, created_at, focus) values ($1, 'wording_draft', $2, $3, $4, 1, 'v1', 0.01, 'queued', $5, 'zq-focus-zq')", [ids.itemId(), b.board, b.argument, b.ben, api.clock.now()]);
+    const snapshot = await saveSnapshot(appDb, {
+      board: b.board,
+      source: b.source,
+      askedUrl: "https://example.test/zq-asked-address-zq",
+      finalUrl: "https://example.test/zq-final-address-zq",
+      fetchedAt: api.clock.now(),
+      status: 200,
+      contentType: "text/html",
+      sizeBytes: 4,
+      read: true,
+      notReadReason: null,
+      textHash: "x",
+      text: "zq-page-text-zq",
+    });
+    await db.client.query("insert into ai_result (job_id, board_id, version_id, rev, verdict, sources_given, sources_unread, model, prompt_fingerprint, created_at, changed_seq) values ($1, $2, $3, 1, 'supports', 1, 0, 'test', 'x', $4, $5)", [job, b.board, b.version, NOON, seq]);
+    await db.client.query("insert into ai_result_source (job_id, board_id, position, source_id, snapshot_id, outcome, quote, basis, limits) values ($1, $2, 1, $3, $4, 'supports', 'zq-quote-zq', 'zq-basis-zq', 'zq-result-limits-zq')", [job, b.board, b.source, snapshot]);
+  });
+}
+
+/** Every table that names a steelman, read from the database itself, so a new one fails here until someone decides what erasing does to it. */
+const boardTables = async (): Promise<string[]> =>
+  (await rows("select table_name as name from information_schema.columns where table_schema = 'public' and column_name = 'board_id' order by 1")).map((row) => row.name);
+async function countsOf(board: string): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const table of await boardTables()) counts[table] = (await rows(`select count(*)::int as n from ${table} where board_id = $1`, [board]))[0].n;
+  return counts;
+}
+/** The planted words still held anywhere on the steelman, whatever the column. */
+async function wordsLeft(board: string): Promise<string[]> {
+  let held = (await rows("select b::text as row from board b where id = $1", [board]))[0].row as string;
+  for (const table of await boardTables()) held += (await rows(`select coalesce(string_agg(t::text, ' '), '') as row from ${table} t where board_id = $1`, [board]))[0].row;
+  return PLANTED.filter((word) => held.includes(word)).sort();
+}
+/** What the votes on it add up to, in the columns that keep count. */
+const talliesOf = async (board: string) =>
+  (
+    await rows(
+      `select (select sum(abs(importance) + importance_voters)::int from argument where board_id = $1) as arguments,
+              (select sum(abs(articulation) + articulation_voters + yes + no)::int from version where board_id = $1) as versions,
+              (select sum(agree_voters + strongest_yes + strongest_no)::int from option where board_id = $1) as options`,
+      [board],
+    )
+  )[0];
+async function expectErased(board: string): Promise<void> {
+  expect(await wordsLeft(board)).toEqual([]);
+  expect(await textLeft(board)).toEqual([]);
+  const counts = await countsOf(board);
+  for (const table of ERASED) expect(counts[table], table).toBe(0);
+  expect(await talliesOf(board)).toEqual({ arguments: 0, versions: 0, options: 0 });
+  // Who did what and when stays, and so do the jobs.
+  expect(counts.change).toBeGreaterThan(0);
+  expect(counts.ai_job).toBe(2);
+}
+
+describe("after 30 days", () => {
+  test("I-08, M-07: the test's steelman has a row in every table that erasing one empties, and words everywhere a person can leave them", async () => {
+    await fill();
+    const counts = await countsOf(b.board);
+    expect(Object.keys(counts).sort()).toEqual([...ERASED, ...ROWS_STAY].sort());
+    for (const table of ERASED) expect(counts[table], table).toBeGreaterThan(0);
+    expect(await wordsLeft(b.board)).toEqual([...PLANTED].sort());
+    for (const [what, tally] of Object.entries(await talliesOf(b.board))) expect(tally, what).toBeGreaterThan(0);
+  });
 
   test("I-08, M-07: the daily run erases it with everything on it, and not a moment sooner; its link then answers as a missing one", async () => {
-    await full();
+    await fill();
     const kept = await seedBoard(db.client, ids);
     await remove();
     api.clock.advance(KEPT - 1);
@@ -343,9 +500,7 @@ describe("after 30 days", () => {
     // Other tests in this file leave deleted steelmen behind too.
     expect((await dailyRun(appDb, api.clock)).boardsErased).toBeGreaterThanOrEqual(1);
 
-    expect(await textLeft(b.board)).toEqual([]);
-    expect(await membersOf(b.board)).toEqual([]);
-    for (const table of ["importance_vote", "articulation_vote", "assessment", "case_vote", "report", "ai_result"]) expect(await rows(`select 1 from ${table} where board_id = $1`, [b.board]), table).toEqual([]);
+    await expectErased(b.board);
     expect(await textLeft(kept.board)).not.toEqual([]);
     for (const who of [b.ana, b.ben]) expect((await api.get(`/api/boards/${b.board}`, { as: who })).body).toEqual({ reason: "not_found" });
     expect((await remove()).status).toBe(404);
@@ -355,15 +510,53 @@ describe("after 30 days", () => {
   });
 
   test("I-08, M-07: the Owner erases one now, and nothing brings it back", async () => {
-    await full();
+    await fill();
     await remove();
     expect((await eraseNow()).body).toMatchObject({ status: "done" });
-    expect(await textLeft(b.board)).toEqual([]);
-    expect(await membersOf(b.board)).toEqual([]);
+    await expectErased(b.board);
     expect(await deleted()).toEqual([]);
     expect((await restore()).status).toBe(404);
     expect((await eraseNow()).status).toBe(404);
     expect((await api.get(`/api/boards/${b.board}`, { as: b.ben })).body).toEqual({ reason: "not_found" });
+  });
+
+  test("I-08: one that its Owner restores while the daily run waits for it isn't erased", async () => {
+    await fill();
+    await remove();
+    api.clock.advance(KEPT);
+    const words = await wordsLeft(b.board);
+    // The run has listed it and waits for the steelman, which the test holds as a restore does, and lets go once it is back.
+    await db.client.query("begin");
+    await db.client.query("select take_change_number($1)", [b.board]);
+    const run = eraseDeletedBoards({ db: appDb, clock: api.clock });
+    const watch = createDatabase(db.url);
+    try {
+      for (let tries = 0; ; tries++) {
+        const waits = await sql<{ n: string }>`select count(*) as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`.execute(watch);
+        if (Number(waits.rows[0]!.n) > 0) break;
+        if (tries > 4000) throw new Error("Expected the daily run to wait for the steelman, and it didn't");
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      await db.client.query("update board set deleted_at = null, trashed_at = null where id = $1", [b.board]);
+    } finally {
+      await db.client.query("commit");
+      await watch.destroy();
+    }
+    expect(await run).toBe(0);
+    expect(await wordsLeft(b.board)).toEqual(words);
+    expect((await list(b.ana)).boards).toHaveLength(1);
+  });
+
+  test("I-08, J-06: an Owner who is suspended can't restore it, and it is erased after its 30 days all the same", async () => {
+    await fill();
+    await remove();
+    await db.client.query("update account set suspended_at = $2 where id = $1", [b.ana, api.clock.now()]);
+    // They are signed out, and to someone signed out a deleted steelman isn't there.
+    expect((await restore()).status).toBe(404);
+    expect((await api.get("/api/boards/deleted", { as: b.ana })).status).toBe(401);
+    api.clock.advance(KEPT);
+    expect(await eraseDeletedBoards({ db: appDb, clock: api.clock })).toBe(1);
+    await expectErased(b.board);
   });
 
   test("I-08: a restored steelman isn't erased, and deleting it again starts the 30 days again", async () => {
@@ -389,10 +582,10 @@ describe("accounts and a deleted steelman", () => {
     const space = await addSpace(db.client, ids, lead);
     await addSpaceMember(db.client, space, b.ana, "member");
     await db.client.query("update board set space_id = $2, general_access = 'space' where id = $1", [b.board, space]);
+    await fill();
     await remove();
     expect((await deleteAccount(b.ana)).status).toBe(200);
-    expect(await textLeft(b.board)).toEqual([]);
-    expect(await membersOf(b.board)).toEqual([]);
+    await expectErased(b.board);
     for (const who of [editor, lead]) {
       expect((await list(who)).boards).toEqual([]);
       expect(await deleted(who)).toEqual([]);

@@ -47,10 +47,14 @@
 // each other in a circle:
 //
 //   1. the person's account row: a start holds it FOR SHARE; Delete account
-//      holds it FOR UPDATE and a person's own AI switch updates it, so each
-//      waits for the other.
+//      holds it FOR NO KEY UPDATE and a person's own AI switch updates it,
+//      so each waits for the other. Postgres takes a key share of this row
+//      late, after every lock below: a refund does, and so does a change row,
+//      which names who made the change. Neither hold makes a key share wait,
+//      so it can't close a circle (I-08).
 //   2. the board's space row: a start holds it FOR SHARE; the space's AI
-//      switch holds it FOR UPDATE.
+//      switch and Delete account hold it FOR NO KEY UPDATE. Deleting a
+//      steelman takes a key share of it after its jobs, and doesn't wait.
 //   3. the board row: a start holds it FOR SHARE; every board write, the
 //      steelman's AI switch among them, updates it when it takes its change
 //      number.
@@ -123,6 +127,8 @@ export const NEW_BUYER_DAILY_CREDITS = 235;
  * one job can start the next at once.
  */
 export const DAILY_UNPAID_USD = 0.5;
+/** Why a job ended when its steelman was deleted (I-08). */
+const STEELMAN_DELETED = "steelman_deleted";
 /** How many drafts one person may start in an hour, whatever became of them, counted inside HOURLY_JOBS (M4f-1). */
 export const DRAFTS_PER_HOUR = 5;
 
@@ -554,7 +560,12 @@ export async function finishJobIn(trx: Trx, job: string, done: { costUsd: number
   return "done";
 }
 
-/** Whether the person's unpaid jobs that ended today (UTC) have cost DAILY_UNPAID_USD. The caller holds their credit account row. */
+/**
+ * Whether the person's unpaid jobs that ended today (UTC) have cost DAILY_UNPAID_USD. The caller holds their credit
+ * account row. A job that ended because someone else deleted the steelman isn't their doing, so it doesn't count. One
+ * that their own deletion ended does, or an Owner could start a job, delete the steelman, restore it, and start again,
+ * and run paid AI for nothing (I-08). A deletion's change row has the moment its jobs ended and names who made it.
+ */
 async function pastUnpaidLimit(trx: Trx, person: string, now: Date): Promise<boolean> {
   const unpaid: JobState[] = ["failed", "stopped", "cancelled"];
   const spent = await trx
@@ -563,6 +574,10 @@ async function pastUnpaidLimit(trx: Trx, person: string, now: Date): Promise<boo
     .where("asked_by", "=", person)
     .where("state", "in", unpaid)
     .where("ended_at", ">=", startOfDay(now))
+    .where(
+      sql<boolean>`(ended_reason is distinct from ${STEELMAN_DELETED}
+        or exists (select 1 from change c where c.board_id = ai_job.board_id and c.kind = 'board_deleted' and c.at = ai_job.ended_at and c.actor_id = ai_job.asked_by))`,
+    )
     .executeTakeFirstOrThrow();
   return Number(spent.usd ?? 0) >= DAILY_UNPAID_USD;
 }
@@ -674,13 +689,14 @@ export async function cancelQueuedJobs(trx: Trx, scope: SwitchScope, at: Date, k
 /**
  * Deleting a steelman (I-08) ends every queued and running job on it, whoever asked, and gives each one's credits back,
  * inside the deletion's transaction, which already holds the board. The locks are cancelQueuedJobs's: the jobs in ID
- * order, then every asker's credit account in account order. A run still on its way finds its job ended and saves
- * nothing, and its cost is recorded when it ends (recordLateCost).
+ * order, then every asker's credit account in account order. A refund also takes a key share of the asker's account row
+ * (credits.ts), which comes out of order and waits for nothing here: Delete account holds that row FOR NO KEY UPDATE.
+ * A run still on its way finds its job ended and saves nothing, and its cost is recorded when it ends (recordLateCost).
  */
 export async function cancelJobsOfDeletedBoard(trx: Trx, board: string, at: Date): Promise<void> {
   const active = await trx.selectFrom("ai_job").select(["id", "asked_by"]).where("board_id", "=", board).where("state", "in", ACTIVE).orderBy("id").forUpdate().execute();
   for (const asker of [...new Set(active.map((job) => job.asked_by))].sort()) await lockCredits(trx, asker, at);
-  for (const { id } of active) await endJob(trx, id, { state: "cancelled", reason: "steelman_deleted", at, from: ACTIVE });
+  for (const { id } of active) await endJob(trx, id, { state: "cancelled", reason: STEELMAN_DELETED, at, from: ACTIVE });
 }
 
 /**

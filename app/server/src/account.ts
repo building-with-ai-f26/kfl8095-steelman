@@ -425,12 +425,31 @@ export async function exportData(db: Db, clock: Clock, person: string) {
 
 export type DeleteOutcome = "done" | "wrong_username" | "not_found";
 
+/**
+ * Holds the account being deleted, so that a second deletion of it waits for this one and then finds it gone, and so
+ * does anything that asks whether the account still stands (a job's start, a purchase, an invitation to a space).
+ *
+ * It's held FOR NO KEY UPDATE, and not FOR UPDATE. Every row that names an account takes a key share of the account's
+ * row: a vote, a change row, and a refund. FOR UPDATE keeps those out, and a transaction that holds a steelman and
+ * needs one would wait for this deletion while this deletion waits for the steelman, until Postgres ends one of them
+ * with error 40P01 (I-08). FOR UPDATE is taken once and given back, to wait for what the person is saving now: its
+ * steelman may be one that this deletion would not find until the save is done.
+ */
+async function holdAccount(trx: Trx, person: string): Promise<{ username: string | null; email: string | null } | undefined> {
+  const standing = () => trx.selectFrom("account").select(["username", "email"]).where("id", "=", person).where("deleted_at", "is", null);
+  const account = await standing().forNoKeyUpdate().executeTakeFirst();
+  if (!account) return undefined;
+  await sql`savepoint saves_done`.execute(trx);
+  await standing().forUpdate().executeTakeFirst();
+  await sql`rollback to savepoint saves_done`.execute(trx);
+  return account;
+}
+
 /** Delete account: the deletion table of architecture §2, in one transaction. `typed` is the username they typed to confirm. */
 export async function deleteAccount(db: Db, clock: Clock, person: string, typed: string): Promise<DeleteOutcome> {
   return db.transaction().execute(async (trx) => {
     await sql`set local role steelman_account_deletion`.execute(trx);
-    // Locked, so a second deletion of the same account waits for this one, then finds it gone.
-    const account = await trx.selectFrom("account").select(["username", "email"]).where("id", "=", person).where("deleted_at", "is", null).forUpdate().executeTakeFirst();
+    const account = await holdAccount(trx, person);
     if (!account || account.username === null) return "not_found";
     if (account.username.toLowerCase() !== typed.trim().toLowerCase()) return "wrong_username";
     const now = clock.now();
@@ -547,7 +566,8 @@ const SPACE_HEIRS = ["admin", "member"];
  * board's is. The rows of the members who joined it by themselves are deleted with it (M3d-39; the builder's answer 5
  * of Nov 29). Its change rows stay, and so do the blocks it holds against other people, which Download your data
  * already leaves out (answer 11). A space they made is credited to the stand-in, and their ID is scrubbed from its
- * change rows. Locked in ID order, so two deletions can't wait on each other.
+ * change rows. Locked in ID order, so two deletions can't wait on each other, and FOR NO KEY UPDATE, so no write that
+ * holds one of its steelmen waits for this deletion while this deletion waits for the steelman (boardsAfter, spaces.ts).
  * Their own blocks are deleted in every space, and a block they wrote is credited to the stand-in, as their change
  * rows are (M3d-35), so it keeps the person out after the remover's account is gone.
  */
@@ -557,7 +577,7 @@ async function handOverSpaces(trx: Trx, person: string, now: Date): Promise<void
     union select id from space where created_by = ${person}
     order by 1`.execute(trx);
   for (const { id } of touched.rows) {
-    await trx.selectFrom("space").select("id").where("id", "=", id).forUpdate().executeTakeFirst();
+    await trx.selectFrom("space").select("id").where("id", "=", id).forNoKeyUpdate().executeTakeFirst();
     const mine = await trx.selectFrom("space_member").select("role").where("space_id", "=", id).where("account_id", "=", person).executeTakeFirst();
     await trx.deleteFrom("space_member").where("space_id", "=", id).where("account_id", "=", person).execute();
     if (mine?.role === "owner") {
@@ -689,7 +709,7 @@ async function boardHeirsBySpace(trx: Trx, person: string): Promise<SpaceBoardHe
     order by 1`.execute(trx);
   const heirs = new Map<string, string | null>();
   for (const { id } of touched.rows) {
-    await trx.selectFrom("space").select("id").where("id", "=", id).forUpdate().executeTakeFirst();
+    await trx.selectFrom("space").select("id").where("id", "=", id).forNoKeyUpdate().executeTakeFirst();
     heirs.set(id, (await spaceBoardHeir(trx, id, person))?.account_id ?? null);
   }
   return heirs;
