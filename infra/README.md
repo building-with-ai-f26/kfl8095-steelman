@@ -446,8 +446,8 @@ Steps 1 to 4 are done on staging. Steps 5 to 11 turn real AI on there. Do step 8
 
    On `steelman-runner`, the plan should change `AI_GATEWAY` from `fake` to `openrouter` and add
    `OPENROUTER_API_KEY`, which names the secret and not its value. It may also show the version-name line on the app's
-   service ("Changing it later"). It should end with `0 to add`, `0 to destroy`, and 1 or 2 to change. Stop if it shows
-   anything else.
+   service ("Changing it later"). It should add two alerts about the key, `ai_key_refused` and `ai_key_out_of_money`.
+   It should end with `2 to add`, 1 or 2 to change, and `0 to destroy`. Stop if it shows anything else.
 
    ```bash
    terraform -chdir=infra/staging apply plan.tfplan
@@ -491,12 +491,20 @@ Search on. One person may start 20 jobs an hour, 5 of them drafts, and is refuse
 stopped jobs have cost 50¢. Staging's credits cost nothing, because Stripe's test cards buy them, so anyone who can
 sign in to staging can spend the key's money up to these limits.
 
-**When OpenRouter is down, or the key is refused or at its limit,** each job fails, its credits come back, and the
-person reads a sentence such as "AI couldn’t check this wording, and your credit came back." No email says so. The
-runner's log says only `failed`, so look at the key on OpenRouter. The app also counts each such call at its worst
-case, about 10¢ for a search, though OpenRouter charged nothing. After five failed drafts with Search on, that person
-can't start another job until the next day (UTC). The two emails about AI jobs are for a job that never finished and
-for the $5 daily ceiling.
+**When the key is refused or out of money,** each job fails, its credits come back, and the person reads a sentence
+such as "AI couldn’t check this wording, and your credit came back." You get one email, "OpenRouter refused the key, so
+AI jobs are failing" or "OpenRouter's key or account is out of money, so AI jobs are failing", and at most one a day for
+each. If the key fails again within that day, no second email comes. These calls cost nothing and count as nothing.
+
+To replace a key, run steps 5 to 7 with a new one, and then start a new version of the runner so that it reads it:
+
+```bash
+gcloud run services update steelman-runner --project steelman-staging --region us-central1 --update-env-vars AI_GATEWAY=openrouter --update-labels key-changed=$(date +%s)
+```
+
+**When OpenRouter itself is down,** jobs fail in the same way, and no email comes. A call that may have run, such as one
+that timed out or answered with a 5xx, counts at its worst case, about 10¢ for a search. So after five failed drafts
+with Search on, that person can't start another job until the next day (UTC). Record 008 says what counts.
 
 **Production waits for the build plan's gate for the real model.** The release doesn't deploy the runner or the
 fetcher yet. The runner refuses the fake gateway in production, so a release that deployed it while production's

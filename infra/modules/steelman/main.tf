@@ -1130,20 +1130,28 @@ resource "google_monitoring_alert_policy" "down" {
   notification_channels = [google_monitoring_notification_channel.email.id]
 }
 
-# Log lines that each need a person to look: two about AI jobs (M4c-6) and the rest about payments (M4d-9). Any can come
+# Log lines that each need a person to look: four about AI jobs (M4c-6, and OpenRouter's key) and the rest about payments (M4d-9). Any can come
 # from the service, the runner, or the daily job, which all write one JSON line per entry, so each alert matches the
-# field and not one resource. Google sends at most one email for each every 5 minutes. The name ai_log stays, so the
+# field and not one resource. Google sends at most one email for each every 5 minutes, and one a day for the
+# two about the key, since every job prints one until the key is fixed. The name ai_log stays, so the
 # two alerts that exist already are kept rather than made again.
 locals {
   ai_log_alerts = {
     ai_job_failed_by_sweep       = "The sweep failed an AI job"
     ai_daily_ceiling_reached     = "AI jobs reached the daily ceiling"
+    ai_key_refused               = "OpenRouter refused the key, so AI jobs are failing"
+    ai_key_out_of_money          = "OpenRouter's key or account is out of money, so AI jobs are failing"
     stripe_webhook_refused       = "Steelman refused a call to Stripe's webhook"
     credit_refund_failed         = "A refund of credits failed"
     credit_refund_unanswered     = "Stripe couldn't be asked about a refund of credits for a day"
     credit_refund_after_deletion = "A payment came after its account was deleted and is refunded"
     stripe_webhook_failed        = "Steelman failed while handling Stripe's webhook"
     stripe_payment_recovered     = "Steelman found a payment that Stripe's webhook missed"
+  }
+  # The shortest time between two emails for an alert, where it isn't 5 minutes.
+  ai_log_periods = {
+    ai_key_refused      = "86400s"
+    ai_key_out_of_money = "86400s"
   }
 }
 
@@ -1160,7 +1168,7 @@ resource "google_monitoring_alert_policy" "ai_log" {
   }
   alert_strategy {
     notification_rate_limit {
-      period = "300s"
+      period = lookup(local.ai_log_periods, each.key, "300s")
     }
   }
   notification_channels = [google_monitoring_notification_channel.email.id]
