@@ -5280,6 +5280,23 @@ A reviewer who hadn't seen the AI plan read its security and payments sections a
 | Not checked | The browser tests, which CI runs. Staging. Stripe's sandbox: whether it sends `charge.dispute.closed` for an inquiry, what it sends when a closed inquiry becomes a dispute, and whether the restricted key can read a Checkout Session. The two new alerts arrive only with the builder's next Terraform apply. |
 | Still open | A page over about 33 KB goes unread at Hydrogen's price, because the builder kept the cap (December 15). A paused action still has no alert. "Ask the person who runs Steelman" names no address, because the app has none. |
 
+## December 16 — The first page, designed with the builder (M6-1; L-10)
+
+The demo is `docs/design/explorations/first-page.html`, one file with no build step. It was checked by the agent in Chromium. Nothing in `app/` changed.
+
+| Check | Observed result |
+|---|---|
+| The story | The title, the sentence, "Together.", the three steps of the example, the result, and the ending were looked at in screenshots at 1280×800 and 375×812. The opening was also looked at at 1280×620, 1728×1000, 820×1100, 375×667, and 320×568. The page doesn't scroll sideways at those sizes |
+| Going back up | Ten points between 1.2 and 11.4 screens look the same on the way up as on the way down. This was repeated on the final version |
+| Keyboard | Tab reaches the skip link, the name, Sign in, the source, the second Sign in, How it works, and Privacy, in that order. The skip link lands on the last sentence |
+| Reduced motion | Seven still pictures tell the same story at both widths |
+| Contrast | The sentence and "Together." are at least 5.6:1 on the darkest dot behind their letters at six sizes, and the title at least 4.7:1. Text in the later steps is at least 9.4:1 on the canvas |
+| Smoothness | The opening held 60 frames a second in Chromium on the builder's Mac at 1280, 1728, and 375 px |
+| What the page contacts | Only its own server and Google Fonts. It stores nothing and has no fields |
+| The source | The International AI Safety Report 2026 was opened. It supports the claim about testing, and not the claim that AI models are already plotting to escape |
+
+**Not checked:** a real phone, Safari, Firefox, and a screen reader. The smallest text, in the claim that falls back, is about 11 px. Its votes and percentages are made up, and the page says the votes are.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
