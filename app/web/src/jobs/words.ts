@@ -224,6 +224,8 @@ export function refusalSentence(answer: Exclude<TestJobAnswer, { status: "starte
       return `You’ve started ${answer.limit} AI jobs in the last hour. Try again later.`;
     case "daily_ceiling":
       return "Steelman has reached its AI limit for today. Try again tomorrow.";
+    case "unpaid_limit":
+      return "Too many of your AI jobs stopped or failed today. Try again tomorrow.";
     case "not_allowed":
       return WHY.vote.why;
     case "board_closed":

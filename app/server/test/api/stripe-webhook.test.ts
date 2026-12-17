@@ -5,6 +5,7 @@ import { createFakeClock, createSeededIds } from "@steelman/shared/testing";
 import { buildApp } from "../../src/app.ts";
 import { spendCredits } from "../../src/credits.ts";
 import { createDatabase } from "../../src/db/database.ts";
+import { marginReport } from "../../src/payments/margin.ts";
 import type { Db } from "../../src/db/database.ts";
 import { fakePayments } from "../../src/payments/stripe.ts";
 import { STRIPE_WEBHOOK_PATH, WEBHOOK_BODY_MOST } from "../../src/payments/webhook.ts";
@@ -376,6 +377,64 @@ describe("refunds and disputes the app didn't start", () => {
 
     expect(await balanceOf(b.person)).toBe(0);
     expect(await refundsOf(b.purchase)).toMatchObject([{ credits: 90, stripe_dispute: "du_test_quin", state: "lost", returned: false }]);
+  });
+
+  test("K-04: a card inquiry that closes without becoming a dispute gives the credits back once", async () => {
+    const b = await paid("wh_inquiry");
+    expect(await deliver(dispute(b, "charge.dispute.created", "du_test_inquiry", { status: "warning_needs_response" }))).toEqual(OK);
+    expect(await balanceOf(b.person)).toBe(0);
+
+    for (let n = 0; n < 2; n++) expect(await deliver(dispute(b, "charge.dispute.closed", "du_test_inquiry", { status: "warning_closed" }))).toEqual(OK);
+
+    expect(await balanceOf(b.person)).toBe(90);
+    expect(await refundsOf(b.purchase)).toMatchObject([{ credits: 90, stripe_dispute: "du_test_inquiry", state: "won", returned: true }]);
+  });
+
+  test("K-04: an inquiry that closed and is later lost as a dispute changes nothing here and alerts the builder", async () => {
+    const b = await paid("wh_escalates");
+    await deliver(dispute(b, "charge.dispute.created", "du_test_escalates", { status: "warning_needs_response" }));
+    await deliver(dispute(b, "charge.dispute.closed", "du_test_escalates", { status: "warning_closed" }));
+    const before = alerts.length;
+
+    expect(await deliver(dispute(b, "charge.dispute.closed", "du_test_escalates", { status: "lost" }))).toEqual(OK);
+
+    expect(await balanceOf(b.person)).toBe(90);
+    expect(alertsSince(before)).toMatchObject([{ event: "stripe_webhook_refused", stripeType: "charge.dispute.closed", reason: "lost_after_it_closed" }]);
+  });
+
+  test("K-04: a refund made in Stripe's dashboard while an inquiry is open takes its share once the inquiry closes", async () => {
+    const b = await paid("wh_refunded_inquiry");
+    const reported = (await marginReport(kysely, { now: clock.now() })).refunds.stripe;
+    await deliver(dispute(b, "charge.dispute.created", "du_test_ri", { status: "warning_needs_response" }));
+    expect(await deliver(refund(b, "re_test_ri", 500))).toEqual(OK);
+    expect(await balanceOf(b.person)).toBe(0);
+
+    for (let n = 0; n < 2; n++) expect(await deliver(dispute(b, "charge.dispute.closed", "du_test_ri", { status: "warning_closed" }))).toEqual(OK);
+
+    expect(await balanceOf(b.person)).toBe(45);
+    expect((await ledgerOf(b.person)).map((row) => [row.reason, row.amount])).toEqual([
+      ["purchase", 90],
+      ["reversal", -90],
+      ["adjustment", 90],
+      ["reversal", -45],
+    ]);
+    // The weekly report counts the one refund once.
+    expect((await marginReport(kysely, { now: clock.now() })).refunds.stripe).toEqual({ count: reported.count + 1, cents: reported.cents + 500 });
+    // A later dispute takes only what is left.
+    expect(await deliver(dispute(b, "charge.dispute.created", "du_test_ri_again"))).toEqual(OK);
+    expect(await balanceOf(b.person)).toBe(0);
+  });
+
+  test("K-04: a full refund that settles an inquiry leaves none of the purchase's credits, and gives them back if the refund then fails", async () => {
+    const b = await paid("wh_settled");
+    await deliver(dispute(b, "charge.dispute.created", "du_test_settled", { status: "warning_needs_response" }));
+    await deliver(refund(b, "re_test_settled", 1000));
+    await deliver(dispute(b, "charge.dispute.closed", "du_test_settled", { status: "warning_closed" }));
+    expect(await balanceOf(b.person)).toBe(0);
+
+    for (let n = 0; n < 2; n++) expect(await deliver(stripeEvent("refund.created", { type: "refund.failed", object: { id: "re_test_settled", amount: 1000, payment_intent: b.payment, status: "failed" } }))).toEqual(OK);
+
+    expect(await balanceOf(b.person)).toBe(90);
   });
 
   test("M4d-4, K-04: a dispute that names only its charge finds the payment by asking Stripe for the charge", async () => {

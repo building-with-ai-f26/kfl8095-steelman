@@ -59,10 +59,30 @@ jobs:
   # Mutation testing (§8, guard 4): Stryker makes small deliberate breaks in
   # shared/ and the write path and runs the tests against each. A break no
   # test notices is a hole in the tests, listed in one open issue.
+  #
+  # On one runner the run took about 95 minutes by December 16 and was
+  # cancelled at its 60-minute limit every night from December 6 (issues 132
+  # and 193). Most of the time goes to "static" breaks, in code that runs
+  # outside any one test, which Stryker can only judge by running every test:
+  # about a quarter of a minute each. So the run is split into parts that run
+  # side by side (M3f-2). Each part breaks whole top-level statements of the
+  # same files, and every part works out the same split from the checked-out
+  # code (scripts/mutation/shards.ts); together they make exactly the breaks
+  # one run made. A last job checks that the parts fit together, then adds up
+  # their reports into the one score and list.
+  #
+  # The number of parts is the matrix below; everything else follows it. Six
+  # parts took 50, 27, 54, 22, 17, and 36 minutes in the first trial, because
+  # most static breaks sit in functions the tests' setup calls, which the split
+  # can't see. Twelve keep the slowest at about 32 minutes by that rate.
   mutation:
-    name: mutation testing
+    name: mutation testing ${{ matrix.part }}/${{ strategy.job-total }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     defaults:
       run:
         working-directory: app
@@ -75,26 +95,65 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
 
-      - name: Mutation run
-        run: npm run test:mutation
+      - name: This part's statements
+        run: npx tsx scripts/mutation/shards.ts ${{ matrix.part }} ${{ strategy.job-total }} stryker.part.json
+
+      - name: Mutation run, part ${{ matrix.part }} of ${{ strategy.job-total }}
+        run: npm run test:mutation -- stryker.part.json
         env:
           TEST_DATABASE: docker
 
-      - name: Score and missed breaks
-        id: report
-        run: |
-          set +e
-          npx tsx scripts/mutation/survivors-cli.ts reports/mutation/mutation.json > survivors.md
-          echo "missed=$?" >> "$GITHUB_OUTPUT"
-          cat survivors.md | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Keep the full report
+      - name: Keep this part's report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mutation-report
+          name: mutation-report-${{ matrix.part }}-of-${{ strategy.job-total }}
           path: app/reports/mutation/
           if-no-files-found: ignore
+
+  mutation-report:
+    name: mutation testing report
+    needs: mutation
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+
+      - name: Every part's report
+        if: needs.mutation.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: mutation-report-*
+          path: app/reports/parts
+
+      # survivors-cli.ts exits 3 when breaks went unnoticed, and 1 on anything
+      # else: a missing part, parts that don't fit together, or a crash. Only the first updates the
+      # issue; anything else fails this step, leaves the issue alone, and goes
+      # to "Open an issue if the run itself failed".
+      - name: Score and missed breaks
+        id: report
+        if: needs.mutation.result == 'success'
+        run: |
+          set +e
+          npx tsx scripts/mutation/survivors-cli.ts --parts reports/parts > survivors.md
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then
+            echo "The report step failed with exit code $code, so the issue is left as it is." >&2
+            exit "$code"
+          fi
+          if [ "$code" -eq 3 ]; then echo "missed=1" >> "$GITHUB_OUTPUT"; else echo "missed=0" >> "$GITHUB_OUTPUT"; fi
+          tee -a "$GITHUB_STEP_SUMMARY" < survivors.md
 
       - name: Open or update the issue
         if: steps.report.outputs.missed == '1'
@@ -105,7 +164,7 @@ jobs:
           title="Mutation testing: breaks the tests missed"
           body="$(cat survivors.md)
 
-          From $RUN (the full report is attached to the run)."
+          From $RUN (each part's full report is attached to the run)."
           existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
           if [ -n "$existing" ]; then
             gh issue edit "$existing" --body "$body"
@@ -114,7 +173,7 @@ jobs:
           fi
 
       - name: Open an issue if the run itself failed
-        if: failure()
+        if: needs.mutation.result != 'success' || failure()
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -126,3 +185,4 @@ jobs:
           else
             gh issue create --title "$title" --body "The nightly mutation run didn't finish: $RUN."
           fi
+          exit 1

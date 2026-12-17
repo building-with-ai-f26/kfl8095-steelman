@@ -899,3 +899,23 @@ body { margin:0; }
 }
 @media (pointer:coarse) { #steelman-study .sm-case-panel .sm-button { min-height:44px; } }
 @media (prefers-reduced-motion:reduce) { #steelman-study .sm-head-button:is(.cv, .hx), #steelman-study .sm-case-panel .sm-button { transition:none; } }
+
+/* Share's Invite button (M3e-5): its icon is drawn only on a phone, where the word is kept for screen readers alone, so
+   Add people's field has room for its placeholder, "Username or email". */
+#steelman-study .sm-invite-button svg { display:none; }
+@media(max-width:480px) {
+  #steelman-study .sm-invite-button { padding:0 9px; }
+  #steelman-study .sm-invite-button svg { display:block; }
+  #steelman-study .sm-invite-button span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  #steelman-study .sm-share-field input { padding:0 2px 0 8px; }
+  #steelman-study .sm-share-invite .sm-share-field select { margin-right:2px; padding:0; }
+}
+
+/* A pending invitation's address (M3e-4): its own line, cut short with "…" so the row's role menu and × stay inside
+   Share at any width, with Invited after it. The menu and × never shrink. */
+#steelman-study .sm-share .sm-people .sm-person.sm-invited > .sm-invite-who { display:flex; align-items:baseline; gap:4px; flex:1 1 0; min-width:0; }
+#steelman-study .sm-share .sm-people .sm-person.sm-invited .sm-invite-address { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#steelman-study .sm-share .sm-people .sm-person.sm-invited > .sm-invite-who > small { flex:none; }
+#steelman-study .sm-share .sm-people .sm-person > select, #steelman-study .sm-share .sm-people .sm-person > .sm-person-remove { flex:none; }
+/* Share's columns hold their width, so one long line inside is cut short rather than widening the panel. */
+#steelman-study .sm-share .sm-people { grid-template-columns:minmax(0, 1fr); }

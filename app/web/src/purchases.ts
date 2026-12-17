@@ -144,6 +144,8 @@ export function refundOutcome(answer: RefundPurchaseAnswer | "not_found" | "sign
       return "All of this purchase’s credits are used, so there is nothing to refund.";
     case "hourly_limit":
       return `You’ve asked for ${answer.limit} refunds in the last hour. Try again later.`;
+    case "monthly_limit":
+      return `You’ve had ${answer.limit} refunds in the last 30 days. Ask the person who runs Steelman for another one.`;
   }
 }
 

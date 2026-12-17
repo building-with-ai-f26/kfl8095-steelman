@@ -8,12 +8,13 @@ import { createDatabase } from "../../src/db/database.ts";
 import { hideWording } from "../../src/moderation.ts";
 import type { Db } from "../../src/db/database.ts";
 import { ADDRESS_REMOVED, MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, checkRunner, withoutAddresses } from "../../src/runner/check.ts";
+import { CHECK } from "../../src/runner/check-model.ts";
 import type { RecordedAnswer } from "../../src/runner/fake-answers.ts";
 import { fakeGateway } from "../../src/runner/gateway.ts";
 import type { Gateway } from "../../src/runner/gateway.ts";
 import { startJob, sweepJobs } from "../../src/runner/jobs.ts";
 import type { JobServices } from "../../src/runner/jobs.ts";
-import { MODEL_TIME_LIMIT_MS } from "../../src/runner/openrouter.ts";
+import { MODEL_TIME_LIMIT_MS, openRouterGateway } from "../../src/runner/openrouter.ts";
 import { PRICE_LIST } from "../../src/runner/prices.ts";
 import { READ_TIME_LIMIT_MS, TOKEN_TIME_LIMIT_MS } from "../../src/runner/reader.ts";
 import type { Reader } from "../../src/runner/reader.ts";
@@ -261,6 +262,74 @@ describe("the check's own deadline", () => {
       ["timeout", true],
       ["timeout", true],
     ]);
+  });
+});
+
+describe("a check that reaches its cost cap", () => {
+  const HYDROGEN = MODELS.find((model) => model.id === "google/gemini-4-hydrogen")!;
+  const page = (bytes: number) => (TEXT + "More of the survey's report follows here. ".repeat(Math.ceil(bytes / 42))).slice(0, bytes);
+
+  /** The real gateway at Hydrogen's price, whose fetch answers "supports" with the quote and the given cost. */
+  function hydrogen(costUsd: number): Gateway & { sent: () => number } {
+    let sent = 0;
+    const gateway = openRouterGateway({
+      key: "stand-in",
+      model: CHECK.model,
+      price: HYDROGEN.price,
+      newTag: () => "abcdefabcdefabcdef",
+      fetch: async () => {
+        sent++;
+        const content = JSON.stringify({ verdict: "supports", quote: QUOTE, basis: "The survey asks residents about it.", limits: "It covers one city." });
+        const json = { id: "gen-1", model: HYDROGEN.id, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content } }], usage: { prompt_tokens: 100, completion_tokens: 100, cost: costUsd } };
+        return { status: 200, text: async () => JSON.stringify(json) };
+      },
+    });
+    return { ...gateway, call: (request) => gateway.call(request), sent: () => sent };
+  }
+
+  const runWith = (job: string, reader: Reader, gateway: Gateway) => runJob(services, gateway, job, { check: checkRunner({ reader, log: () => {} }) });
+
+  test("K-02, K-04: ten 15 KB sources at Gemini 4 Hydrogen's price end done with the verdicts that fit the cap, and the rest are not read because of the cost", async () => {
+    const { b, job } = await queued(Array.from({ length: 10 }, (_, n) => link(n + 1)));
+    const reader = savedPages(Object.fromEntries(b.links.map((one) => [one, readPage(one, page(15_000))])));
+    const gateway = hydrogen(0.012);
+
+    const result = await runWith(job, reader, gateway);
+
+    expect(result.status).toBe("done");
+    const judged = gateway.sent();
+    expect(judged).toBeGreaterThan(1);
+    expect(judged).toBeLessThan(10);
+    expect(await read.balance(b.ben)).toBe(4);
+    expect(await read.result(job)).toMatchObject({ verdict: "supports", sources_given: 10, sources_unread: 10 - judged });
+    const sources = await read.resultSources(job);
+    expect(sources.filter((source) => source.outcome === "supports")).toHaveLength(judged);
+    const left = sources.filter((source) => source.outcome === "not_read");
+    expect(left).toHaveLength(10 - judged);
+    for (const source of left) expect([source.not_read_reason, source.snapshot_id !== null]).toEqual(["cost", true]);
+    expect(Number((await read.job(job)).cost_usd)).toBeLessThanOrEqual(PRICE_LIST.kinds.check.costCapUsd);
+  });
+
+  test("K-02, K-04: a page too long for the cap is not read, and the shorter source after it is still judged", async () => {
+    const { b, job } = await queued([link(1), link(2)]);
+    const reader = savedPages({ [b.links[0]!]: readPage(b.links[0]!, page(60_000)), [b.links[1]!]: readPage(b.links[1]!) });
+    const gateway = hydrogen(0.002);
+
+    expect(await runWith(job, reader, gateway)).toMatchObject({ status: "done" });
+
+    expect(gateway.sent()).toBe(1);
+    expect((await read.resultSources(job)).map((source) => [source.outcome, source.not_read_reason])).toEqual([["not_read", "cost"], ["supports", null]]);
+  });
+
+  test("K-02, K-04: a check whose every page is too long for the cap is refunded with no verdict and no call", async () => {
+    const { b, job } = await queued([link(1)]);
+    const gateway = hydrogen(0.002);
+
+    const result = await runWith(job, savedPages({ [link(1)]: readPage(link(1), page(60_000)) }), gateway);
+
+    expect(result).toEqual({ status: "failed", reason: "read_nothing", costUsd: 0 });
+    expect(gateway.sent()).toBe(0);
+    expect(await read.balance(b.ben)).toBe(5);
   });
 });
 

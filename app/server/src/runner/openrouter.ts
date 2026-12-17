@@ -27,6 +27,7 @@ import { randomBytes } from "node:crypto";
 import { OPENROUTER_URL, buildCheckRequest, readCheckAnswer, tagCollides, worstCaseCost, type Effort, type FailureKind, type Price, type Verdict } from "../ai/model.ts";
 import { CHECK, checkFingerprint } from "./check-model.ts";
 import { callCounts, readCallCounts } from "./counts.ts";
+import { CHECK_DOES_NOT_FIT } from "./gateway.ts";
 import type { Gateway, GatewayAnswer } from "./gateway.ts";
 
 /** The part of fetch the gateway uses. The real one is the global fetch; tests hand in a fake. */
@@ -126,7 +127,7 @@ export function openRouterGateway({
 
       const body = JSON.stringify(buildCheckRequest({ model, wording, sourceText, finalUrl: address, effort, tag, context: { question, side } }));
       const worstUsd = worstCaseCost(price, Buffer.byteLength(body, "utf8"));
-      if (worstUsd > request.maxCostUsd) return nothingSent("The check's worst case is more than the job may still spend, so the gateway sent nothing.");
+      if (worstUsd > request.maxCostUsd) return nothingSent(CHECK_DOES_NOT_FIT);
 
       let status: number;
       let text: string;

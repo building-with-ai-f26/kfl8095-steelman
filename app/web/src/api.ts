@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { EmailNotifications, EmailInviteDone, PendingInvite, AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -176,13 +176,36 @@ async function answerOf(response: Response): Promise<Answer> {
 
 /** Everyone on the board, for Share's people list (M2-2b), or null when it can't be read now. */
 export async function readPeople(board: string): Promise<Person[] | null> {
+  return (await readSharing(board))?.people ?? null;
+}
+
+/**
+ * Everyone on the board, and, for its Owner alone, the invitations by email nobody has taken up yet (M3e-4), or null
+ * when they can't be read now.
+ */
+export async function readSharing(board: string): Promise<{ people: Person[]; invites?: PendingInvite[] } | null> {
   try {
     const response = await call("GET", `boards/${board}/people`);
-    return response.ok ? ((await response.json()) as { people: Person[] }).people : null;
+    return response.ok ? ((await response.json()) as { people: Person[]; invites?: PendingInvite[] }) : null;
   } catch (error) {
     if (error instanceof Unreachable) return null;
     throw error;
   }
+}
+
+/** The Owner invites an email address at a role (M3e-4, H-01). Not queued: it's sent now. */
+export async function inviteByEmail(board: string, email: string, role: Exclude<Person["role"], "owner">): Promise<Answer | EmailInviteDone> {
+  return answerOf(await call("POST", `boards/${board}/invites`, { email, role }));
+}
+
+/** The Owner changes a pending invitation's role (M3e-4). Not queued, like setRole. */
+export async function setInviteRole(board: string, invite: string, role: Exclude<Person["role"], "owner">): Promise<Answer> {
+  return answerOf(await call("PUT", `boards/${board}/invites/${encodeURIComponent(invite)}`, { role }));
+}
+
+/** The Owner cancels a pending invitation (M3e-4). Not queued, like Remove. */
+export async function cancelInvite(board: string, invite: string): Promise<Answer> {
+  return answerOf(await call("DELETE", `boards/${board}/invites/${encodeURIComponent(invite)}`));
 }
 
 /** The board's History (M3a-4, J-03), newest first, or null when it can't be read now. */
@@ -360,6 +383,50 @@ export async function readMyAccount(): Promise<MyAccount | "signed_out"> {
   if (response.status === 401) return "signed_out";
   if (!response.ok) throw new Error(`Reading your account failed: ${response.status}`);
   return (await response.json()) as MyAccount;
+}
+
+/** Your two email choices (L-07, M3e-5), or null when they can't be read now. */
+export async function readEmailNotifications(): Promise<EmailNotifications | null> {
+  try {
+    const response = await call("GET", "account/notifications");
+    return response.ok ? ((await response.json()) as EmailNotifications) : null;
+  } catch (error) {
+    if (error instanceof Unreachable) return null;
+    throw error;
+  }
+}
+
+/** Changes one email choice (M3e-5). Answers both as they now are, or null when it wasn't saved. */
+export async function setEmailNotifications(choice: Partial<EmailNotifications>): Promise<EmailNotifications | null> {
+  try {
+    const response = await call("PUT", "account/notifications", choice);
+    return response.ok ? ((await response.json()) as EmailNotifications) : null;
+  } catch (error) {
+    if (error instanceof Unreachable) return null;
+    throw error;
+  }
+}
+
+/** What an unsubscribe link is for (M3e-5), sent in the body so it reaches no address the service logs; null for a link that doesn't work. "unreachable" when Steelman can't be reached. */
+export async function checkUnsubscribe(token: string): Promise<"replies" | "closing" | "all" | null | "unreachable"> {
+  try {
+    const response = await call("POST", "unsubscribe/check", { token });
+    if (!response.ok) return "unreachable";
+    return ((await response.json()) as { kind: "replies" | "closing" | "all" | null }).kind;
+  } catch (error) {
+    if (error instanceof Unreachable) return "unreachable";
+    throw error;
+  }
+}
+
+/** Turns off the email an unsubscribe link is for (M3e-5). Answers whether the service answered. */
+export async function unsubscribe(token: string): Promise<boolean> {
+  try {
+    return (await call("POST", "unsubscribe", { token })).ok;
+  } catch (error) {
+    if (error instanceof Unreachable) return false;
+    throw error;
+  }
 }
 
 /** Your statistics (L-09): counts of what you wrote, worked out by the service for you alone. "failed" when they can't be read. */
@@ -588,7 +655,7 @@ export async function refundMyPurchase(purchase: string): Promise<RefundPurchase
     const body = await bodyOf(response);
     if (response.status === 200 && body?.status === "refunded" && typeof body.credits === "number" && typeof body.cents === "number") return { status: "refunded", credits: body.credits, cents: body.cents };
     if (response.status === 409 && body?.status === "refused" && REFUSED_REFUNDS.has(String(body.reason))) return { status: "refused", reason: body.reason as "not_paid" | "disputed" | "too_late" | "nothing_unused" };
-    if (response.status === 429 && body?.reason === "hourly_limit" && typeof body.limit === "number") return { status: "refused", reason: "hourly_limit", limit: body.limit };
+    if (response.status === 429 && (body?.reason === "hourly_limit" || body?.reason === "monthly_limit") && typeof body.limit === "number") return { status: "refused", reason: body.reason, limit: body.limit };
     if (response.status === 502 && body?.status === "failed" && (body.reason === "stripe_failed" || body.reason === "stripe_unanswered") && typeof body.credits === "number") return { status: "failed", reason: body.reason, credits: body.credits };
     return "failed";
   } catch {

@@ -33,6 +33,17 @@ export type GatewayAnswer =
   | { status: "refused"; model: string; costUsd: number }
   | { status: "failed"; reason: string; costUsd: number };
 
+/**
+ * The reason a gateway gives when it sent nothing because a check's worst case doesn't fit what the job may still
+ * spend. The check and the drafts then leave that one source out and go on, since a shorter one may still fit.
+ */
+export const CHECK_DOES_NOT_FIT = "The check's worst case is more than the job may still spend, so the gateway sent nothing.";
+
+/** Whether the gateway sent nothing because the call didn't fit what the job may still spend. */
+export function didNotFit(answer: GatewayAnswer): boolean {
+  return answer.status === "failed" && answer.reason === CHECK_DOES_NOT_FIT;
+}
+
 export interface Gateway {
   call(request: GatewayRequest): Promise<GatewayAnswer>;
   /**

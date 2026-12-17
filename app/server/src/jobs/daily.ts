@@ -6,6 +6,9 @@ import { SIGN_IN_EMAILS_KEPT_HOURS, SOURCE_TEXT_KEPT_DAYS } from "@steelman/shar
 import type { Clock } from "@steelman/shared";
 import { releaseHeldUsernames } from "../account.ts";
 import type { Db } from "../db/database.ts";
+import { deleteOldInvites } from "../invites.ts";
+import { sendDigests } from "./digest.ts";
+import type { DailyDigest, DigestCounts } from "./digest.ts";
 import { expireCredits } from "../payments/expiry.ts";
 import { buildMarginEmail, deliverMarginEmail, isReportDay } from "../payments/report-email.ts";
 import type { MarginDelivery, MarginEmailOutcome } from "../payments/report-email.ts";
@@ -57,9 +60,9 @@ export interface DailyMarginEmail {
   print: (line: string) => void;
 }
 
-/** The daily call's log level: WARNING when the reprice or the margin email failed, so the builder sees it, else INFO. */
-export function dailySeverity(result: { repriced: unknown; marginEmail: unknown }): "WARNING" | "INFO" {
-  return result.repriced === "failed" || result.marginEmail === "failed" ? "WARNING" : "INFO";
+/** The daily call's log level: WARNING when the reprice, the margin email, or the daily email failed, so the builder sees it, else INFO. */
+export function dailySeverity(result: { repriced: unknown; marginEmail: unknown; digest?: unknown }): "WARNING" | "INFO" {
+  return result.repriced === "failed" || result.marginEmail === "failed" || result.digest === "failed" ? "WARNING" : "INFO";
 }
 
 /**
@@ -70,23 +73,30 @@ export function dailySeverity(result: { repriced: unknown; marginEmail: unknown 
  * Last, on Mondays in UTC, the weekly reprice (M4j-6), when `options.reprice` is given, and then the weekly margin
  * email to the builder (M4j-3), when `options.marginEmail` is given, which says what the reprice did. An email
  * that fails is said in the result and never fails the job, because the job's retry would run everything again.
+ *
+ * Last of all, the daily email of replies and closing soon (L-07, M3e-6), within its own time limit. Without its settings (`digest: null`)
+ * it is skipped with one warning line, and the clean-up still runs; an error in it is "failed", never thrown.
  */
 export async function dailyRun(
   db: Db,
   clock: Clock,
   log?: AlertLog,
-  options: { marginEmail?: DailyMarginEmail; reprice?: DailyReprice } = {},
+  options: { marginEmail?: DailyMarginEmail; reprice?: DailyReprice; digest?: DailyDigest | null; warn?: (line: string) => void } = {},
 ): Promise<
   Awaited<ReturnType<typeof dailyCleanUp>> & {
     aiJobsFailed: number;
+    invitesExpired: number;
     creditsExpired: number;
     sourceTextsCleared: number;
     repriced: number | "not_today" | "not_set_up" | "failed";
     marginEmail: MarginEmailOutcome | "not_today" | "not_set_up";
+    digest: DigestCounts | "not_set_up" | "failed";
   }
 > {
   const cleaned = await dailyCleanUp(db, clock);
   const aiJobsFailed = await sweepJobs({ db, clock }, {}, log);
+  // Invitations by email 7 days old, in a function of their own so dailyCleanUp's answer stays as it was (M3e-2).
+  const invitesExpired = await deleteOldInvites(db, clock);
   // Purchases whose credits expired, each given one expiry row for what was left (K-04, M4d-5).
   const creditsExpired = await expireCredits({ db, clock });
   const sourceTextsCleared = await clearOldSourceText(db, clock);
@@ -96,10 +106,13 @@ export async function dailyRun(
   return {
     ...cleaned,
     aiJobsFailed,
+    invitesExpired,
     creditsExpired,
     sourceTextsCleared,
     repriced: result ? result.lines.filter((line) => line.written).length : (repriced as "not_today" | "not_set_up" | "failed"),
     marginEmail: await weeklyMarginEmail(db, clock.now(), options.marginEmail, result),
+    // Last, so the Monday work never waits behind it, and within its own time limit (M3e-6).
+    digest: await dailyDigest(db, clock, options),
   };
 }
 
@@ -125,6 +138,19 @@ async function weeklyMarginEmail(db: Db, now: Date, setUp: DailyMarginEmail | un
   if (!isReportDay(now)) return "not_today";
   try {
     return await deliverMarginEmail(await buildMarginEmail({ db, now, fetch: setUp.fetch, ...(repriced ? { reprice: repriced } : {}) }), setUp.delivery, setUp.print);
+  } catch {
+    return "failed";
+  }
+}
+
+/** Sends the daily email (M3e-6), or says why not. Nothing here fails the clean-up. */
+async function dailyDigest(db: Db, clock: Clock, { digest, warn }: { digest?: DailyDigest | null; warn?: (line: string) => void }): Promise<DigestCounts | "not_set_up" | "failed"> {
+  if (!digest) {
+    if (digest === null) warn?.("The daily email is skipped: its settings aren't all set.");
+    return "not_set_up";
+  }
+  try {
+    return await sendDigests({ db, clock }, digest);
   } catch {
     return "failed";
   }

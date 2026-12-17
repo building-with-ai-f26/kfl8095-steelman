@@ -4,7 +4,8 @@ import { describe, expect, test } from "vitest";
 import { buildCheckRequest, sha256 } from "../server/src/ai/model.ts";
 import { contextCounts, type Pair } from "../server/src/ai/slice.ts";
 import { summarize, summaryMarkdown, type Summary } from "../server/src/ai/summary.ts";
-import { CHECK, checkFingerprint, evalResultProblems, resultFileName } from "../server/src/runner/check-model.ts";
+import { CHECK, capProblems, checkFingerprint, evalResultProblems, resultFileName } from "../server/src/runner/check-model.ts";
+import { PRICE_LIST } from "../server/src/runner/prices.ts";
 import { MODEL_A, MODEL_B, pair, scriptedSend, slice, answer, ARTICLE_QUOTE } from "../server/test/ai/slice-support.ts";
 
 // The guard on the check's prompt and model (M4e-4, K-02; plans/ai-buildout.md
@@ -41,6 +42,14 @@ describe("the guard on the check's prompt and model", () => {
   test("M4e-4, K-02: with no model named, the guard passes whatever the folder holds", () => {
     expect(CHECK.model === "" || CHECK.model.includes("/")).toBe(true);
     expect(evalResultProblems("", undefined)).toEqual([]);
+  });
+
+  test("K-02, K-04: the model as committed can judge a 30 KB page inside the check's cost cap, and a model too dear for that fails, naming both numbers", () => {
+    const cap = PRICE_LIST.kinds.check.costCapUsd;
+    expect(capProblems(CHECK.model, cap)).toEqual([]);
+    expect(capProblems("", cap)).toEqual([]);
+    expect(capProblems("google/gemini-4-hydrogen", cap)).toEqual([]);
+    expect(capProblems("anthropic/claude-opus-5.5", cap)).toEqual([expect.stringMatching(/^The evidence check names anthropic\/claude-opus-5\.5, whose worst case for one 30 KB page is \$0\.\d+, over the check's cost cap of \$0\.095\./)]);
   });
 
   test("M4e-4, K-02: a named model with no result file fails, and the sentence names the file to commit", () => {

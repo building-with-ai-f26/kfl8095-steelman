@@ -11,7 +11,8 @@
 //   list    a person's own purchases, newest first.
 //
 // No credits move here. They arrive once, with Stripe's event that the
-// payment went through (M4d-4).
+// payment went through (M4d-4), or, when that event is lost, when the service
+// asks Stripe about the purchase (recover.ts).
 //
 // The hourly limit is counted from this table in Postgres, as the AI job's
 // is (runner/jobs.ts), so it holds across the service's instances and
@@ -28,6 +29,7 @@ import type { Services } from "../write-path.ts";
 import type { CheckoutAnswer, Payments } from "./stripe.ts";
 import { withOpenDisputes } from "./refunds.ts";
 import type { RefundAlertLog } from "./refunds.ts";
+import type { RecoveredAlertLog } from "./recover.ts";
 import type { WebhookAlertLog } from "./webhook.ts";
 
 /** How many purchases one person may start in an hour, whatever became of them. */
@@ -51,6 +53,8 @@ export interface PaymentsDependencies {
   alerts?: WebhookAlertLog;
   /** Where a failed refund's alert lines go (M4d-6). Without it, each is printed as one JSON line. Only the tests change it. */
   refundAlerts?: RefundAlertLog;
+  /** Where the alert line for a payment found without its webhook goes (recover.ts). Without it, each is printed as one JSON line. Only the tests change it. */
+  recoveredAlerts?: RecoveredAlertLog;
 }
 
 /** A purchase's start as the routes answer it. */

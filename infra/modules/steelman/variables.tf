@@ -95,6 +95,10 @@ variable "payments_on" {
   description = "Give the service Stripe's two secrets as STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (M4d-9). Turn it on only after the builder has put real values in both secrets: the service refuses to start on Terraform's placeholder."
   type        = bool
   default     = false
+  validation {
+    condition     = !var.payments_on || var.ai_model_on || var.environment != "production"
+    error_message = "Production can't sell credits while AI is off, since there is nothing to spend them on. Turn ai_model_on on first, or leave payments_on off."
+  }
 }
 
 variable "ai_model_on" {

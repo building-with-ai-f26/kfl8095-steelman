@@ -69,6 +69,8 @@ const NOT_READ: Record<string, string> = {
   sign_in: "The page asks readers to sign in or pay, so AI couldn’t read it.",
   preview: "AI could read only a preview, which isn’t enough to judge.",
   too_little_text: "The page holds too little text for AI to judge.",
+  // The check's cost cap left no room to judge this page (server/src/runner/check.ts).
+  cost: "The check reached its cost limit, so AI couldn’t judge it.",
   fetcher_failed: "Steelman’s reader didn’t answer, so AI couldn’t read it.",
 };
 
@@ -157,6 +159,7 @@ export function checkRefusal(answer: Exclude<CheckStartAnswer, { status: "starte
     case "ai_off":
     case "hourly_limit":
     case "daily_ceiling":
+    case "unpaid_limit":
       return refusalSentence(answer, canBuy);
     default:
       return "Steelman couldn’t start the check. Try again.";

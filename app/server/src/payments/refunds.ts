@@ -73,6 +73,13 @@ import type { RefundStarter, RefundState } from "./webhook.ts";
 
 /** How many refunds one person may ask for in an hour, whatever became of them. */
 export const HOURLY_REFUNDS = 10;
+/**
+ * How many refunds one person may have in 30 days, counting those asked or sent and not those that failed. Stripe keeps
+ * its fee on every refund (about 2.9% and 30 cents), so buying and refunding over and over costs the builder money. A
+ * person who needs another asks the builder, who refunds it in Stripe's dashboard (the builder's decision of December 16).
+ */
+export const MONTHLY_REFUNDS = 3;
+const REFUND_MONTH_MS = 30 * 24 * 60 * 60_000;
 /** How old an asked refund is before it counts as unanswered, so a request still waiting for Stripe is left alone. */
 export const UNANSWERED_AFTER_MS = 60_000;
 /** How long an unanswered refund may be sent again with its key, which Stripe may forget after a day (record 008). */
@@ -223,7 +230,7 @@ async function writeRefund(
 export type RefundPurchaseResult =
   | { status: "refunded"; refund: string; credits: number; cents: number }
   | { status: "refused"; reason: "signed_out" | "not_found" | "not_paid" | RefundRefusal }
-  | { status: "refused"; reason: "hourly_limit"; limit: number }
+  | { status: "refused"; reason: "hourly_limit" | "monthly_limit"; limit: number }
   /** Stripe refused, and the credits came back (`stripe_failed`); or Stripe didn't answer, and the refund is finished later (`stripe_unanswered`). */
   | { status: "failed"; reason: "stripe_failed" | "stripe_unanswered"; refund: string; credits: number };
 
@@ -259,6 +266,17 @@ export async function refundPurchase(services: Services & { ids: IdSource }, pay
     const disputedAt = (await withOpenDisputes(trx, [purchase.id])).has(purchase.id) ? (purchase.disputed_at ?? now) : null;
     const refusal = refundRefusal({ paidAt: purchase.paid_at, unused, creditsExpireAt: purchase.credits_expire_at, disputedAt }, now);
     if (refusal) return { status: "refused", reason: refusal };
+    // Counted under the same lock, and after the purchase's own refusals, which say more about this purchase.
+    const lastMonth = await trx
+      .selectFrom("credit_refund")
+      .innerJoin("credit_purchase", "credit_purchase.id", "credit_refund.purchase_id")
+      .select((eb) => eb.fn.countAll<string>().as("n"))
+      .where("credit_purchase.buyer", "=", request.person)
+      .where("credit_refund.started_by", "=", "person" satisfies RefundStarter)
+      .where("credit_refund.state", "!=", "failed" satisfies RefundState)
+      .where("credit_refund.created_at", ">", new Date(now.getTime() - REFUND_MONTH_MS))
+      .executeTakeFirstOrThrow();
+    if (Number(lastMonth.n) >= MONTHLY_REFUNDS) return { status: "refused", reason: "monthly_limit", limit: MONTHLY_REFUNDS };
     const made = await writeRefund(trx, ids, purchase, unused, now);
     if (!made) return { status: "refused", reason: "nothing_unused" };
     return { status: "written", ...made, payment: purchase.stripe_payment };
