@@ -88,6 +88,11 @@
   .q, .head { background: var(--sm-ink); color: #fff; border-radius: 6px; box-shadow: var(--sm-shadow-sm); font-family: var(--sm-serif); }
   .q { padding: 17px 28px 19px; font-size: 28px; font-weight: 600; line-height: 1.15; letter-spacing: -.012em; text-align: center; text-wrap: balance; z-index: 3; }
   .head { padding: 12px 18px 13px; font-size: 19px; font-weight: 600; line-height: 1.2; z-index: 3; }
+  .tabs { display: none; border-radius: 8px; background: var(--sm-ink); color: #fff; box-shadow: var(--sm-shadow-sm); z-index: 3; text-align: center; }
+  .tabs div { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; }
+  .tabs .on { position: absolute; inset: 0; background: #fff; color: var(--sm-ink); } /* the same labels in ink on white, cut to the side that's chosen */
+  .tabs span { padding: 6px 8px 7px; font: 600 15px/1.25 var(--sm-serif); }
+  .tabs small { display: block; font: 400 12px/1.25 var(--sm-sans); }
   .panel { background-color: var(--sm-panel); background-image: var(--hex); background-size: var(--hex-size); border-radius: 10px; box-shadow: var(--sm-shadow-panel); transform-origin: 0 0; z-index: 0; }
   .wires { width: 100%; overflow: visible; z-index: 1; }
   .wires path { fill: none; stroke: var(--sm-wire); stroke-width: 1.25; stroke-dasharray: 1; }
@@ -176,6 +181,7 @@
   }
   @media (max-width: 859px) {
     .top { padding: 0 16px; }
+    .tabs { display: block; }
     .q { font-size: 22px; padding: 13px 18px 15px; }
     .head { font-size: 17px; padding: 10px 16px 11px; }
     .face { padding: 12px 15px 14px; font-size: 16px; }
@@ -193,6 +199,9 @@
     .foot span { flex: 1 0 100%; padding-top: 6px; }
   }
   @media (max-width: 859px) and (max-height: 719px) {
+    .q { font-size: 20px; padding: 10px 16px 12px; }
+    .head { padding: 8px 16px 9px; }
+    .tabs span { padding: 4px 8px 5px; }
     .say { height: 118px; }
     .say p { font-size: 22px; }
   }
@@ -286,9 +295,12 @@
     markOut: [.12, .62], purposeIn: [.5, 1.1], meet: [1.4, 1.95], purposeOut: [2.3, 2.65], flat: [2.3, 3.15],
     board: [2.8, 3.5], rank: [3.6, 5.2], turn: [5.5, 6.1], word: [6.15, 7.25],
     tilt: [7.55, 8.25], weigh: [8.3, 9.5], back: [9.85, 10.5], end: [11, 11.7],
-    last: 12,
+    last: 12, swap: [99, 100],
   };
-  const STILLS = [0, 2.1, 5.35, 7.4, 9.7, 10.75, 12];
+  // A phone shows one side at a time, as the app does, so its result takes a little longer: the switch moves to the other side.
+  const small = matchMedia('(max-width: 859px)');
+  function timing() { Object.assign(T, small.matches ? { swap: [11, 11.35], end: [11.85, 12.55], last: 12.85 } : { swap: [99, 100], end: [11, 11.7], last: 12 }); }
+  const stills = () => small.matches ? [0, 2.1, 5.35, 7.4, 9.7, 10.75, 11.6, T.last] : [0, 2.1, 5.35, 7.4, 9.7, 10.75, T.last];
 
   // ---------- Small maths ----------
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -374,6 +386,7 @@
             <canvas class="votes" data-k="votes"></canvas>
             <svg class="wires" data-k="wires"><path pathLength="1"/><path pathLength="1"/><path pathLength="1"/></svg>
             <div class="q" data-k="q">${QUESTION}</div>
+            <div class="tabs" data-k="tabs">${['', 'on'].map(c => `<div class="${c}">${SIDES.map(s => `<span>${s.name}<small>${s.args.length}</small></span>`).join('')}</div>`).join('')}</div>
             ${SIDES.map((s, i) => `<div class="head" data-k="head${i}">${s.name}</div><div class="axis" data-k="axis${i}"></div><svg class="tip" data-k="tip${i}" viewBox="0 0 14 12"><path d="M7 0 14 12 7 9.6 0 12Z"/></svg>`).join('')}
             <div class="pill" data-k="pillV0">${icon(AUP)}Most important</div><div class="pill" data-k="pillV1">${icon(AUP)}Most important</div>
             <div class="pill" data-k="pillH">${icon(ALEFT)}Best articulated</div>
@@ -399,7 +412,7 @@
       this.n = {}; el.querySelectorAll('[data-k]').forEach(x => { this.n[x.dataset.k] = x; });
       this.cards = {}; el.querySelectorAll('.card').forEach(x => { this.cards[x.dataset.k] = { el: x, face: $('.face', x), num: $('b', x), bead: $('.bead', x), meter: $('.bead.m', x), lifted: $('.lifted', x), shown: -1 }; });
       this.wordsEl = [...this.n.purpose.children];
-      this.wirePaths = [...this.n.wires.children];
+      this.wirePaths = [...this.n.wires.children]; this.tabOn = this.n.tabs.lastElementChild;
       this.arrowIcon = this.n.arrow.lastElementChild; this.checkIcon = this.arrowIcon.previousElementSibling;
       SIDES.forEach(s => s.args.forEach(a => { const m = this.cards[a.best ? a.id + '+' : a.id].meter; setMeter($('.meter', m), a.sup, 100 - a.sup); }));
       this.claims = CLAIMS.map(c => { const x = this.n[c.id], b = x.querySelectorAll('.yn b'); return { ...c, el: x, yn: [...x.querySelectorAll('.yn')], yes$: b[0], no$: b[1], meter: $('.meter', x), pct: $('.pct', x), sheet: $('.sheet', x), more: [$('.src', x), $('.poll', x)], ground: $('.ground', x) }; });
@@ -436,18 +449,19 @@
       this.cw = cw; this.tw = tw; this.tgap = tgap;
       Object.entries(C).forEach(([k, c]) => { c.w = k[0] === 'w' ? tw : cw; c.el.style.width = c.w + 'px'; });
       const colW = cw + gut + pad;
-      n.q.style.width = phone ? colW + 'px' : 'max-content';
+      n.q.style.width = phone ? colW + 'px' : 'max-content'; n.tabs.style.width = colW + 'px';
       n.head0.style.width = n.head1.style.width = colW + 'px';
       Object.values(C).forEach(c => { c.h = c.face.offsetHeight; });
-      const qw = n.q.offsetWidth, qh = n.q.offsetHeight, hh = n.head0.offsetHeight;
-      const rowGap = phone ? 14 : 16, wire = phone ? 24 : 34;
+      const qw = n.q.offsetWidth, qh = n.q.offsetHeight, hh = this.phone && H < 620 ? 0 : n.head0.offsetHeight;
+      const brief = phone && H < 720, slim = this.slim = phone && H < 620; // the shortest screens leave out the side's own header, because the switch names it
+      const rowGap = phone ? 14 : 16, wire = phone ? (brief ? 14 : 18) : 34, th0 = n.tabs.offsetHeight;
       const x0 = phone ? (W - colW) / 2 : W / 2 - colW - gap / 2, x1 = phone ? x0 : W / 2 + gap / 2;
-      const hy = qh + wire, py = hy + hh + 14, ry = py + 28 + 18;
+      const hy = qh + wire + (phone ? th0 + (slim ? 0 : wire) : 0), py = hy + hh + (brief ? 10 : 14), ry = py + 28 + (brief ? 13 : 18);
       const colH = args => args.reduce((s, a) => s + C[a.id].h, 0) + rowGap * (args.length - 1);
       const h0 = colH(SIDES[0].args), h1 = colH(SIDES[1].args);
-      this.g = { gut, gap, colW, qw, qh, hh, hy, py, ry, rowGap, x: [x0, x1], colH: [h0, h1] };
+      this.g = { wire, th0, gut, gap, colW, qw, qh, hh, hy, py, ry, rowGap, x: [x0, x1], colH: [h0, h1] };
       // On a wide screen the question fits between the logo and Sign in, so the board starts near the top.
-      const roof = phone ? 70 : 24, room = H - roof - n.say.offsetHeight - 14;
+      const roof = phone ? (brief ? 62 : 70) : 24, room = H - roof - n.say.offsetHeight - 14;
       const fit = h => { const s = Math.min(1, room / h); return { s, y: roof + Math.max(0, (room - h * s) * .5) }; };
       this.camA = fit(ry + Math.max(h0, phone ? 0 : h1) + 18);
 
@@ -456,20 +470,15 @@
       const th = Math.max(...WORDINGS.map(w => C[w.id].h));
       this.t = { x: tx, w: trackW, line: py + 28 + 30, y: py + 28 + 30 + 32, h: th, px: tx - (phone ? pad : 18), pw: phone ? W : trackW + 36 }; // px, pw: the row's panel. On a phone it runs off the screen, as the cards do.
       this.camT = fit(this.t.y + th + 18);
+      const edge = this.t.edge = phone ? (W + W * this.camT.s) / 2 / this.camT.s + 8 : 0; if (phone) this.t.pw = edge - this.t.px; // the screen's right edge, in the board's own measure
 
-      // The result: the best wording of each argument, in order. On a phone, each side keeps its first argument.
+      // The result: the best wording of each argument, in order. On a phone, both sides stand in the same place and the switch picks one.
       const z = this.z = { pos: {}, head: [], colH: [] };
-      if (phone) {
-        let y = hy;
-        [['test+', 0], ['cure+', 1]].forEach(([k, i]) => { z.head[i] = y; y += hh + 14; z.pos[k] = y; z.colH[i] = C[k].h; y += C[k].h + 36; });
-        this.camZ = fit(y - 12);
-      } else {
-        SIDES.forEach((s, i) => { let y = ry; z.head[i] = hy; [...s.args].sort((a, b) => b.votes - a.votes).forEach(a => { const k = a.best ? a.id + '+' : a.id; z.pos[k] = y; y += C[k].h + rowGap + 10; }); z.colH[i] = y - ry - rowGap + 4; });
-        this.camZ = fit(ry + Math.max(...z.colH) + 18);
-      }
+      SIDES.forEach((s, i) => { let y = ry; z.head[i] = hy; [...s.args].sort((a, b) => b.votes - a.votes).forEach(a => { const k = a.best ? a.id + '+' : a.id; z.pos[k] = y; y += C[k].h + rowGap + 10; }); z.colH[i] = y - ry - rowGap + 4; });
+      this.camZ = fit(ry + Math.max(...z.colH) + 18);
 
       const mid = x => x + colW / 2, ym = qh + wire / 2;
-      this.wirePaths.forEach((p, i) => p.setAttribute('d', phone ? `M${W / 2} ${qh}V${hy}` : i === 2 ? `M${W / 2} ${qh}V${hy}` : `M${W / 2} ${qh}V${ym}H${mid(this.g.x[i])}V${hy}`));
+      this.wirePaths.forEach((p, i) => p.setAttribute('d', phone ? i < 2 ? `M${W / 2} ${qh}V${ym}H${x0 + colW * (.25 + i / 2)}V${qh + wire}` : '' : i === 2 ? `M${W / 2} ${qh}V${hy}` : `M${W / 2} ${qh}V${ym}H${mid(this.g.x[i])}V${hy}`));
       // The evidence stands on a tilted floor, where a thing's size gives its place: y = horizon + slope * size.
       // Each claim has a middle x, and a size before and after the votes. The line's two ends are sizes too.
       const sc = this.sc = Math.min(1, H / (phone ? 740 : 780)), FL = this.FL = (phone ? 700 : 900) * sc, // a short screen sees the same land, smaller
@@ -490,7 +499,7 @@
       n.map.style.transformOrigin = `50% ${up}px`;
 
       const row = this.camT; this.rowCard = { x: (W - W * row.s) / 2 + this.t.x * row.s, y: row.y + this.t.y * row.s, k: tw * row.s / ew };
-      this.rowLine = { x: (W - W * row.s) / 2 + this.t.x * row.s, y: row.y + this.t.line * row.s, w: (phone ? W - this.t.x + 20 : this.t.w) * row.s };
+      this.rowLine = { x: (W - W * row.s) / 2 + this.t.x * row.s, y: row.y + this.t.line * row.s, w: (phone ? this.t.edge - this.t.x : this.t.w) * row.s };
       this.markH = n.mark.offsetHeight; this.purposeH = n.purpose.offsetHeight;
       const wide = el => { const a = [...el.children].map(c => [c.offsetLeft, c.offsetLeft + c.offsetWidth]); return Math.max(...a.map(q => q[1])) - Math.min(...a.map(q => q[0])); };
       this.markW = wide(n.mark); this.purposeW = wide(n.purpose);
@@ -621,37 +630,47 @@
       const gone = smooth(clamp(onRow * 2.6)); // what isn't part of the row leaves in the first part of the turn
       const inn = i => ease(clamp(span(p, T.board) * 2.1 - i * .16)); // the parts arrive in turn, as a board draws itself
       const u = span(p, T.rank), v = span(p, T.word);
+      const sw = phone ? inout(span(p, T.swap)) : 0; // which side a phone shows: 0 the first, 1 the second
       const flip = back > 0 ? 1 : phone ? smooth(clamp(turn * 2.2)) : gone, flop = smooth(clamp(phone ? back * 2 - 1 : back * 5 - 4));
 
       const q = inn(0);
       this.put(n.q, (W - g.qw) / 2, (1 - q) * 26, q);
-      this.wirePaths.forEach((w, i) => { w.style.strokeDashoffset = (1 - inn(1)).toFixed(3); w.style.opacity = (phone ? (i ? 0 : 1) : i === 2 ? smooth(clamp(onRow * 3 - 2)) : 1 - gone).toFixed(3); });
+      if (phone) {
+        const ty = g.qh + g.wire, o = inn(1.4);
+        this.put(n.tabs, g.x[0], ty + (1 - o) * 24, o);
+        const half = g.colW / 2 - 4;
+        this.tabOn.style.clipPath = `inset(4px ${(4 + half * (1 - sw)).toFixed(1)}px 4px ${(4 + half * sw).toFixed(1)}px round 5px)`;
+        this.wirePaths[2].setAttribute('d', this.slim ? '' : `M${(g.x[0] + g.colW * (.25 + sw / 2)).toFixed(1)} ${ty + g.th0}V${g.hy}`);
+      }
+      this.wirePaths.forEach((w, i) => { w.style.strokeDashoffset = (1 - inn(phone && i === 2 ? 2 : 1)).toFixed(3); w.style.opacity = (phone ? 1 : i === 2 ? smooth(clamp(onRow * 3 - 2)) : 1 - gone).toFixed(3); });
 
       SIDES.forEach((s, i) => {
-        const away = i === 0 ? 0 : phone ? 1 - smooth(clamp(back * 2 - 1)) : gone, hi = inn(2 + i * .6), slide = i && !phone ? onRow * 90 : 0;
+        const away = phone ? (i ? 1 - smooth(clamp(sw * 2)) : sw < 1 ? 0 : 1) : i ? gone : 0, hi = inn(2 + i * .6), slide = i && !phone ? onRow * 90 : 0;
         const open = i ? 0 : smooth(clamp((onRow - .25) / .75)), wide = mix(g.colW, tr.pw, open); // the first column opens sideways into the row
-        const hx = i === 0 ? mix(g.x[0], tr.px, onRow) : g.x[1] + slide, hy = phone && i ? z.head[1] : mix(g.hy, z.head[i], back);
-        const ho = hi * (1 - away);
-        this.put(n['head' + i], hx, hy + (1 - hi) * 22, ho);
+        const hx = i === 0 ? mix(g.x[0], tr.px, onRow) : g.x[1] + slide, hy = mix(g.hy, z.head[i], back);
+        const ho = hi * (1 - away), bar = this.slim ? 0 : 1;
+        this.put(n['head' + i], hx, hy + (1 - hi) * 22, ho * bar);
+        if (phone) n['head' + i].style.color = `rgba(255,255,255,${smooth(clamp((i ? sw : 1 - sw) * 2 - 1)).toFixed(3)})`; // one name leaves before the other comes
         n['head' + i].style.width = wide.toFixed(1) + 'px';
-        const ph = mix(g.colH[i], z.colH[i], back) + (phone && back > 0 ? mix(0, 0, back) : 0), top = hy + g.hh / 2;
+        const ph = phone && back > 0 ? mix(z.colH[0], z.colH[1], sw) : mix(g.colH[i], z.colH[i], back), top = hy + g.hh / 2;
         const panel = n['panel' + i];
-        panel.style.width = wide.toFixed(1) + 'px'; panel.style.height = mix(mix(g.ry, phone ? z.head[i] + g.hh + 14 : g.ry, back) + ph + 18 - top, tr.y + tr.h + 20 - top, open).toFixed(1) + 'px';
+        panel.style.width = wide.toFixed(1) + 'px'; panel.style.height = mix(g.ry + ph + 18 - top, tr.y + tr.h + 20 - top, open).toFixed(1) + 'px';
         this.put(panel, hx, top, ho);
         // The line the votes sit on. The first one lies down, a quarter turn, and stands up again.
-        const len = g.colH[i] + 18, grown = inn(4 + i * .4), lo = grown * (1 - away) * (phone ? 1 - smooth(clamp(back * 4)) : 1);
+        const len = g.colH[i] + 18, grown = inn(4 + i * .4), lo = grown * (1 - away);
         const ax = g.x[i] + slide + 22, ay = g.py + 28 + 6, r = i === 0 ? smooth(clamp((onRow - .3) / .7)) : 0;
-        const lx = mix(ax, tr.x, r), ly = mix(ay, tr.line, r), L = mix(len * grown, tr.w + (phone ? W - tr.x - tr.w + 20 : 0), r * r * r) * (1 - .5 * Math.sin(Math.PI * r));
+        const lx = mix(ax, tr.x, r), ly = mix(ay, tr.line, r), L = mix(len * grown, (phone ? tr.edge - tr.x : tr.w), r * r * r) * (1 - .5 * Math.sin(Math.PI * r));
         n['axis' + i].style.height = '100px';
         if (i === 0 && p > T.tilt[0] && !back) { n.axis0.style.visibility = n.tip0.style.visibility = 'hidden'; } else {
         this.put(n['axis' + i], lx - 1, ly, lo, ` rotate(${(-90 * r).toFixed(2)}deg) scaleY(${(L / 100).toFixed(4)})`);
         this.put(n['tip' + i], lx - 7, ly - 1, lo, ` rotate(${(-90 * r).toFixed(2)}deg)`); }
-        const po = inn(4.4 + i * .4) * (1 - away) * (phone ? 1 - smooth(clamp(back * 2)) : 1);
+        const po = inn(4.4 + i * .4) * (1 - away);
         this.put(n['pillV' + i], mix(g.x[i] + slide + 5.5, tr.x, r), g.py, po * (i === 0 ? 1 - gone : 1));
       });
-      this.put(n.pillH, mix(g.x[0], tr.px, onRow) + tr.x - tr.px, g.py, smooth(clamp(onRow * 3 - 2)) * (phone ? 1 - clamp(back * 2.4) : 1));
+      this.put(n.pillH, mix(g.x[0], tr.px, onRow) + tr.x - tr.px, g.py, smooth(clamp(onRow * 3 - 2)));
 
-      // Arguments, ordered by importance
+      // Arguments, ordered by importance. On a phone, one side's leave toward their own tab as the other's arrive.
+      const side = i => !phone ? 1 : smooth(clamp((i ? sw : 1 - sw) * 1.45 - .45)), shift = i => phone ? (i ? 1 - sw : -sw) * 56 : 0;
       SIDES.forEach((sd, i) => sd.args.forEach((arg, k) => {
         const c = C[arg.id]; let y = g.ry, up = 0;
         sd.args.forEach((o, j) => { if (j !== k) y += ahead(sd.X, k, j, u) * (C[o.id].h + g.rowGap); });
@@ -663,13 +682,13 @@
         else if (arg.best) this.pose(c, x + onRow * 90, y + (1 - e) * 26, e * (phone || back > 0 ? 0 : 1 - gone), up);
         else { // the rest step aside for the row, and return in the result
           const yy = mix(y, z.pos[arg.id] ?? y, back);
-          this.pose(c, x + (i ? onRow * 90 : 0), yy + (1 - e) * 26 + (i ? 0 : onRow * 60), phone ? (i ? 0 : e * (turn > 0 && back > 0 ? 0 : 1 - gone)) : e * (1 - gone), up);
+          this.pose(c, x + shift(i) + (i && !phone ? onRow * 90 : 0), yy + (1 - e) * 26 + (i ? 0 : onRow * 60), e * (1 - gone) * side(i), up);
         }
       }));
       // The best wording of each, in the result
       [['test+', 0, 61], ['cure+', 1, 52]].forEach(([k, i, votes]) => {
         const c = C[k], x = g.x[i] + g.gut; this.count(c, votes);
-        this.pose(c, x + (i && !phone ? (1 - back) * 90 : 0), z.pos[k], i ? (phone ? smooth(clamp(back * 2 - 1)) : back > 0 ? 1 - gone : 0) : flop, 0);
+        this.pose(c, x + shift(i) + (i && !phone ? (1 - back) * 90 : 0), z.pos[k], (i ? (back > 0 ? 1 - gone : 0) : flop) * side(i), 0);
       });
 
       // Wordings of one argument, ordered by articulation
@@ -834,7 +853,7 @@
   }
 
   // ---------- Running it ----------
-  const track = $('#track'), stills = $('#stills'), top = $('#top'), site = $('#site');
+  const track = $('#track'), still = $('#stills'), top = $('#top'), site = $('#site');
   const probe = document.createElement('div');
   probe.style.cssText = 'position:absolute;visibility:hidden;width:0;height:100vh;height:100svh;pointer-events:none'; document.body.append(probe);
   let scene = null, frames = [], shown = null, born = 0, last = 0, raf = 0;
@@ -844,9 +863,9 @@
 
   function build() {
     cancelAnimationFrame(raf);
-    track.replaceChildren(); stills.replaceChildren(); scene = null; frames = [];
+    timing(); track.replaceChildren(); still.replaceChildren(); scene = null; frames = [];
     if (reduced.matches) {
-      STILLS.forEach((p, i) => { const h = document.createElement('div'); h.className = 'still'; if (i === 2) h.id = 'example'; stills.append(h); const s = new Scene(h, false); s.at = p; s.render(p, 0); frames.push(s); });
+      stills().forEach((p, i) => { const h = document.createElement('div'); h.className = 'still'; if (i === 2) h.id = 'example'; still.append(h); const s = new Scene(h, false); s.at = p; s.render(p, 0); frames.push(s); });
     } else {
       track.style.height = `calc(${T.last * 100}svh + 100lvh)`;
       scene = new Scene(track, true); track.append(mark);
@@ -883,7 +902,7 @@
   }
   addEventListener('scroll', chrome, { passive: true });
   addEventListener('resize', refit);
-  reduced.addEventListener('change', build);
+  reduced.addEventListener('change', build); small.addEventListener('change', build);
   build();
   document.fonts?.ready.then(() => { size = ''; refit(); });
 
