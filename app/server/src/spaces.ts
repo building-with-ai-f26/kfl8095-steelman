@@ -72,12 +72,16 @@ interface SpaceWriteSteps<Loaded> {
    * already in its own space, and a move into the space a board is already in answers already done before it asks
    * for the space's lock. So Make public never waits on a board that waits on Make public's own space.
    *
-   * Two circles are left, and in each Postgres aborts one of the writes, which answers a 500 that can be retried, as
-   * the builder accepts for removals (answer 9 of Nov 29). Nothing retries a write itself. The first needs two
-   * spaces to go public at once while two boards cross between them, one each way. The second is account deletion,
-   * which holds each space FOR UPDATE (boardHeirsBySpace and handOverSpaces in account.ts) before it holds that
-   * space's boards. A board write in such a space that has already held its board, and then updates it twice, waits
-   * on the space for its key share while the deletion waits on that board.
+   * Account deletion takes its spaces (boardHeirsBySpace and handOverSpaces in account.ts) before the boards in them,
+   * and turning off a space's AI takes its space before the jobs that a board write may hold, so both hold the space
+   * FOR NO KEY UPDATE too (I-08).
+   *
+   * Two circles are known to be left, and in each Postgres aborts one of the writes, which answers a 500 that can be
+   * retried, as the builder accepts for removals (answer 9 of Nov 29). Nothing retries a write itself. The first needs
+   * two spaces to go public at once while two boards cross between them, one each way. The second needs three writes at
+   * once (I-08): a steelman in a space is deleted, restored, or erased, which holds the board and then needs its key to
+   * the space; someone on it who isn't in that space deletes their account, which holds the account and waits on the
+   * board; and an invitation of that same person holds the space FOR UPDATE and waits on their account.
    */
   boardsAfter?: true;
   /** Step 4. Null when the thing isn't there. */
@@ -212,6 +216,9 @@ export async function updateSpaceSettings({ db, clock }: Services, spaceId: stri
 export async function setSpaceAi({ db, clock }: Services, spaceId: string, person: string | null, next: { on?: boolean | undefined; checks?: boolean | undefined; drafts?: boolean | undefined }): Promise<SpaceWriteResult> {
   return writeToSpace(db, spaceId, person, {
     action: "space_edit",
+    // Turning it off waits on the jobs on the space's boards, and deleting one of those steelmen holds its jobs while it
+    // can need its key to the space.
+    boardsAfter: true,
     load: async (trx) => (await trx.selectFrom("space").select(["ai_on", "ai_checks", "ai_drafts"]).where("id", "=", spaceId).executeTakeFirst()) ?? null,
     async change(trx, now) {
       const after = { on: next.on ?? now.ai_on, checks: next.checks ?? now.ai_checks, drafts: next.drafts ?? now.ai_drafts };
@@ -285,16 +292,18 @@ async function publicSpacesOwned(trx: Trx, person: string): Promise<number> {
 }
 
 /**
- * The boards in the space, not deleted, shared with everyone in it, whose Owner (their board_member Owner, not who made
+ * The boards in the space shared with everyone in it, whose Owner (their board_member Owner, not who made
  * them) isn't `owner`, in ID order, so they're taken in the order every write takes boards. Make public stops sharing
- * these, closed boards and boards whose Owner has left the space among them, and its question counts them.
+ * these, closed boards and boards whose Owner has left the space among them, and its question counts them. Deleted ones
+ * are among them too (I-08), so one restored later doesn't open to everyone who can now join; `countable` leaves them out
+ * for the question, which counts what people can see.
  */
-function othersSharedBoards(trx: Db | Trx, spaceId: string, owner: string) {
+function othersSharedBoards(trx: Db | Trx, spaceId: string, owner: string, countable = false) {
   return trx
     .selectFrom("board as b")
     .select(["b.id", "b.link_role as linkRole"])
     .where("b.space_id", "=", spaceId)
-    .where("b.deleted_at", "is", null)
+    .$if(countable, (query) => query.where("b.deleted_at", "is", null))
     .where("b.general_access", "=", "space")
     .where((eb) =>
       eb.not(
@@ -356,7 +365,7 @@ export async function readMakePublicCounts(db: Db, person: string, spaceId: stri
         .where("b.deleted_at", "is", null)
         .where("b.general_access", "=", "space")
         .executeTakeFirst();
-      return { members: Number(space.members ?? 0), shared: Number(own?.n ?? 0), unshared: (await othersSharedBoards(trx, spaceId, person)).length };
+      return { members: Number(space.members ?? 0), shared: Number(own?.n ?? 0), unshared: (await othersSharedBoards(trx, spaceId, person, true)).length };
     });
 }
 
@@ -374,7 +383,7 @@ export async function joinSpace({ db, clock }: Services, spaceId: string, person
   if (!itemIdInput.safeParse(spaceId).success) return { status: "not_found" };
   try {
     return await db.transaction().execute(async (trx) => {
-      const account = await trx.selectFrom("account").select("id").where("id", "=", person).where("deleted_at", "is", null).forKeyShare().executeTakeFirst();
+      const account = await trx.selectFrom("account").select("id").where("id", "=", person).where("deleted_at", "is", null).forShare().executeTakeFirst();
       if (!account) throw new RollBack({ status: "not_found" });
       const space = await trx.selectFrom("space").select("visibility").where("id", "=", spaceId).where("deleted_at", "is", null).forUpdate().executeTakeFirst();
       if (!space) throw new RollBack({ status: "not_found" });
@@ -435,7 +444,7 @@ export async function inviteToSpace({ db, clock }: Services, spaceId: string, pe
       if (member) return { account: account.id, member: { role: member.role, joinedVia: member.joined_via } };
       // Someone new: hold their account while they're added, so a deletion of it running now waits, then finds the
       // membership to end, or finishes first and they aren't found here.
-      const still = await trx.selectFrom("account").select("id").where("id", "=", account.id).where("deleted_at", "is", null).forKeyShare().executeTakeFirst();
+      const still = await trx.selectFrom("account").select("id").where("id", "=", account.id).where("deleted_at", "is", null).forShare().executeTakeFirst();
       return still ? { account: account.id, member: null } : null;
     },
     async change(trx, { account, member }) {
@@ -496,7 +505,7 @@ export async function removeFromSpace({ db, clock }: Services, spaceId: string, 
     // The block names their account, so it's held before the space, as their own deletion holds it (M3d-35). A
     // deletion running now finishes first, and then they're already out, or waits for the removal to finish.
     preLock: async (trx) => {
-      exists = (await trx.selectFrom("account").select("id").where("id", "=", account).forKeyShare().executeTakeFirst()) !== undefined;
+      exists = (await trx.selectFrom("account").select("id").where("id", "=", account).forShare().executeTakeFirst()) !== undefined;
     },
     load: async (trx) => {
       if (!exists) return null;

@@ -22,12 +22,13 @@ import { chooseTestUser, chosenTestUser, listTestUsers } from "./testUser.ts";
 import type { TestUser } from "./testUser.ts";
 import { forgetPlaces } from "./places.ts";
 import { forgetSentToStripe } from "./purchases.ts";
-import { cameFromHome, cameFromList, forgetOpening, lastAddress, leavesQuietly, noteReturn, plainClick } from "./opening.ts";
+import { cameFromHome, cameFromList, forgetOpening, lastAddress, leavesQuietly, noteDeleted, noteReturn, plainClick } from "./opening.ts";
 import { beforeZoom, holdBoard, putAway } from "./board/zoom.ts";
 import { watchPageChanges } from "./paging.ts";
 import { NavContext } from "./Spaces.tsx";
 import { SpaceSettings } from "./SpaceSettings.tsx";
 import { FindSpaces } from "./FindSpaces.tsx";
+import { RecentlyDeleted } from "./RecentlyDeleted.tsx";
 
 /**
  * The first page (M6-2, L-10), downloaded only for someone signed out at the address itself. If it can't be downloaded,
@@ -49,7 +50,7 @@ const FirstPage = lazy<() => React.ReactNode>(() =>
  * except New steelman's sheet (F-01), at /new, and a person's profile (L-03), at /u/<username>.
  * A space's page, /s/<space ID>, is the list showing only that space's boards; its settings are
  * /s/<space ID>/settings, and New space is /spaces/new (M3d-19). Find spaces, the public spaces you haven't joined,
- * is /spaces/find (M3d-20); signed out, SignedIn asks for sign-in and shows none of them.
+ * is /spaces/find (M3d-20); signed out, SignedIn asks for sign-in and shows none of them. Recently deleted is /deleted (I-08).
  *
  * Signed out, / is the first page (M6-2, L-10), whose Sign in leads to the card at /sign-in. Signed in, / is Home, and
  * /sign-in leads there.
@@ -84,8 +85,8 @@ export function App({ path: first = typeof window === "undefined" ? "/" : window
   /** Whether the sidebar, folded behind its button under 900 px, is open (M3d-19). */
   const [navOpen, setNavOpen] = useState(false);
   const nav = useMemo(() => ({ open: navOpen, setOpen: setNavOpen }), [navOpen]);
-  /** The pages with the sidebar beside them: Home, a space's page, its settings, New space, and Find spaces. */
-  const withSidebar = link.kind === "home" || link.kind === "space-settings" || link.kind === "new-space" || link.kind === "find-spaces";
+  /** The pages with the sidebar beside them: Home, a space's page, its settings, New space, Find spaces, and Recently deleted. */
+  const withSidebar = link.kind === "home" || link.kind === "space-settings" || link.kind === "new-space" || link.kind === "find-spaces" || link.kind === "deleted";
   const shownPath = useRef(path);
   shownPath.current = path;
   const zoomShown = useRef(zoom);
@@ -110,6 +111,17 @@ export function App({ path: first = typeof window === "undefined" ? "/" : window
       // A board opens at its top, as a page load opens it.
       window.scrollTo(0, 0);
       show(next);
+    },
+    [show],
+  );
+  /** Deleted in its Settings (I-08): Your steelmen takes its place, with no step back to it, and offers Undo. */
+  const deletedHere = useCallback(
+    (board: string) => {
+      noteDeleted(board);
+      putAway();
+      window.history.replaceState(null, "", "/");
+      window.scrollTo(0, 0);
+      show("/");
     },
     [show],
   );
@@ -216,7 +228,7 @@ export function App({ path: first = typeof window === "undefined" ? "/" : window
           {link.kind === "sign-in" ? (
             <ToHome show={show} />
           ) : link.kind === "board" ? (
-            <Board key={link.board} boardId={link.board} version={link.version} comment={link.comment ?? null} zoom={zoom} onZoom={zoomTo} onShown={setBoardShown} onSpace={setBoardSpace} />
+            <Board key={link.board} boardId={link.board} version={link.version} comment={link.comment ?? null} zoom={zoom} onZoom={zoomTo} onShown={setBoardShown} onSpace={setBoardSpace} onDeleted={() => deletedHere(link.board)} />
           ) : link.kind === "account" ? (
             <Account />
           ) : link.kind === "profile" ? (
@@ -229,6 +241,10 @@ export function App({ path: first = typeof window === "undefined" ? "/" : window
           ) : link.kind === "find-spaces" ? (
             <NavContext.Provider value={nav}>
               <FindSpaces />
+            </NavContext.Provider>
+          ) : link.kind === "deleted" ? (
+            <NavContext.Provider value={nav}>
+              <RecentlyDeleted />
             </NavContext.Provider>
           ) : link.kind === "space-settings" || link.kind === "new-space" ? (
             <NavContext.Provider value={nav}>

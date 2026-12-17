@@ -115,15 +115,21 @@ export async function exportInvitations(db: Db, person: string): Promise<{ board
  * It never lowers a role and never touches the Owner's row: someone already on the board keeps the higher of their role
  * and the invited one, and now counts as invited, so turning the link off leaves them their role. Two requests at once
  * make one member row: the second finds the invitation gone, or meets the first's row on conflict.
+ *
+ * The steelman is held first, FOR KEY SHARE, as the member row's own foreign key holds it, and then the invitation is
+ * deleted. An erasure takes them in the same order (eraseBoard), so the two can't wait on each other (I-08). One that
+ * was erased while this waited lets nobody in. The delete reads the held row, so it can't run before it.
  */
 export async function takeUpInvite(db: Db | Trx, clock: Pick<Clock, "now">, boardId: string, person: string): Promise<void> {
   const now = clock.now();
   const oldest = new Date(now.getTime() - INVITE_LASTS_DAYS * DAY);
   await sql`
-    with taken as (
+    with held as materialized (
+      select b.id from board b where b.id = ${boardId} and b.deleted_at is null for key share
+    ), taken as (
       delete from invite i
-      using account a
-      where i.board_id = ${boardId} and a.id = ${person}
+      using held, account a
+      where i.board_id = held.id and a.id = ${person}
         and a.email_verified and a.deleted_at is null and a.suspended_at is null
         and i.email = lower(normalize(a.email, NFKC))
         and i.invited_at > ${oldest}

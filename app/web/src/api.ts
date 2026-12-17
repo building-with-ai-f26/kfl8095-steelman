@@ -3,7 +3,7 @@
 // tab is acting as (testUser.ts), and answers in the shared API types.
 
 import { SPACE_ADMINS_POST, tooManyMessage } from "@steelman/shared";
-import type { EmailNotifications, EmailInviteDone, PendingInvite, AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
+import type { EmailNotifications, EmailInviteDone, PendingInvite, AccountCredits, AccountJobs, CheckDetails, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer, AccountPurchases, AccountStatistics, Access, BoardChanges, BoardList, DeletedSteelman, BoardSnapshot, CombinePreview, CommentLinkState, FoundSpace, HideReason, FoundSpaces, HistoryEntry, MakePublicCounts, NewBoard, Person, Profile, PublicConfig, QueuedAction, ReportReason, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary, SpaceWriteAnswer, Standing, RefundPurchaseAnswer, StartPurchaseAnswer, StopJobAnswer, TestJobAnswer, UsernameChangeAnswer, WriteAnswer } from "@steelman/shared";
 import { analyticsOn } from "./analyticsChoice.ts";
 import { chosenTestUser } from "./testUser.ts";
 import { noteWrite } from "./opening.ts";
@@ -42,12 +42,12 @@ export async function readConfig(): Promise<PublicConfig> {
   }
 }
 
-/** Why a board can't be read: there's no such board, or this person may not open it. */
-export type Closed = "missing" | "no_access" | "signed_out";
+/** Why a board can't be read: there's no such board, its Owner deleted it and this person could open it (I-08), or they may not open it. */
+export type Closed = "missing" | "deleted" | "no_access" | "signed_out";
 
 /** The answer to a read the service refused, as a Closed, or null when it didn't refuse. */
-function closedBy(response: Response): Closed | null {
-  if (response.status === 404) return "missing";
+async function closedBy(response: Response): Promise<Closed | null> {
+  if (response.status === 404) return ((await response.json().catch(() => null)) as { reason?: string } | null)?.reason === "deleted" ? "deleted" : "missing";
   if (response.status === 403) return "no_access";
   if (response.status === 401) return "signed_out";
   return null;
@@ -55,7 +55,7 @@ function closedBy(response: Response): Closed | null {
 
 export async function readBoard(board: string): Promise<(BoardSnapshot & Standing) | Closed> {
   const response = await call("GET", `boards/${board}`);
-  const closed = closedBy(response);
+  const closed = await closedBy(response);
   if (closed) return closed;
   if (!response.ok) throw new Error(`Reading the board failed: ${response.status}`);
   return (await response.json()) as BoardSnapshot & Standing;
@@ -63,7 +63,7 @@ export async function readBoard(board: string): Promise<(BoardSnapshot & Standin
 
 export async function readChanges(board: string, after: number): Promise<(BoardChanges & Standing) | Closed> {
   const response = await call("GET", `boards/${board}/changes?after=${after}`);
-  const closed = closedBy(response);
+  const closed = await closedBy(response);
   if (closed) return closed;
   if (!response.ok) throw new Error(`Asking for changes failed: ${response.status}`);
   return (await response.json()) as BoardChanges & Standing;
@@ -145,6 +145,31 @@ export async function renameQuestion(board: string, question: string): Promise<A
 /** Closes the board now, or reopens it (M3b-6, I-05): the Owner's, in Settings. */
 export async function setClosed(board: string, closed: boolean): Promise<Answer> {
   return answerOf(await call(closed ? "PUT" : "DELETE", `boards/${board}/closed`));
+}
+
+/** Deletes the steelman, for 30 days (I-08): the Owner's. */
+export async function deleteSteelman(board: string): Promise<Answer> {
+  return answerOf(await call("DELETE", `boards/${board}`));
+}
+
+/** Restores a deleted steelman (I-08). One whose days are up isn't found. */
+export async function restoreSteelman(board: string): Promise<Answer> {
+  return answerOf(await call("PUT", `boards/${board}/restore`));
+}
+
+/** Erases a deleted steelman now, for good (I-08). */
+export async function eraseSteelman(board: string): Promise<Answer> {
+  return answerOf(await call("DELETE", `boards/deleted/${board}`));
+}
+
+/** The steelmen this person deleted and can still restore (I-08), or null when they can't be read. */
+export async function listDeletedSteelmen(): Promise<DeletedSteelman[] | null> {
+  try {
+    const response = await call("GET", "boards/deleted");
+    return response.ok ? ((await response.json()) as { boards: DeletedSteelman[] }).boards : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Turns the steelman's AI on or off (K-04, M4b-2): the Owner's. */

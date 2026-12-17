@@ -423,6 +423,11 @@ export function said(entry: HistoryEntry, view: ReaderView, boardId: string, onO
       return `reported that ${source} can’t be opened.`;
     case "source_available":
       return `cleared the report on ${source}.`;
+    // Deleting the steelman and restoring it (I-08), which show once it is back.
+    case "board_deleted":
+      return "deleted the steelman.";
+    case "board_restored":
+      return "restored the steelman.";
     default:
       return "changed the board.";
   }

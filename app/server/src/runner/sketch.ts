@@ -116,7 +116,7 @@ interface Tally {
 
 /** Why the sketch may no longer post: the asker's account, their role on a steelman that isn't closed, or AI turned off. */
 async function whyStop({ db, clock }: Services, board: string, asker: string): Promise<RunFailure | null> {
-  const found = await db.selectFrom("board").select(["closed_at", "closes_at"]).where("id", "=", board).executeTakeFirst();
+  const found = await db.selectFrom("board").select(["closed_at", "closes_at"]).where("id", "=", board).where("deleted_at", "is", null).executeTakeFirst();
   if (!found) return "no_longer_allowed";
   if (!(await db.transaction().execute((trx) => activeAccount(trx, asker)))) return "no_longer_allowed";
   const { role } = await entryTo(db, board, asker);

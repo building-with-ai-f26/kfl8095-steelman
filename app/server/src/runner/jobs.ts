@@ -15,7 +15,7 @@
 //   claim   moves a queued job to running, which only one caller can do.
 //   step    names the step a running job is on.
 //   finish  records what a running job cost and which model ran it.
-//   fail, stop, and cancel end a job that is still queued or running and give
+//   fail, stop, and cancel (a switch, or the steelman's deletion) end a job that is still queued or running and give
 //           its credit back through refundSpend, which refunds a spend once.
 //   sweep   fails and refunds a job that ran past its kind's time cap or
 //           waited in the queue too long. Nothing runs it on a timer: it runs
@@ -47,10 +47,14 @@
 // each other in a circle:
 //
 //   1. the person's account row: a start holds it FOR SHARE; Delete account
-//      holds it FOR UPDATE and a person's own AI switch updates it, so each
-//      waits for the other.
+//      holds it FOR NO KEY UPDATE and a person's own AI switch updates it,
+//      so each waits for the other. Postgres takes a key share of this row
+//      late, after every lock below: a refund does, and so does a change row,
+//      which names who made the change. Neither hold makes a key share wait,
+//      so it can't close a circle (I-08).
 //   2. the board's space row: a start holds it FOR SHARE; the space's AI
-//      switch holds it FOR UPDATE.
+//      switch and Delete account hold it FOR NO KEY UPDATE. Deleting a
+//      steelman takes a key share of it after its jobs, and doesn't wait.
 //   3. the board row: a start holds it FOR SHARE; every board write, the
 //      steelman's AI switch among them, updates it when it takes its change
 //      number.
@@ -123,6 +127,8 @@ export const NEW_BUYER_DAILY_CREDITS = 235;
  * one job can start the next at once.
  */
 export const DAILY_UNPAID_USD = 0.5;
+/** Why a job ended when its steelman was deleted (I-08). */
+const STEELMAN_DELETED = "steelman_deleted";
 /** How many drafts one person may start in an hour, whatever became of them, counted inside HOURLY_JOBS (M4f-1). */
 export const DRAFTS_PER_HOUR = 5;
 
@@ -554,15 +560,29 @@ export async function finishJobIn(trx: Trx, job: string, done: { costUsd: number
   return "done";
 }
 
-/** Whether the person's unpaid jobs that ended today (UTC) have cost DAILY_UNPAID_USD. The caller holds their credit account row. */
+/**
+ * Whether the person's unpaid jobs that ended today (UTC) have cost DAILY_UNPAID_USD. The caller holds their credit
+ * account row. Jobs that ended because someone else deleted the steelman aren't their doing, so the first such deletion
+ * in a day is excused, with every job of theirs it ended, whatever the steelman. Every later one counts, or two people,
+ * or one with two accounts, could start and delete in turn and run paid AI for nothing (I-08). One's own deletion always
+ * counts. A deletion's change row has the moment its jobs ended and names who made it.
+ */
 async function pastUnpaidLimit(trx: Trx, person: string, now: Date): Promise<boolean> {
   const unpaid: JobState[] = ["failed", "stopped", "cancelled"];
+  const today = startOfDay(now);
   const spent = await trx
     .selectFrom("ai_job")
     .select((eb) => eb.fn.sum<string | null>("cost_usd").as("usd"))
     .where("asked_by", "=", person)
     .where("state", "in", unpaid)
-    .where("ended_at", ">=", startOfDay(now))
+    .where("ended_at", ">=", today)
+    .where(
+      sql<boolean>`(ended_reason is distinct from ${STEELMAN_DELETED} or not exists (select 1 from (
+        select j.board_id, j.ended_at from ai_job j
+        where j.asked_by = ${person} and j.ended_reason = ${STEELMAN_DELETED} and j.ended_at >= ${today}
+          and not exists (select 1 from change c where c.board_id = j.board_id and c.kind = 'board_deleted' and c.at = j.ended_at and c.actor_id = j.asked_by)
+        order by j.ended_at, j.board_id limit 1) excused where excused.board_id = ai_job.board_id and excused.ended_at = ai_job.ended_at))`,
+    )
     .executeTakeFirstOrThrow();
   return Number(spent.usd ?? 0) >= DAILY_UNPAID_USD;
 }
@@ -669,6 +689,19 @@ export async function cancelQueuedJobs(trx: Trx, scope: SwitchScope, at: Date, k
     if ((await endJob(trx, id, { state: "cancelled", reason: `ai_off_${offBy}`, at, from: ["queued"] })) === "ended") cancelled++;
   }
   return cancelled;
+}
+
+/**
+ * Deleting a steelman (I-08) ends every queued and running job on it, whoever asked, and gives each one's credits back,
+ * inside the deletion's transaction, which already holds the board. The locks are cancelQueuedJobs's: the jobs in ID
+ * order, then every asker's credit account in account order. A refund also takes a key share of the asker's account row
+ * (credits.ts), which comes out of order and waits for nothing here: Delete account holds that row FOR NO KEY UPDATE.
+ * A run still on its way finds its job ended and saves nothing, and its cost is recorded when it ends (recordLateCost).
+ */
+export async function cancelJobsOfDeletedBoard(trx: Trx, board: string, at: Date): Promise<void> {
+  const active = await trx.selectFrom("ai_job").select(["id", "asked_by"]).where("board_id", "=", board).where("state", "in", ACTIVE).orderBy("id").forUpdate().execute();
+  for (const asker of [...new Set(active.map((job) => job.asked_by))].sort()) await lockCredits(trx, asker, at);
+  for (const { id } of active) await endJob(trx, id, { state: "cancelled", reason: STEELMAN_DELETED, at, from: ACTIVE });
 }
 
 /**

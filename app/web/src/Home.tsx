@@ -57,19 +57,26 @@
 // in the space yet and that only its admins add them, in the service's own
 // sentence, with no button. The prototype offers every joined space to
 // everyone in it; the app departs from it on purpose, as M3d-34 did.
+//
+// The Owner's card has a ⋯ menu with Delete (I-08; DeleteSteelman.tsx). An
+// Undo bar then stands in the post's place for ten seconds, and the sidebar
+// shows Recently deleted.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { SPACE_ADMINS_POST } from "@steelman/shared";
 import type { BoardList, BoardListing, SpaceCanvas } from "@steelman/shared";
 import type { SpaceAnswer } from "./api.ts";
-import { listBoards, listSpaces } from "./api.ts";
+import { listBoards, listSpaces, restoreSteelman } from "./api.ts";
+import { STEELMAN_DELETED, SteelmanMenu } from "./DeleteSteelman.tsx";
+import { UndoBar } from "./UndoBar.tsx";
+import { UNDO_MS } from "./board/session.ts";
 import { ExampleTag } from "./ExampleTag.tsx";
 import { Icon } from "./icons.tsx";
 import { FIND_SPACES_PATH, NEW_PATH, boardPath, spacePath } from "./links.ts";
 import { ago, fullDate } from "./when.ts";
 import { HOME_PLACE, rememberPlace } from "./places.ts";
-import { heldList, listScroll, noteOpening, plainClick, rememberList, takeReturn } from "./opening.ts";
+import { forgetDeleted, heldList, justDeleted, listScroll, noteDeleted, noteOpening, plainClick, rememberList, takeReturn } from "./opening.ts";
 import { shrinkInto } from "./board/zoom.ts";
 import { captureRects, duration, flip, play, reducedMotion } from "./board/motion.ts";
 import type { Rects } from "./board/motion.ts";
@@ -122,7 +129,11 @@ export function Home({
   const moving = useRef<{ rects: Rects; dropped: Dropped[] } | null>(null);
   /** Every board in the list, for the sidebar's counts; and the boards this page shows, which a space narrows. */
   const all = typeof list === "object" && list !== null ? list.boards : [];
-  const boards = boardsIn(all, spaceId);
+  /** The steelman the reader just deleted (I-08), here or in its Settings: its Undo bar stands in its post's place for ten seconds. */
+  const [gone, setGone] = useState(justDeleted);
+  /** The steelman Undo brought back, whose question then takes the cursor. */
+  const restored = useRef<string | null>(null);
+  const boards = boardsIn(gone?.listing ? all.filter((board) => board.id !== gone.id).toSpliced(gone.at, 0, gone.listing) : all, spaceId);
 
   // A search or a sort the reader makes. The posts' places are taken first, so they can slide from there.
   const change = (next: { query?: string; sort?: ListSort }) => {
@@ -178,6 +189,44 @@ export function Home({
     });
   }, []);
   useEffect(load, [load]);
+  const feedTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!gone) return;
+    forgetDeleted();
+    setSaid("The steelman is deleted.");
+    const timer = window.setTimeout(() => {
+      // The cursor was on Undo, which goes now, so it moves to the list's title rather than off the page.
+      if (document.activeElement?.closest(".sm-undo")) feedTitle.current?.focus({ preventScroll: true });
+      setGone(null);
+    }, UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [gone]);
+  const onDeleted = (board: BoardListing) => {
+    setGone(noteDeleted(board.id));
+    setLeaveProblem(null);
+    setList(heldList());
+  };
+  const undoDelete = (id: string) => {
+    void restoreSteelman(id).then(
+      (answer) => answer.status === "done" || answer.status === "already_done",
+      () => false,
+    ).then((back) => {
+      if (!back) return setLeaveProblem("Steelman couldn’t restore it. Try again.");
+      setLeaveProblem(null);
+      restored.current = id;
+      setSaid("The steelman is back.");
+      void listBoards().then((answer) => {
+        if (typeof answer === "object") rememberList(answer);
+        setList(answer);
+        setGone(null);
+      });
+    });
+  };
+  useLayoutEffect(() => {
+    if (gone || restored.current === null) return;
+    document.querySelector<HTMLElement>(`.sm-post h2 a[href="${boardPath(restored.current)}"]`)?.focus({ preventScroll: true });
+    restored.current = null;
+  }, [gone]);
   const page = useRef<HTMLDivElement>(null);
   // Back from a board opened here: the list as it was scrolled, the board shrinking into its post, and the cursor on it.
   // When there's no post on screen to shrink into, the list rises into place instead, as the other pages arrive.
@@ -217,7 +266,7 @@ export function Home({
     }
     setLeaveProblem(answer.status === "unreachable" ? "Your browser couldn’t reach Steelman. Try again." : "Steelman couldn’t take you out of the space. Try again.");
   };
-  const sidebar = <Sidebar spaces={spaces} counts={typeof list === "object" && list !== null ? countsBySpace(all) : null} at={spaceId ? { kind: "space", space: spaceId } : { kind: "home" }} />;
+  const sidebar = <Sidebar spaces={spaces} counts={typeof list === "object" && list !== null ? countsBySpace(all) : null} at={spaceId ? { kind: "space", space: spaceId } : { kind: "home" }} deleted={typeof list === "object" && list !== null ? list.deleted : 0} />;
   if (list === null || (spaceId && spaces === null)) return <HomeSkeleton sidebar={sidebar} rail={spaceId !== null} canvas={space?.canvas} />;
   if (list === "signed_out") return <p className="sm-meta">You’ve been signed out. Reload the page to sign in.</p>;
   if (spaceId && (!space || left !== null)) {
@@ -247,13 +296,15 @@ export function Home({
       </div>
     );
   }
+  const posts = shown(boards, sort, query);
+  const undo = gone ? <UndoBar label={STEELMAN_DELETED} onUndo={() => undoDelete(gone.id)} focused /> : null;
   const canvasOf = (board: BoardListing): SpaceCanvas => spaceOf(spaces, board.space)?.canvas ?? "stone";
   return (
     // A space's page sits on its space's canvas, and Home on the neutral one (the prototype's CSS, M3d-24).
     <div ref={page} className="sm-home sm-home-alone" data-rail={space ? "" : undefined} data-canvas={space?.canvas}>
       {sidebar}
       <main className="sm-feed">
-        <h1 id="sm-feed-title" className={space ? "sm-sr ph-no-capture" : "sm-sr"}>
+        <h1 ref={feedTitle} tabIndex={-1} id="sm-feed-title" className={space ? "sm-sr ph-no-capture" : "sm-sr"}>
           {space ? space.name : "Your steelmen"}
         </h1>
         {/* Above the list on a narrower screen; the rail's copy shows on a wide one (the prototype's CSS). */}
@@ -263,6 +314,8 @@ export function Home({
             {leaveProblem}
           </p>
         ) : null}
+        {/* Over the list when its post's place isn't known or isn't shown. */}
+        {gone && !posts.some((board) => board.id === gone.id) ? <div className="sm-feed-gone">{undo}</div> : null}
         {list === "failed" ? (
           <div className="sm-feed-empty" role="alert">
             <p>Steelman couldn’t load your steelmen.</p>
@@ -308,11 +361,17 @@ export function Home({
             <div ref={results} className="sm-feed-results">
               {/* Copies of the posts a change drops fade out here, under the posts, hidden from screen readers and the cursor. */}
               <div className="sm-feed-leaving ph-no-capture" aria-hidden="true" inert />
-              {shown(boards, sort, query).length ? (
+              {posts.length ? (
                 <ol className="sm-feed-list" aria-labelledby="sm-feed-title">
-                  {shown(boards, sort, query).map((board) => (
-                    <Post key={board.id} board={board} now={list.now} onOpen={onOpen} canvas={canvasOf(board)} space={space ? null : spaceOf(spaces, board.space)} />
-                  ))}
+                  {posts.map((board) =>
+                    board.id === gone?.id ? (
+                      <li key={board.id} className="sm-feed-gone">
+                        {undo}
+                      </li>
+                    ) : (
+                      <Post key={board.id} board={board} now={list.now} onOpen={onOpen} onDeleted={() => onDeleted(board)} canvas={canvasOf(board)} space={space ? null : spaceOf(spaces, board.space)} />
+                    ),
+                  )}
                 </ol>
               ) : (
                 <div className="sm-feed-nomatch">
@@ -330,11 +389,11 @@ export function Home({
                 </div>
               )}
             </div>
-            <p className="sm-live" role="status">
-              {said}
-            </p>
           </>
         )}
+        <p className="sm-live" role="status">
+          {said}
+        </p>
       </main>
       {space && typeof list === "object" ? (
         <aside className="sm-rail" aria-label="About this space">
@@ -350,13 +409,15 @@ interface PostProps {
   board: BoardListing;
   now: string;
   onOpen: ((path: string) => void) | undefined;
+  /** Its Owner deleted it, from its ⋯ menu (I-08). */
+  onDeleted(): void;
   /** The miniature's canvas: its space's, or stone. */
   canvas: SpaceCanvas;
   /** The board's space, named on Home's list; null on a space's own page, or for a board in no space. */
   space: { id: string; name: string } | null;
 }
 
-function Post({ board, now, onOpen, canvas, space }: PostProps) {
+function Post({ board, now, onOpen, onDeleted, canvas, space }: PostProps) {
   return (
     <li className="sm-post">
       <div className="sm-post-body">
@@ -413,6 +474,8 @@ function Post({ board, now, onOpen, canvas, space }: PostProps) {
             <span className="sm-sr"> {board.comments === 1 ? "comment" : "comments"}</span>
           </span>
         </div>
+        {/* Drawn at the end of the post's first line, and read after its question, which Tab reaches first. */}
+        {board.role === "owner" ? <SteelmanMenu steelman={board} onDeleted={onDeleted} /> : null}
       </div>
       <Thumb options={board.options} canvas={canvas} />
     </li>

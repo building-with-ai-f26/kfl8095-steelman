@@ -15,8 +15,11 @@
 //
 // The lock order, so two transactions never wait on each other: the account
 // row (when Delete account holds it) comes before the credit account row.
-// Nothing here locks an account row, and nothing that holds a credit account
-// row goes on to lock an account row.
+// Nothing here locks an account row itself, but Postgres does. Moving a
+// balance updates a credit account row that its transaction has updated
+// already, to lock it, and then Postgres checks the row's foreign key again,
+// which takes a key share of the account row. So Delete account holds that
+// row FOR NO KEY UPDATE, which a key share doesn't wait for (account.ts).
 
 import type { Kysely } from "kysely";
 import type { AccountCredits, CreditRow } from "@steelman/shared";

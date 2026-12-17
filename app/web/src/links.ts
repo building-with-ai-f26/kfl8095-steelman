@@ -44,6 +44,8 @@ export type Link =
   | { kind: "space-settings"; space: string }
   | { kind: "new-space" }
   | { kind: "find-spaces" }
+  /** Recently deleted (I-08). */
+  | { kind: "deleted" }
   | { kind: "new" }
   | { kind: "account" }
   | { kind: "privacy" }
@@ -57,6 +59,7 @@ export type Link =
 export function readLink(path: string): Link {
   if (/^\/account\/?$/.test(path)) return { kind: "account" };
   if (/^\/new\/?$/.test(path)) return { kind: "new" };
+  if (/^\/deleted\/?$/.test(path)) return { kind: "deleted" };
   if (/^\/privacy\/?$/.test(path)) return { kind: "privacy" };
   if (/^\/sign-in\/?$/.test(path)) return { kind: "sign-in" };
   if (path === "/u" || path.startsWith("/u/")) return { kind: "profile", username: PROFILE.exec(path)?.[1] ?? null };
@@ -115,3 +118,6 @@ export const NEW_SPACE_PATH = "/spaces/new";
 
 /** Find spaces: the public spaces you haven't joined (M3d-20, G-07). */
 export const FIND_SPACES_PATH = "/spaces/find";
+
+/** Recently deleted: the steelmen you can still restore (I-08). */
+export const DELETED_PATH = "/deleted";

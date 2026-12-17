@@ -272,8 +272,10 @@ export interface Database {
     general_access: Generated<string>;
     /** The role the link gives: "viewer", "voter", or "contributor". */
     link_role: Generated<string>;
-    /** Set when it was deleted with its owner's account, nobody else able to open it (Q11; migration 0009). Its text is erased. */
+    /** Set when it is gone for everyone: its Owner deleted it (I-08), or it was erased, by the daily run or with its Owner's account (Q11; migration 0009). Once erased, its text is gone. */
     deleted_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+    /** When its Owner deleted it (I-08; migration 0038). It can be restored while its question is still there (deleted-boards.ts). */
+    trashed_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** The space the board is in, or null (G-05, M3d-18; migration 0017). */
     space_id: ColumnType<string | null, string | null | undefined, string | null>;
     /** The steelman's AI switch, off until its Owner turns it on (K-04, M4b-1; migration 0022). */

@@ -995,6 +995,16 @@ export interface Profile {
 export interface BoardList {
   now: string;
   boards: BoardListing[];
+  /** How many deleted steelmen the reader can restore (I-08); left out when there are none, so Home offers Recently deleted only when something is in it. */
+  deleted?: number;
+}
+
+/** A steelman its Owner deleted and can still restore, in Recently deleted (I-08), and when it may be erased. */
+export interface DeletedSteelman {
+  id: string;
+  question: string;
+  deletedAt: string;
+  erasedAt: string;
 }
 
 /**
