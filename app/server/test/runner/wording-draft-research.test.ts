@@ -110,7 +110,7 @@ describe("a draft that found new pages", () => {
   test("M4f-8, K-03, K-02, C-01: posted with one of two new citations kept, its source, snapshot, and check arrive with the wording under one change number", async () => {
     const { b, job } = await queued("Look into families.");
     const reader = pages([1, 2], {}, { [found(1)]: { ...readPage(found(1)), answer: { ...(readPage(found(1)) as { answer: object }).answer, finalUrl: "https://found-1.test/final" } } as ReaderAnswer });
-    const { result, calls } = await run(job, reader, { search: [searched([found(1), found(2)])], write: [wroteCiting([2, 3])], check: [judged("supports"), judged("partly")] });
+    const { result, calls } = await run(job, reader, { search: [searched([found(1), found(2)])], write: [wroteCiting([2, 3])], check: [judged("supports"), judged("doesn't support")] });
 
     expect(result).toMatchObject({ status: "done" });
     expect(calls.map((call) => `${call.kind}:${call.step}`)).toEqual(["wording_draft:search", "wording_draft:write", "check:judge", "check:judge"]);
@@ -127,7 +127,7 @@ describe("a draft that found new pages", () => {
 
   test("M4f-9, K-01: the job's counts say how many new pages the model cited before its check, so the hover can tell a draft that cited none", async () => {
     const citing = await queued("Look into families.");
-    await run(citing.job, pages([1, 2]), { search: [searched([found(1), found(2)])], write: [wroteCiting([2, 3])], check: [judged("supports"), judged("partly")] });
+    await run(citing.job, pages([1, 2]), { search: [searched([found(1), found(2)])], write: [wroteCiting([2, 3])], check: [judged("supports"), judged("doesn't support")] });
     expect(await read.job(citing.job)).toMatchObject({ state: "done", draft_counts: { newPagesRead: 2, citations: 2, citationsKept: 1 } });
     const none = await queued("Look into families.");
     await run(none.job, pages([1, 2]), { search: [searched([found(1), found(2)])], write: [wroteCiting([])], check: [] });
@@ -160,12 +160,12 @@ describe("a draft that found new pages", () => {
     });
   }
 
-  test("M4f-8, K-02: a partly, a quote not on the page, and a page that wasn't opened are each dropped, and the draft posts with the first wording's sources", async () => {
+  test("M4f-8, K-02: a page that doesn't support the wording, a quote not on the page, and a page that wasn't opened are each dropped, and the draft posts with the first wording's sources", async () => {
     const { b, job } = await queued();
     const { result, calls } = await run(job, pages([1, 2]), {
       search: [searched([found(1), found(2)])],
       write: [wroteCiting([2, 3, 9])],
-      check: [judged("partly"), judged("supports", { quote: "These words are not on the page anywhere at all." })],
+      check: [judged("doesn't support"), judged("supports", { quote: "These words are not on the page anywhere at all." })],
     });
     expect(result).toMatchObject({ status: "done" });
     expect(calls.filter((call) => call.kind === "check")).toHaveLength(2);

@@ -15,6 +15,7 @@ import type { Locator, Page } from "@playwright/test";
 import { grantCredits } from "../server/src/credits.ts";
 import { FAKE_DRAFT_OPENING } from "../server/src/runner/fake-answers.ts";
 import type { RecordedAnswer } from "../server/src/runner/fake-answers.ts";
+import { readPage } from "../server/test/runner/check-world.ts";
 import { POLL_MS, expect, test } from "./support/board.ts";
 import type { JobsOption, TestBoard } from "./support/board.ts";
 import { find, poll, status } from "./support/screen.ts";
@@ -23,7 +24,10 @@ const LEAD = "Sunday is the only free day for many people who work weekdays.";
 const NOTE = "the second clause";
 const SHOTS = process.env.M4F4_SHOTS;
 
-const drafts = (script?: JobsOption["script"], answers?: readonly RecordedAnswer[]): JobsOption => ({ environment: "staging", ...(script ? { script } : {}), wordingDraft: answers ? { answers } : {} });
+/** The source the rows' first wordings cite, which a draft carries over: without one it posts nothing (Dec 17). */
+const SURVEY = "https://example.org/survey";
+
+const drafts = (script?: JobsOption["script"], answers?: readonly RecordedAnswer[]): JobsOption => ({ environment: "staging", ...(script ? { script } : {}), wordingDraft: { pages: { [SURVEY]: readPage(SURVEY) }, ...(answers ? { answers } : {}) } });
 const answered = (wording: string): RecordedAnswer => ({ delayMs: 10, costUsd: 0.002, outcome: { kind: "answer", output: { wording } } });
 const failure: RecordedAnswer = { delayMs: 10, costUsd: 0, outcome: { kind: "failure", reason: "The fake model failed." } };
 
@@ -69,9 +73,13 @@ const times = (text: string, sentence: string) => text.split(sentence).length - 
 const STUDENTS = "Students need a quiet place to study before Monday exams.";
 const studentsRow = (page: Page): Locator => page.locator(".sm-idea").filter({ has: page.locator(".sm-claim", { hasText: STUDENTS }) }).first();
 
-/** AI on for the demo board, and `credits` for jordan_w, a Contributor. */
+/** AI on for the demo board, a source on two rows' first wordings, and `credits` for jordan_w, a Contributor. */
 async function ready(board: TestBoard, credits = 12): Promise<void> {
   await board.api("maya.chen").put("ai", { on: true });
+  for (const wording of [LEAD, STUDENTS]) {
+    const { version } = await find(board, wording);
+    await board.api("maya.chen").post(`versions/${version}/sources`, { id: board.ids.itemId(), name: "The survey", locator: SURVEY, finding: "", backsUp: "", limits: "" });
+  }
   if (credits > 0) await board.inDatabase((db) => db.transaction().execute((trx) => grantCredits(trx, { account: board.demo.people.jordan_w, amount: credits, causedBy: null, at: board.clock.now() })));
 }
 

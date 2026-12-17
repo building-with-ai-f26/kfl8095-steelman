@@ -22,8 +22,8 @@ const RESULTS = join(import.meta.dirname, "..", "evals", "results");
 const GEMINI = "google/gemini-4-hydrogen";
 /** The fingerprints the runs' own summaries named for Gemini 4 Hydrogen. */
 const RUNS: Record<DraftKind, string> = {
-  wording_draft: "wording-draft-300c03d7ced0821b",
-  argument_draft: "argument-draft-bded194f173d4d65",
+  wording_draft: "wording-draft-48ee6c9679ac90a7",
+  argument_draft: "argument-draft-06f28626e62756f3",
   wording_sketch: "wording-sketch-e2a3ed2b9a49c465",
   argument_sketch: "argument-sketch-3265274599e32412",
 };
