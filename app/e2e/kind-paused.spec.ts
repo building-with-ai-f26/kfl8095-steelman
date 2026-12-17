@@ -27,7 +27,7 @@ for (const width of [1280, 375]) {
     await leadRow(page).getByRole("button", { name: "Compare 2 wordings of this argument" }).click();
     await leadRow(page).locator(".sm-track").getByRole("button", { name: "Suggest a better version" }).click();
     await page.getByRole("form", { name: "Suggest a version" }).getByRole("button", { name: "AI draft", exact: true }).click();
-    await expect(aiForm(page).locator(".sm-ai-start")).toHaveText("Start · 1 credit");
+    await expect(aiForm(page).locator(".sm-ai-price")).toHaveText("1 credit");
 
     // The reprice switches the draft without sources off while the form is open.
     await board.inDatabase((db) =>
@@ -36,8 +36,8 @@ for (const width of [1280, 375]) {
     await aiForm(page).locator(".sm-ai-start").click();
 
     await expect(aiForm(page).getByRole("status")).toHaveText(PAUSED);
-    await expect(aiForm(page).locator(".sm-ai-start")).toHaveText("Start · 10 credits");
-    await expect(aiForm(page).getByRole("button", { name: "Search", exact: true })).toHaveCount(0);
+    await expect(aiForm(page).locator(".sm-ai-price")).toHaveText("10 credits");
+    await expect(aiForm(page).getByRole("switch", { name: "Search", exact: true })).toHaveCount(0);
     expect(((await board.api("jordan_w").get("../../account/jobs")) as { balance: number; running: unknown[]; paused: string[] }).balance).toBe(12);
     expect(((await board.api("jordan_w").get("../../account/jobs")) as { running: unknown[] }).running).toEqual([]);
     // The refused start's 409 is the browser's only console line, as buy-credits.spec.ts allows for its refusals.
