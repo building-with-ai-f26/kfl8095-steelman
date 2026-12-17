@@ -5919,6 +5919,10 @@ On pull request 249, "a card closed and opened again while its check runs" faile
 | Credible products | Google Drive, Notion, Figma, GitHub, and Trello, read on December 17 and compared in `plans/build-plan.md` (M6-8) |
 | Not checked | Staging, a real phone, and a screen reader. What the second reader's fixes show was checked by browser tests and not looked at by eye. A check that another person queued on a steelman that is erased with its Owner's account isn't cancelled by the erasure: it fails when it runs, with its credit back. Nobody is told that a steelman they are on was deleted, other than by its link. One whose closing time passed while it was deleted comes back closed |
 
+## December 17 — The builder approves deleting's privacy sentences and two old test edits (I-08, M-07)
+
+The builder approved the new privacy sentences on both pages. The app's page also said that the record of changes is kept "for as long as the steelman exists", which deleting makes untrue, since the record outlasts an erased steelman. It now says "We keep what you write for as long as the steelman exists." Two existing tests were edited with the builder's approval: `app/web/test/privacy-case-votes.test.ts` expects both pages' new date, and `app/e2e/privacy-steelmen.spec.ts` expects the shorter sentence.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

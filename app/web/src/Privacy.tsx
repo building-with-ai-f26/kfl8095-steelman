@@ -218,7 +218,7 @@ export function Privacy() {
           On our test site, the daily clean-up runs only when the site is updated, so codes, sessions, records of emails, and held usernames can stay there longer than this list says.
         </li>
         <li>Google Cloud keeps request logs, which hold your IP address, your browser, and the address of each page you visit, for 30 days. It keeps Steelman’s own log for 30 days too.</li>
-        <li>We keep what you write, and the record of changes to a steelman, for as long as the steelman exists.</li>
+        <li>We keep what you write for as long as the steelman exists.</li>
         {/* I-08: deleting a steelman. A draft for the builder to approve before it reaches production. */}
         <li>
           The owner of a steelman can delete it, and then nobody can open it. We keep a deleted steelman for 30 days so that its owner can restore it, and then we erase what everyone wrote on
