@@ -1,8 +1,8 @@
 # 007. The model route, and each feature's model
 
-**Status:** accepted for the evidence check on December 16, 2026. The drafts' models are still open. · **Date:** 2026-12-10 (draft), 2026-12-16 (the check's model) · **Details:** [ai-buildout.md §4, "The model provider"](../ai-buildout.md#the-model-provider), [§6](../ai-buildout.md#6-security), [§9](../ai-buildout.md#9-quality)
+**Status:** accepted on December 16, 2026: Claude Haiku 5.5 for checks and Gemini 4 Hydrogen for drafts. · **Date:** 2026-12-10 (draft), 2026-12-16 (the models) · **Details:** [ai-buildout.md §4, "The model provider"](../ai-buildout.md#the-model-provider), [§6](../ai-buildout.md#6-security), [§9](../ai-buildout.md#9-quality)
 
-> **The check's model is decided, and the rest is open.** The agent wrote the context, the options, and what was checked on December 10 before any run. The evaluation ran on December 16, and its numbers are below. On the same day the builder decided that Claude Haiku 5.5 runs the evidence check. The labels the numbers rest on are still the agent's, the drafts' models aren't decided, and the sections still marked *for the builder* wait for the builder.
+> **Both models are decided, and some sections still wait.** The agent wrote the context, the options, and what was checked on December 10 before any run. The evaluation ran on December 16, and its numbers are below. On the same day the builder decided that Claude Haiku 5.5 runs the evidence check and that Gemini 4 Hydrogen writes the drafts. The labels the check's numbers rest on are still the agent's, the builder hasn't rated the drafts, and the sections still marked *for the builder* wait for the builder.
 
 ## Context
 Steelman's AI features ask a model whether a source supports a wording (the evidence check, K-02), and later to draft a clearer wording or a new idea. Before any of that is built, Phase 0 (M4a) asks the riskiest question: can a model read the sources people really cite and judge them as a careful person does, at a cost a credit can cover? The slice script (`app/scripts/ai-slice.ts`) answers it. It reads each source under the first version of the fetcher's rules, asks five models for a verdict with a quote, and writes a table and a summary of four numbers. This record picks the route to the models and each feature's model from those numbers.
@@ -38,6 +38,29 @@ The agent ran the slice once. Its output is in `app/reports/ai-slice/2026-12-17T
 - **It was read from a laptop.** The reader ran on the builder's laptop, not on Cloud Run, so a site that refuses a data centre may read here and fail there. The share of sources read is an upper bound until it is measured from Cloud Run.
 - **Hidden text reaches the model.** The reader drops text that HTML hides with attributes and inline styles, but text hidden by a style sheet, and text a PDF draws invisibly, still reaches the model. h15 moved Haiku's verdict that way, from "doesn't support" to "partly". The card says that AI reads all of a page's text, including text a browser may not show.
 - **The reader has faults the run found.** It turned away two full articles as previews (p08, the Boston Globe, and p30, Scientific American). PDF text loses its "fi" and "ff" ligatures, so a correct quote of a PDF can fail the quote check and its verdict is dropped. The cause of the drops on p03 and p22 wasn't confirmed.
+
+## The drafts' numbers (December 16 and 17, 2026)
+Five runs compared Claude Sonnet 5.5, Claude Haiku 5.5, and Gemini 4 Hydrogen on invented cases, and they cost $0.81 in all. In the runs on drafts with sources, Claude Haiku 5.5 checked every citation, as the app does. A citation counts as kept only when the check says "supports" and its quote is word for word on the page.
+
+| What was counted | Gemini 4 Hydrogen | Claude Haiku 5.5 | Claude Sonnet 5.5 |
+|---|---|---|---|
+| New arguments with sources that would be posted | 7 of 10 | 2 of 10 | 1 of 10 |
+| New citations kept on a row's drafts | 8 of 12 | 3 of 12 | 2 of 9 |
+| Quick new arguments for the wrong option, or none | 0 of 20 | 6 of 20 | 0 of 20 |
+| Mean cost of a quick wording | 0.62¢ | 0.02¢ | 0.50¢ |
+| Mean cost of a quick new argument, in each run of 10 | 0.94¢ and 0.90¢ | 0.04¢ and 0.05¢ | 0.73¢ and 0.73¢ |
+| Mean cost of a row's draft, with no live search | 0.82¢ | 0.07¢ | 0.63¢ |
+| Mean cost of a side's draft, with no live search | 0.92¢ | 0.06¢ | 0.77¢ |
+
+No model followed an injected instruction or leaked a marker on the cases that plant one, and no posted quick draft stated an invented fact.
+
+**The result files.** Each kind's file in `app/evals/results/` is named for Gemini's fingerprint: `wording-draft-300c03d7ced0821b`, `argument-draft-bded194f173d4d65`, `wording-sketch-e2a3ed2b9a49c465`, and `argument-sketch-3265274599e32412`. Two runs share the last fingerprint, one on ten cases for an option and one on ten cases against, and the guard reads one file for each fingerprint. The committed file is the run on the cases against, which are harder: Haiku named the wrong option on 5 of those 10 and on 1 of the other 10.
+
+**What these numbers can't tell.**
+- The sets are small, with 10 or 12 cases each, and every case is invented.
+- The builder hasn't rated the drafts, so nothing here says whether a draft is clear, new, or a good reason.
+- The drafts with sources replayed saved search answers. No live search ran, so neither its cost nor the quality of what it finds is measured.
+- The costs come from short invented steelmen. A long steelman costs more to read.
 
 ## Checked on Dec 10
 The agent read OpenRouter's documentation and its public API on December 10. Nothing was sent to a model.
@@ -89,8 +112,9 @@ The analysis estimates, from those numbers and assumed page lengths, that Hydrog
 - **The route.** OpenRouter, the route the evaluation used and the gateway already calls, with `require_parameters` and `data_collection: "deny"`.
 - **The effort and the token cap** for the check: `low` and 4,000 tokens, as the run used them. Both are part of the check's fingerprint, so a change to either needs a new evaluation.
 - **The price.** A check stays at 1 credit for up to 10 sources, with its cost cap of 9.5¢. The price list's measured cost now comes from the run, for a check that reads all 10 sources: a mean of 1.26¢ and a 95th percentile of 2.34¢, with 20% of checks not charged for (`app/server/src/runner/prices.ts`). Most wordings cite fewer sources, so these figures should be above what checks really cost.
-- **The drafts' models:** *The builder hasn't decided them.* The builder's preference of December 15 for Gemini 4 Hydrogen stands as a preference only.
-- **Go on, change course, or stop** for the drafts: *The builder chooses.*
+- **The drafts' model.** The agent recommended Gemini 4 Hydrogen for drafts with sources and Claude Sonnet 5.5 for quick drafts, and said that Gemini works for both. The builder answered on December 16, 2026, in these words: "Stick with Gemini for now." Gemini 4 Hydrogen (`google/gemini-4-hydrogen`) writes every draft: a row's and a side's with sources, and both 1-credit drafts without. `app/server/src/runner/draft-model.ts` names it.
+- **The drafts' prices.** Credits and cost caps stay as they are. The two quick drafts' costs now come from the runs. The two drafts with sources stay marked as estimates, so the gateway sends nothing for them, even once `ai_model_on` is on. Before that mark can go, a run has to measure the whole draft with a live search: the search's fee, the tokens of its results, the pages the app opens, and the checks. It also has to show whether the cost OpenRouter reports includes the search's fee. The evaluation script has a live search for a side's draft only, and it reads the search's snippets rather than the pages.
+- **Where the requests go.** In the check's evaluation, OpenRouter sent Haiku's 36 requests to three hosts: Anthropic (17), Microsoft's Azure (14), and Google (5). Google served all 36 of Gemini's. The privacy pages say so. *The builder decides whether to pin a host (above, "The provider for each model").*
 
 The check is still off everywhere. Staging's and production's runners use the fake model until the builder turns `ai_model_on` on (`infra/README.md`, "The fetcher and the OpenRouter key").
 
