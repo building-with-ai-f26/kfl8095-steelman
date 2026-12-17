@@ -17,7 +17,8 @@ import { PRICE_LIST, priceOf } from "../server/src/runner/prices.ts";
 const KINDS = ["wording_draft", "argument_draft"] as const;
 const fileOf = (kind: (typeof KINDS)[number]) => `evals/results/${draftFingerprint(kind)}-live.json`;
 const textOf = (kind: (typeof KINDS)[number]) => readFileSync(join(import.meta.dirname, "..", fileOf(kind)), "utf8");
-const liveOf = (kind: (typeof KINDS)[number]) => (JSON.parse(textOf(kind)) as { models: { live: { drafts: number; posted: number; costsUsd: number[] } }[] }).models[0]!.live;
+const liveOf = (kind: (typeof KINDS)[number]) => (JSON.parse(textOf(kind)) as { models: { live: { drafts: number; posted: number; costsUsd: number[] }; liveRepeat: { costsUsd: number[] } }[] }).models[0]!.live;
+const repeatCostsOf = (kind: (typeof KINDS)[number]) => (JSON.parse(textOf(kind)) as { models: { liveRepeat: { costsUsd: number[] } }[] }).models[0]!.liveRepeat.costsUsd;
 
 /** How many standard deviations above the mean of 8 drafts a 95th percentile lies under, with 95% confidence, for costs spread normally (the one-sided tolerance factor). */
 const TOLERANCE_FACTOR_8 = 3.187;
@@ -30,13 +31,14 @@ describe("the drafts with sources have measured prices", () => {
     }
   });
 
-  test("K-04: each kind's mean is at least the run's, its 95th percentile is a cautious bound over 8 drafts, and its share not charged for is at least the run's", () => {
+  test("K-04: each kind's mean is at least the runs', its 95th percentile is a cautious bound, and its share not charged for is at least the first run's", () => {
     for (const kind of KINDS) {
-      const { costsUsd, drafts, posted } = liveOf(kind);
-      const mean = costsUsd.reduce((sum, cost) => sum + cost, 0) / drafts;
-      const deviation = Math.sqrt(costsUsd.reduce((sum, cost) => sum + (cost - mean) ** 2, 0) / (drafts - 1));
+      const { drafts, posted } = liveOf(kind);
+      const costsUsd = [...liveOf(kind).costsUsd, ...repeatCostsOf(kind)];
+      const mean = costsUsd.reduce((sum, cost) => sum + cost, 0) / costsUsd.length;
+      const deviation = Math.sqrt(costsUsd.reduce((sum, cost) => sum + (cost - mean) ** 2, 0) / (costsUsd.length - 1));
       const { meanUsd, p95Usd, notChargedShare, source, estimate } = PRICE_LIST.kinds[kind].measured;
-      expect(costsUsd, kind).toHaveLength(drafts);
+      expect(costsUsd, kind).toHaveLength(drafts + 4);
       expect(meanUsd, kind).toBeGreaterThanOrEqual(mean);
       expect(meanUsd, kind).toBeLessThan(mean + 0.001);
       expect(p95Usd, kind).toBeGreaterThanOrEqual(mean + TOLERANCE_FACTOR_8 * deviation);

@@ -118,10 +118,10 @@ describe("a live draft runs the app's own job", () => {
     expect(result.rows.map((row) => [row.kind, row.posted, row.reason, row.citationsKept])).toEqual([["wording_draft", true, null, 0], ["argument_draft", false, "no_citation", 0]]);
   });
 
-  test("K-04: the committed price marks aren't changed: both drafts with sources are still estimates on the list", async () => {
+  test("K-04: a run changes no price mark: both drafts with sources stay measured on the list", async () => {
     await run(pretend());
-    expect(PRICE_LIST.kinds.wording_draft.measured.estimate).toBe(true);
-    expect(PRICE_LIST.kinds.argument_draft.measured.estimate).toBe(true);
+    expect(PRICE_LIST.kinds.wording_draft.measured.estimate).toBe(false);
+    expect(PRICE_LIST.kinds.argument_draft.measured.estimate).toBe(false);
   });
 });
 

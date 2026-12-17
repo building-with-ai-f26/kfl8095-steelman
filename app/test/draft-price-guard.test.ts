@@ -12,8 +12,8 @@ import { PRICE_LIST, type Price } from "../server/src/runner/prices.ts";
 const withKind = (kind: string, price: Price): PriceListToCheck => ({ ...PRICE_LIST, kinds: { ...PRICE_LIST.kinds, [kind]: price } });
 
 describe("the wording draft's price", () => {
-  test("M4f-1, K-04: the price list holds the wording draft at 10 credits, a 75¢ cap, and 20 minutes, as an estimate, under a new version", () => {
-    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20, measured: { estimate: true } });
+  test("M4f-1, K-04: the price list holds the wording draft at 10 credits, a 75¢ cap, and 20 minutes, with its measured cost, under a new version", () => {
+    expect(PRICE_LIST.kinds.wording_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20, measured: { estimate: false } });
     expect(PRICE_LIST.version).not.toBe("2026-12-11-check-estimate");
   });
 
@@ -37,8 +37,8 @@ describe("the wording draft's price", () => {
 // cheapest credit sold bring in about 95.5¢, so a cap above that fails.
 
 describe("the argument draft's price", () => {
-  test("M4g-1, K-04: the price list holds the argument draft at 10 credits, a 75¢ cap, and 20 minutes, as an estimate, under a new version", () => {
-    expect(PRICE_LIST.kinds.argument_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20, measured: { meanUsd: 0.14, p95Usd: 0.356, notChargedShare: 0.3, estimate: true } });
+  test("M4g-1, K-04: the price list holds the argument draft at 10 credits, a 75¢ cap, and 20 minutes, with its measured cost, under a new version", () => {
+    expect(PRICE_LIST.kinds.argument_draft).toMatchObject({ credits: 10, costCapUsd: 0.75, timeCapMinutes: 20, measured: { meanUsd: 0.0489, p95Usd: 0.073, notChargedShare: 0.5, estimate: false } });
     expect(PRICE_LIST.version).not.toBe("2026-12-11-wording-draft-estimate");
   });
 

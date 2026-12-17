@@ -84,9 +84,11 @@ describe("what a run saves about each draft", () => {
     const outcome = async (quote: string, text?: string) => (await run({ verdict: "supports", quote }, { text })).rows[1]!.evidence!.checks[0]!.outcome;
     expect(await outcome(QUOTE)).toBe("kept");
     expect(await outcome("Most weekend visitors said that they would rather stay at home all day")).toBe("quote_not_found");
-    expect(await outcome("Most \"weekday\" visitors said they couldn't come during working hours", CURLY_TEXT)).toBe("quote_differs_in_marks");
-    // The app's own rule still drops that last one: the script only says why.
-    expect((await run({ verdict: "supports", quote: "Most \"weekday\" visitors said they couldn't come during working hours" }, { text: CURLY_TEXT })).rows[1]!.posted).toBe(false);
+    // Marks that are only typed differently are the app's own to forgive, and one that is left out isn't.
+    expect(await outcome("Most \"weekday\" visitors said they couldn't come during working hours", CURLY_TEXT)).toBe("kept");
+    expect(await outcome("Most weekday visitors said they couldn't come during working hours", CURLY_TEXT)).toBe("quote_differs_in_marks");
+    // The app's own rule drops that last one: the script only says why.
+    expect((await run({ verdict: "supports", quote: "Most weekday visitors said they couldn't come during working hours" }, { text: CURLY_TEXT })).rows[1]!.posted).toBe(false);
   });
 
   test("K-03: a steelman that isn't marked as invented is refused before anything is sent", async () => {

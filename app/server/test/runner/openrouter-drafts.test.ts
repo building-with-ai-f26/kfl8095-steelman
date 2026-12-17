@@ -222,12 +222,13 @@ describe("what is never sent", () => {
     expect(fake.sent).toEqual([]);
   });
 
-  test("M4f-3, K-03, K-04: a kind whose price is an estimate sends nothing, and the price list's wording draft is an estimate today", async () => {
+  test("M4f-3, K-03, K-04: a kind whose price is an estimate sends nothing, and the price list's wording draft is measured, so it is sent", async () => {
     const fake = fakeFetch(() => answered({ wording: "x", citations: [] }));
     expect(await gatewayWith(fake, { estimate: true }).call(draft())).toEqual({ status: "failed", reason: "This kind of draft's price still rests on an estimate, so the gateway sent nothing.", costUsd: 0 });
-    const onTheList = openRouterDraftsGateway({ key: KEY, routes: ROUTE, fetch: fake.fetch, newTag: () => TAG });
-    expect(await onTheList.call(draft())).toMatchObject({ status: "failed", reason: "This kind of draft's price still rests on an estimate, so the gateway sent nothing." });
     expect(fake.sent).toEqual([]);
+    const onTheList = openRouterDraftsGateway({ key: KEY, routes: ROUTE, fetch: fake.fetch, newTag: () => TAG });
+    expect(await onTheList.call(draft())).toMatchObject({ status: "answered" });
+    expect(fake.sent).toHaveLength(1);
   });
 
   test("M4f-3, K-03: a job started for another prompt version, or a kind that isn't a draft, sends nothing", async () => {
