@@ -1,8 +1,9 @@
 // plans/build-plan.md, M3d-5, "Rows unfold and fold, and card details open
-// and close" (A-04, A-02, M-15), at 1280 and 375 px. Compare eases the
-// board's columns and the lead card's width, grows the row's axis, and slides
-// each version out from the lead card's x, 45 ms apart for each version, as
-// the prototype's render(..., 'unfold') does
+// and close" (A-04, A-02, M-15), at 1280 and 375 px. Since December 16, Compare
+// draws the new layout at once and moves the board there by transforms and
+// clips alone, so that it runs smoothly (glide.ts), and slides each version
+// out from the lead card's x, 45 ms apart for each version, as the prototype's
+// render(..., 'unfold') does
 // (docs/prototype/source/steelman-refined.html). Fold closes the row at once,
 // and an inert copy slides the versions back into the lead card, as the
 // prototype's foldOut does, and then leaves the page. A card's details ease
@@ -30,8 +31,10 @@ const WIDTHS = [1280, 375] as const;
 const STAGGER_MS = 45;
 /** The most turns the stagger takes after the first version, so that the last one starts within 270 ms. */
 const MOST_TURNS = 6;
-/** --sm-medium, the fold's slide. */
-const MEDIUM_MS = 200;
+/** A fold's one motion: --sm-slow less --sm-fast. */
+const FOLD_MS = 300;
+/** What a row toggle may animate: nothing that lays the page out again. */
+const SMOOTH = new Set(["offset", "transform", "clipPath", "opacity", "zIndex"]);
 
 interface Place {
   left: number;
@@ -213,7 +216,7 @@ function focusAndSpeech(page: Page): Promise<{ focus: string; status: string }> 
 }
 
 for (const width of WIDTHS) {
-  test(`A-04 M-15: at ${width} px, Compare eases the board's width and slides each version out from the lead card's x, 45 ms apart, and the layout ends where a reduced-motion run draws it`, async ({ board }) => {
+  test(`A-04 M-15: at ${width} px, Compare moves the board by transforms alone and slides each version out from the lead card's x, 45 ms apart, and the layout ends where a reduced-motion run draws it`, async ({ board }) => {
     const { page, argument, lead } = await setUp(board, width);
 
     const caught = await clickAndCatch(page, "unfold", `[data-node="${argument}"] .sm-stack-button`);
@@ -221,20 +224,17 @@ for (const width of WIDTHS) {
     expect(versions).toHaveLength(4);
     expect(versions[0]).toBe(lead);
 
-    // A width animation: the board's columns where they change (a phone's board has one column), and the lead card's width.
-    const columns = caught.filter((c) => c.on === "board");
-    if (width >= 640) {
-      expect(columns).toHaveLength(1);
-      expect(columns[0]!.keyframes[0]!.gridTemplateColumns).not.toBe(columns[0]!.keyframes.at(-1)!.gridTemplateColumns);
-      expect(columns[0]!.duration).toBe(420);
-    } else expect(columns).toEqual([]);
-    const leadWidth = caught.filter((c) => c.on === `card:${lead}` && c.keyframes[0]!.width !== undefined);
-    expect(leadWidth).toHaveLength(1);
-    expect(leadWidth[0]!.keyframes[0]!.width).not.toBe(leadWidth[0]!.keyframes.at(-1)!.width);
-    // The axis grows from nothing.
+    // Nothing lays the page out again: no width, height, margin, padding, or column is animated.
+    expect(caught.flatMap((c) => c.keyframes.flatMap((keyframe) => Object.keys(keyframe))).filter((property) => !SMOOTH.has(property))).toEqual([]);
+    // The lead card goes from its old size to its new one by a transform, in one motion.
+    const leadMoves = caught.filter((c) => c.on === `card:${lead}` && c.keyframes[0]!.transform !== undefined);
+    expect(leadMoves).toHaveLength(1);
+    expect(leadMoves[0]!.keyframes[0]!.transform).not.toBe(leadMoves[0]!.keyframes.at(-1)!.transform);
+    expect(leadMoves[0]!.duration).toBe(420);
+    // The axis is uncovered.
     const axis = caught.filter((c) => c.on === "axis");
     expect(axis).toHaveLength(1);
-    expect(axis[0]!.keyframes[0]!.height).toBe("0px");
+    expect(axis[0]!.keyframes[0]!.clipPath).toBeDefined();
 
     // Every version after the lead, its vote with it, slides from a translate to none, 45 ms after the one before it.
     versions.slice(1).forEach((id, turn) => {
@@ -247,12 +247,8 @@ for (const width of WIDTHS) {
         expect(slide[0]!.duration).toBe(420);
       }
     });
-    // Nothing on the lead's own vote, and nothing on any other row or card: only the board, the axis, this row, its
-    // lead card, and its other versions, their votes, and its track's slot move.
+    // The lead's own vote doesn't slide out with them.
     expect(caught.filter((c) => c.on === `vote:${lead}`)).toEqual([]);
-    // "slot" is the new-wording slot at the end of this row's track, the only track on the page, which slides with them.
-    const allowed = new Set(["board", "axis", "slot", `row:${argument}`, `card:${lead}`, ...versions.slice(1).flatMap((id) => [`card:${id}`, `vote:${id}`])]);
-    expect(caught.map((c) => c.on).filter((on) => !allowed.has(on))).toEqual([]);
 
     // In the first frame each version is at the lead card's x.
     await frameAt(page, "unfold", 0);
@@ -304,7 +300,7 @@ for (const width of WIDTHS) {
     });
     expect(copy).toMatchObject({ hidden: "true", inert: true, cards: 3, named: [] });
 
-    // Each copied version slides from where it was to the lead card's x and fades; the lead's width eases back.
+    // Each copied version slides from where it was to the lead card's x and fades; the lead card widens back.
     const slides = caught.filter((c) => c.on === "copy:card");
     expect(slides).toHaveLength(3);
     for (const slide of slides) {
@@ -314,22 +310,10 @@ for (const width of WIDTHS) {
     const ends = slides.map((slide, index) => copy.lefts[index]! + parseFloat(/^translateX\((-?[\d.]+)px\)$/.exec(slide.keyframes.at(-1)!.transform!)![1]!));
     for (const end of ends) expect(Math.abs(end - before[0]!)).toBeLessThanOrEqual(1);
     for (const slide of slides) expect(slide.delay).toBe(0);
-    // The lead's width, the board's columns, and the row's height wait for the copy to slide home, as the prototype
-    // awaits foldOut before its render(..., 'fold'); the row gives its axis's room back as the copy slides.
-    const leadWidth = caught.filter((c) => c.on === `card:${lead}` && c.keyframes[0]!.width !== undefined);
-    expect(leadWidth).toHaveLength(1);
-    expect(leadWidth[0]!.delay).toBe(MEDIUM_MS);
-    const columns = caught.filter((c) => c.on === "board");
-    if (width >= 640) {
-      expect(columns).toHaveLength(1);
-      expect(columns[0]!.delay).toBe(MEDIUM_MS);
-    }
-    const height = caught.filter((c) => c.on === `row:${argument}` && c.keyframes[0]!.marginBottom !== undefined);
-    expect(height).toHaveLength(1);
-    expect(height[0]!.delay).toBe(MEDIUM_MS);
-    const axisRoom = caught.filter((c) => c.on === `row:${argument}` && c.keyframes[0]!.paddingTop !== undefined);
-    expect(axisRoom).toHaveLength(1);
-    expect(axisRoom[0]!.delay).toBe(0);
+    // The lead card, the columns, and the rows move with the copy, as one motion, by transforms and clips alone.
+    expect(caught.filter((c) => c.on === `card:${lead}` && c.keyframes[0]!.transform !== undefined)).toHaveLength(1);
+    expect(new Set(caught.map((c) => `${c.delay} ${c.duration}`))).toEqual(new Set([`0 ${FOLD_MS}`]));
+    expect(caught.flatMap((c) => c.keyframes.flatMap((keyframe) => Object.keys(keyframe))).filter((property) => !SMOOTH.has(property))).toEqual([]);
 
     // In its first frame the copy holds each version where it was.
     await frameAt(page, "fold", 0);
