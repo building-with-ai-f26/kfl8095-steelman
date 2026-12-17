@@ -5424,6 +5424,7 @@ The builder's note 9 of December 16: "all of that textual explanation can be cut
 | Checked at | 1280 and 375 px, with four arguments, one, and none. The axe scan passes with an empty side. |
 | Tests first | `e2e/strongest-case-plain.spec.ts` (4 tests) failed on the old view and passes now. |
 | Existing tests | Two tests in `e2e/strongest-case.spec.ts` expect the caption and the notes. They are not changed; the exact edits wait for the builder. |
+| The zoom between views | At 1280 px, for a reader who can't add an option, the first card is now in the same place in both views, so when it is the one in the middle of the window, switching views moves nothing and no zoom plays. One test in `e2e/zoom-motion.spec.ts` relied on that card moving. Its proposed edit opens the board as the Owner, whose columns are narrower, and keeps every check. |
 | Not changed | The styles for the caption and the notes are in the prototype's stylesheet, which the prototype still uses. |
 | Not checked | Staging, a screen reader, and a real phone. |
 
