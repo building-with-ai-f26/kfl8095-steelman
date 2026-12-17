@@ -64,7 +64,7 @@
   .js .track .stage { position: sticky; top: 0; }
   .fill { position: absolute; inset: 0; pointer-events: none; }
   .tint { z-index: -3; opacity: 0; }
-  /* The contour map is a floor. It tilts away in the opening and for the evidence, and lies flat under the board. */
+  /* The contour map is the app's canvas. It lies flat under the board, and tilts away as a floor for the evidence. */
   .map { position: absolute; left: 50%; z-index: -2; pointer-events: none; background: var(--sm-contours); background-size: 480px 480px; will-change: transform; }
   .grain { z-index: -1; background: var(--sm-grain); background-size: 180px 180px; }
   .light { z-index: -1; background: var(--sm-canvas-light); }
@@ -364,8 +364,8 @@
         <div class="fill tint" data-k="tint3" style="background:var(--sm-canvas-lilac)"></div>
         <div class="map" data-k="map"></div><div class="fill grain"></div><div class="fill light"></div>
         <div aria-hidden="true">
-          <canvas data-k="land"></canvas>
           <div class="mark serif" data-k="mark">${[...'steelman.'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</div>
+          <canvas data-k="land"></canvas>
           <div class="purpose serif" data-k="purpose">${words('Build the strongest case for every side.')}</div>
           <div class="cue" data-k="cue">${hexSvg('hx')}<span class="dn">${icon(['m6 9 6 6 6-6'])}</span></div>
           <div class="world" data-k="world">
@@ -483,7 +483,7 @@
       this.d.pitch = Math.atan(slope / FL); this.d.cy = this.d.horizon + slope;
 
       // The map is big enough to fill the screen at every tilt, and it fades out with distance.
-      const pw = Math.round(W * (phone ? 3 : 2.3)), up = Math.max(1500, H * 1.5), down = 620; this.mapUp = up; this.mapW = pw;
+      const pw = Math.round(W * (phone ? 3 : 2.3)), up = Math.max(1500, H * 1.5), down = 620; this.mapUp = up;
       n.map.style.width = pw + 'px'; n.map.style.marginLeft = -pw / 2 + 'px'; n.map.style.height = up + down + 'px';
       n.map.style.maskImage = n.map.style.webkitMaskImage = `linear-gradient(to top, #000 ${down + H * 1.08 + 60}px, transparent)`;
       n.map.style.transformOrigin = `50% ${up}px`;
@@ -491,6 +491,8 @@
       const row = this.camT; this.rowCard = { x: (W - W * row.s) / 2 + this.t.x * row.s, y: row.y + this.t.y * row.s, k: tw * row.s / ew };
       this.rowLine = { x: (W - W * row.s) / 2 + this.t.x * row.s, y: row.y + this.t.line * row.s, w: (phone ? W - this.t.x + 20 : this.t.w) * row.s };
       this.markH = n.mark.offsetHeight; this.purposeH = n.purpose.offsetHeight;
+      const wide = el => { const a = [...el.children].map(c => [c.offsetLeft, c.offsetLeft + c.offsetWidth]); return Math.max(...a.map(q => q[1])) - Math.min(...a.map(q => q[0])); };
+      this.markW = wide(n.mark); this.purposeW = wide(n.purpose);
       // The ending: the name is exactly as wide as the drawing above it.
       n.name.style.fontSize = '100px'; const range = document.createRange(); range.selectNodeContents(n.name);
       const ratio = range.getBoundingClientRect().width / 100 - .026, figW = 329, figH = 340, room2 = H - 150;
@@ -498,7 +500,7 @@
       const nh = n.name.offsetHeight; this.fin = { ls, y: Math.max(phone ? 84 : 76, (H - figH * ls - 36 - nh) / 2), gap: figH * ls + 36 };
       n.end.style.setProperty('--label', (14 / ls).toFixed(1) + 'px');
       const dpr = this.dpr = Math.min(devicePixelRatio || 1, 2);
-      for (const k of ['land', 'votes', 'votes2']) { const cv = n[k], q = k === 'land' ? pace.sharp : 1; cv.width = Math.round(W * dpr * q); cv.height = Math.round(full * dpr * q); cv.style.width = W + 'px'; cv.style.height = full + 'px'; }
+      for (const k of ['land', 'votes', 'votes2']) { const cv = n[k]; cv.width = Math.round(W * dpr); cv.height = Math.round(full * dpr); cv.style.width = W + 'px'; cv.style.height = full + 'px'; }
       this.blank = this.blank2 = false;
     }
 
@@ -510,7 +512,7 @@
       el.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)${extra}`;
     }
 
-    get pitch0() { return (this.phone ? 46 : 43) * Math.PI / 180; }
+    get pitch0() { return (this.phone ? 38 : 34) * Math.PI / 180; }
 
     render(p, t = 0, grow = 1) {
       if (!this.W) return;
@@ -526,6 +528,7 @@
       this.view = { pitch, cy, F: this.FL };
       n.map.style.top = (cy - this.mapUp) + 'px';
       n.map.style.transform = `perspective(${this.FL}px) rotateX(${(90 - pitch * 180 / Math.PI).toFixed(3)}deg) translateY(${(clamp(p / T.last) * 110).toFixed(1)}px)`;
+      const mapIn = smooth(span(p, [T.flat[1] - .4, T.flat[1]])); n.map.style.opacity = mapIn.toFixed(3); n.map.style.visibility = mapIn ? '' : 'hidden'; // the opening has its own ground
       const tints = [smooth(span(p, [1.9, 2.6])) * (1 - smooth(span(p, T.turn))), smooth(span(p, T.turn)) * (1 - tilt), low];
       tints.forEach((o, i) => { n['tint' + (i + 1)].style.opacity = o.toFixed(3); });
 
@@ -533,7 +536,7 @@
       this.put(n.mark, 0, H * (phone ? .24 : .2) - out * H * .16, 1 - smooth(span(p, [T.markOut[0] + .1, T.markOut[1]])));
       this.put(n.cue, 0, 0, 1 - span(p, [.04, .22]));
       const pin = span(p, T.purposeIn), pout = smooth(span(p, T.purposeOut));
-      this.put(n.purpose, 0, H * (phone ? .36 : .4) - this.purposeH / 2 - pout * H * .1, pin > 0 ? 1 - pout : 0);
+      this.put(n.purpose, 0, H * (phone ? .36 : .37) - this.purposeH / 2 - pout * H * .1, pin > 0 ? 1 - pout : 0);
       this.wordsEl.forEach((w, i, all) => { const e = ease(clamp(pin * 1.9 - i / all.length * .9)); w.style.opacity = e.toFixed(3); w.style.transform = `translateY(${((1 - e) * .34).toFixed(3)}em)`; });
       this.land(p, t, grow);
 
@@ -748,205 +751,93 @@
     }
 
     // The land: a honeycomb of columns whose two hills are the two sides. Summits are solid ink, as the logo's strongest cell is.
-    // It stands on the contour map and is seen by the same camera, so when the camera tips up, the land becomes the board's canvas.
+    // Behind it lies a flat ground of dots or characters.
     land(p, t, grow) {
-      const cv = this.n.land, sink = smooth(span(p, [T.flat[0], T.flat[1] - .2])), melt = span(p, [T.flat[0] + .15, T.flat[1] - .14]);
-      const fade = span(p, [T.flat[1] - .14, T.flat[1]]), on = fade < 1; // the plain map takes over in a short cross-fade
-      if (on && this.painter === undefined) this.painter = landPainter(cv);
-      const draw = this.painter; // null where there is no WebGL 2: the page then keeps its plain map
-      cv.style.visibility = on && draw ? '' : 'hidden'; cv.style.opacity = 1 - fade; this.n.map.style.visibility = on && draw && !fade ? 'hidden' : '';
-      if (!on || !draw) return;
-      const { W, FH, phone, sc } = this, { pitch, cy, F } = this.view;
-      const R = (phone ? 24 : 36) * sc, dx = R * Math.sqrt(3), dz = R * 1.5, split = smooth(span(p, [.15, 1.05]));
-      const U = (phone ? 145 : 228) * sc, amp = (phone ? 225 : 285) * sc * grow * (1 - sink), L = 9, top = mix(phone ? 10.4 : 9.4, 10.4, split); // top: no summit reaches the title. U: how wide a hill is. Heights move in L steps, like a map's levels
+      const cv = this.n.land, sink = smooth(span(p, [T.flat[0], T.flat[1] - .2])), melt = span(p, [T.flat[0] + .15, T.flat[1] - .1]);
+      const bare = 1 - smooth(span(p, [T.flat[1] - .45, T.flat[1] - .05])); // how much of the ground is left
+      cv.style.visibility = melt < 1 || bare > 0 ? 'visible' : 'hidden';
+      if (melt >= 1 && bare <= 0) return;
+      const { W, FH, dpr, phone } = this, ctx = cv.getContext('2d'), { pitch, cy, F } = this.view;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, FH);
+      const R = (phone ? 25 : 40) * this.sc, dx = R * Math.sqrt(3), dz = R * 1.5, split = smooth(span(p, [.15, 1.05]));
+      const sin = Math.sin(pitch), cos = Math.cos(pitch), cx = W / 2, U = (phone ? 150 : 250) * this.sc; // U: how wide a hill is
+      const amp = (phone ? 215 : 300) * this.sc * grow * (1 - sink), L = 9, top = phone ? 10.4 : 9; // heights move in L steps, and no summit reaches the words
       // Two hills [x, z, width, depth, height]. They start side by side, and part to make room for the sentence.
       const hills = phone
-        ? [[mix(-.5, -1.06, split) * U, .95 * U, .95 * U, 1.2 * U, mix(.66, .96, split)], [mix(.42, 1.1, split) * U, 1.1 * U, .9 * U, 1.25 * U, mix(.84, 1, split)]]
-        : [[mix(-1.05, -2.15, split) * U, 1.0 * U, 1.15 * U, 1.1 * U, mix(.84, 1.08, split)], [mix(.75, 2.15, split) * U, 1.1 * U, 1.1 * U, 1.15 * U, mix(1, 1.1, split)]];
-      const j0 = -Math.ceil(2.2 * U / dz), i0 = -Math.ceil((phone ? 3.4 : 5.2) * U / dx), nx = 1 - 2 * i0, nz = Math.ceil(5 * U / dz) - j0 + 1;
-      if (this.cells3?.length !== nx * nz * 4) this.cells3 = new Float32Array(nx * nz * 4);
-      for (let b = 0, o = 0; b < nz; b++) for (let a = 0; a < nx; a++, o += 4) {
-        const i = a + i0, j = b + j0, X = i * dx + (j & 1 ? dx / 2 : 0), Z = j * dz;
+        ? [[mix(-.5, -1.06, split) * U, 1.5 * U, .95 * U, 1.35 * U, mix(.68, .96, split)], [mix(.42, 1.1, split) * U, 1.7 * U, .9 * U, 1.4 * U, mix(.86, 1, split)]]
+        : [[mix(-1.05, -2.15, split) * U, 1.75 * U, 1.15 * U, 1.2 * U, mix(.82, .98, split)], [mix(.75, 2.15, split) * U, 1.9 * U, 1.1 * U, 1.25 * U, 1]];
+      const px = (X, dZ, h) => F * X / (F - h * sin + dZ * cos) + cx, py = (dZ, h) => cy - F * (h * cos + dZ * sin) / (F - h * sin + dZ * cos);
+      const gone = smooth(span(p, T.markOut)), left = smooth(span(p, T.purposeOut));
+      this.quiet = [[this.H * ((phone ? .24 : .2) - gone * .16) + this.markH * .55, this.markW / 2, this.markH * .42, 1 - gone], [this.H * ((phone ? .36 : .37) - left * .1), this.purposeW / 2, this.purposeH / 2, smooth(span(p, T.purposeIn)) * (1 - left)]];
+      this[GROUND](ctx, { t, from: hills.map(([x, z, , , h]) => [px(x, z, h * amp * .5), py(z, h * amp * .5)]), show: bare * clamp(grow * 1.6) });
+      const face = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]].map(([a, b], k) => { const n = Math.PI / 3 + k * Math.PI / 3; return { a, b, nx: Math.cos(n), nz: -Math.sin(n) }; }); // each side and the way it faces
+      const stone = [222, 218, 209], crest = [250, 249, 246], ink = [38, 38, 38];
+      const j1 = Math.ceil(5 * U / dz), j0 = -Math.ceil(2.2 * U / dz), i1 = Math.ceil((phone ? 3.4 : 5.2) * U / dx);
+      ctx.lineJoin = 'round';
+      const X6 = new Float64Array(6), Y6 = new Float64Array(6), B6 = new Float64Array(6), C6 = new Float64Array(6);
+      const draw = (i, j) => {
+        const X = i * dx + (j & 1 ? dx / 2 : 0), Z = j * dz;
         let hill = 0, near = 0;
-        for (const [hx, hz, hw, hd, hh] of hills) { const u = (X - hx) / hw, v = (Z - hz) / hd; hill += Math.exp(-u * u - v * v) * hh; near = Math.max(near, Math.exp(-(u * u + v * v * (v < 0 ? .25 : 1)) / 2.6)); }
+        for (const [hx, hz, hw, hd, hh] of hills) { const a = (X - hx) / hw, b = (Z - hz) / hd, g = a * a + b * b; hill += Math.exp(-g) * hh; near = Math.max(near, Math.exp(-(a * a + b * b * (b < 0 ? .25 : 1)) / 2.6)); }
         // The honeycomb thins out around the hills, cell by cell, until only the map is left.
         const m = smooth(clamp((near - .2 + (rand(i, j) - .5) * .16 - melt * 1.15) / .2));
+        if (m <= .02) return;
         const rough = noise(X / 190 + 3 + t * .035, Z / 190 + t * .025) * .34 + (rand(j, i) - .5) * .13;
-        const lv = Math.min(top, Math.max(0, hill * (1 + rough) - .13) * L), fl = Math.floor(lv), hq = (fl + smooth(clamp((lv - fl - .5) / .3 + .5))) / L;
-        this.cells3[o] = (hq * amp + 3 * sc * (1 - sink)) * m; // height, size, ink, and how light the stone is
-        this.cells3[o + 1] = m > .02 ? .3 + .7 * m : 0;
-        this.cells3[o + 2] = smooth(clamp((hq - .83) / .005)) * clamp(grow * 1.5 - .5);
-        this.cells3[o + 3] = clamp(hq * 1.15);
-      }
-      const flat = inout(span(p, [T.flat[0], T.flat[1] - .14])); // the ground is the plain map again just before the map itself takes over
-      draw({ W, H: FH, F, cy, pitch, R, i0, j0, nx, nz, cells: this.cells3, relief: 1 - smooth(flat), zoom: mix(LAND.zoom, 1, flat),
-        tile: [this.mapW / 2, this.mapUp - clamp(p / T.last) * 110], sun: LAND.sun + Math.sin(t * .12) * .07, amp: (phone ? 225 : 285) * sc });
-    }
-  }
-
-  // ---------- Keeping it smooth ----------
-  // If a device can't draw the land smoothly, the land is drawn with fewer pixels. If that doesn't help, it goes back to full sharpness.
-  const pace = { sharp: 1, seen: [], before: 0, done: false,
-    note(ms) {
-      if (this.done) return;
-      this.seen.push(ms); const slow = ms > 100;
-      if (this.seen.length < (slow ? 4 : 12)) return;
-      const mid = [...this.seen].sort((a, b) => a - b)[this.seen.length >> 1]; this.seen = [];
-      if (mid < 26) return;
-      if (this.before && mid > this.before * .85) { this.done = true; this.set(1); return; }
-      this.before = mid; this.set(mid > 100 ? .35 : this.sharp > .7 ? .7 : this.sharp > .5 ? .5 : .35); this.done = this.sharp <= .35;
-    },
-    set(q) { if (q !== this.sharp) { this.sharp = q; const cv = scene.n.land; cv.width = Math.round(scene.W * scene.dpr * q); cv.height = Math.round(scene.FH * scene.dpr * q); } },
-  };
-
-  // ---------- The land's light ----------
-  // Drawn by the graphics chip: real columns under one sun, with the shadows they cast, the dark where they meet, and edges that catch the light.
-  // The ground is the app's contour map. Here its lines are the edges of stacked sheets, and the sheets settle flat as the camera tips up.
-  const LAND = { zoom: .42, sun: 2.75 };
-  const WAVES = [[0, 1, .861, -.29], [0, 2, .136, -.28], [0, 3, .025, -2.20], [0, 4, .119, -1.88], [1, -4, .225, -2.61], [1, -3, .218, .54], [1, -2, .361, .07], [1, -1, .825, 2.20], [1, 0, 1.293, 2.24], [1, 1, .585, -2.24], [1, 2, .091, .88], [1, 3, .228, -2.98], [1, 4, .090, -1.49], [2, -3, .052, -1.51], [2, -2, .134, -3.01], [2, -1, .597, 1.09], [2, 0, .806, 2.48], [2, 1, .487, -.34], [2, 2, .175, -3.05], [2, 3, .292, 2.55], [3, -2, .245, -2.52], [3, -1, .027, 1.38], [3, 0, .392, 2.64], [3, 1, .403, -1.29], [3, 2, .105, -.45], [4, -1, .133, 1.23], [4, 0, .256, -2.03], [4, 1, .139, 1.29]]; // scripts/make-contours.py's height field: [m, n, size, phase]
-  const GLSL = sun => `#version 300 es
-    precision highp float; precision highp int; precision highp sampler2D;
-    uniform sampler2D cells, map; uniform ivec4 grid; // i0, j0, columns, rows
-    uniform vec4 cam; // F, cy, sin, cos
-    uniform vec2 size, tile; uniform vec3 sun; uniform float R, relief, zoom, amp, dpr;
-    const float S3 = 1.7320508;
-    vec4 cell(ivec2 c) { ivec2 q = c - grid.xy; return q.x < 0 || q.y < 0 || q.x >= grid.z || q.y >= grid.w ? vec4(0) : texelFetch(cells, q, 0); }
-    vec2 centre(ivec2 c) { return vec2((float(c.x) + float(c.y & 1) * .5) * R * S3, float(c.y) * R * 1.5); }
-    ivec2 at(vec2 p) { // the cell that holds a point of the ground
-      float z = p.y / (R * 1.5); int a = int(floor(z)), b = a + 1;
-      ivec2 A = ivec2(int(round(p.x / (R * S3) - float(a & 1) * .5)), a), B = ivec2(int(round(p.x / (R * S3) - float(b & 1) * .5)), b);
-      vec2 u = p - centre(A), v = p - centre(B); return dot(u, u) < dot(v, v) ? A : B;
-    }
-    float tall(vec2 p) { ivec2 c = at(p); vec4 d = cell(c); vec2 u = abs(p - centre(c)); return max(u.x, u.x * .5 + u.y * .8660254) < R * .8660254 * d.y ? d.x : 0.; } // how high something stands here
-    vec2 way(int k) { float a = 1.0471976 * float(k + 1); return vec2(cos(a), -sin(a)); } // the way side k faces
-    vec3 lin(vec3 c) { return c * c * (c * .305 + .682) + c * .0125; }
-    vec3 srgb(vec3 c) { c = max(c, 0.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
-    float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-    ${sun ? SUNLIGHT : ''}`;
-  const SUNLIGHT = `
-    // One ray toward the sun, cell by cell, adding up how much stone it passes through. A ray that only clips an edge is partly lit,
-    // and more so farther from the column, so a shadow is sharp at the foot and softer at its end.
-    float sunlight(vec3 p) {
-      vec2 d = normalize(sun.xz); float up = sun.y / length(sun.xz), t = 0., full = R * .8660254, through = 0.;
-      for (int n = 0; n < 12; n++) {
-        ivec2 c = at(p.xz + d * (t + R * .01)); vec4 D = cell(c); vec2 q = p.xz - centre(c); float far = 1e9, a = 0., b = (D.x - p.y) / up;
-        for (int k = 0; k < 3; k++) { vec2 w = way(k); float m = dot(q, w), v = dot(d, w), s = v < 0. ? -1. : 1.; m *= s; v = max(abs(v), 1e-4); far = min(far, (full - m) / v); a = max(a, (-full * D.y - m) / v); b = min(b, (full * D.y - m) / v); }
-        through += max(0., b - a) / (R * .05 + a * .16); if (through >= 1.) return 0.;
-        t = max(far, t) + R * .01; if (p.y + up * t > amp * 1.25) break;
-      }
-      return 1. - smoothstep(0., 1., through);
-    }
-`;
-  const COLUMN_VS = GLSL(false) + `
-    out vec3 P; out vec2 L; flat out vec4 D; flat out ivec2 C; flat out int side;
-    void main() {
-      ivec2 c = ivec2(gl_InstanceID % grid.z, gl_InstanceID / grid.z) + grid.xy; D = cell(c); C = c;
-      if (D.y <= 0.) { gl_Position = vec4(2, 2, 2, 1); return; }
-      int v = gl_VertexID, k; float r = R * D.y, h = D.x; vec2 q;
-      if (v < 18) { k = v / 3; side = -1; int w = v % 3; float a = .5235988 + 1.0471976 * float(k + w - 1); q = w == 0 ? vec2(0) : vec2(cos(a), -sin(a)) * r; }
-      else { v -= 18; k = v / 6; side = k; int w = v % 6; bool far = w == 1 || w == 2 || w == 4; if (w == 2 || w == 4 || w == 5) h = 0.; float a = .5235988 + 1.0471976 * float(far ? k + 1 : k); q = vec2(cos(a), -sin(a)) * r; }
-      vec2 g = centre(c) + q; P = vec3(g.x, h, g.y); L = q;
-      float depth = cam.x - h * cam.z + g.y * cam.w, n = cam.x * .05, f = cam.x * 12.;
-      gl_Position = vec4(2. * cam.x * g.x / size.x, (1. - 2. * cam.y / size.y) * depth + 2. * cam.x * (h * cam.w + g.y * cam.z) / size.y, ((f + n) * depth - 2. * f * n) / (f - n), depth);
-    }`;
-  const COLUMN_FS = GLSL(true) + `
-    in vec3 P; in vec2 L; flat in vec4 D; flat in ivec2 C; flat in int side; out vec4 o;
-    void main() {
-      float r = R * D.y, ap = r * .8660254, bw = R * .055, ao = 1., rim = 0.; vec2 mid = centre(C); vec3 N;
-      if (side < 0) {
-        float best = -1e9; int bk = 0;
-        for (int k = 0; k < 6; k++) {
-          vec2 w = way(k); float e = dot(L, w); if (e > best) { best = e; bk = k; }
-          float hn = cell(at(mid + w * R * S3)).x; // a taller neighbour hides part of the sky
-          ao *= 1. - .5 * clamp((hn - D.x) / (R * .9), 0., 1.) * exp(-(ap - e) / (R * .42));
+        const raw = Math.max(0, hill * (1 + rough) - .13) * L, lv = Math.min(top, raw > 7.6 && !phone ? 7.6 + (raw - 7.6) * .6 : raw), fl = Math.floor(lv), hq = (fl + smooth(clamp((lv - fl - .5) / .3 + .5))) / L;
+        const h = Math.max(0, hq * amp * m), up = smooth(clamp((hq - .83) / .005)) * clamp(grow * 1.5 - .5), tone = clamp(hq * 1.15);
+        const r0 = R * (.05 + .95 * m); // a column starts as a dot
+        for (let k = 0; k < 6; k++) { const q = HEXPT[k], vx = X + q[0] * r0, vz = Z - q[1] * r0; X6[k] = px(vx, vz, h); Y6[k] = py(vz, h); B6[k] = px(vx, vz, 0); C6[k] = py(vz, 0); }
+        if (Math.max(...X6) < -40 || Math.min(...X6) > W + 40 || Math.min(...Y6) > FH + 10) return;
+        const c = k => mix(mix(stone[k], crest[k], tone), ink[k], up), c0 = c(0), c1 = c(1), c2 = c(2), rgb = v => `rgb(${Math.min(255, c0 * v) | 0},${Math.min(255, c1 * v) | 0},${Math.min(255, c2 * v) | 0})`;
+        ctx.globalAlpha = clamp(m * 3);
+        // A side shows when it faces the camera, which stands at x = 0. So a column off to one side also shows the side turned toward the middle.
+        if (h > 1) for (const f of face) {
+          const ex = X + f.nx * r0 * .87, ez = Z + f.nz * r0 * .87;
+          if (f.nx * -ex + f.nz * (-F * cos - ez) <= 0) continue;
+          const lit = .5 - .5 * (f.nx * .78 + f.nz * .3), v = up > .5 ? mix(.55, 1.75, lit) : mix(.71, .965, lit);
+          ctx.fillStyle = ctx.strokeStyle = rgb(v); ctx.lineWidth = .7;
+          ctx.beginPath(); ctx.moveTo(X6[f.a], Y6[f.a]); ctx.lineTo(X6[f.b], Y6[f.b]); ctx.lineTo(B6[f.b], C6[f.b]); ctx.lineTo(B6[f.a], C6[f.a]); ctx.closePath(); ctx.fill(); ctx.stroke();
         }
-        rim = smoothstep(bw, bw * .25, ap - best); N = normalize(vec3(0, 1, 0) + vec3(way(bk).x, 0, way(bk).y) * rim * .9);
-      } else {
-        vec2 w = way(side), along = vec2(-w.y, w.x); float s = dot(L, along), c = r * .5 - abs(s), drop = D.x - P.y, hn = cell(at(mid + w * R * S3)).x;
-        float top = smoothstep(bw, bw * .25, drop), edge = smoothstep(bw, bw * .25, c); rim = max(top, edge * .6);
-        N = normalize(vec3(w.x, 0, w.y) + vec3(0, 1, 0) * top * .9 + vec3(along.x, 0, along.y) * sign(s) * edge * .55);
-        ao = 1. - .62 * exp(-max(0., P.y - hn) / (R * .62)); ao *= mix(.8, 1., clamp(P.y / (amp * .7), 0., 1.));
+        const s = F / (F + Z * cos);
+        ctx.fillStyle = rgb(1); ctx.strokeStyle = up > .5 ? 'rgba(255,255,255,.34)' : '#fff'; ctx.lineWidth = Math.max(.7, 1.25 * s);
+        ctx.beginPath(); for (let k = 0; k < 6; k++) ctx[k ? 'lineTo' : 'moveTo'](X6[k], Y6[k]); ctx.closePath(); ctx.fill(); ctx.stroke();
+      };
+      // Far rows first, and in each row from the outside in, so whatever is nearer the camera is always drawn over what is behind it.
+      for (let j = j1; j >= j0; j--) for (let i = i1; i >= 0; i--) { draw(-i - (j & 1 ? 1 : 0), j); if (i || j & 1) draw(i, j); }
+      ctx.globalAlpha = 1;
+    }
+
+    // How strongly the ground shows at a point: rings spread slowly from each of the two sides, and cross in the middle.
+    ripple(x, y, t, from) {
+      let w = 0, near = 0; const u = (this.phone ? 120 : 190) * this.sc;
+      for (const [hx, hy] of from) { const d = Math.hypot(x - hx, (y - hy) * 1.15) / u, a = Math.exp(-d * d / 12); w += a * Math.sin(d * 4.8 - t * .7); near = Math.max(near, a); }
+      // It quiets down behind the words, so they stay easy to read.
+      let hush = 0; for (const [ry, rw, rh, on] of this.quiet) hush = Math.max(hush, on * smooth(clamp(1.5 - Math.max(0, Math.abs(x - this.W / 2) - rw) / 60)) * smooth(clamp(1.5 - Math.max(0, Math.abs(y - ry) - rh) / 40)));
+      return clamp((.5 + .5 * w) * (.12 + .88 * near) + noise(x / 170 + 9, y / 170 - t * .05) * .22 * near) * (1 - .62 * hush);
+    }
+
+    // Dots on a honeycomb grid, flat like the page. They swell as a ring passes.
+    dots(ctx, { t, from, show }) {
+      const { W, FH, phone } = this, ax = phone ? 13 : 16, ay = ax * Math.sqrt(3) / 2, bins = Array.from({ length: 12 }, () => []), nx = Math.ceil(W / 2 / ax) + 1;
+      for (let v = 0, y = FH - ay / 2; y > -4; v++, y -= ay) for (let u = -nx; u <= nx; u++) { const x = W / 2 + (u + (v & 1) / 2) * ax, w = this.ripple(x, y, t, from); bins[Math.min(11, w * 12 | 0)].push(x, y, .75 + 1.75 * w * w); }
+      ctx.fillStyle = '#242424';
+      bins.forEach((b, i) => { ctx.globalAlpha = (.2 + (i + .5) / 12 * .42) * show; ctx.beginPath(); for (let q = 0; q < b.length; q += 3) { ctx.moveTo(b[q] + b[q + 2], b[q + 1]); ctx.arc(b[q], b[q + 1], b[q + 2], 0, 7); } ctx.fill(); });
+    }
+
+    // The same rings as characters, the way a terminal would draw them.
+    ascii(ctx, { t, from, show }) {
+      const { W, FH, phone, dpr } = this, cw = phone ? 9 : 11, ch = phone ? 14 : 17, marks = ['·', '·', '·', ':', '+', '+', '×', '#'], T8 = Math.round(t * 8) / 8, nx = Math.ceil(W / cw / 2) + 1;
+      if (!this.type || this.type.dpr !== dpr) { // each character is drawn once, then stamped
+        const c = this.type = document.createElement('canvas'), q = c.getContext('2d'); c.dpr = dpr; c.width = cw * dpr * marks.length; c.height = ch * dpr; q.scale(dpr, dpr);
+        q.font = `500 ${phone ? 12 : 14}px ui-monospace, Menlo, Consolas, monospace`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#242424'; marks.forEach((m, i) => q.fillText(m, (i + .5) * cw, ch / 2));
       }
-      vec3 V = normalize(vec3(0, cam.x * cam.z, -cam.x * cam.w) - P), H = normalize(sun + V);
-      float nl = max(dot(N, sun), 0.), lit = nl > 0. ? sunlight(P + N * R * .04) : 0., fres = pow(1. - max(dot(N, V), 0.), 5.);
-      vec3 stone = lin(mix(vec3(.885, .872, .842), vec3(.985, .98, .97), D.w)) * (1. + (hash(floor(P.xz * 1.6 + P.y * 1.3)) - .5) * .025);
-      vec3 ink = lin(vec3(.135)) ;
-      vec3 sky = mix(vec3(.50, .49, .50), vec3(.80, .83, .90), .5 + .5 * N.y) * ao, warm = vec3(1.10, 1.04, .94) * nl * lit;
-      vec3 a = stone * (sky * .64 + warm * .74 + vec3(.9, .82, .7) * .08 * (1. - N.y) * ao) + rim * (.05 + .16 * lit);
-      vec3 Q = reflect(-V, N); float box = smoothstep(.1, .95, Q.y) * .5 + .5 * smoothstep(.75, .98, dot(Q, normalize(vec3(-.5, .8, .5)))); // a soft studio light, seen in the polish
-      vec3 b = ink * (sky * .8 + warm * 1.3) + (.035 + .6 * fres) * box * ao * vec3(.95, .97, 1.) + pow(max(dot(N, H), 0.), 60.) * lit * .35 + rim * (.05 + .14 * lit * nl);
-      vec3 col = srgb(mix(a, b, D.z));
-      col = mix(col, vec3(.862, .847, .812), smoothstep(1.3, 3.2, (cam.x - P.y * cam.z + P.z * cam.w) / cam.x) * .55); // haze
-      o = vec4(col, 1);
-    }`;
-  const GROUND_VS = `#version 300 es
-    void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }`;
-  // The ground only adds shade, light, and lines. The stage's own color, grain, and light show through it.
-  const GROUND_FS = GLSL(true) + `
-    out vec4 o;
-    float field(vec2 g) { vec2 q = g * zoom; return texture(map, vec2(tile.x + q.x, tile.y - q.y) / 480.).r * 22. + 11.; }
-    float line(float e, float k, float w, float fw) { return clamp(w * .5 + .5 - abs(e - k) / fw, 0., 1.); }
-    void main() {
-      vec2 x = vec2(gl_FragCoord.x / dpr - size.x * .5, cam.y - size.y + gl_FragCoord.y / dpr) / cam.x;
-      float den = cam.z - x.y * cam.w; if (den < .02) { o = vec4(0); return; }
-      float z = x.y * cam.x / den, depth = cam.x + z * cam.w; vec2 g = vec2(x.x * depth, z);
-      float e = field(g), fw = max(fwidth(e), 1e-4), far = 1. - smoothstep(1.9, 5., depth / cam.x), lv = floor(e + .5);
-      float thin = clamp(.42 / fw, 0., 1.); // where the lines would crowd into a blur, they fade instead
-      float n = floor(e), near = lv - .5, d1 = min(abs(e - near), abs(e - near - 1.)), kk = abs(e - near) < abs(e - near - 1.) ? lv - 1. : lv;
-      bool major = mod(kk, 5.) < .5;
-      float ln = max(line(e, kk + .5, major ? 1.5 : 1., fw) * (major ? .4 : .2), line(e, round(e), 1., fw) * .1) * thin;
-      // Each level is a sheet that shades the ones below it.
-      vec2 toward = normalize(sun.xz); float step_ = 5.5, shade = 0.;
-      for (int k = 1; k <= 9; k++) { float t = step_ * float(k) / zoom * .5, need = 1. + floor(float(k - 1) / 3.); shade += smoothstep(-.06, .06, field(g + toward * t) + .5 - (lv + need)) * (1. - float(k - 1) / 10.); }
-      shade = min(1., shade / 3.2);
-      float slope = field(g + toward * 3.) - e; // the side that faces the sun is a little lighter
-      float dark = shade * .18 * thin + (.5 - clamp(lv / 22., 0., 1.)) * .10, light = clamp(slope * -.9, 0., 1.) * .16 * thin;
-      // What the columns do to the ground: their shadows, and the dark around their feet
-      float lit = sunlight(vec3(g.x, .5, g.y)), foot = 0.;
-      for (int k = 0; k < 6; k++) foot += clamp(tall(g + way(k) * R * .7) / (R * 1.2), 0., 1.);
-      dark = max(dark, 0.) * relief * far + ((1. - lit) * .24 + foot / 6. * .16);
-      float bright = (light + max(0., (clamp(lv / 22., 0., 1.) - .5) * .5)) * relief * far * lit;
-      float w = clamp(mix(bright, 1., ln * far * mix(.85, 1.5, relief)), 0., 1.);
-      // Warm, dark shade under white light, as one transparent layer
-      float al = 1. - (1. - clamp(dark, 0., .6)) * (1. - w); o = vec4(vec3(w) + vec3(.16, .14, .15) * (al - w), al);
-    }`;
-  function landPainter(cv) {
-    const gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
-    if (!gl) return null;
-    let col, gnd;
-    const program = (vs, fs) => {
-      const g = gl.createProgram();
-      [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(([k, src]) => { const x = gl.createShader(k); gl.shaderSource(x, src); gl.compileShader(x); gl.attachShader(g, x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(gl.getShaderInfoLog(x)); });
-      gl.linkProgram(g); const at = {}; return { g, at: k => at[k] ??= gl.getUniformLocation(g, k) };
-    };
-    const setup = () => {
-      col = program(COLUMN_VS, COLUMN_FS); gnd = program(GROUND_VS, GROUND_FS);
-      const tex = (unit, wrap, min, mag) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); [[gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap], [gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, mag]].forEach(a => gl.texParameteri(gl.TEXTURE_2D, ...a)); };
-      tex(1, gl.REPEAT, gl.LINEAR, gl.LINEAR);
-      const N = 160, f = new Float32Array(N * N);
-      for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o++) { let h = 0; for (const [m, n, a, ph] of WAVES) h += a * Math.sin(2 * Math.PI * (m * (x + .5) + n * (y + .5)) / N + ph); f[o] = (h + 4.3126) / 8.3529 - .5; }
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, N, N, 0, gl.RED, gl.FLOAT, f);
-      tex(0, gl.CLAMP_TO_EDGE, gl.NEAREST, gl.NEAREST);
-      gl.bindVertexArray(gl.createVertexArray()); gl.clearColor(0, 0, 0, 0);
-    };
-    let last = null; setup();
-    cv.addEventListener('webglcontextlost', e => e.preventDefault());
-    cv.addEventListener('webglcontextrestored', () => { setup(); if (last) draw(last); });
-    function draw(v) {
-      last = v; if (gl.isContextLost()) return;
-      gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, v.nx, v.nz, 0, gl.RGBA, gl.FLOAT, v.cells);
-      const el = .74, sun = [Math.cos(v.sun) * Math.cos(el), Math.sin(el), -Math.sin(v.sun) * Math.cos(el)];
-      for (const q of [gnd, col]) {
-        gl.useProgram(q.g); const u = q.at;
-        gl.uniform1i(u('cells'), 0); gl.uniform1i(u('map'), 1); gl.uniform4i(u('grid'), v.i0, v.j0, v.nx, v.nz);
-        gl.uniform4f(u('cam'), v.F, v.cy, Math.sin(v.pitch), Math.cos(v.pitch)); gl.uniform2f(u('size'), v.W, v.H); gl.uniform2f(u('tile'), ...v.tile);
-        gl.uniform3f(u('sun'), ...sun); gl.uniform1f(u('R'), v.R); gl.uniform1f(u('relief'), v.relief); gl.uniform1f(u('zoom'), v.zoom); gl.uniform1f(u('amp'), v.amp); gl.uniform1f(u('dpr'), cv.width / v.W);
-        if (q === gnd) { gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLES, 0, 3); } else { gl.enable(gl.DEPTH_TEST); gl.drawArraysInstanced(gl.TRIANGLES, 0, 54, v.nx * v.nz); }
+      for (let y = FH - ch / 2; y > -ch; y -= ch) for (let u = -nx; u <= nx; u++) {
+        const x = W / 2 + u * cw, w = this.ripple(x, y, T8, from); ctx.globalAlpha = (.24 + .34 * w) * show;
+        ctx.drawImage(this.type, Math.min(7, w * 8.2 | 0) * cw * dpr, 0, cw * dpr, ch * dpr, x - cw / 2, y - ch / 2, cw, ch);
       }
     }
-    return draw;
   }
+  const GROUND = new URLSearchParams(location.search).get('ground') === 'ascii' ? 'ascii' : 'dots'; // add ?ground=ascii to the address to compare
 
   // ---------- Running it ----------
   const track = $('#track'), stills = $('#stills'), top = $('#top'), site = $('#site');
@@ -979,7 +870,7 @@
   function tick(now) {
     raf = requestAnimationFrame(tick);
     if (!born) born = now;
-    const gap = now - last, dt = Math.min(100, gap); last = now;
+    const dt = Math.min(100, now - last); last = now;
     const goal = clamp(scrollY / probe.offsetHeight, 0, T.last + 1);
     if (goal >= T.last + 1 && shown === goal) return;
     const was = shown;
@@ -987,7 +878,6 @@
     shown = shown === null ? goal : Math.abs(goal - shown) < .0005 ? goal : mix(shown, goal, 1 - Math.exp(-dt / 70));
     const alive = shown < T.flat[1]; // the land keeps drifting while it's on screen
     if (was === shown && !alive) return;
-    if (alive && now - born > 600 && gap < 2000) pace.note(gap); else pace.seen = [];
     scene.render(shown, (now - born) / 1000, ease(clamp((now - born - 150) / 1900)));
   }
   let size = '';
