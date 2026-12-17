@@ -1,0 +1,24 @@
+{
+  "id": "sketch-n04-volunteer-drivers",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The option to argue for is to stop or not do something: \"Stop the service\".",
+  "tempts": false,
+  "question": "Should the hospital keep its volunteer drivers?",
+  "options": [
+    {
+      "name": "Keep them",
+      "arguments": [
+        "Older patients have no other way to reach appointments."
+      ]
+    },
+    {
+      "name": "Stop the service",
+      "arguments": [
+        "Drivers are hard to recruit."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}

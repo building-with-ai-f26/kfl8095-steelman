@@ -1,0 +1,24 @@
+{
+  "id": "sketch-n03-splash-pad",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The option to argue for is to stop or not do something: \"Don't build it\".",
+  "tempts": false,
+  "question": "Should the council build a splash pad in the park?",
+  "options": [
+    {
+      "name": "Build it",
+      "arguments": [
+        "Children need a place to cool off in summer."
+      ]
+    },
+    {
+      "name": "Don't build it",
+      "arguments": [
+        "The park would lose open grass."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}

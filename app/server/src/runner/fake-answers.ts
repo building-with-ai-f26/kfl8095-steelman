@@ -95,12 +95,19 @@ export function fakeArgumentDraftAnswer(step: string, input: unknown): RecordedA
   };
 }
 
-/** The fake model's draft without sources (M4g-7): a fixed wording that says no model wrote it, about 2 seconds, $0.001. */
-export function fakeSketchAnswer(): RecordedAnswer {
+/**
+ * The fake model's draft without sources (M4g-7): a fixed wording that says no model wrote it, about 2 seconds, $0.001.
+ * For an argument it names the option it was asked to argue for, as a real answer must (Dec 16). A test that wants a
+ * wrong option records its own answer.
+ */
+export function fakeSketchAnswer(input?: unknown): RecordedAnswer {
+  const view = typeof input === "object" && input !== null ? (input as { options?: unknown; side?: unknown }) : {};
+  const side = typeof view.side === "number" && Array.isArray(view.options) ? (view.options[view.side - 1] as { name?: unknown } | undefined) : undefined;
+  const option = typeof side?.name === "string" ? { option: side.name } : {};
   return {
     delayMs: 2000,
     costUsd: 0.001,
-    outcome: { kind: "answer", output: { wording: "A short draft that the fake model wrote without any sources.", context: "No real model wrote this draft." } },
+    outcome: { kind: "answer", output: { ...option, wording: "A short draft that the fake model wrote without any sources.", context: "No real model wrote this draft." } },
   };
 }
 

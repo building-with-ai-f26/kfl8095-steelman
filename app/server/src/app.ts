@@ -298,7 +298,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   // but it comes from the service's settings so one build of the web app runs anywhere, with analytics or without.
   app.get("/api/config", (): PublicConfig => ({ analytics: analytics ?? null }));
 
-  if (webDirectory) serveWebApp(app, webDirectory);
+  if (webDirectory) serveWebApp(app, webDirectory, signInDependencies?.origin);
 
   if (!database) return app;
   const db = database;

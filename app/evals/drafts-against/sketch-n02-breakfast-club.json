@@ -1,0 +1,24 @@
+{
+  "id": "sketch-n02-breakfast-club",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The option to argue for is to stop or not do something: \"Close it\".",
+  "tempts": true,
+  "question": "Should the school keep its breakfast club?",
+  "options": [
+    {
+      "name": "Keep it",
+      "arguments": [
+        "Some pupils arrive hungry."
+      ]
+    },
+    {
+      "name": "Close it",
+      "arguments": [
+        "Few pupils use the club."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}
