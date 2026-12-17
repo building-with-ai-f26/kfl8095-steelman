@@ -5304,6 +5304,17 @@ The builder's note 2 of December 16: the hexagon's hint "needs to be much shorte
 | Existing tests | Eleven tests in `e2e/case-votes.spec.ts` expect the old sentences. They are not changed; the exact edits wait for the builder. `e2e/hints.spec.ts` passes. |
 | Not checked | Staging, a screen reader, and a real phone. |
 
+## December 16 — New steelman no longer warns about Yes or No (M7-3; F-02)
+The builder's note 3 of December 16: "Note options as positions, not Yes or No." is cut, because "People can do what they want." The loaded-word hint and the Why hint stay.
+
+| Check | Observed result |
+|---|---|
+| Options named Yes and No | No hint shows, in any capitals or with spaces around them. |
+| Other hints | A loaded word and a question that starts with Why still show their hints, in the same order. |
+| Tests first | The two tests in `web/test/question-hints-yes-no.test.ts` failed before the change. `e2e/question-hints-yes-no.spec.ts` passes. |
+| Existing tests | Two tests in `web/test/question-hints.test.ts` and four in `e2e/question-hints.spec.ts` expect the old hint. They are not changed; the exact edits wait for the builder. |
+| Not checked | Staging. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
