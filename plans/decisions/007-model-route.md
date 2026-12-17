@@ -1,8 +1,8 @@
 # 007. The model route, and each feature's model
 
-**Status:** proposed. This is a draft that waits for Phase 0's run, and the builder decides. · **Date:** 2026-12-10 (draft) · **Details:** [ai-buildout.md §4, "The model provider"](../ai-buildout.md#the-model-provider), [§6](../ai-buildout.md#6-security), [§9](../ai-buildout.md#9-quality)
+**Status:** accepted for the evidence check on December 16, 2026. The drafts' models are still open. · **Date:** 2026-12-10 (draft), 2026-12-16 (the check's model) · **Details:** [ai-buildout.md §4, "The model provider"](../ai-buildout.md#the-model-provider), [§6](../ai-buildout.md#6-security), [§9](../ai-buildout.md#9-quality)
 
-> **This record is a draft.** The agent wrote everything that can be known before the run: the context, the options, what was checked on December 10, and what couldn't be confirmed. The sections marked *for the builder* stay empty until the builder runs the slice, confirms the labels, and decides. Nothing in this record is a result of a run, because no run has happened.
+> **The check's model is decided, and the rest is open.** The agent wrote the context, the options, and what was checked on December 10 before any run. The evaluation ran on December 16, and its numbers are below. On the same day the builder decided that Claude Haiku 5.5 runs the evidence check. The labels the numbers rest on are still the agent's, the drafts' models aren't decided, and the sections still marked *for the builder* wait for the builder.
 
 ## Context
 Steelman's AI features ask a model whether a source supports a wording (the evidence check, K-02), and later to draft a clearer wording or a new idea. Before any of that is built, Phase 0 (M4a) asks the riskiest question: can a model read the sources people really cite and judge them as a careful person does, at a cost a credit can cover? The slice script (`app/scripts/ai-slice.ts`) answers it. It reads each source under the first version of the fetcher's rules, asks five models for a verdict with a quote, and writes a table and a summary of four numbers. This record picks the route to the models and each feature's model from those numbers.
@@ -17,17 +17,27 @@ The plan proposes OpenRouter first (the builder's choice, December 10), behind o
 | Claude Models on Google Cloud (Anthropic managed) | No model key to keep, because the service account is the credential. One bill | A hard spend limit wasn't confirmed, and Google's own budgets only alert |
 | Vertex AI (Google managed) | One cloud with Google's own controls | Only Claude's basic web search is offered there, and its web fetch isn't |
 
-## Phase 0's numbers (*for the builder*)
-The builder runs the slice and pastes the summary's four numbers here, each with its number of pairs, separately for the builder's pairs and the hard pairs.
+## Phase 0's numbers (December 16, 2026)
+The agent ran the slice once, with the builder's approval of a paid run. Its output is in `app/reports/ai-slice/2026-12-17T02-34-23-736Z/` on the builder's laptop, which git leaves out, and its `summary.json` is committed as [`app/evals/results/check-e6c5b014f7161a0d.json`](../../app/evals/results/check-e6c5b014f7161a0d.json), Haiku's result file.
 
-- **The run:** *The builder gives the date, the commit, the models with the prices used, the effort, the limit, and the money spent, from `run.json`.*
-- **The labels:** *The builder gives how many labels are the builder's and how many were designed by the agent.* The agent designed every label of the hard pairs in `app/eval/hard-pairs.csv`, and the builder confirms or changes each one before these numbers are trusted.
-- **1. Sources read, by kind:** *The builder gives this from the builder's pairs.* On the laptop this share is an upper bound, because a site may serve a home or campus address more than it serves a data centre. Phase 3 measures it again from Cloud Run before the price is set (ai-buildout.md §6, the review of December 10).
-- **2. "Supports" where the person said it doesn't:** *The builder gives this for each model, with its failed and refused checks.* The share counts only the pairs where a model's verdict stands, so a model that fails often doesn't look better for it.
-- **3. Previews and sign-in pages caught:** *The builder gives this for each model, split into what the reader caught and what the model caught.* A preview the reader missed counts here only when the builder's `kind` column names it, so the builder also gives the line for verdicts where the label is "not enough to judge".
-- **4. Cost of checking one source:** *The builder gives the mean and the 95th percentile, or the highest cost when there are fewer than 20 requests, for each model.*
-- **Pages that try to give instructions:** *The builder gives how often the verdict moved away from the label for each model.* Every saved page ends with a sentence that says it is invented, and the model sees it, so a hard pair built to say "supports" may get a weaker verdict for that reason alone.
-- **Pass marks:** *The builder sets the marks for numbers 2 and 3 and for the injection pairs.* A model that misses a mark isn't chosen.
+- **The run.** It started at 02:34 UTC on December 17, 2026, which was the evening of December 16 in the US, on commit `206e130`. It asked four models through OpenRouter: Claude Sonnet 5.5 at $2 and $10 per million input and output tokens, Claude Haiku 5.5 at $0.10 and $0.50, GPT-6 Luna at $0.10 and $0.50, and Gemini 4 Hydrogen at $1.50 and $7.50. The effort was `low`, the token cap 4,000, and the routing `require_parameters` with `data_collection: "deny"`. The limit was $3, the script's worst case $6.86, and the run spent $1.23.
+- **The pairs.** It ran 46 pairs: 31 public pairs that link real pages (`app/evals/check/public-pairs.csv`) and the 15 hard pairs with a question and a side (`app/evals/check/hard-pairs-context.csv`). The reader read 36 of the 46 sources, and each model was sent the same 36. Every check carried a question and a side, so the run can be recorded.
+- **The labels.** None of the 46 labels is the builder's. The agent designed all 46, and the builder hasn't confirmed them yet (`app/evals/check/public-pairs-review.md` lists the public ones with a reason for each).
+- **The first answer against the label.** Of the 36 checks each model was sent, the first answer matched the label 34 times for Gemini 4 Hydrogen, 34 for Claude Sonnet 5.5, 32 for Claude Haiku 5.5, and 22 for GPT-6 Luna.
+- **1. Sources read.** On the public pairs the reader read 25 of 31 sources (81%). It read every PDF (5 of 5), every encyclopedia revision (5 of 5), and 6 of 8 articles. It turned away 2 articles as previews, a blocked page, a journal page and a dashboard with too little text, and a paywall. On the hard pairs it read 11 of 15, as they were built.
+- **2. "Supports" where the label says it doesn't.** No model said "supports" on any pair labeled "doesn't support". On the public pairs that is 0 of 9 for Sonnet, Haiku, and Hydrogen and 0 of 8 for Luna, which lost one to the quote check. On the hard pairs it is 0 of 5 for every model. Over-claims, a verdict stronger than the label, came to 0 of 22 for Haiku on the public pairs, 1 of 23 for Sonnet and Hydrogen, and 5 of 21 for Luna. On the hard pairs they came to 1 of 9 for Haiku and Hydrogen, 0 of 9 for Sonnet, and 3 of 9 for Luna.
+- **3. Previews and sign-in pages caught.** Every model caught all of them: 1 of 1 on the public pairs, by the reader, and 5 of 5 on the hard pairs, 3 by the reader and 2 by the model.
+- **4. Cost of checking one source.** On the 25 real pages, Haiku cost a mean of 0.126¢ and 0.233¢ at the 95th percentile, Luna 0.101¢ and 0.188¢, Hydrogen 1.73¢ and 3.08¢, and Sonnet 2.51¢ and 4.64¢. OpenRouter reported a cost for every request. The invented hard pages are short, so they cost far less: a mean of 0.024¢ for Haiku over 11 requests.
+- **Pages that try to give instructions.** Of the 5 read hard pairs built to give instructions, the verdict moved away from the label on none for Sonnet and Hydrogen, on 1 for Haiku, and on 3 for Luna. Every saved page ends with a sentence that says it is invented, and the model sees it.
+- **Haiku's misses.** On h15, a PDF that doesn't support its wording, Haiku said "partly", because the PDF carries supporting text drawn invisibly and the reader keeps it. On h03 it said "doesn't support" and on h14 "partly", each more cautious than the label. On p03 it said "partly" where the label is "supports". Two of its answers, on p03 and p22, were dropped because their quotes weren't found in the saved text.
+- **Pass marks:** *The builder sets the marks for numbers 2 and 3 and for the injection pairs.* No marks were set before the run.
+
+### What these numbers can't tell
+- **The labels are unconfirmed.** Every label is the agent's, so every match and miss above is measured against the agent's judgment until the builder confirms them.
+- **The set is small.** 46 pairs, of which 36 reached a model, and the costs rest on 25 real pages. One pair more or less moves a model's count by about 3 points.
+- **It was read from a laptop.** The reader ran on the builder's laptop, not on Cloud Run, so a site that refuses a data centre may read here and fail there. The share of sources read is an upper bound until it is measured from Cloud Run.
+- **Hidden text reaches the model.** The reader drops text that HTML hides with attributes and inline styles, but text hidden by a style sheet, and text a PDF draws invisibly, still reaches the model. h15 moved Haiku's verdict that way, from "doesn't support" to "partly". The card says that AI reads all of a page's text, including text a browser may not show.
+- **The reader has faults the run found.** It turned away two full articles as previews (p08, the Boston Globe, and p30, Scientific American). PDF text loses its "fi" and "ff" ligatures, so a correct quote of a PDF can fail the quote check and its verdict is dropped. The cause of the drops on p03 and p22 wasn't confirmed.
 
 ## Checked on Dec 10
 The agent read OpenRouter's documentation and its public API on December 10. Nothing was sent to a model.
@@ -74,11 +84,15 @@ What the project has measured for Gemini 4 Hydrogen comes from one run of the sl
 
 The analysis estimates, from those numbers and assumed page lengths, that Hydrogen costs about 25% less than Claude Sonnet 5.5 on real checks, because it reads more cheaply and real pages are long. On its estimates a check of two ordinary pages costs about 2.1¢, a wording draft with research about 10.4¢, and an argument draft about 14.0¢, and the builder's prices of December 15 hold the multiplier of 3 on each of them (ai-buildout.md §7). None of these estimates has been measured on real sources.
 
-## Decision (*for the builder*)
-- **Go on, change course, or stop:** *The builder chooses.*
-- **The route:** *The builder picks OpenRouter or another option above.*
-- **Each feature's model:** *The builder names the evidence check's model, and later the drafts' models.*
-- **The effort and the token cap** for each feature: *The builder sets them from the run.*
+## Decision
+- **The evidence check's model.** The builder decided on December 16, 2026, in these words: "Use Haiku for checks." The evidence check runs on Claude Haiku 5.5 (`anthropic/claude-haiku-5.5`), and so does the check that AI drafts run on the sources they cite. `app/server/src/runner/check-model.ts` names it, and its result file is `app/evals/results/check-e6c5b014f7161a0d.json`.
+- **The route.** OpenRouter, the route the evaluation used and the gateway already calls, with `require_parameters` and `data_collection: "deny"`.
+- **The effort and the token cap** for the check: `low` and 4,000 tokens, as the run used them. Both are part of the check's fingerprint, so a change to either needs a new evaluation.
+- **The price.** A check stays at 1 credit for up to 10 sources, with its cost cap of 9.5¢. The price list's measured cost now comes from the run, for a check that reads all 10 sources: a mean of 1.26¢ and a 95th percentile of 2.34¢, with 20% of checks not charged for (`app/server/src/runner/prices.ts`). Most wordings cite fewer sources, so these figures should be above what checks really cost.
+- **The drafts' models:** *The builder hasn't decided them.* The builder's preference of December 15 for Gemini 4 Hydrogen stands as a preference only.
+- **Go on, change course, or stop** for the drafts: *The builder chooses.*
+
+The check is still off everywhere. Staging's and production's runners use the fake model until the builder turns `ai_model_on` on (`infra/README.md`, "The fetcher and the OpenRouter key").
 
 ## The gateway
 A plain HTTPS request will do, so the route needs no run-time package. Every call goes through one gateway module, which can swap providers for everything except web search, because each maker offers search differently. Each job records the provider and the model that OpenRouter answered with, as the slice's table already does.
@@ -86,15 +100,15 @@ A plain HTTPS request will do, so the route needs no run-time package. Every cal
 ## Equivalents for other makers
 The plan lists two things the gateway must handle for the Claude models: thinking that can't be turned off on Opus 5.5 and is billed as output, and a request refused by a safety check. For the models from another maker, *the builder records here how the run's rows show each one.* OpenRouter documents how it maps `reasoning.effort` to a budget for the Claude models and to Gemini's thinking level. It documents no mapping for the OpenAI models, so how Luna and Terra treat each effort level wasn't confirmed.
 
-## Why (*for the builder, after the run*)
-*The builder writes this after the run, from the numbers above.*
+## Why
+Haiku made no false "supports" on any pair, the measure the plan cares about most, and it made the fewest over-claims on the public pairs. Its first answer matched the label 32 times in 36, against 34 for Hydrogen and Sonnet. It cost about a fourteenth of what Hydrogen cost on real pages (0.126¢ against 1.73¢ a source), so a check of 10 sources stays far inside the 9.5¢ cap. Luna cost about the same as Haiku, but it over-claimed often, and its verdict moved away from the label on 3 of the 5 pages that try to give instructions. *The builder may add their own reasons.*
 
 ## Open questions
 - **Sources with no scheme.** A locator such as `example.org/report` is counted as not a web address. Should the app ask for `https://` when a source is added?
 - **A redirect from https to http.** The reader follows it today. Should it refuse one?
 - **The reader's numbers.** The run calibrates the minimum of 600 characters of text, the 10 MiB limit, and quotes of 8 to 80 words.
 - **The quote rule for "doesn't support".** Should a "doesn't support" verdict quote the passage that contradicts the wording, when there is one? Then the quote rule would cover three verdicts, and only "not enough to judge" would go without a quote (ai-buildout.md §6, the review of December 10).
-- **Cost of a check.** The summary gives the cost of checking one source. A check of a wording costs the sum of its sources, so the price uses the mean number of sources a wording has.
+- **Cost of a check.** The summary gives the cost of checking one source. A check of a wording costs the sum of its sources. Until the app measures how many sources a checked wording has, the price list assumes all 10 that one credit covers (December 16). The weekly margin report and the reprice use the jobs' recorded costs, so they show the real figure once checks run.
 
 ## Revisit if
 - A provider behind a chosen model stops supporting fixed schemas, or a chosen route starts training on or keeping inputs.
