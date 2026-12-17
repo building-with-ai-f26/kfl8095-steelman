@@ -79,11 +79,11 @@ import type { Arriving, Leaving } from "./Leaving.tsx";
 import { RestructureDialog } from "./Restructure.tsx";
 import type { Asking } from "./Restructure.tsx";
 import { ImportanceKey, Texture } from "./Texture.tsx";
-import { Wires, redrawWhile } from "./Wires.tsx";
+import { Wires, glideWires, redrawWhile } from "./Wires.tsx";
 import { beforeColumns, beforeToggle, holdReveal, playColumns, playReveal, playToggle, stopRowMotion } from "./unfold.ts";
 import { argumentCount, argumentsLabel, firstVisible, hiddenOf, readHidden, saveHidden } from "./hidden-columns.ts";
 import type { ColumnViewItems } from "./OptionMenu.tsx";
-import type { RowToggle } from "./unfold.ts";
+import type { ColumnsWere, RowToggle } from "./unfold.ts";
 import { beforeSettle, playSettle, readySettle, stopSettling } from "./settle.ts";
 import { growFrom, zoomInto } from "./zoom.ts";
 import { BoardSkeleton } from "./Skeleton.tsx";
@@ -737,7 +737,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
   /** The reader's own combine, separation, or Undo of one, as the screen was when it was sent (M3d-7). */
   const settling = useRef<Settling | null>(null);
   /** The board's columns as drawn before the reader's own hide, Show only, or strip, and the strips that appear (M3d-6). */
-  const columnsWere = useRef<{ template: string; strips: string[] } | null>(null);
+  const columnsWere = useRef<{ were: ColumnsWere; strips: string[] } | null>(null);
   /**
    * Closes what's open in columns that are becoming strips. A row unfolded there folds at once, the version open there
    * closes, and a wording being placed from there is put down. A draft there closes and is kept, as the prototype keeps
@@ -771,8 +771,8 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
     if (motion && root) {
       // A row still rising in from a separation stands at its place first (M3d-7), as Compare does.
       stopSettling(root);
-      const template = beforeColumns(root);
-      columnsWere.current = template === null ? null : { template, strips: [...going] };
+      const were = beforeColumns(root);
+      columnsWere.current = were && { were, strips: [...going] };
     }
     setSavedHidden(next);
     saveHidden(boardId, next);
@@ -848,8 +848,8 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
     const root = scene.current;
     if (!root) return;
     // A column the reader hid or brought back eases the columns to their new widths (M3d-6).
-    if (widths) redrawWhile(playColumns(root, widths.template, widths.strips));
-    if (toggled) redrawWhile(playToggle(root, toggled));
+    if (widths) glideWires(root, () => playColumns(root, widths.were, widths.strips));
+    if (toggled) glideWires(root, () => playToggle(root, toggled));
     if (shown) redrawWhile(playReveal(root, shown.opened, shown.closing));
   });
 
