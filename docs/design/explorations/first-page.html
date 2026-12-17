@@ -535,7 +535,7 @@
       // down at the board, tilts again so that the evidence has a near and a far, and comes back flat for the result.
       const open = inout(span(p, T.flat)), low = tilt * (1 - back);
       const pitch = low > 0 ? mix(Math.PI / 2, this.d.pitch, low) : mix(this.pitch0, Math.PI / 2, open);
-      const cy = low > 0 ? this.d.cy : H * 1.04;
+      const cy = mix(H * 1.04, this.d.cy, low);
       this.view = { pitch, cy, F: this.FL };
       n.map.style.top = (cy - this.mapUp) + 'px';
       n.map.style.transform = `perspective(${this.FL}px) rotateX(${(90 - pitch * 180 / Math.PI).toFixed(3)}deg) translateY(${(clamp(p / T.last) * 110).toFixed(1)}px)`;
