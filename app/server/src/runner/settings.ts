@@ -65,8 +65,8 @@ export function readEnvironment(raw: string | undefined, { deployed, needed, who
 
 /**
  * Reads AI_GATEWAY and, for openrouter, OPENROUTER_API_KEY, for the runner. `checkModel` is the evidence check's model
- * (runner/check-model.ts), which is empty until record 007 names one. While it is empty, a key that passes every check
- * still stops the start, with its own sentence, because the OpenRouter gateway has no model to ask (M4e-4).
+ * (runner/check-model.ts), which record 007 names. While it is empty, a key that passes every check still stops the
+ * start, with its own sentence, because the OpenRouter gateway has no model to ask (M4e-4).
  * `checkPriceIsEstimate` says whether the check's measured cost on the price list is still an estimate (prices.ts).
  * While it is, the start stops too, with a second sentence, so no real check runs on a guessed price (M4e-5).
  */

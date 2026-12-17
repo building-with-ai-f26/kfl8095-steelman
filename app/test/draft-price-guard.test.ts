@@ -57,14 +57,14 @@ describe("the argument draft's price", () => {
 });
 
 // The draft without sources (K-04, M4g-7): each of its two kinds costs 1
-// credit with a cost cap of 9¢ and a time cap of 5 minutes, its cost an
-// estimate until the evaluation. 1 credit of the cheapest credit sold brings
+// credit with a cost cap of 9¢ and a time cap of 5 minutes, its cost measured
+// by the evaluation of December 16. 1 credit of the cheapest credit sold brings
 // in about 9.55¢, so the guard accepts 9¢ and refuses a cap above 9.55¢.
 
 describe("the draft without sources' price", () => {
   for (const kind of ["wording_sketch", "argument_sketch"] as const) {
-    test(`M4g-7, K-04: the price list holds ${kind} at 1 credit, a 9¢ cap, and 5 minutes, as an estimate, and the guard accepts it`, () => {
-      expect(PRICE_LIST.kinds[kind]).toMatchObject({ credits: 1, costCapUsd: 0.09, timeCapMinutes: 5, measured: { estimate: true } });
+    test(`M4g-7, K-04: the price list holds ${kind} at 1 credit, a 9¢ cap, and 5 minutes, with its measured cost, and the guard accepts it`, () => {
+      expect(PRICE_LIST.kinds[kind]).toMatchObject({ credits: 1, costCapUsd: 0.09, timeCapMinutes: 5, measured: { estimate: false } });
       expect(checkPriceList(PACK_LIST.packs, PRICE_LIST)).toEqual([]);
     });
 

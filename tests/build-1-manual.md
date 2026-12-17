@@ -5351,6 +5351,20 @@ The builder approved the seven edits that pull request 229 proposed for tests th
 | Checked by machine | Vitest: `server/test/runner/` and `server/test/ai/`, 733 passed. The 40 files in `test/`, 258 passed. The AI, credit, and payment API tests, the database tests, and the draft races, 592 of 595 passed together; the 3 others timed out at 5 seconds under load and passed when run alone (42 tests). Typecheck, ESLint on the changed files, and `git diff --check` pass. |
 | Not checked | The full `npm run check` and the browser suite (CI runs them). Staging. No real model was called. |
 
+## December 16 — A labeled set that a paid evaluation can record (M4a-3; K-02)
+
+A run counts as the evaluation of the check's prompt only when every check it sent carried a question and a side, and the hard pairs had neither. `app/evals/check/hard-pairs-context.csv` is the same fifteen hard pairs with a question and a side that fit each invented wording. `app/evals/check/public-pairs.csv` holds 31 pairs that link real public pages, with wordings the agent wrote and a question and a side for each, on school phone bans, congestion pricing, rent control, AI regulation, nuclear power, the minimum wage, and the four-day week. The agent opened every page and labeled each pair from what the page says: 9 "supports", 8 "partly", 10 "doesn't support", and 4 "not enough to judge". Several are built to be subtle: a link stated as a cause, a figure for one group stated for all, an older figure stated as current, a source that only reports someone's claim, and a source on the topic that never makes the claim. `app/eval/public-pairs-review.md` gives the reason for each label, with the ten the agent is least sure of first. Every label is the agent's until the builder confirms it. The README now says that a run on these two files can be recorded, because the code checks only that each check had a question and a side.
+
+| Check | Observed result |
+|---|---|
+| What changed | Three new files in `app/eval/`, which now live in `app/evals/check/` (see the entry below on the evidence check's model), the README's description of them and of what a recordable run needs, and the command that runs the evaluation. No code changed. |
+| Tests first | `app/test/eval-labeled-set.test.ts` (6 tests) checks that both files parse with unique ids, that every pair has a question, a side, a valid label, and `designed` in `label_by`, that the context copy matches the hard set, that the public labels cover all four verdicts, and that a run on both files, with a pretend network and scripted answers, sends every check with its context and offers a result file. All 6 pass. |
+| Existing tests changed | None. One existing test now fails and is left for the builder: `server/test/ai/hard-pairs.test.ts` expects `app/eval/` to hold only `README.md`, `hard-pairs.csv`, and `pages`. Its purpose is to keep the builder's real pairs out of git, and the new files are the agent's own, so adding the three names to that list would restore it. The three files moved to `app/evals/check/` on December 16, so that test passes again without an edit. |
+| Dry run of the reader | The agent ran the reader on every public source from this laptop, with a scripted answer in place of any model, so nothing reached OpenRouter. It read 25 of 31. It read every PDF (5 of 5), every Wikipedia revision (5 of 5), every statistics page, both press releases, both long web reports, the agency page, and the chart page. It turned away 2 of 8 articles as previews, the Boston Globe and Scientific American, although both pages hold the whole article. It refused the PubMed Central page, which answered 403. It caught the Bloomberg preview, and it found no text on the Lancet DOI page and the MTA dashboard. Two pages that were tried and replaced also showed reader faults: the University of Birmingham news story and the Brookings article both came out as staff lists or related links with no article text. PDF text lost its "fi" and "ff" ligatures, so "find" became "nd" in the rent control paper. |
+| Cost estimate | A read public pair averages about 8,100 input tokens, between about 1,300 and 15,700. A run on both files sends 36 checks to each model. At about 600 output tokens a check, the expected cost is about $0.50 on Gemini 4 Hydrogen, $0.66 on Claude Sonnet 5.5, $0.03 on Claude Haiku 5.5, and $0.03 on GPT-6 Luna, about $1.25 in all. The script's worst case for all four is about $6.90, so a limit of $3 leaves room. |
+| Checked by machine | The new test file and `test/eval-fingerprint.test.ts`: 23 tests passed. `server/test/ai/hard-pairs.test.ts` and `server/test/ai/injection-request.test.ts`: 5 passed and the 1 above failed. `git diff --check` is clean. |
+| Not checked | The full `npm run check`. No model was called and nothing was spent. The labels haven't been confirmed by the builder. Pages on other machines or networks may be read differently. |
+
 ## December 16 — The first page, designed with the builder (M6-1; L-10)
 
 The demo is `docs/design/explorations/first-page.html`, one file with no build step. It was checked by the agent in Chromium. Nothing in `app/` changed.
@@ -5385,6 +5399,37 @@ After the builder looked at the demo, three things changed in it before it was b
 **Three older tests expect the sign-in card at the address,** and failed with the first page there: both in `app/e2e/sign-out.spec.ts`, and "with no boards yet" in `app/e2e/list.spec.ts`. The builder approved updating them on December 16 ("Yes to tests."). They now look for the card at `/sign-in`, and for the first page at the address after Sign out. Everything else they checked, they still check.
 
 **Not checked:** a real phone, Firefox, and a screen reader. On a phone held sideways, the board in the example is drawn at about a third of its size.
+
+## December 16 — Claude Haiku 5.5 runs the evidence check (M4a-3; K-02, K-04)
+
+The builder decided on December 16: "Use Haiku for checks." `check-model.ts` names `anthropic/claude-haiku-5.5`, for the evidence check and for the checks that AI drafts run on the sources they cite. The drafts' models aren't decided. The check still runs on the fake model everywhere until the builder turns `ai_model_on` on.
+
+| Check | Observed result |
+|---|---|
+| The evaluation | The run of December 16 was recounted from its `table.csv`: 46 pairs, 36 sent to each model, and 32 of Haiku's first answers match the label. No model said "supports" on a pair labeled "doesn't support". Its summary is committed as `app/evals/results/check-e6c5b014f7161a0d.json`, the fingerprint the code computes. Every label is the agent's, and the builder hasn't confirmed them |
+| The price | The run measured one source at 0.126¢ on average and 0.233¢ at the 95th percentile, over 25 real pages. The list assumes 10 sources a check, so it holds 1.26¢ and 2.34¢, with 20% of checks not charged for. A credit brings in about 5.7 times that loaded cost, and the rule asks for 3. The price stays 1 credit and the cost cap 9.5¢ |
+| Nothing starts by itself | A test shows that the runner keeps the fake model locally and with `AI_GATEWAY=fake`, and that both Terraform roots keep `ai_model_on` off |
+| The files of pairs | They moved from `app/eval/` to `app/evals/check/`, so `server/test/ai/hard-pairs.test.ts` passes again without an edit |
+| The privacy pages | Both name Anthropic as the company that makes the check's model, and say that drafts' checks go there too. The date at the top is unchanged |
+| The drafts' evaluations | The row drafts' script checked each draft on the draft's own model. It now uses Haiku, as the side drafts' script and the app do, and both summaries say so. It also counted a new citation as passed on "supports" alone. It now needs the quote word for word on the page too, through the app's own `quoteOnPage` |
+| Existing tests changed | None. Four fail because a model is now named and its price is measured, and they wait for the builder: one each in `server/test/runner/check.test.ts`, `server/test/runner/check-startup.test.ts`, `server/test/runner/runner-process.test.ts`, and `test/ai-side-drafts-harness.test.ts`. The pull request gives each edit |
+| Checked by machine | All of Vitest after merging `main`: 3,959 of 3,987 passed on a busy laptop. The other 28 were the four above, one new test whose files were being edited during the run, 20 that timed out, and 3 others outside this change, one of them a limit for each minute that a slow run outlasts. All 17 files with a failure then passed in a separate copy that has the four edits (176 tests). Typecheck, ESLint, and `git diff --check` pass |
+| Not checked | The browser suite (CI runs it), staging, and any real check from Cloud Run. This change made no model call |
+
+## December 17 — Gemini 4 Hydrogen writes every AI draft (K-03, K-04)
+
+The builder decided on December 16: "Stick with Gemini for now." `draft-model.ts` names `google/gemini-4-hydrogen` for all four kinds of draft, and Claude Haiku 5.5 stays on the checks. Nothing real runs until the builder turns `ai_model_on` on.
+
+| Check | Observed result |
+|---|---|
+| The runs | Five runs on invented cases, $0.81 in all. With Haiku checking the citations, Gemini would post 7 of 10 new arguments with sources, against 2 for Haiku and 1 for Sonnet 5.5, and it kept 8 of 12 new citations on a row's drafts. Haiku wrote 6 of 20 quick arguments for the wrong option, or for none, and the other two wrote none. Record 007 has the table |
+| The result files | Each kind's summary is committed under the fingerprint the code computes. Two runs of the quick argument share one fingerprint and the guard reads one file, so the run on the cases against is committed and both are in record 007 |
+| The prices | The quick drafts carry their measured costs: 0.62¢ and 0.94¢ on average. The drafts with sources replayed saved search answers, so their prices stay estimates. A test shows that the gateway sends a quick draft and sends nothing for a draft with sources |
+| The privacy pages | They name Google for drafts. They also say that a check may go to Microsoft or Google instead of Anthropic, because the evaluation's rows show 17 of Haiku's 36 requests at Anthropic, 14 at Microsoft's Azure, and 5 at Google. The entry above said only Anthropic |
+| The weekly email | It watches the list prices of both named models |
+| Existing tests changed | None. Ten tests in nine files fail because of the two decisions, the four in the entry above among them, and they wait for the builder. The pull request gives each edit |
+| Checked by machine | In a separate copy with the ten edits: all 753 tooling and web tests, and the seven server files that failed or had failed. One test in `wording-draft-races.test.ts` timed out under load and passed when its file ran alone. Of the 93 server files that mention drafts or prices, 87 passed without the edits, five hold tests that wait for the builder, and the sixth was that same file, whose setup timed out. Typecheck, ESLint, and `git diff --check` pass |
+| Not checked | The whole server suite and the browser suite (CI runs them), staging, and a live search. The builder hasn't rated the drafts. This change made no model call |
 
 ## December 17 — Text a reader can't see in a PDF is left out (K-02)
 

@@ -148,13 +148,13 @@ describe("live search", () => {
     expect(JSON.stringify(summarizeSideDrafts(run.rows))).not.toContain("quer");
   });
 
-  test("M4g-6, K-03: a live run's result says its page text was search snippets and its checks ran on the draft's model while the check names none", async () => {
+  test("M4g-6, K-03: a live run's result says its page text was search snippets and its checks ran on the evidence check's model", async () => {
     const run = await runSideDrafts({ cases: loadSideCases(CASES).slice(0, 1), models: [MODEL_A], mode: "live", send: scripted().send, newTag });
     const summary = summarizeSideDrafts(run.rows);
-    expect(summary.models[0]!.live).toMatchObject({ pageTextFromSnippets: true, checksOnDraftModel: true });
+    expect(summary.models[0]!.live).toMatchObject({ pageTextFromSnippets: true, checksOnDraftModel: false });
     expect(draftEvalResultProblems("argument_draft", MODEL_A.id, JSON.stringify(summary))).toEqual([]);
     expect(sideSummaryText(summary)).toContain("The page text was the search's snippets, not the pages themselves, so these shares aren't what the app would measure.");
-    expect(sideSummaryText(summary)).toContain(`The checks ran on ${MODEL_A.id}, because the evidence check names no model yet.`);
+    expect(sideSummaryText(summary)).toContain("The checks ran on anthropic/claude-haiku-5.5, the evidence check's model.");
     const recorded = await runSideDrafts({ cases: loadSideCases(CASES).slice(0, 1), models: [MODEL_A], mode: "recorded", send: scripted().send, newTag });
     expect(summarizeSideDrafts(recorded.rows).models[0]!.recorded).toMatchObject({ pageTextFromSnippets: false });
   });
@@ -193,4 +193,22 @@ describe("the script as a process", () => {
       expect(answer).toMatchObject({ code: 1, stderr: "OPENROUTER_API_KEY is not set, so the script sent nothing.\n" });
     }
   }, 30_000);
+});
+
+describe("the drafts' checks on the evidence check's model", () => {
+  test("K-02, K-03: with Claude Haiku 5.5 named for checks, a draft's citations are checked on Haiku whatever model wrote the draft, and the summary says so", async () => {
+    const models: string[] = [];
+    const { send } = scripted({ quote: "A county library that opened on Sunday afternoons counted more visits from working parents" });
+    const watched: DraftSend = async (request) => {
+      if (request.response_format.json_schema.name !== "argument_draft" && request.response_format.json_schema.name !== "draft_search") models.push(request.model);
+      return send(request);
+    };
+    const run = await runSideDrafts({ cases: loadSideCases(CASES).slice(0, 1), models: [MODEL_B], mode: "recorded", send: watched, newTag });
+    expect(run.rows[0]).toMatchObject({ citations: 1, checksOnDraftModel: false });
+    expect(models.length).toBeGreaterThan(0);
+    for (const model of models) expect(model).toBe("anthropic/claude-haiku-5.5");
+    const text = sideSummaryText(summarizeSideDrafts(run.rows));
+    expect(text).toContain("The checks ran on anthropic/claude-haiku-5.5, the evidence check's model.");
+    expect(text).not.toContain("because the evidence check names no model yet");
+  });
 });
