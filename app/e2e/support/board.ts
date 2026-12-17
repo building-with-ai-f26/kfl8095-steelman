@@ -129,7 +129,11 @@ export interface Caller {
   delete(path: string): Promise<unknown>;
 }
 
-export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: Limits | undefined; tour: boolean; jobs: JobsOption | undefined; payments: boolean }>({
+export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: Limits | undefined; tour: boolean; jobs: JobsOption | undefined; aiShown: boolean; payments: boolean }>({
+  // Without `jobs` the service can start no AI, so since Dec 17 it tells the page nothing about AI and the page shows
+  // none. The tests from before then read the AI switches and credits of such a service as they look where AI is on, so
+  // the page is told AI is on unless a test says `test.use({ aiShown: false })`. With `jobs`, the service's own answer.
+  aiShown: [true, { option: true }],
   // `test.use({ payments: true })` gives the service the fake Stripe (M4d-7), so buying is on. Without it, as before, it's off.
   payments: [false, { option: true }],
   // `test.use({ jobs })` gives the service AI's jobs with the fake model (M4c-5). Without it, as before, there are none.
@@ -141,7 +145,7 @@ export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: 
   // `test.use({ tour: true })` leaves the demo people never shown the tour (L-02), so it opens on their first board.
   // Without it they've been shown it, so it doesn't cover the board a test is about.
   tour: [false, { option: true }],
-  board: async ({ browser, playwright, analytics, limits, tour, jobs, payments }, use) => {
+  board: async ({ browser, playwright, analytics, limits, tour, jobs, aiShown, payments }, use) => {
     const databaseUrl = await copyTemplate();
     const clock = createFakeClock(NOON);
     const ids = createSeededIds(7);
@@ -166,6 +170,7 @@ export const test = base.extend<{ board: TestBoard; analytics: boolean; limits: 
       ...(jobsPiece ? { jobs: jobsPiece } : {}),
       ...(paying ? { payments: paying } : {}),
     });
+    if (aiShown && !jobsPiece) sayAiIsOn(app);
     serveWebApp(app);
     await app.listen({ port: 0, host: "127.0.0.1" });
     const address = app.server.address();
@@ -312,6 +317,11 @@ function isClosedBoard(text: string, url: string): boolean {
 /** While a session is offline, the browser itself logs each request that fails. */
 function isExpectedOfflineError(text: string): boolean {
   return text.includes("net::ERR_INTERNET_DISCONNECTED");
+}
+
+/** Tells the page that checks and drafts can start here, as staging does, for a service that has no queue. Only what the page is told changes: the service still refuses each start. */
+export function sayAiIsOn(app: ReturnType<typeof buildApp>): void {
+  app.addHook("onSend", async (request, _reply, payload) => (request.url === "/api/config" ? JSON.stringify({ ...JSON.parse(String(payload)), ai: { checks: true, drafts: true } }) : payload));
 }
 
 /** The built web app, from the same port as the API, as in production: any path that isn't a file gets the page. */

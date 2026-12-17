@@ -18,12 +18,13 @@ import { buildApp } from "../../server/src/app.ts";
 import type { Limits } from "../../server/src/limits.ts";
 import { createDatabase } from "../../server/src/db/database.ts";
 import { seedDemoBoard } from "../../server/src/demo-board.ts";
+import { writtenOnce } from "../../server/src/starter-board.ts";
 import type { DemoBoard } from "../../server/src/demo-board.ts";
 import { startFakeGoogle } from "../../server/test/support/fake-google.ts";
 import type { FakeGoogle } from "../../server/test/support/fake-google.ts";
 import { outboxEmail } from "../../server/test/support/outbox.ts";
 import type { Sent } from "../../server/test/support/outbox.ts";
-import { TEST_POSTHOG, copyTemplate, dropDatabase, serveWebApp } from "./board.ts";
+import { TEST_POSTHOG, copyTemplate, dropDatabase, sayAiIsOn, serveWebApp } from "./board.ts";
 
 const NOON = new Date("2026-11-16T12:00:00Z");
 /** The demo board's question (server/src/demo-board.ts). */
@@ -61,7 +62,9 @@ export interface SignInSite {
   errors: string[];
 }
 
-export const test = base.extend<{ site: SignInSite; analytics: boolean; limits: Limits | undefined; tour: boolean }>({
+export const test = base.extend<{ site: SignInSite; analytics: boolean; limits: Limits | undefined; tour: boolean; aiShown: boolean }>({
+  // As the board fixture's: this service has no queue, so the page is told AI is on unless `test.use({ aiShown: false })`.
+  aiShown: [true, { option: true }],
   // `test.use({ analytics: true })` gives the service a PostHog key, so the first-visit notice opens (M-08), as the board
   // fixture's option does. Without it, as when deployed without one, analytics are off.
   analytics: [false, { option: true }],
@@ -71,12 +74,16 @@ export const test = base.extend<{ site: SignInSite; analytics: boolean; limits: 
   // account here, the ones signing in for the first time included, has been shown it, so it doesn't cover the board
   // a test is about. Only in this test's own copy of the database.
   tour: [false, { option: true }],
-  site: async ({ browser, analytics, limits, tour }, use) => {
+  site: async ({ browser, analytics, limits, tour, aiShown }, use) => {
     const databaseUrl = await copyTemplate();
     const clock = createFakeClock(NOON);
     const ids = createSeededIds(11);
     const db = createDatabase(databaseUrl.href);
     const demo = await seedDemoBoard(db, clock, ids);
+    // The starter steelman's rows, made once in each worker before its first test, as main.ts makes them when the
+    // service starts (M-09). Without this, the first sign-up in each worker wrote them inside its own sign-in: 0.7 s
+    // on a quiet machine and up to 29 s on a busy one, which timed tests out (the report of December 17).
+    await writtenOnce(db);
     if (!tour) {
       await db.updateTable("account").set({ tour_seen_at: NOON }).execute();
       await sql`alter table account alter column tour_seen_at set default ${sql.lit(NOON.toISOString())}`.execute(db);
@@ -107,6 +114,8 @@ export const test = base.extend<{ site: SignInSite; analytics: boolean; limits: 
         google: { clientId: google.clientId, clientSecret: google.clientSecret, discoveryUrl: google.discoveryUrl },
       },
     });
+    // As the board fixture does: this service has no queue, and its tests read the page as it looks where AI is on.
+    if (aiShown) sayAiIsOn(app);
     serveWebApp(app);
     await app.listen({ port, host: "127.0.0.1" });
 
@@ -183,7 +192,7 @@ function isRefusedSignIn(text: string, url: string): boolean {
  * listens on it, which CI saw as EADDRINUSE. Below it, only another worker
  * picking the same number at the same moment could, which is far rarer.
  */
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   for (;;) {
     const port = 20_000 + Math.floor(Math.random() * 12_000);
     if (await canListen(port)) return port;

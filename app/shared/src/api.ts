@@ -1058,6 +1058,17 @@ export function posthogAssetsHost(host: string): string {
 
 export interface PublicConfig {
   analytics: { key: string; host: string } | null;
+  /**
+   * Which AI actions this service would accept a start of (K-04, Dec 17), so the web app shows AI's controls only where
+   * they work. Left out where it would accept none, as in production until AI's queue is set up there.
+   */
+  ai?: AiStarts;
+}
+
+/** The AI a service can start: evidence checks wherever it has a queue, and drafts wherever it also has a model for them. */
+export interface AiStarts {
+  checks: boolean;
+  drafts: boolean;
 }
 
 /** Why the server refused a write. */

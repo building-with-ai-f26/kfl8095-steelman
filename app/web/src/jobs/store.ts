@@ -9,6 +9,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import type { AccountJobs, JobView } from "@steelman/shared";
+import { useAiHere } from "../ai-here.ts";
 import { readMyJobs } from "../api.ts";
 
 /** How often the store asks while a job is going, as the board asks for changes. */
@@ -77,13 +78,18 @@ export const jobStore = createJobStore({
 
 let started = false;
 
-/** The person's jobs, asked for once when the first component that needs them is drawn. */
+/**
+ * The person's jobs, asked for once when the first component that needs them is drawn. Where no AI can be started
+ * (ai-here.ts) they are never asked for, so nothing that takes its price or its steps from them is drawn: Check, the
+ * drafts' robot and Search, the test job, the progress card, and the notices of a price rise.
+ */
 export function useJobs(): AccountJobs | null {
+  const { any } = useAiHere();
   useEffect(() => {
-    if (started) return;
+    if (started || !any) return;
     started = true;
     void jobStore.refresh();
-  }, []);
+  }, [any]);
   // Drawn outside a browser (a test's renderToString), the list is whatever the store last read.
   return useSyncExternalStore(jobStore.subscribe, jobStore.get, jobStore.get);
 }

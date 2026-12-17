@@ -39,20 +39,28 @@ import { addArgument, addWording } from "./writing.ts";
 /**
  * Gives an account its starter steelman, unless it has had it or is already on a steelman. The note that it was given
  * and the whole copy are saved together or not at all, so a crash leaves neither and the next sign-in tries again.
- * Calls at once take turns at the account's row, and all but the first find the note. A deleted or suspended account
+ * Of calls at once, the first holds the account's row and the others return at once. A deleted or suspended account
  * gets none.
  */
 export async function giveStarterBoard({ db, clock, ids }: { db: Db; clock: Clock; ids: IdSource }, account: string): Promise<void> {
   // Every sign-in after the first stops here, having written nothing.
   if (!(await db.selectFrom("account").select("id").where("id", "=", account).where(due).executeTakeFirst())) return;
   const written = await writtenOnce(db);
+  const now = clock.now();
+  // Saved on their own, in one short statement, so that while one account's copy is being saved another's doesn't wait
+  // behind the example people it added (the report of December 17).
+  await addExamplePeople(db, now);
   await db.transaction().execute(async (trx) => {
     // Someone signing in never waits long for a copy: past two seconds behind a lock it gives up, and the next sign-in tries.
     await sql`set local lock_timeout = '2s'`.execute(trx);
-    const claimed = await trx.updateTable("account").set({ starter_given: true }).where("id", "=", account).where(due).returning("id").executeTakeFirst();
+    // An account whose row another sign-in holds is being given its copy there, so this one returns at once (SKIP LOCKED).
+    const claimed = await trx
+      .updateTable("account")
+      .set({ starter_given: true })
+      .where("id", "=", (eb) => eb.selectFrom("account").select("id").where("id", "=", account).where(due).forNoKeyUpdate().skipLocked())
+      .returning("id")
+      .executeTakeFirst();
     if (!claimed) return;
-    const now = clock.now();
-    await addExamplePeople(trx, now);
     const items = Array.from({ length: written.items }, () => ids.itemId());
     const board = ids.boardId();
     const filled = (rows: string) =>
@@ -162,8 +170,8 @@ async function writeAndUndo(db: Db): Promise<Written> {
 }
 
 /** The example people, the first time any account needs them, as the first deletion makes its stand-in. */
-async function addExamplePeople(trx: Trx, now: Date): Promise<void> {
-  await trx
+async function addExamplePeople(db: Db | Trx, now: Date): Promise<void> {
+  await db
     .insertInto("account")
     .values(STARTER_PEOPLE.map((id) => ({ id, username: id, created_at: now, deleted_at: now })))
     .onConflict((conflict) => conflict.column("id").doNothing())
