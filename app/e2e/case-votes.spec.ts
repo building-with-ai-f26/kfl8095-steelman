@@ -96,8 +96,8 @@ for (const size of SIZES) {
     await expect(hex).not.toHaveAttribute("data-blocked");
     await expect(count(hex)).toHaveText("1");
     await expect(hex).toHaveAccessibleName("Are the strongest arguments for the case represented here? 1 person has answered.");
-    await expect(hex).toHaveAttribute("data-tooltip", "Agree with this case first. 1 person says yes.");
-    await expect(hex).toHaveAccessibleDescription("Agree with this case first. 1 person says yes.");
+    await expect(hex).toHaveAttribute("data-tooltip", "1 voter who agrees says the strongest arguments are below. Agree first to vote.");
+    await expect(hex).toHaveAccessibleDescription("1 voter who agrees says the strongest arguments are below. Agree first to vote.");
     // No words are drawn in the header beyond the side's name and the counts.
     await expect(head(page, board, "yes")).toHaveText(/^Yes\s*2\s*1\s*$/, { useInnerText: true });
     await expect(head(page, board, "yes")).toHaveScreenshot(`case-votes-head-start-${size.name}.png`);
@@ -241,7 +241,7 @@ for (const size of SIZES) {
     await expect(agree).toHaveAccessibleDescription(VOTE_WHY);
     await expect(count(agree)).toHaveText("1");
     await expect(hex).toHaveAttribute("data-blocked", "");
-    await expect(hex).toHaveAttribute("data-tooltip", `${VOTE_WHY} 1 person says yes.`);
+    await expect(hex).toHaveAttribute("data-tooltip", `${VOTE_WHY} 1 voter who agrees says the strongest arguments are below.`);
     await expect(count(hex)).toHaveText("1");
     await expect(head(page, board, "yes")).toHaveScreenshot(`case-votes-head-viewer-${size.name}.png`);
 
@@ -315,7 +315,7 @@ test("M5-3, B-10: when nobody who answered says Yes, the hexagon's count starts 
   await othersVote(board, "yes", { "maya.chen": false, "lin.zhao": false, "omar_h": false });
   const page = await board.open("jordan_w");
 
-  await expect(hexagon(page, board, "yes")).toHaveAccessibleDescription("Agree with this case first. None of the 3 people say yes.");
+  await expect(hexagon(page, board, "yes")).toHaveAccessibleDescription("None of the 3 voters who agree say the strongest arguments are below. Agree first to vote.");
 });
 
 test("M5-3, B-10: the keyboard reaches the thumbs-up, the hexagon, then comments; the panel's Tab, Shift+Tab, and Escape put the cursor back on the hexagon", async ({ board }) => {

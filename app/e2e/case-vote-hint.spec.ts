@@ -43,9 +43,9 @@ async function answer(page: Page, board: TestBoard, yes: boolean): Promise<void>
 test("M7-2, M5-3, B-10: a reader who doesn't agree yet is told to agree first, then the count", async ({ board }) => {
   await othersVote(board, { "maya.chen": true, "lin.zhao": false, "omar_h": true });
   const page = await board.open("jordan_w");
-  await expectHint(hexagon(page, board), "Agree with this case first. 2 of 3 people say yes.");
+  await expectHint(hexagon(page, board), "2 of 3 voters who agree say the strongest arguments are below. Agree first to vote.");
   // With nobody answered on the other side, the hint is the one sentence.
-  await expectHint(hexagon(page, board, "no"), "Agree with this case first.");
+  await expectHint(hexagon(page, board, "no"), "People who agree can vote on whether the strongest arguments are below.");
 });
 
 test("M7-2, M5-3, B-10: a reader who agrees and hasn't answered sees the question, then the count", async ({ board }) => {
@@ -79,11 +79,11 @@ test("M7-2, M5-3, B-10, B-08: a reader who can't vote sees the reason, then the 
   await othersVote(board, { "maya.chen": true, "lin.zhao": true });
   await board.setRole("jordan_w", "viewer");
   const viewer = await board.open("jordan_w");
-  await expectHint(hexagon(viewer, board), `${VOTE_WHY} 2 of 2 people say yes.`);
+  await expectHint(hexagon(viewer, board), `${VOTE_WHY} 2 of 2 voters who agree say the strongest arguments are below.`);
 
   await board.api("maya.chen").put("closed", {});
   const closed = await board.open("tess.b");
-  await expectHint(hexagon(closed, board), `${CLOSED_WHY} 2 of 2 people say yes.`);
+  await expectHint(hexagon(closed, board), `${CLOSED_WHY} 2 of 2 voters who agree say the strongest arguments are below.`);
   await expectHint(hexagon(closed, board, "no"), CLOSED_WHY);
 });
 
@@ -103,7 +103,7 @@ test("M7-2, M5-3, B-10: nothing on the board mentions the colour or 5 answers, a
 test("M7-2, M5-3, B-10: when nobody who answered says yes, the count starts with None", async ({ board }) => {
   await othersVote(board, { "maya.chen": false, "lin.zhao": false, "omar_h": false });
   const page = await board.open("jordan_w");
-  await expectHint(hexagon(page, board), "Agree with this case first. None of the 3 people say yes.");
+  await expectHint(hexagon(page, board), "None of the 3 voters who agree say the strongest arguments are below. Agree first to vote.");
   await thumb(page, board).click();
   await answer(page, board, false);
   await expectHint(hexagon(page, board), "None of the 4 people say yes. You said no.");
