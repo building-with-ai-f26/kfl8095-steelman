@@ -5397,6 +5397,22 @@ The builder's note 8 of December 16: "the history and settings buttons don't nee
 | Existing tests | Two tests in `e2e/board-settings.spec.ts` and one in `e2e/history.spec.ts` expect the words. They are not changed; the exact edits wait for the builder. |
 | Not checked | Staging, a screen reader, and a real phone. |
 
+## December 16 — Your statistics, drawn, at the end of Your account (M7-6; L-09)
+The builder's note 6 of December 16: "The statistics in your account is boring right now. Make them less of sentences and more graphical. Move it to the bottom of settings in order though."
+
+| Check | Observed result |
+|---|---|
+| Where | Your statistics is the last group on Your account, above Sign out. The link from your own profile still lands on it after the groups above have loaded. |
+| The tiles | Each count is an icon, a big number, and a one-word label. Arguments and wordings also draw a hexagon for each, filled for those in their option's top three or leading their row. Past 14 the hexagons become one bar, which never looks empty when there are some or full when some are missing. A zero is lighter and has no fill. |
+| The sentences | Each tile's full sentence is its hint on hover and focus and its name for a screen reader. "Only you can see these numbers." is the hint of a lock beside the heading. |
+| A new account | Five outlined hexagons and "Nothing yet", with the sentence as the hint. |
+| Widths | At 1280, 375, and 320 px every tile holds its content, 1,234 included, and the axe scan passes. At 320 px the hint box was wider than the screen, so its width now counts its padding. |
+| Motion | The tiles rise into place one after another, as the lines did, and stay still under reduced motion. |
+| Products compared | GitHub's profile puts the number before a short noun (looked at on December 16). Stack Overflow's site refused the visit, so its grid of big numbers, Duolingo's tiles with an icon, and Apple Fitness's filled share are from memory. |
+| Tests first | Seven of the nine tests in `e2e/statistics-tiles.spec.ts` failed on the old page; the other two guard the link and reduced motion, which already worked. `web/test/statistics-tiles.test.ts` (4 tests) passes. |
+| Existing tests | Six tests in `e2e/statistics.spec.ts` expect the old sentences or the old place. They are not changed; the exact edits wait for the builder. |
+| Not checked | Staging, a screen reader, and a real phone. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

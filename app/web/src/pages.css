@@ -36,17 +36,39 @@
 /* Changing your email opens under the Email row, inside its card. */
 #steelman-study .sm-account .sm-rgroup > .sm-pw-form { padding:4px 0 16px; }
 
-/* Your statistics (L-09): the note under the heading, then one sentence a line, each with the icon the prototype's
-   profile Points give the same count, ruled only between lines. A zero line is quieter, as the prototype's zero
-   points are. The lines wrap, so a phone needs no sideways scroll. */
-#steelman-study .sm-account .sm-stats > .sm-stats-note, #steelman-study .sm-account .sm-stats > .sm-stats-failed { margin:0 0 2px; font-size:12px; line-height:1.45; color:var(--sm-muted); }
-#steelman-study .sm-account .sm-stats > .sm-stats-failed { margin:8px 0 14px; font-size:14px; color:var(--sm-ink); }
-#steelman-study .sm-account .sm-stats-list { margin:0; padding:0; list-style:none; }
-#steelman-study .sm-account .sm-stat { display:flex; align-items:flex-start; gap:12px; min-width:0; padding:14px 0; border-top:1px solid var(--sm-soft); font-size:14px; line-height:1.45; color:var(--sm-ink); }
-#steelman-study .sm-account .sm-stat:first-child { border-top:0; }
-#steelman-study .sm-account .sm-stat > svg { flex:none; margin-top:2px; color:var(--sm-muted); }
-#steelman-study .sm-account .sm-stat > span { min-width:0; overflow-wrap:break-word; }
-#steelman-study .sm-account .sm-stat[data-zero] { color:var(--sm-quiet); }
+/* Your statistics (L-09, M7-6): a grid of tiles, two wide ones with a share drawn under the number, then three narrow
+   ones. Numbers are in the headings' serif with lining figures of one width, so they line up. Nothing of a kind yet is
+   quieter: a lighter number and no fill. On a phone the wide tiles take a line each. */
+#steelman-study .sm-account .sm-stats-head { display:flex; align-items:center; gap:4px; min-height:24px; margin:8px 0 10px; }
+#steelman-study .sm-account .sm-stats-head > h2 { margin:0; font:600 11px/1 var(--sm-sans); letter-spacing:.12em; text-transform:uppercase; color:var(--sm-muted); }
+#steelman-study .sm-account .sm-stats-lock { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; color:var(--sm-muted); }
+#steelman-study .sm-account :is(.sm-stats-lock, .sm-stat, .sm-stats-nothing):focus-visible { outline:2px solid var(--sm-ink); outline-offset:2px; }
+#steelman-study .sm-account .sm-stats > .sm-stats-failed { margin:8px 0 14px; font-size:14px; line-height:1.45; color:var(--sm-ink); }
+#steelman-study .sm-account .sm-stats-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin:0 0 14px; padding:0; list-style:none; }
+#steelman-study .sm-account .sm-stats-grid > li { grid-column:span 2; min-width:0; }
+#steelman-study .sm-account .sm-stats-grid > li:is([data-statistic="arguments"], [data-statistic="wordings"]) { grid-column:span 3; }
+#steelman-study .sm-account .sm-stat { box-sizing:border-box; display:flex; flex-direction:column; gap:6px; height:100%; padding:14px; border-radius:8px; background:var(--sm-panel); color:var(--sm-ink); cursor:default; }
+#steelman-study .sm-account .sm-stat-value { font:600 30px/1 var(--sm-serif); font-variant-numeric:lining-nums tabular-nums; letter-spacing:-.01em; }
+#steelman-study .sm-account .sm-stat-label { font:500 12px/1.3 var(--sm-sans); color:var(--sm-muted); }
+#steelman-study .sm-account .sm-stat > .lucide { flex:none; margin-bottom:4px; color:var(--sm-muted); }
+#steelman-study .sm-account .sm-stat[data-zero] { background:none; box-shadow:inset 0 0 0 1px var(--sm-soft); }
+#steelman-study .sm-account .sm-stat[data-zero] .sm-stat-value { font-weight:400; color:var(--sm-quiet); }
+#steelman-study .sm-account :is(.sm-stat-hexes, .sm-stat-bar) { display:block; flex:none; margin-top:6px; }
+#steelman-study .sm-account .sm-stat-hexes { overflow:visible; }
+#steelman-study .sm-account .sm-stat-hexes polygon { fill:none; stroke:var(--sm-wire); stroke-width:1; stroke-linejoin:round; }
+#steelman-study .sm-account .sm-stat-hexes polygon[data-on] { fill:var(--sm-ink); stroke:var(--sm-ink); }
+/* The bar takes a hexagon's height on the line, so the two tiles line up, and ends in a hexagon's points. */
+#steelman-study .sm-account .sm-stat-bar { height:10px; margin:8px 0 2px; background:var(--sm-line); clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%); }
+#steelman-study .sm-account .sm-stat-bar > span { display:block; height:100%; background:var(--sm-ink); }
+#steelman-study .sm-account .sm-stats-nothing { display:grid; justify-items:center; gap:10px; margin:0 0 14px; padding:22px 14px 20px; border-radius:8px; background:var(--sm-panel); font:500 13px/1.3 var(--sm-sans); color:var(--sm-muted); }
+#steelman-study .sm-account .sm-stats-nothing .sm-stat-hexes { margin:0; }
+@media(max-width:480px) {
+  #steelman-study .sm-account .sm-stats-grid > li:is([data-statistic="arguments"], [data-statistic="wordings"]) { grid-column:1 / -1; }
+  #steelman-study .sm-account .sm-stat { padding:12px 10px; }
+  #steelman-study .sm-account .sm-stat-value { font-size:24px; }
+}
+/* Four digits fit a narrow tile at 320 px. */
+@media(max-width:350px) { #steelman-study .sm-account .sm-stat-value { font-size:21px; } }
 
 /* Your credits (K-04, M4b-4), under the AI row: the balance as a row, then History, one line a movement, ruled
    as the rows are: the date, the sentence (a refund's reason under it, quieter), and the signed amount at the right.
