@@ -188,17 +188,51 @@ describe("a rewrite that doesn't save the draft", () => {
     ["partly again", judged("partly")],
     ["doesn't support", judged("doesn't support")],
     ["supports with a quote that isn't on the page", judged("supports", { quote: "These words are nowhere on the page at all, not even once." })],
-    ["refused", { delayMs: 0, costUsd: 0.001, outcome: { kind: "refusal" } } satisfies RecordedAnswer],
   ] as const) {
     test(`K-03, K-02, K-04: a second check that ends ${name} posts nothing, and there is never a second rewrite`, async () => {
       const { b, job } = await queued();
       const { result, steps, lines } = await run(job, pagesFound([1]), { ...partlyThen(rewrote(NARROW), second, judged("supports")), draft: [searchFound([found(1)]), wroteArgument(WIDE, [1]), rewrote(NARROW), rewrote(NARROW)] });
       expect(result).toMatchObject({ status: "failed", reason: "no_citation" });
       expect(steps).toEqual(["search", "write", "judge", "rewrite", "judge"]);
-      expect(lines[0]).toMatchObject({ rewriteEnded: "not_kept" });
+      expect(lines[0]).toMatchObject({ severity: "INFO", rewriteEnded: "not_kept" });
       await expectNothing(b, job);
     });
   }
+
+  for (const [name, second] of [
+    ["is refused", { delayMs: 0, costUsd: 0.001, outcome: { kind: "refusal" } }],
+    ["fails", { delayMs: 0, costUsd: 0.001, outcome: { kind: "failure", reason: "It broke." } }],
+    ["fails at no cost", { delayMs: 0, costUsd: 0, outcome: { kind: "failure", reason: "It broke." } }],
+  ] satisfies [string, RecordedAnswer][]) {
+    test(`K-03, K-02, K-04: a second check that ${name} is a warning that says the check failed, and the person gets the same ending and one refund`, async () => {
+      const { b, job } = await queued();
+      const { result, steps, lines } = await run(job, pagesFound([1]), partlyThen(rewrote(NARROW), second, judged("supports")));
+      expect(result).toMatchObject({ status: "failed", reason: "no_citation" });
+      expect(steps).toEqual(["search", "write", "judge", "rewrite", "judge"]);
+      expect(lines[0]).toMatchObject({ severity: "WARNING", reason: "no_citation", rewriteEnded: "check_failed", rewrites: 1, checkCalls: 2 });
+      await expectNothing(b, job);
+    });
+  }
+
+  test("K-03, K-04: a second check that isn't sent, because it doesn't fit, isn't logged as a page that didn't back the wording", async () => {
+    const { b, job } = await queued();
+    let checks = 0;
+    const { lines } = await run(job, pagesFound([1]), partlyThen(rewrote(NARROW)), (inner) => ({
+      call: (request) => (request.kind === "check" && ++checks === 2 ? Promise.resolve({ status: "failed", reason: CHECK_DOES_NOT_FIT, costUsd: 0 }) : inner.call(request)),
+    }));
+    expect(lines[0]).toMatchObject({ severity: "WARNING", rewriteEnded: "check_failed", checkCalls: 1 });
+    await expectNothing(b, job);
+  });
+
+  test("K-03, K-04: a rewrite call that fails is a warning, and one the model gave up on isn't", async () => {
+    for (const [answer, severity] of [
+      [{ delayMs: 0, costUsd: 0.02, outcome: { kind: "failure", reason: "It broke." } }, "WARNING"],
+      [rewrote("", { givesUp: true, option: "", context: "" }), "INFO"],
+    ] satisfies [RecordedAnswer, string][]) {
+      const { job } = await queued();
+      expect((await run(job, pagesFound([1]), partlyThen(answer))).lines[0]).toMatchObject({ severity, reason: "no_citation" });
+    }
+  });
 });
 
 describe("when no rewrite runs", () => {
@@ -289,7 +323,7 @@ describe("the caps", () => {
     await db.client.query("update ai_job set prompt_version = $2 where id = $1", [job, draftFingerprint("argument_draft", GEMINI.id)]);
     return { b, job };
   }
-  const runReal = (job: string, gateway: Gateway, reader: Reader = pagesFound([1])) => runJob(services, gateway, job, { argument_draft: argumentDraftRunner({ reader, ids, log: () => {} }) });
+  const runReal = (job: string, gateway: Gateway, reader: Reader = pagesFound([1]), log: (line: ArgumentDraftLine) => void = () => {}) => runJob(services, gateway, job, { argument_draft: argumentDraftRunner({ reader, ids, log }) });
 
   test("K-03, K-04: through the real gateway the rewrite is one request with no search, and the job records the tokens and cost OpenRouter reported", async () => {
     const { b, job } = await queuedReal();
@@ -312,22 +346,27 @@ describe("the caps", () => {
     const all = bodies(0.01);
     all[1] = body({ wording: WIDE, context: "Families visit.", citations: [{ page: 1, title: "A page" }] }, cap - 0.04);
     const { gateway, sent } = throughOpenRouter(all, [judged("partly"), judged("supports")]);
-    expect(await runReal(job, gateway)).toMatchObject({ status: "failed", reason: "no_citation" });
+    const lines: ArgumentDraftLine[] = [];
+    expect(await runReal(job, gateway, undefined, (line) => lines.push(line))).toMatchObject({ status: "failed", reason: "no_citation" });
     expect(sent).toHaveLength(2);
+    expect(lines[0]).toMatchObject({ severity: "INFO", modelCalls: 2 });
+    for (const key of ["rewrites", "rewriteEnded", "rewriteCostUsd"]) expect(lines[0]).not.toHaveProperty(key);
     await expectNothing(b, job);
     expect((await read.job(job)).draft_counts).toBeNull();
   });
 
-  test("K-03, K-04: a rewrite that OpenRouter turns away before any work, or that never connects, costs nothing, and the job doesn't say one ran", async () => {
+  test("K-03, K-04: a rewrite that OpenRouter turns away before any work, or that never connects, costs nothing, and the job and a warning still say it was tried", async () => {
     const refused = Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED", syscall: "connect" } });
-    const FREE = [() => ({ status: 429, body: { error: { message: "Too many requests." } } }), () => ({ status: 400, body: { error: { message: "Bad request." } } }), () => { throw refused; }];
+    const FREE = [() => ({ status: 429, body: { error: { message: "Too many requests." } } }), () => ({ status: 404, body: { error: { message: "No endpoints found." } } }), () => ({ status: 400, body: { error: { message: "Bad request." } } }), () => { throw refused; }];
     for (const fails of FREE) {
       const { b, job } = await queuedReal();
       const { gateway, sent } = throughOpenRouter(bodies(0.01), [judged("partly"), judged("supports")], fails);
-      expect(await runReal(job, gateway)).toMatchObject({ status: "failed", reason: "no_citation", costUsd: 0.015 });
+      const lines: ArgumentDraftLine[] = [];
+      expect(await runReal(job, gateway, undefined, (line) => lines.push(line))).toMatchObject({ status: "failed", reason: "no_citation", costUsd: 0.015 });
       expect(sent).toHaveLength(3);
       await expectNothing(b, job);
-      expect((await read.job(job)).draft_counts).toBeNull();
+      expect((await read.job(job)).draft_counts).toMatchObject({ rewrites: 1, rewriteCostUsd: 0 });
+      expect(lines[0]).toMatchObject({ severity: "WARNING", rewrites: 1, rewriteEnded: "failed", modelCalls: 3 });
     }
   });
 
@@ -362,6 +401,30 @@ describe("the caps", () => {
     expect(result).toMatchObject({ status: "failed", reason: "over_cap" });
     expect(steps.at(-1)).toBe("rewrite");
     await expectNothing(b, job, "over_cap");
+  });
+
+  test("K-04: a second check that takes the job over its cap ends over_cap, with nothing posted and every cost recorded", async () => {
+    const { b, job } = await queued();
+    const cap = priceOf("argument_draft").costCapUsd;
+    const { result, steps } = await run(job, pagesFound([1]), partlyThen(rewrote(NARROW), judged("supports", { costUsd: cap })));
+    expect(result).toMatchObject({ status: "failed", reason: "over_cap" });
+    expect(steps).toEqual(["search", "write", "judge", "rewrite", "judge"]);
+    await expectNothing(b, job, "over_cap");
+    expect(Number((await read.job(job)).cost_usd)).toBeCloseTo(0.035 + cap, 9);
+  });
+
+  test("K-03, K-02: a rewritten draft's job names the model that rewrote it, and its check's result the model that checked the rewrite", async () => {
+    const { job } = await queued();
+    const names = ["search", "write", "first-check", "rewrite", "second-check"].map((name) => `example/${name}`);
+    let call = 0;
+    await run(job, pagesFound([1]), partlyThen(rewrote(NARROW), judged("supports")), (inner) => ({
+      async call(request) {
+        const answer = await inner.call(request);
+        return answer.status === "answered" ? { ...answer, model: names[call++]! } : answer;
+      },
+    }));
+    expect(await read.job(job)).toMatchObject({ state: "done", model: "example/rewrite" });
+    expect((await db.client.query("select model from ai_result where job_id = $1", [job])).rows).toEqual([{ model: "example/second-check" }]);
   });
 
   test("K-03: a page and a check that tell the rewrite what to write stay between tags, a web address leaves the check's words, and what is obeyed still has to pass", async () => {

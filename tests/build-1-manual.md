@@ -5779,10 +5779,26 @@ It says "voters" because some people who agree haven't voted, and the number bes
 | What it found | Congestion's search used exactly its cap of 1,000 output tokens, and the draft failed after the search was paid for. The other five used 429 to 631, and earlier runs reached 911 and 946 |
 | The cap | 2,000 tokens for a side's search and a row's. It adds 0.825¢ to the worst case. A whole side's draft with one rewrite is about 53¢ at worst by the pricing analysis's method, so the 54¢ cap and the 6 credits stay |
 | A search cut at the cap | It goes on with the pages it named and no sentence. It still fails when it named none, when the model refused, and when OpenRouter answered with an error |
-| A rewrite that fails | It follows the rule for failed calls. One that OpenRouter turned away before any work, or that never connected, costs $0 and isn't recorded as a rewrite. A 5xx or a timeout counts its worst case |
+| A rewrite that fails | It follows the rule for failed calls. One that OpenRouter turned away before any work, or that never connected, costs $0 and isn't recorded as a rewrite. (The job records it since the second reader's fixes below.) A 5xx or a timeout counts its worst case |
 | Tests first | 5 of the 7 tests in `search-cap.test.ts` failed before the change, and all 7 pass after it. The two tests of a rewrite that fails passed once the branches were merged, with no change to the code |
 | Existing tests changed | None. Edits to five files are proposed to the builder in a patch: `draft-search.test.ts`, `live-drafts.test.ts`, `draft-model-gemini.test.ts`, `draft-prices-live.test.ts`, and `draft-prices-two-runs.test.ts`. The guard also fails until both kinds have new result files |
 | Not checked | The new cap on a real model. The evaluation starts from saved search answers, so only a live run can show it. How good a draft is when its search gave no sentence isn't known either |
+
+## December 17 — A failed rewrite is recorded and logged, and the evaluation ends a draft where the app does (K-03, K-04, K-02)
+
+A second reader reviewed the rewrite, found no serious bug, and confirmed three small ones. No prompt and no fingerprint changed, and no model was called.
+
+| Check | Observed result |
+|---|---|
+| A rewrite that was sent and cost $0 | It was recorded as if no rewrite ran, so a 429 or a 404 left no trace. The gateway now says when it sent nothing, and only then does the job drop its record. Otherwise the job keeps the rewrite at $0, and the log counts the call and says that the rewrite failed |
+| The log in an outage | A rewrite call that fails, and a second check that fails, is refused, or isn't sent, is now a WARNING. That second check is logged as `check_failed` and no longer as `not_kept` |
+| What the person sees | Nothing changed. The draft ends with the same reason and one refund |
+| The evaluation, when a first check fails or is refused | The script went on and could rewrite and post. It now records the draft as failed and stops there, as the app does |
+| The evaluation, when its limit stops the second check | The paid rewrite was missing from its row. The row now keeps the rewrite and its cost with no check, and the run stops |
+| Tests first | 10 tests failed before the change and pass after it. They are in `argument-rewrite.test.ts`, `argument-rewrite-request.test.ts`, and `ai-rewrite-harness.test.ts` |
+| Breaks that nothing caught | New tests cover a second check that passes the cap, the model on a rewritten draft's job, the model on its check's result, and a random tag found in the check's basis or limits. Each was tried by breaking the code on purpose, and its test failed |
+| The evaluation of December 17 | It had no check without a verdict, so the first script fix doesn't change its numbers, and its limit never stopped it |
+| Not checked | A real outage. Every failure here is a recorded answer |
 
 ## Limits
 

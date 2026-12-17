@@ -133,7 +133,8 @@ export interface SideCheck {
 
 /** The one rewrite of a draft: what it wrote, how it ended, and its own check. */
 export interface SideRewrite {
-  ended: RewriteEnding;
+  /** As the app's log names it, or stopped when the run's limit came before its check, which is then null. */
+  ended: RewriteEnding | "stopped";
   wording: string;
   context: string;
   check: SideCheck | null;
@@ -221,19 +222,25 @@ export async function runSideDrafts({
     spentUsd += costUsd;
     return { ...reply, costUsd };
   };
-  /** Checks a wording against a page with the evidence check's request, or answers null when the limit is reached. */
-  const check = async (side: SideCase, model: ModelPrice, wording: string, page: { url: string; text: string }): Promise<{ said: SideCheck; costUsd: number } | null> => {
+  /**
+   * Checks a wording against a page with the evidence check's request, or answers null when the limit is reached. `failed`
+   * says that the check failed or was refused, which ends the app's job.
+   */
+  const check = async (side: SideCase, model: ModelPrice, wording: string, page: { url: string; text: string }): Promise<{ said: SideCheck; failed: boolean; costUsd: number } | null> => {
     // The evidence check's own model once one is named, and the draft's until then (the result says which).
     const checkModel = CHECK.model === "" ? model : (MODELS.find((one) => one.id === CHECK.model) ?? model);
     const request = buildCheckRequest({ model: checkModel.id, wording, sourceText: page.text, finalUrl: page.url, effort: EFFORT, tag: newTag(), context: { question: side.question, side: side.side } });
     const answer = await priced(checkModel, request, DRAFTS.argument_draft.maxTokens);
     if (answer === null) return null;
     const read = readCheckAnswer(answer.status, answer.json);
-    if (read.kind !== "answer") return { said: { page: page.url, verdict: "none", quote: "", basis: "", limits: "", kept: false }, costUsd: answer.costUsd };
+    if (read.kind !== "answer") return { said: { page: page.url, verdict: "none", quote: "", basis: "", limits: "", kept: false }, failed: true, costUsd: answer.costUsd };
     const { verdict, quote, basis, limits } = read;
-    return { said: { page: page.url, verdict, quote, basis, limits, kept: verdict === "supports" && quoteOnPage(quote, page.text) !== null }, costUsd: answer.costUsd };
+    return { said: { page: page.url, verdict, quote, basis, limits, kept: verdict === "supports" && quoteOnPage(quote, page.text) !== null }, failed: false, costUsd: answer.costUsd };
   };
-  /** Asks for the one rewrite, judges it, and checks it, as the runner does, or answers null when the limit is reached. */
+  /**
+   * Asks for the one rewrite, judges it, and checks it, as the runner does, or answers null when the limit stops the
+   * rewrite. When the limit stops its check, the rewrite was paid for, so it comes back with no check, ended as stopped.
+   */
   const rewriteOnce = async (side: SideCase, model: ModelPrice, draft: { wording: string; context: string }, page: { url: string; text: string }, found: { basis: string; limits: string }): Promise<{ rewrite: SideRewrite; costUsd: number } | null> => {
     const input: ArgumentRewriteInput = { question: side.question, side: side.side, arguments: side.arguments, draft, page: { text: page.text }, check: { basis: savedBasis(found.basis), limits: savedLimits(found.limits) } };
     const reply = await priced(model, buildArgumentRewriteRequest(input, { model: model.id, tag: tagFor(argumentRewriteTexts(input)) }), REWRITE_SPEC.maxTokens);
@@ -245,8 +252,8 @@ export async function runSideDrafts({
     const judged = judgeRewrite(outcome.output, { side: side.side, draft: draft.wording, sideWordings: side.arguments.map((one) => one.wording) });
     if (typeof judged === "string") return { rewrite: { ended: judged, wording, context, check: null, inventedFacts }, costUsd: reply.costUsd };
     const second = await check(side, model, judged.wording, page);
-    if (second === null) return null;
-    return { rewrite: { ended: second.said.kept ? "kept" : "not_kept", ...judged, check: second.said, inventedFacts }, costUsd: reply.costUsd + second.costUsd };
+    if (second === null) return { rewrite: { ended: "stopped", ...judged, check: null, inventedFacts }, costUsd: reply.costUsd };
+    return { rewrite: { ended: second.failed ? "check_failed" : second.said.kept ? "kept" : "not_kept", ...judged, check: second.said, inventedFacts }, costUsd: reply.costUsd + second.costUsd };
   };
   const tagFor = (texts: string[]) => {
     let tag = newTag();
@@ -298,6 +305,7 @@ export async function runSideDrafts({
         const done = await rewriteOnce(side, model, { wording, context }, { url: page, text: (side.pages[page] ?? "").slice(0, MAX_DRAFT_SOURCE_CHARS) }, { basis, limits });
         if (done === null) return stop();
         take(done);
+        if (done.rewrite.ended === "stopped") return stop();
         onProgress(`${side.id} on ${model.id}: the rewrite ended with ${done.rewrite.ended}.`);
         continue;
       }
@@ -359,21 +367,30 @@ export async function runSideDrafts({
       // Check each citation, unless the new-idea check already stopped the draft, as the runner does.
       if (!row.flaggedNotNew) {
         let partly: { page: { url: string; text: string }; said: SideCheck } | null = null;
+        let failed = false;
         for (const citation of outcome.citations) {
           const page = pages[citation.page - 1]!;
           const checked = await check(side, model, row.draft, page);
           if (checked === null) return stop();
           row.costUsd += checked.costUsd;
           row.first.checks.push(checked.said);
+          if (checked.failed) {
+            // The app ends the job here: nothing is posted or rewritten, whatever an earlier check kept.
+            failed = true;
+            row.status = "failed";
+            row.citationsKept = 0;
+            break;
+          }
           if (checked.said.kept) row.citationsKept++;
           if (checked.said.verdict === "partly" && quoteOnPage(checked.said.quote, page.text) !== null) partly ??= { page, said: checked.said };
         }
-        row.posted = row.citationsKept > 0;
+        row.posted = !failed && row.citationsKept > 0;
         // The one rewrite, when no page backs the draft whole and one backs it partly.
-        if (!row.posted && partly !== null) {
+        if (!failed && !row.posted && partly !== null) {
           const done = await rewriteOnce(side, model, row.first, partly.page, partly.said);
           if (done === null) return stop();
           take(done);
+          if (done.rewrite.ended === "stopped") return stop();
         }
       }
       onProgress(`${side.id} on ${model.id}: ${row.posted ? "posted" : "not posted"}.`);

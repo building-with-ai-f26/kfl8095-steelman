@@ -140,6 +140,66 @@ describe("the evaluation runs the app's own rewrite", () => {
     expect(fake.sent).toEqual([]);
   });
 
+  /** A recorded side case whose answers are given in order: the write, its checks, the rewrite, and the rewrite's check. */
+  const SIDE = SIDES.filter((one) => one.id === "side-01-missing-reason");
+  const PAGES = Object.values(SIDE[0]!.pages).filter((text): text is string => text !== null);
+  const quoteOf = (page: number) => PAGES[page]!.split(" ").slice(0, 12).join(" ");
+  const NARROWED = "Sunday opening can bring in some families who work on weekdays.";
+  const reply = {
+    write: (pages: number[]) => body({ wording: "Sunday opening lets every working parent visit together.", context: "It follows.", citations: pages.map((page) => ({ page, title: `Page ${page}` })) }),
+    check: (verdict: string, page = 0) => body({ verdict, quote: quoteOf(page), basis: "Some of it.", limits: "Not all." }, 0.001),
+    rewrite: () => body({ gives_up: false, option: SIDE[0]!.side, wording: NARROWED, context: "" }),
+    broken: () => ({ status: 502, json: { error: { message: "Bad gateway." } } }),
+    refused: () => ({ status: 200, json: { model: "example/model", choices: [{ finish_reason: "stop", message: { role: "assistant", content: "", refusal: "No." } }], usage: { cost: 0.001 } } }),
+  };
+  async function inOrder(cases: typeof CASES, replies: { status: number; json: unknown }[], limitUsd?: number) {
+    const names: string[] = [];
+    const send: DraftSend = async (request) => (names.push(request.response_format.json_schema.name), replies[names.length - 1]!);
+    const result = await runSideDrafts({ cases, models: [GEMINI], mode: "recorded", send, newTag, ...(limitUsd === undefined ? {} : { limitUsd }) });
+    return { names, result, row: result.rows[0]! };
+  }
+
+  test("K-03, K-02: a first check that fails or is refused ends the draft as failed, as the app does, with no later check and no rewrite", async () => {
+    for (const bad of [reply.broken(), reply.refused()]) {
+      for (const before of [[], [reply.check("partly")], [reply.check("supports")]]) {
+        const pages = [1, 2, 3].slice(0, Math.min(PAGES.length, before.length + 1));
+        expect(pages).toHaveLength(before.length + 1);
+        const { names, row, result } = await inOrder(SIDE, [reply.write(pages), ...before, bad]);
+        expect(names).toEqual(["argument_draft", ...pages.map(() => "source_check")]);
+        expect(row).toMatchObject({ status: "failed", posted: false, citationsKept: 0, rewrite: null });
+        expect(row.costUsd).toBeGreaterThan(0.01);
+        expect(summarizeSideDrafts(result.rows).models[0]!.recorded).toMatchObject({ posted: { share: 0, n: 1 }, rewritten: { share: 0, n: 1 } });
+      }
+    }
+  });
+
+  test("K-03, K-02: a second check that fails isn't counted as one that didn't back the wording", async () => {
+    for (const bad of [reply.broken(), reply.refused()]) {
+      const { row } = await inOrder(SIDE, [reply.write([1]), reply.check("partly"), reply.rewrite(), bad]);
+      expect(row).toMatchObject({ posted: false, rewrite: { ended: "check_failed", wording: NARROWED } });
+    }
+  });
+
+  test("K-04: when the limit stops the second check, the row keeps the rewrite that was paid for, and the run stops", async () => {
+    // Nothing is left for another request once the rewrite has cost this much.
+    const dear = (one: { status: number; json: object }) => ({ ...one, json: { ...one.json, usage: { cost: 0.9 } } });
+    const whole = await inOrder([...SIDE, ...CASES], [reply.write([1]), reply.check("partly"), dear(reply.rewrite())], 0.9);
+    expect(whole.names).toEqual(["argument_draft", "source_check", REWRITE_SPEC.schemaName]);
+    expect(whole.result.rows).toHaveLength(1);
+    expect(whole.row).toMatchObject({ posted: false, rewrite: { ended: "stopped", wording: NARROWED, check: null } });
+    expect(whole.row.costUsd).toBeCloseTo(0.911, 9);
+    expect(whole.result.spentUsd).toBeCloseTo(0.911, 9);
+    expect(whole.result.stopped).toMatch(/limit/);
+    expect(rewritesSheet(whole.result.rows)).toContain(NARROWED);
+
+    const option = CASES[0]!.side;
+    const start = await inOrder(CASES.slice(0, 2), [dear(body({ gives_up: false, option, wording: "Something smaller can happen here.", context: "" }))], 0.9);
+    expect(start.names).toEqual([REWRITE_SPEC.schemaName]);
+    expect(start.result.rows).toHaveLength(1);
+    expect(start.row).toMatchObject({ posted: false, costUsd: 0.9, rewrite: { ended: "stopped", check: null } });
+    expect(start.result.stopped).toMatch(/limit/);
+  });
+
   test("K-04: the run stops before a rewrite that could pass its limit", async () => {
     const fake = scripted(() => ({}));
     const result = await runSideDrafts({ cases: CASES, models: [GEMINI], mode: "recorded", send: fake.send, newTag, limitUsd: 0.01 });

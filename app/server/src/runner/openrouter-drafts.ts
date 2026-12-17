@@ -104,10 +104,6 @@ const FAILURES: Record<Exclude<DraftOutcome, { kind: "answer" }>["kind"] | "refu
   thrown: "The request to OpenRouter failed before it was answered, so the draft has no wording.",
 };
 
-function nothingSent(reason: string): GatewayAnswer {
-  return { status: "failed", reason, costUsd: 0 };
-}
-
 function isWordingDraftInput(input: unknown): input is WordingDraftRequestInput {
   if (input === null || typeof input !== "object") return false;
   const { question, option, wordings, sources, pages, focus } = input as Record<string, unknown>;
@@ -153,6 +149,8 @@ export function openRouterDraftsGateway({
   return {
     takeCounts: (job) => counts.take(job),
     async call(request) {
+      // A rewrite's job has to know that no request went out (gateway.ts).
+      const nothingSent = (reason: string): GatewayAnswer => ({ status: "failed", reason, costUsd: 0, ...(request.step === REWRITE_STEP ? { nothingSent: true } : {}) });
       if (!isDraftKind(request.kind)) return nothingSent("The drafts' OpenRouter gateway runs only AI drafts, so it sent nothing.");
       const kind = request.kind;
       const route = routes[kind];

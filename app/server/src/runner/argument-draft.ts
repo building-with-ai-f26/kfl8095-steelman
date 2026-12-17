@@ -386,8 +386,11 @@ export interface ArgumentDraftCounts {
   rewriteCostUsd?: number;
 }
 
-/** How a draft's rewrite ended: posted with its page (kept), refused by code, not kept by its check, or a call that was refused or failed. */
-export type RewriteEnding = RewriteRefusal | "kept" | "not_kept" | "refused" | "failed";
+/**
+ * How a draft's rewrite ended: posted with its page (kept), refused by code, not kept by its check, a rewrite call that was
+ * refused or failed, or a check of it that was refused, failed, or wasn't sent (check_failed).
+ */
+export type RewriteEnding = RewriteRefusal | "kept" | "not_kept" | "check_failed" | "refused" | "failed";
 
 /** The one line each argument draft logs. It names the job and counts, and holds no wording, note, address, query, or text. */
 export interface ArgumentDraftLine extends ArgumentDraftCounts {
@@ -606,9 +609,9 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
     const record = (counts: ArgumentDraftCounts | null) => db.updateTable("ai_job").set({ draft_counts: counts === null ? null : JSON.stringify(counts) }).where("id", "=", job).execute();
     const rewriteInput: ArgumentRewriteInput = { question, side: side.name, arguments: input.arguments, draft: { wording, context }, page: { text: partly.page.text }, check: { basis: partly.basis, limits: partly.limits } };
     const rewrote = await gateway.call({ job, kind: "argument_draft", step: REWRITE_STEP, promptVersion, input: rewriteInput, maxCostUsd: roomUsd });
-    if (rewrote.status === "failed" && rewrote.costUsd === 0) {
-      // It cost nothing, so it never reached the model: it didn't fit, the gateway couldn't send it, or OpenRouter turned it
-      // away before any work (openrouter-failures.ts). No rewrite ran. One that may have run counts its worst case.
+    if (rewrote.nothingSent) {
+      // No request went out: it didn't fit, or the gateway couldn't send it. So no rewrite ran, and the mark comes off. One
+      // that was sent keeps the mark, even when OpenRouter turned it away at no cost (openrouter-failures.ts).
       delete tally.rewrites;
       await record(null);
       return await fail("no_citation");
@@ -628,7 +631,8 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
     if (second.status === "ended_meanwhile") return await endedEarly();
     if (second.status === "failed" && second.reason === "over_cap") return await fail("over_cap");
     if (second.status === "failed" || second.kept.length === 0) {
-      tally.rewriteEnded = "not_kept";
+      // A check that failed, or wasn't sent, says nothing about the page.
+      tally.rewriteEnded = second.status === "failed" || second.calls === 0 ? "check_failed" : "not_kept";
       return await fail("no_citation");
     }
     tally.rewriteEnded = "kept";
@@ -679,6 +683,8 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
 
 /** The reasons a draft ends that are no fault: the log calls them INFO, and every other failure a WARNING. */
 const QUIET_REASONS: readonly RunFailure[] = ["nothing_found", "not_new", "no_citation", "option_gone", "ai_turned_off", "no_longer_allowed"];
+/** The rewrite's endings that are a fault, as in an outage. The person reads no_citation, so only the log's WARNING says it. */
+const REWRITE_FAULTS: readonly RewriteEnding[] = ["failed", "check_failed"];
 
 /** The side's argument draft, for the runner (runJob's `kinds.argument_draft`). */
 export function argumentDraftRunner({ reader, ids, log = printArgumentDraftLine }: { reader: Reader; ids: IdSource; log?: ArgumentDraftLog }): KindRun {
@@ -697,7 +703,7 @@ export function argumentDraftRunner({ reader, ids, log = printArgumentDraftLine 
     const reason = result.status === "failed" ? result.reason : undefined;
     const { modelCalls, checkCalls, costUsd, rewriteEnded } = tally;
     log({
-      severity: reason !== undefined && !QUIET_REASONS.includes(reason) ? "WARNING" : "INFO",
+      severity: reason !== undefined && (!QUIET_REASONS.includes(reason) || (rewriteEnded !== undefined && REWRITE_FAULTS.includes(rewriteEnded))) ? "WARNING" : "INFO",
       message: "The runner finished an argument draft.",
       job,
       status: result.status,
