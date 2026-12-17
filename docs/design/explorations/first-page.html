@@ -75,7 +75,7 @@
   @keyframes rise { from { opacity: 0; transform: translateY(.28em); } }
   .purpose { position: absolute; left: 0; right: 0; top: 0; margin: 0 auto; padding: 0 24px; max-width: 12.5em; text-align: center; text-wrap: balance; font-weight: 600; font-size: clamp(44px, min(8.2vw, 13.2vh), 120px); line-height: 1.02; letter-spacing: -.026em; }
   .purpose span { display: inline-block; white-space: pre; }
-  .together { position: absolute; left: 50%; top: 0; color: #fff; white-space: nowrap; font-weight: 600; font-size: clamp(44px, min(8.2vw, 13.2vh), 120px); line-height: 1; letter-spacing: -.022em; }
+  .together { position: absolute; left: 50%; top: 0; color: #fff; white-space: nowrap; font-weight: 600; font-size: clamp(40px, min(6.9vw, 11.1vh), 101px); line-height: 1; letter-spacing: -.018em; }
   .cue { position: absolute; left: 50%; bottom: calc(100lvh - 100svh + 22px); display: grid; place-items: center; width: 46px; height: 52px; margin-left: -23px; color: #fff; }
   .cue .hx { position: absolute; inset: 0; width: 100%; height: 100%; }
   .cue .dn { position: relative; width: 20px; height: 20px; }
@@ -491,11 +491,10 @@
 
       const row = this.camT; this.rowCard = { x: (W - W * row.s) / 2 + this.t.x * row.s, y: row.y + this.t.y * row.s, k: tw * row.s / ew };
       this.rowLine = { x: (W - W * row.s) / 2 + this.t.x * row.s, y: row.y + this.t.line * row.s, w: (phone ? W - this.t.x + 20 : this.t.w) * row.s };
-      this.dotX = phone ? 13 : 16; // between dots
       this.markH = n.mark.offsetHeight; this.purposeH = n.purpose.offsetHeight;
       const wide = el => { const a = [...el.children].map(c => [c.offsetLeft, c.offsetLeft + c.offsetWidth]); return Math.max(...a.map(q => q[1])) - Math.min(...a.map(q => q[0])); };
       this.markW = wide(n.mark); this.purposeW = wide(n.purpose);
-      this.wordW = n.together.offsetWidth; this.em = n.together.offsetHeight;
+      this.wordW = n.together.offsetWidth; this.wordH = n.together.offsetHeight;
       // The ending: the name is exactly as wide as the drawing above it.
       n.name.style.fontSize = '100px'; const range = document.createRange(); range.selectNodeContents(n.name);
       const ratio = range.getBoundingClientRect().width / 100 - .026, figW = 329, figH = 340, room2 = H - 150;
@@ -539,12 +538,11 @@
       this.put(n.mark, 0, H * (phone ? .24 : .2) - out * H * .16, 1 - smooth(span(p, [T.markOut[0] + .1, T.markOut[1]])));
       this.put(n.cue, 0, 0, 1 - span(p, [.04, .22]));
       const pin = span(p, T.purposeIn), pout = smooth(span(p, T.purposeOut));
-      // The two sides' rings meet under the sentence and join into solid ink, and the last word stands on it in white.
-      const meet = span(p, T.meet), part = span(p, [T.purposeOut[0], T.purposeOut[0] + .34]), em = this.em, lift = inout(clamp(meet * 1.5)) * em * .72, sy = H * (phone ? .36 : .37) - lift;
-      const row = this.dotX * Math.sqrt(3) / 2, rows = v => Math.round(v / row) * row, ty = this.FH - row / 2 - rows(this.FH - row / 2 - (H * (phone ? .36 : .37) - em * .72 + this.purposeH / 2 + em * .7 + this.dotX * 2.7)); // its middle is on a row of dots, so its edges match
-      const come = ease(clamp(meet * 2.6 - 1.6)), said = come * (1 - smooth(clamp(part * 2.4))); // the word leaves before its ground does
-      this.join = { y: ty, hw: this.wordW / 2 + em * .72, hh: rows(em * .46), on: inout(meet), stay: 1 - smooth(clamp(part * 1.7 - .7)) };
-      this.put(n.together, -this.wordW / 2, ty - em * .53 + (1 - come) * em * .16, said);
+      // Each side brings a hexagon. They meet under the sentence, a third closes the gap, and the last word stands on the three in white.
+      const meet = span(p, T.meet), part = span(p, [T.purposeOut[0], T.purposeOut[0] + .34]), we = this.wordH, lift = inout(clamp(meet * 1.5)) * we * .86, sy = H * (phone ? .36 : .37) - lift;
+      const ty = H * (phone ? .36 : .37) - we * .86 + this.purposeH / 2 + we * 1.2, come = ease(clamp(meet * 4 - 3)), said = come * (1 - smooth(clamp(part * 2.4))); // the word leaves before the hexagons do
+      this.join = { y: ty, r: we, side: inout(clamp(meet * 1.5)), mid: ease(clamp(meet * 3.4 - 1.75)), stay: 1 - smooth(clamp(part * 1.7 - .7)) };
+      this.put(n.together, -this.wordW / 2, ty - we * .53 + (1 - come) * we * .12, said);
       this.sentence = sy - pout * H * .1;
       this.put(n.purpose, 0, this.sentence - this.purposeH / 2, pin > 0 ? 1 - pout : 0);
       this.wordsEl.forEach((w, i, all) => { const e = ease(clamp(pin * 1.9 - i / all.length * .9)); w.style.opacity = e.toFixed(3); w.style.transform = `translateY(${((1 - e) * .34).toFixed(3)}em)`; });
@@ -769,7 +767,7 @@
       if (melt >= 1 && bare <= 0) return;
       const { W, FH, dpr, phone } = this, ctx = cv.getContext('2d'), { pitch, cy, F } = this.view;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, FH);
-      const R = (phone ? 25 : 40) * this.sc, dx = R * Math.sqrt(3), dz = R * 1.5, split = smooth(span(p, [.15, 1.05])) - .1 * this.join.on * this.join.stay; // the two sides lean in when they meet
+      const R = (phone ? 25 : 40) * this.sc, dx = R * Math.sqrt(3), dz = R * 1.5, split = smooth(span(p, [.15, 1.05])) - .08 * this.join.side * this.join.stay; // the two sides lean in when they meet
       const sin = Math.sin(pitch), cos = Math.cos(pitch), cx = W / 2, U = (phone ? 150 : 250) * this.sc; // U: how wide a hill is
       const amp = (phone ? 215 : 300) * this.sc * grow * (1 - sink), L = 9, top = phone ? 10.4 : 9; // heights move in L steps, and no summit reaches the words
       // Two hills [x, z, width, depth, height]. They start side by side, and part to make room for the sentence.
@@ -779,7 +777,17 @@
       const px = (X, dZ, h) => F * X / (F - h * sin + dZ * cos) + cx, py = (dZ, h) => cy - F * (h * cos + dZ * sin) / (F - h * sin + dZ * cos);
       const gone = smooth(span(p, T.markOut)), left = smooth(span(p, T.purposeOut));
       this.quiet = [[this.H * ((phone ? .24 : .2) - gone * .16) + this.markH * .55, this.markW / 2, this.markH * .42, 1 - gone], [this.sentence, this.purposeW / 2, this.purposeH / 2, smooth(span(p, T.purposeIn)) * (1 - left)]];
-      this.dots(ctx, { t, from: hills.map(([x, z, , , h]) => [px(x, z, h * amp * .5), py(z, h * amp * .5)]), show: bare * clamp(grow * 1.6) });
+      const { join } = this, from = hills.map(([x, z, , , h]) => [px(x, z, h * amp * .5), py(z, h * amp * .5)]);
+      this.quiet.push([join.y, join.r * 2.6, join.r, join.side * join.stay]);
+      this.dots(ctx, { t, from, show: bare * clamp(grow * 1.6) });
+      if (join.side > 0 && join.stay > 0) {
+        const hex = (x, y, r) => { ctx.beginPath(); HEXPT.forEach((q, k) => ctx[k ? 'lineTo' : 'moveTo'](x + q[0] * r, y + q[1] * r)); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+        ctx.fillStyle = '#242424'; ctx.strokeStyle = '#3d3d3d'; ctx.lineWidth = 1; ctx.lineJoin = 'round'; ctx.globalAlpha = join.stay;
+        const size = join.r * (.9 + .1 * join.stay), step = size * Math.sqrt(3);
+        [-1, 1].forEach((d, i) => hex(mix(from[i][0], cx + d * step, join.side), mix(from[i][1], join.y, join.side), size * mix(.5, 1, join.side))); // out from behind each hill
+        if (join.mid > 0) hex(cx, join.y, size * join.mid);
+        ctx.globalAlpha = 1;
+      }
       const face = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]].map(([a, b], k) => { const n = Math.PI / 3 + k * Math.PI / 3; return { a, b, nx: Math.cos(n), nz: -Math.sin(n) }; }); // each side and the way it faces
       const stone = [222, 218, 209], crest = [250, 249, 246], ink = [38, 38, 38];
       const j1 = Math.ceil(5 * U / dz), j0 = -Math.ceil(2.2 * U / dz), i1 = Math.ceil((phone ? 3.4 : 5.2) * U / dx);
@@ -826,19 +834,13 @@
       return clamp((.5 + .5 * w) * (.12 + .88 * near) + noise(x / 170 + 9, y / 170 - t * .05) * .22 * near) * (1 - .62 * hush);
     }
 
-    // Dots on a honeycomb grid, flat like the page. They swell as a ring passes, and where the two sides meet they swell until they join.
+    // Dots on a honeycomb grid, flat like the page. They swell as a ring passes.
     dots(ctx, { t, from, show }) {
-      const { W, FH, join, dotX: ax } = this, ay = ax * Math.sqrt(3) / 2, bins = Array.from({ length: 25 }, () => []), nx = Math.ceil(W / 2 / ax) + 1, soft = ax * 3.9;
-      for (let v = 0, y = FH - ay / 2; y > -4; v++, y -= ay) for (let u = -nx; u <= nx; u++) {
-        const x = W / 2 + (u + (v & 1) / 2) * ax, w = this.ripple(x, y, t, from); let size = .75 + 1.75 * w * w, dark = .2 + .42 * w;
-        if (join.on > 0 && join.stay > 0) { // a long hexagon of ink, which closes from its two ends to its middle
-          const ex = Math.abs(x - W / 2), ey = Math.abs(y - join.y), d = Math.max(ey - join.hh, (ex - join.hw) * .866 + ey * .5);
-          if (d < soft) { const k = smooth(clamp(1 - d / soft)) * smooth(clamp(join.on * 2 - 1 + Math.min(1, ex / join.hw))) * join.stay; size = mix(size, ax * .64, k); dark = mix(dark, 1, Math.min(1, k * 1.6)); }
-        }
-        bins[Math.round(dark * 24)].push(x, y, size);
-      }
+      const { W, FH, phone } = this, ax = phone ? 13 : 16, ay = ax * Math.sqrt(3) / 2, bins = Array.from({ length: 12 }, () => []), nx = Math.ceil(W / 2 / ax) + 1;
+      for (let v = 0, y = FH - ay / 2; y > -4; v++, y -= ay) for (let u = -nx; u <= nx; u++) { const x = W / 2 + (u + (v & 1) / 2) * ax, w = this.ripple(x, y, t, from); bins[Math.min(11, w * 12 | 0)].push(x, y, .75 + 1.75 * w * w); }
       ctx.fillStyle = '#242424';
-      bins.forEach((b, i) => { if (!b.length) return; ctx.globalAlpha = i / 24 * show; ctx.beginPath(); for (let q = 0; q < b.length; q += 3) { ctx.moveTo(b[q] + b[q + 2], b[q + 1]); ctx.arc(b[q], b[q + 1], b[q + 2], 0, 7); } ctx.fill(); });
+      bins.forEach((b, i) => { ctx.globalAlpha = (.2 + (i + .5) / 12 * .42) * show; ctx.beginPath(); for (let q = 0; q < b.length; q += 3) { ctx.moveTo(b[q] + b[q + 2], b[q + 1]); ctx.arc(b[q], b[q + 1], b[q + 2], 0, 7); } ctx.fill(); });
+      ctx.globalAlpha = 1;
     }
   }
 
