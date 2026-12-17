@@ -28,6 +28,8 @@
 // Find spaces (M3d-20, G-07) is /spaces/find, beside New space; /spaces
 // itself stays Home, as it always read.
 
+import { isExamplePerson } from "@steelman/shared";
+
 const ID = "[A-Za-z0-9_-]+";
 const BOARD = new RegExp(`^/b/(${ID})(?:/v/(${ID})|/c/(${ID}))?/?$`);
 const PROFILE = /^\/u\/([A-Za-z0-9_.-]{1,40})\/?$/;
@@ -94,9 +96,9 @@ export function profilePath(username: string): string {
   return `/u/${encodeURIComponent(username)}`;
 }
 
-/** Whether a name shown on a board links to a profile: not a missing name, and not the deleted stand-in. */
+/** Whether a name shown on a board links to a profile: not a missing name, and not the deleted stand-in or one of the starter steelman's example people (M-09). */
 export function hasProfile(name: string | null | undefined): name is string {
-  return typeof name === "string" && name !== "" && name !== DELETED_ACCOUNT;
+  return typeof name === "string" && name !== "" && name !== DELETED_ACCOUNT && !isExamplePerson(name);
 }
 
 /** A space's page: Home's list, showing only its boards (M3d-19, G-01). */

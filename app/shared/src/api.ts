@@ -677,6 +677,8 @@ export interface BoardListing {
    * a space's boards and the list can show them under it. Its name and canvas come from the reader's own spaces.
    */
   space?: string;
+  /** Only on a starter steelman (M-09): example people wrote it and voted on it. */
+  example?: true;
 }
 
 /**

@@ -5854,6 +5854,31 @@ A second reader reviewed the rewrite, found no serious bug, and confirmed three 
 | Existing tests changed | None. The edits are proposed to the builder in a patch. They cover tests that expect a "partly" page to be dropped, or a row's draft to post with no source |
 | Not checked | A real model. How often a row's draft now ends with no source isn't measured |
 
+## December 17 — Every account starts with a steelman (M-09, E-03, L-01, M-07)
+
+| Check | Observed result |
+|---|---|
+| The builder's decision | "I also think everyone should start with a pre-loaded demo board so they don't just have an empty page when they sign in. Make the argument like 'Does a hotdog count as a sandwich?'" |
+| A new account | Signing up with an emailed code, and through the stand-in for Google, puts "Does a hot dog count as a sandwich?" on the first Home: owned by the person, open to invited people only, with Yes and No, four arguments each, three sources, and two comments. Six example people agree with Yes and five with No, and all of them answer whether its strongest arguments are there: 5 of 6 say yes for Yes, and 3 of 5 for No, so both hexagons show their colour (B-10; the builder, Dec 17: "For the example, please give votes to the case likes and the steelman confirmation."). The owner's own controls aren't pressed. Signing in again gives no second one |
+| Accounts that were there | One on no steelman gets it at its next sign-in, or within a day of use without one. One that has joined a steelman, or that is suspended or deleted, gets none |
+| Once, and whole | Ten requests at once give one copy. A failure forced in six different tables leaves nothing behind, and the next try gives it whole. Once it is gone, it never comes back |
+| Signing in never fails for it | With the copy made to fail, signing in works, the log names nobody, and the next sign-in gives it |
+| Every row | In every table that has a `board_id`, a copy's rows are the rows the app's own writes leave, the change log and the order included, apart from the change numbers that say when a row last changed. The database's rule on change numbers refused the first version of the copy, which is now saved under that rule |
+| The example people | Eleven accounts in all, such as `example.mustard`, with no email. Nobody can pick such a name, sign in as one, invite one, or add one to a space. They have no profile, aren't listed under People with access, and can't inherit a steelman. Their names stay when old deleted accounts' names are released |
+| What it leaves alone | The owner's statistics and profile count nothing. It doesn't count toward the 20 steelmen an hour. The daily email says nothing about it. Download your data lists it as a steelman the person owns, with nothing in it as theirs. Deleting the account erases the copy and its votes |
+| Time | On a laptop, a first sign-in takes a median of 35 ms with it and 13 ms without, while other work kept the laptop busy. With 1 ms added to each database query, to stand for a hosted database, it takes 96 ms and 37 ms. A later sign-in asks one more question. Writing it afresh each time took 622 queries and about 280 ms, before it had votes on each side, so it is copied |
+| The sources | Merriam-Webster's, New York State's, and the Hot Dog Council's pages were opened in a browser on December 17, and each quote was read there. USDA's labeling book was left out, because its entry on sandwiches couldn't be opened |
+| Tests first | 22 of the first 31 server tests failed before sign-in gave it. The browser tests were written after |
+| Existing tests changed | Two in `e2e/list.spec.ts`, as the builder approved on December 17. They expected a new account's Home to be empty, or to hold only the steelman it joined |
+| Credible products | Notion puts starter templates in a new account's sidebar, which the person may keep or delete (its help page, read on December 17). Trello gives a new person a filled-in Welcome Board (read in Appcues' article about it, which has no date). Linear keeps a separate demo workspace, whose changes aren't kept (a search result's summary of its start guide; the page itself was read only for the demo workspace). Figma's and Miro's starter files, and GitHub's "Public template" label, are from memory. Taken: a real copy the person owns, as in Notion and Trello, and one word beside the name, as on GitHub |
+| The tour (L-02) | Looked at on this steelman at 1280 px and not changed. Its three steps find the top argument, the argument with three wordings, and the 83% wording |
+| Older tests | All 4,193 server, web, shared, and repository tests passed before main was merged. 278 of 280 browser tests of sign-in, Home, profiles, the account page, and privacy passed, and the other 2 are those above. After the votes on each side were added and main was merged, 123 browser tests of the starter steelman, sign-in, the list, the case votes, and the tour pass. So do 665 of 666 server, web, and shared tests of the same things and of the database. The other one signs in 25 people in turn and ran past its 5 seconds on a busy laptop. It passed three times run again, in 1.3 to 3 seconds |
+| Not checked | The rest of the browser tests, staging, and real Cloud SQL times. Nobody new to Steelman has seen it |
+
+## December 17 — An evidence check test no longer fails when its page closes (K-02)
+
+On pull request 249, "a card closed and opened again while its check runs" failed once with "response.text: Target page, context or browser has been closed". Its listener was still reading a poll's answer when the test ended, after every assertion had passed. A throwaway test reproduced the error. The two listeners in `app/e2e/evidence-check.spec.ts` now ignore an answer cut off that way, as the builder approved. The assertions are unchanged, and the file's 24 tests passed twice in a row.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

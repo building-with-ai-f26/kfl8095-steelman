@@ -19,6 +19,7 @@ import type { Transaction } from "kysely";
 import { boardIdInput, can, closedSince } from "@steelman/shared";
 import type { Action, Clock, RefusalReason, VersionRow, WriteAnswer } from "@steelman/shared";
 import { entryTo } from "./access.ts";
+import { inTransaction } from "./db/database.ts";
 import type { Database, Db } from "./db/database.ts";
 
 export type Trx = Transaction<Database>;
@@ -58,7 +59,7 @@ export async function writeToBoard<Loaded>(db: Db, clock: Clock, boardId: string
   // An ID that isn't the shape of one names no board.
   if (!boardIdInput.safeParse(boardId).success) return { status: "not_found" };
   try {
-    return await db.transaction().execute(async (trx) => {
+    return await inTransaction(db, async (trx) => {
       // 1. Lock.
       const taken = await sql<{ seq: string }>`select take_change_number(${boardId}) as seq`.execute(trx);
       const seq = Number(taken.rows[0]!.seq);

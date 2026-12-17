@@ -32,6 +32,8 @@ export {
   spaceNameInput,
   webLink,
   wordingInput,
+  EXAMPLE_PREFIX,
+  isExamplePerson,
 } from "./inputs.ts";
 export type { SourceInput } from "./inputs.ts";
 export { CODE_LASTS_MINUTES, INVITE_LASTS_DAYS, SESSION_LASTS_DAYS, SIGN_IN_CODES_COUNTED_HOURS, SIGN_IN_EMAILS_KEPT_HOURS, SOURCE_TEXT_KEPT_DAYS, USERNAME_HELD_DAYS, USERNAME_HOLD_DAYS } from "./periods.ts";

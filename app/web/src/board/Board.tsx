@@ -33,7 +33,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { OPTIONS_PER_BOARD, can, cleanText, leaveOut, openCount } from "@steelman/shared";
+import { OPTIONS_PER_BOARD, can, cleanText, isExamplePerson, leaveOut, openCount } from "@steelman/shared";
 import type { ArgumentRow, CaseItem, CommentLinkState, CommentTarget, OptionRow, ReaderView, VersionRow } from "@steelman/shared";
 import { Icon } from "../icons.tsx";
 import type { IconName } from "../icons.tsx";
@@ -1218,7 +1218,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
           <h1 ref={question} tabIndex={-1}>
             {state.question}
           </h1>
-          {state.access && state.role ? <Sharing access={state.access} role={state.role} space={state.space} me={reader} session={session} asked={shareAsked} closing={state.closing} onSettings={openSettings} settingsOpen={settingsOpen} spaceClosed={state.spaceClosed} /> : null}
+          {state.access && state.role ? <Sharing access={state.access} role={state.role} space={state.space} me={reader} session={session} asked={shareAsked} closing={state.closing} onSettings={openSettings} settingsOpen={settingsOpen} spaceClosed={state.spaceClosed} example={Object.values(view.rows.versions).some((version) => isExamplePerson(version.authorId))} /> : null}
           {note ? (
             <p className="sm-link-note" role="status">
               <Icon name="info" />

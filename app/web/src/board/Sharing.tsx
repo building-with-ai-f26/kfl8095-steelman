@@ -31,6 +31,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent
 import { useExit } from "./drawer.ts";
 import { MEMBER_ROLES, can } from "@steelman/shared";
 import type { Access, BoardSpace, Closing, PendingInvite, Person, Role } from "@steelman/shared";
+import { ExampleTag } from "../ExampleTag.tsx";
 import { Icon } from "../icons.tsx";
 import { closedDay, momentWithZone } from "../when.ts";
 import { WHY, blockedProps } from "./display.ts";
@@ -68,9 +69,11 @@ interface SharingProps {
   settingsOpen?: boolean;
   /** True when the service told the Owner that the board is shared with a space they aren't in (M3d-40). */
   spaceClosed?: boolean;
+  /** Whether it is a starter steelman (M-09), which a pill beside these says. */
+  example?: boolean;
 }
 
-export function Sharing({ access, role, space = null, me, session, asked = 0, closing = null, onSettings, settingsOpen = false, spaceClosed = false }: SharingProps) {
+export function Sharing({ access, role, space = null, me, session, asked = 0, closing = null, onSettings, settingsOpen = false, spaceClosed = false, example = false }: SharingProps) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (asked > 0) setOpen(true);
@@ -334,6 +337,11 @@ export function Sharing({ access, role, space = null, me, session, asked = 0, cl
         ) : null}
       </li>
       {closing ? <ClosingPill closing={closing} onSettings={owner ? onSettings : undefined} settingsOpen={settingsOpen} /> : null}
+      {example ? (
+        <li>
+          <ExampleTag className="sm-meta-pill" />
+        </li>
+      ) : null}
     </ul>
   );
 }
