@@ -105,7 +105,8 @@ export function SteelmanMenu({ steelman, onDeleted }: { steelman: { id: string; 
       <button
         ref={button}
         type="button"
-        className="sm-icon-button cursor-interaction"
+        // Its name holds the steelman's question, so analytics don't record its presses (M-08).
+        className="sm-icon-button cursor-interaction ph-no-capture"
         aria-label={`Options for ${steelman.question}`}
         data-tooltip="Options"
         aria-haspopup="menu"

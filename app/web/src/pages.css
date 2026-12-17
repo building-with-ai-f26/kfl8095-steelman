@@ -219,9 +219,14 @@
   #steelman-study .sm-contrib { padding:16px; }
 }
 
-/* Deleting a steelman (I-08). Its card's ⋯ ends the post's first line, above the link that covers the post, and takes
-   no height from it, so the post keeps its size. Its menu opens under it, over the posts that follow. */
-#steelman-study .sm-post-menu { position:relative; z-index:2; margin:-8px -6px -8px auto; }
+/* Deleting a steelman (I-08). Its card's ⋯ stands at the end of the post's first line, above the link that covers the post, and
+   takes no height, so the post keeps its size. Its menu opens under it, over the posts that follow. */
+/* Placed from the post, since that link covers the post from there: past the miniature, or at the edge where there is none. */
+#steelman-study .sm-post-menu { position:absolute; top:9px; right:198px; z-index:2; }
+@media(max-width:640px) {
+  #steelman-study .sm-post-menu { right:8px; }
+}
+#steelman-study .sm-post-body:has(> .sm-post-menu) > .sm-post-meta { padding-right:28px; }
 #steelman-study .sm-post-menu > .sm-icon-button svg { width:16px; height:16px; }
 #steelman-study .sm-post-menu > .sm-icon-button[aria-expanded="true"] { background:var(--sm-soft); color:var(--sm-ink); }
 #steelman-study .sm-post-menu > .sm-menu { top:calc(100% + 4px); right:0; width:160px; }
@@ -247,5 +252,6 @@
 #steelman-study .sm-deleted-list .sm-button { flex:none; min-height:34px; padding:0 12px; font-size:13px; }
 @media(pointer:coarse) {
   #steelman-study .sm-delete-question .sm-button, #steelman-study .sm-deleted-list .sm-button { min-height:44px; }
-  #steelman-study .sm-post-menu { margin-block:-16px; }
+  #steelman-study .sm-post-menu { top:1px; }
+  #steelman-study .sm-post-body:has(> .sm-post-menu) > .sm-post-meta { padding-right:42px; }
 }

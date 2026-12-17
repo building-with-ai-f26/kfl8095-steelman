@@ -260,8 +260,7 @@ export async function setSpaceVisibility({ db, clock }: Services, spaceId: strin
       // a move in waits for this one by FOR SHARE, and the board it holds then isn't in the space yet, so this doesn't
       // wait on it. The rule that keeps these waits from going in a circle is at boardsAfter.
       await trx.selectFrom("board").select("id").where("space_id", "=", spaceId).orderBy("id").forNoKeyUpdate().execute();
-      // Deleted ones too (I-08), so that one restored later doesn't open to everyone who can now join.
-      const unshared = await othersSharedBoards(trx, spaceId, person!, true);
+      const unshared = await othersSharedBoards(trx, spaceId, person!);
       for (const board of unshared) await stopSharing(trx, board, person!, at);
       await trx.updateTable("space").set({ visibility }).where("id", "=", spaceId).execute();
       // Which boards stopped being shared, by ID (invariant 7: no text).
@@ -286,16 +285,18 @@ async function publicSpacesOwned(trx: Trx, person: string): Promise<number> {
 }
 
 /**
- * The boards in the space, not deleted, shared with everyone in it, whose Owner (their board_member Owner, not who made
+ * The boards in the space shared with everyone in it, whose Owner (their board_member Owner, not who made
  * them) isn't `owner`, in ID order, so they're taken in the order every write takes boards. Make public stops sharing
- * these, closed boards and boards whose Owner has left the space among them, and its question counts them.
+ * these, closed boards and boards whose Owner has left the space among them, and its question counts them. Deleted ones
+ * are among them too (I-08), so one restored later doesn't open to everyone who can now join; `countable` leaves them out
+ * for the question, which counts what people can see.
  */
-function othersSharedBoards(trx: Db | Trx, spaceId: string, owner: string, deletedToo = false) {
+function othersSharedBoards(trx: Db | Trx, spaceId: string, owner: string, countable = false) {
   return trx
     .selectFrom("board as b")
     .select(["b.id", "b.link_role as linkRole"])
     .where("b.space_id", "=", spaceId)
-    .$if(!deletedToo, (query) => query.where("b.deleted_at", "is", null))
+    .$if(countable, (query) => query.where("b.deleted_at", "is", null))
     .where("b.general_access", "=", "space")
     .where((eb) =>
       eb.not(
@@ -357,7 +358,7 @@ export async function readMakePublicCounts(db: Db, person: string, spaceId: stri
         .where("b.deleted_at", "is", null)
         .where("b.general_access", "=", "space")
         .executeTakeFirst();
-      return { members: Number(space.members ?? 0), shared: Number(own?.n ?? 0), unshared: (await othersSharedBoards(trx, spaceId, person)).length };
+      return { members: Number(space.members ?? 0), shared: Number(own?.n ?? 0), unshared: (await othersSharedBoards(trx, spaceId, person, true)).length };
     });
 }
 

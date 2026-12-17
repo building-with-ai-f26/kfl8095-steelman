@@ -443,7 +443,6 @@ function Post({ board, now, onOpen, onDeleted, canvas, space }: PostProps) {
           ) : null}
           {/* A starter steelman (M-09), in the same pill. */}
           {board.example ? <ExampleTag className="sm-post-closed" /> : null}
-          {board.role === "owner" ? <SteelmanMenu steelman={board} onDeleted={onDeleted} /> : null}
         </div>
         <h2>
           <a
@@ -475,6 +474,8 @@ function Post({ board, now, onOpen, onDeleted, canvas, space }: PostProps) {
             <span className="sm-sr"> {board.comments === 1 ? "comment" : "comments"}</span>
           </span>
         </div>
+        {/* Drawn at the end of the post's first line, and read after its question, which Tab reaches first. */}
+        {board.role === "owner" ? <SteelmanMenu steelman={board} onDeleted={onDeleted} /> : null}
       </div>
       <Thumb options={board.options} canvas={canvas} />
     </li>

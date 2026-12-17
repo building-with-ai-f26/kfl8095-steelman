@@ -81,7 +81,8 @@ export function RecentlyDeleted() {
         ) : (
           <>
             <p className="sm-deleted-note">A deleted steelman is erased after {DELETED_STEELMAN_KEPT_DAYS} days.</p>
-            <ul className="sm-deleted-list" aria-label="Recently deleted">
+            {/* Its buttons' names hold each steelman's question, so analytics don't record them (M-08). */}
+            <ul className="sm-deleted-list ph-no-capture" aria-label="Recently deleted">
               {left.map((steelman) => (
                 <li key={steelman.id}>
                   <div>
