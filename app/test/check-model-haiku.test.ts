@@ -6,7 +6,7 @@ import type { Summary } from "../server/src/ai/summary.ts";
 import { PACK_LIST } from "../server/src/payments/packs.ts";
 import { checkPriceList } from "../server/src/payments/pricing.ts";
 import { CHECK, capProblems, checkFingerprint, evalResultProblems, resultFileName } from "../server/src/runner/check-model.ts";
-import { PRICE_LIST } from "../server/src/runner/prices.ts";
+import { PRICE_LIST, priceOf } from "../server/src/runner/prices.ts";
 import { readGateway } from "../server/src/runner/settings.ts";
 
 // The builder's decision of December 16, 2026: "Use Haiku for checks." (K-02,
@@ -50,7 +50,7 @@ describe("the evidence check runs on Claude Haiku 5.5", () => {
   test("K-02, K-04: the check's measured cost comes from the result file, for a check of 10 sources on real pages, and is no longer an estimate", () => {
     const measured = PRICE_LIST.kinds.check.measured;
     expect(measured.source).toBe(`evals/results/${RUN_FINGERPRINT}.json`);
-    expect("estimate" in measured && measured.estimate === true).toBe(false);
+    expect(measured.estimate).toBe(false);
 
     // The run measured one source on each request. A check reads up to 10 for its 1 credit, so the list takes 10 of them,
     // from the real pages, which cost more than the invented hard pages.
@@ -70,7 +70,7 @@ describe("the evidence check runs on Claude Haiku 5.5", () => {
   });
 
   test("K-02: naming the model sends nothing by itself: locally and with AI_GATEWAY=fake the runner keeps the fake model, and both Terraform roots keep ai_model_on off", () => {
-    const estimate = PRICE_LIST.kinds.check.measured.estimate === true;
+    const estimate = priceOf("check").measured?.estimate === true;
     expect(readGateway({}, "local", CHECK.model, estimate)).toEqual({ ok: true, value: "fake" });
     expect(readGateway({ AI_GATEWAY: "fake" }, "staging", CHECK.model, estimate)).toEqual({ ok: true, value: "fake" });
     // A runner that is told to use OpenRouter with a key of the right shape now starts, which is what ai_model_on turns on.

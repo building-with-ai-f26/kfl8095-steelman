@@ -79,7 +79,7 @@ const KINDS = {
     credits: 1,
     costCapUsd: 0.095,
     timeCapMinutes: 10,
-    measured: { meanUsd: 0.0126, p95Usd: 0.0234, notChargedShare: 0.2, source: "evals/results/check-e6c5b014f7161a0d.json" },
+    measured: { meanUsd: 0.0126, p95Usd: 0.0234, notChargedShare: 0.2, source: "evals/results/check-e6c5b014f7161a0d.json", estimate: false },
   },
   // The pricing analysis's figure for a draft that researches on Gemini 4 Hydrogen: 10.4¢ on average and 33.1¢ at its
   // worst case, with 15% of jobs not charged for (a draft that couldn't be written or matched the row gives its credits
