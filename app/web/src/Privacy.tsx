@@ -51,7 +51,7 @@ export function Privacy() {
       <TitleBar here="/privacy">
         <h1>Privacy</h1>
       </TitleBar>
-      <p className="sm-privacy-date">Updated December 13, 2026</p>
+      <p className="sm-privacy-date">Updated December 17, 2026</p>
       <p className="sm-privacy-lede">This page says what Steelman keeps about you, who can see it, how long Steelman keeps it, and what you can do about it.</p>
 
       <h2>What we collect</h2>
@@ -218,7 +218,13 @@ export function Privacy() {
           On our test site, the daily clean-up runs only when the site is updated, so codes, sessions, records of emails, and held usernames can stay there longer than this list says.
         </li>
         <li>Google Cloud keeps request logs, which hold your IP address, your browser, and the address of each page you visit, for 30 days. It keeps Steelman’s own log for 30 days too.</li>
-        <li>We keep what you write, and the record of changes to a steelman, for as long as the steelman exists.</li>
+        <li>We keep what you write for as long as the steelman exists.</li>
+        {/* I-08: deleting a steelman. A draft for the builder to approve before it reaches production. */}
+        <li>
+          The owner of a steelman can delete it, and then nobody can open it. We keep a deleted steelman for 30 days so that its owner can restore it, and then we erase what everyone wrote on
+          it. After that, we keep only a record of who did what on it and when, and of what the AI jobs on it cost, with none of its words. If you delete your account, we erase your deleted
+          steelmen right away. A deleted steelman can also stay longer on our test site.
+        </li>
         {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
         <li>Steelman opens the links people cite from its own servers and keeps the text it read for 30 days. Then it deletes the text and keeps the page’s address, status, type, and size, and a fingerprint of the text.</li>
         <li>When two arguments are combined, we keep your earlier importance votes on them for as long as the steelman exists, so the combine can be undone.</li>

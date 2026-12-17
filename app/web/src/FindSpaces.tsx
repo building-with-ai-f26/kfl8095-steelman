@@ -22,6 +22,8 @@ import { countsBySpace, findSpacesEmpty, joinedSentence, matchesSpace, spaceSear
 export function FindSpaces() {
   const [spaces, setSpaces] = useState<Spaces>(null);
   const [boards, setBoards] = useState<BoardListing[] | null>(null);
+  /** How many steelmen are in Recently deleted, for the sidebar (I-08). */
+  const [deleted, setDeleted] = useState(0);
   const [found, setFound] = useState<FoundSpace[] | "failed" | null>(null);
   const [query, setQuery] = useState("");
   const [joined, setJoined] = useState<ReadonlySet<string>>(new Set());
@@ -35,7 +37,10 @@ export function FindSpaces() {
 
   const loadYours = useCallback(() => {
     void listSpaces().then((answer) => setSpaces(answer ?? "failed"));
-    void listBoards().then((answer) => setBoards(typeof answer === "object" ? answer.boards : []));
+    void listBoards().then((answer) => {
+      setBoards(typeof answer === "object" ? answer.boards : []);
+      setDeleted(typeof answer === "object" ? (answer.deleted ?? 0) : 0);
+    });
   }, []);
   const loadFound = useCallback(() => void findSpaces().then((answer) => setFound(answer ?? "failed")), []);
   useEffect(() => {
@@ -64,7 +69,7 @@ export function FindSpaces() {
   const shown = Array.isArray(found) ? found.filter((space) => matchesSpace(space, query)) : [];
   return (
     <div className="sm-home sm-home-alone">
-      <Sidebar spaces={spaces} counts={boards ? countsBySpace(boards) : null} at={{ kind: "find-spaces" }} />
+      <Sidebar spaces={spaces} counts={boards ? countsBySpace(boards) : null} at={{ kind: "find-spaces" }} deleted={deleted} />
       <main className="sm-feed sm-find" aria-labelledby="sm-find-title" aria-busy={found === null ? "true" : undefined}>
         <h1 id="sm-find-title">Find spaces</h1>
         {found === null ? null : found === "failed" ? (

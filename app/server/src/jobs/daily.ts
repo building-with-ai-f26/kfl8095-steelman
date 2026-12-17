@@ -6,6 +6,7 @@ import { SIGN_IN_EMAILS_KEPT_HOURS, SOURCE_TEXT_KEPT_DAYS } from "@steelman/shar
 import type { Clock } from "@steelman/shared";
 import { releaseHeldUsernames } from "../account.ts";
 import type { Db } from "../db/database.ts";
+import { eraseDeletedBoards } from "../deleted-boards.ts";
 import { deleteOldInvites } from "../invites.ts";
 import { sendDigests } from "./digest.ts";
 import type { DailyDigest, DigestCounts } from "./digest.ts";
@@ -67,8 +68,8 @@ export function dailySeverity(result: { repriced: unknown; marginEmail: unknown;
 
 /**
  * The whole daily call: the clean-up above, then the AI jobs' sweep for everyone (K-04, M4c-2), the backstop for a job
- * that died while nobody read its person's list, then expiry of purchases' credits (M4d-5), and then clearing source
- * text older than 30 days (M4e-2). The sweep prints one alert line for each job it fails (`log`).
+ * that died while nobody read its person's list, then expiry of purchases' credits (M4d-5), then clearing source
+ * text older than 30 days (M4e-2), and then erasing the steelmen deleted 30 days ago (I-08). The sweep prints one alert line for each job it fails (`log`).
  *
  * Last, on Mondays in UTC, the weekly reprice (M4j-6), when `options.reprice` is given, and then the weekly margin
  * email to the builder (M4j-3), when `options.marginEmail` is given, which says what the reprice did. An email
@@ -88,6 +89,7 @@ export async function dailyRun(
     invitesExpired: number;
     creditsExpired: number;
     sourceTextsCleared: number;
+    boardsErased: number;
     repriced: number | "not_today" | "not_set_up" | "failed";
     marginEmail: MarginEmailOutcome | "not_today" | "not_set_up";
     digest: DigestCounts | "not_set_up" | "failed";
@@ -100,6 +102,8 @@ export async function dailyRun(
   // Purchases whose credits expired, each given one expiry row for what was left (K-04, M4d-5).
   const creditsExpired = await expireCredits({ db, clock });
   const sourceTextsCleared = await clearOldSourceText(db, clock);
+  // Steelmen their Owners deleted 30 days ago or more (I-08).
+  const boardsErased = await eraseDeletedBoards({ db, clock });
   // The reprice comes before the email, which says what it did (M4j-6).
   const repriced = await weeklyReprice(db, clock.now(), options.reprice);
   const result = typeof repriced === "object" ? repriced : undefined;
@@ -109,6 +113,7 @@ export async function dailyRun(
     invitesExpired,
     creditsExpired,
     sourceTextsCleared,
+    boardsErased,
     repriced: result ? result.lines.filter((line) => line.written).length : (repriced as "not_today" | "not_set_up" | "failed"),
     marginEmail: await weeklyMarginEmail(db, clock.now(), options.marginEmail, result),
     // Last, so the Monday work never waits behind it, and within its own time limit (M3e-6).

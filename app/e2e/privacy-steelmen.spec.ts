@@ -44,7 +44,7 @@ const CHANGED = [
   "The address of each page you visit goes to PostHog, and it includes the IDs of the steelmen, wordings, comments, and spaces you open.",
   "An event doesn’t say who you are, which steelman it was on, or what you wrote.",
   // How long we keep it
-  "We keep what you write, and the record of changes to a steelman, for as long as the steelman exists.",
+  "We keep what you write for as long as the steelman exists.",
   "When two arguments are combined, we keep your earlier importance votes on them for as long as the steelman exists, so the combine can be undone.",
   "We keep daily backups of the database for 14 days and weekly backups for 8 weeks. Something deleted stays in a backup until it expires. The database can also be restored to any moment in the last 7 days.",
   // Your choices

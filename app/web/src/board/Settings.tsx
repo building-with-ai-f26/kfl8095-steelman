@@ -7,12 +7,13 @@
 // write per letter. Instead Enter or leaving the field saves once, as the
 // app's option rename and GitHub's Rename button do, and Escape puts the old
 // text back. Space, How it runs, Who's weighed in, and the prototype's reset
-// are left out; closing the board (M3b-6) goes below these.
+// are left out; closing the board (M3b-6) and deleting it (I-08) go below these.
 
 import { useEffect, useRef, useState } from "react";
 import { LIMITS, cleanText } from "@steelman/shared";
 import type { BoardAi, Closing } from "@steelman/shared";
 import { AiHeading } from "../AiHeading.tsx";
+import { DeleteQuestion } from "../DeleteSteelman.tsx";
 import { TestJobRow } from "../jobs/TestJobRow.tsx";
 import { browserNow } from "../system.ts";
 import { closedDay, momentWithZone, zoneName } from "../when.ts";
@@ -35,9 +36,11 @@ interface SettingsProps {
   onClose(): void;
   /** Closes the panel and opens Share. */
   onShare(): void;
+  /** The steelman is deleted (I-08), so there is no board to go back to. */
+  onDeleted(): void;
 }
 
-export function Settings({ board, question, closed, closing, ai, session, onClose, onShare }: SettingsProps) {
+export function Settings({ board, question, closed, closing, ai, session, onClose, onShare, onDeleted }: SettingsProps) {
   const [text, setText] = useState(question);
   const [empty, setEmpty] = useState(false);
   const drawer = useRef<HTMLDivElement>(null);
@@ -47,8 +50,12 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
   /** The question a save is on its way to becoming, so leaving the field after Enter doesn't send it twice. */
   const saving = useRef<string | null>(null);
 
-  // A rename by someone else, or this one once it's taken, shows in the field unless the Owner is typing.
+  // A rename by someone else, or this one once it's taken, shows in the field unless the Owner is typing. The question
+  // is compared, since this also runs when a restored steelman is shown again with their words still here (I-08).
+  const asked = useRef(question);
   useEffect(() => {
+    if (asked.current === question) return;
+    asked.current = question;
     if (document.activeElement !== field.current) setText(question);
   }, [question]);
   // A board that closes while the Owner types keeps its question: the field goes back to it and is read only (M3b-5).
@@ -70,7 +77,7 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
   }, [onClose]);
 
   async function save() {
-    if (closed) return;
+    if (closed || session.aside) return;
     const next = cleanText(text);
     if (next === "") {
       setText(question);
@@ -82,8 +89,9 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
     saving.current = next;
     const taken = await session.renameQuestion(next);
     saving.current = null;
-    // Refused or unreachable: the session has said why, and the old question stays.
-    setText(taken ? next : question);
+    // Refused or unreachable: the session has said why, and the old question stays. On a deleted steelman the words stay,
+    // for when it is restored.
+    setText(taken || session.aside ? next : question);
   }
 
   return (
@@ -142,8 +150,9 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
           </button>
         </div>
         <AiGroup board={board} ai={ai} closed={closed} session={session} onStarted={onClose} />
-        {/* Closing comes last, as GitHub's settings keep such actions last (M3b-6). */}
         <Timing closing={closing} session={session} />
+        {/* Deleting comes last, set apart by the rule that ends Timing, as GitHub's settings keep such actions last (M3b-6, I-08). */}
+        <DeleteRow steelman={{ id: board, question }} onDeleted={onDeleted} />
       </div>
     </div>
   );
@@ -184,6 +193,30 @@ function AiGroup({ board, ai, closed, session, onStarted }: { board: string; ai:
   );
 }
 
+/** Delete steelman (I-08): the Owner's, on an open or a closed steelman, with its question asked first (DeleteSteelman.tsx). */
+function DeleteRow({ steelman, onDeleted }: { steelman: { id: string; question: string }; onDeleted(): void }) {
+  const [asking, setAsking] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <div className="sm-settings-delete">
+      <button ref={button} type="button" className="sm-text-button cursor-interaction" onClick={() => setAsking(true)}>
+        <Icon name="trash-2" />
+        Delete steelman
+      </button>
+      {asking ? (
+        <DeleteQuestion
+          steelman={steelman}
+          onCancel={() => {
+            setAsking(false);
+            button.current?.focus();
+          }}
+          onDeleted={onDeleted}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 /** A date input's and a time input's values for a moment, in the reader's own zone: "2026-11-30" and "17:00". */
 function inputsFor(at: string): { date: string; time: string } {
   const when = new Date(at);
@@ -221,8 +254,11 @@ function Timing({ closing, session }: { closing: Closing | null; session: BoardS
   const latest = useRef(inputs);
   latest.current = inputs;
 
-  // A time set or cleared elsewhere, or this one once it's taken, shows in the inputs.
+  // A time set or cleared elsewhere, or this one once it's taken, shows in the inputs. It's compared, as the question is.
+  const set = useRef(closesAt);
   useEffect(() => {
+    if (set.current === closesAt) return;
+    set.current = closesAt;
     setInputs(closesAt ? inputsFor(closesAt) : null);
   }, [closesAt]);
   useEffect(() => {
@@ -252,7 +288,7 @@ function Timing({ closing, session }: { closing: Closing | null; session: BoardS
   /** Saves what the inputs say, once both are filled in and it differs from the time the board has. */
   function commit() {
     const inputs = latest.current;
-    if (!inputs) return;
+    if (!inputs || session.aside) return;
     if (saving.current) {
       pending.current = true;
       return;

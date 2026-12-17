@@ -51,7 +51,7 @@ import { MIN_QUOTE_WORDS } from "../ai/limits.ts";
 import { MAX_BASIS_CHARS, MAX_LIMITS_CHARS, MAX_QUOTE_CHARS, VERDICTS } from "../ai/model.ts";
 import type { Verdict } from "../ai/model.ts";
 import { checkQuote, quoteSpans } from "../ai/quote.ts";
-import { saveCheckResult, saveSnapshot } from "../check-results.ts";
+import { saveCheckResult, saveSnapshotIfStanding } from "../check-results.ts";
 import type { NewCheckSource } from "../check-results.ts";
 import type { Db } from "../db/database.ts";
 import type { Services } from "../write-path.ts";
@@ -255,7 +255,7 @@ export function wordingVerdict(sources: readonly NewCheckSource[]): CheckVerdict
 
 /**
  * Reads one source with a web link: a page read from the same link in the last 30 days, or the reader's answer, saved
- * as a snapshot. A wording draft reads its sources through this too (M4f-2), counting what it read and reused.
+ * as a snapshot while the steelman stands. A wording draft reads its sources through this too (M4f-2), counting what it read and reused.
  */
 export async function readSource(services: Services, reader: Reader, board: string, source: string, link: string, tally: Pick<Tally, "read" | "reused">): Promise<Slot> {
   const { db, clock } = services;
@@ -281,7 +281,7 @@ export async function readSource(services: Services, reader: Reader, board: stri
   const reading = await reader.read(link);
   if (!reading.answered) return { source, page: null, unread: { source, snapshot: null, outcome: "not_read", notReadReason: "fetcher_failed" } };
   const answer = reading.answer;
-  const snapshot = await saveSnapshot(db, {
+  const snapshot = await saveSnapshotIfStanding(db, {
     board,
     source,
     askedUrl: link,
@@ -295,6 +295,8 @@ export async function readSource(services: Services, reader: Reader, board: stri
     textHash: answer.read ? answer.sha256 : null,
     text: answer.read ? answer.text : null,
   });
+  // The steelman was deleted meanwhile, which ended the job: nothing of the page is kept, and the run stops at its next look.
+  if (snapshot === null) return { source, page: null, unread: { source, snapshot: null, outcome: "not_read", notReadReason: "steelman_deleted" } };
   if (answer.read) {
     tally.read++;
     return { source, page: { text: answer.text, address: answer.finalUrl || link, snapshot } };

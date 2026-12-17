@@ -78,6 +78,7 @@ import { addComment, commentLink, deleteComment, reopenThread, resolveThread } f
 import { hideComment, hideWording, restoreComment, restoreWording } from "./moderation.ts";
 import { addOption, deleteOption, renameOption, restoreOption } from "./options.ts";
 import { renameQuestion } from "./settings.ts";
+import { deleteSteelman, deletedFor, eraseSteelman, listDeleted, restoreSteelman } from "./deleted-boards.ts";
 import { closeBoard, closingFor, reopenBoard, setClosingTime } from "./closing.ts";
 import { boardAiFor, readOwnAi, readSpaceAi, setBoardAi, setOwnAi } from "./ai-switches.ts";
 import { balanceOf, readOwnCredits } from "./credits.ts";
@@ -902,7 +903,9 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
       ? await db.selectFrom("board").select(["closed_at", "closes_at"]).where("id", "=", boardId).where("deleted_at", "is", null).executeTakeFirst()
       : undefined;
     if (!board) {
-      void reply.code(404).send({ reason: "not_found" });
+      // Someone who could open it is told that it was deleted (I-08). To anyone else it isn't there. Both are 404, which
+      // a page from before this reads as missing.
+      void reply.code(404).send({ reason: boardIdInput.safeParse(boardId).success && (await deletedFor(db, clock, boardId, person)) ? "deleted" : "not_found" });
       return null;
     }
     // An invitation by email to this person's confirmed address becomes their membership as they open the board (M3e-2).
@@ -1008,6 +1011,16 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     if (at && at.getTime() <= clock.now().getTime()) return reply.code(400).send({ reason: "invalid" });
     return answer(reply, await setClosingTime(services, request.params.board, request.person, at));
   });
+
+  // Deleting a steelman (I-08): its Owner's. DELETE puts it in Recently deleted, for 30 days, and restore brings it back.
+  // Erasing one now is a path of its own, so no request that means to delete one can erase it. None is counted.
+  app.get("/api/boards/deleted", async (request, reply) => {
+    if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
+    return { boards: await listDeleted(db, clock, request.person) };
+  });
+  app.delete<{ Params: { board: string } }>("/api/boards/:board", async (request, reply) => answer(reply, await deleteSteelman(services, request.params.board, request.person)));
+  app.put<{ Params: { board: string } }>("/api/boards/:board/restore", async (request, reply) => answer(reply, await restoreSteelman(services, request.params.board, request.person)));
+  app.delete<{ Params: { board: string } }>("/api/boards/deleted/:board", async (request, reply) => answer(reply, await eraseSteelman(services, request.params.board, request.person)));
 
   // The steelman's AI switch (K-04, M4b-1): a board setting, so the Owner's, and not once the board is closed.
   app.put<{ Params: { board: string } }>("/api/boards/:board/ai", async (request, reply) => {

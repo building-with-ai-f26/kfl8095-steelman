@@ -36,12 +36,13 @@
 
 import { sql } from "kysely";
 import { ROLES, SPACE_ROLES, closingOf } from "@steelman/shared";
-import type { BoardListing, Clock, Role } from "@steelman/shared";
+import type { BoardList, BoardListing, Clock, Role } from "@steelman/shared";
 import { spaceBoards } from "./access.ts";
 import type { Db } from "./db/database.ts";
+import { listDeleted } from "./deleted-boards.ts";
 import { STARTER_PEOPLE } from "./starter-content.ts";
 
-export async function listBoards(db: Db, clock: Clock, person: string): Promise<{ now: string; boards: BoardListing[] }> {
+export async function listBoards(db: Db, clock: Clock, person: string): Promise<BoardList> {
   const boards = await sql<{ id: string; question: string; role: string; owner: string; changed_at: Date; created_at: Date; comments: string; closed_at: Date | null; closes_at: Date | null; space: string | null; example: boolean }>`
     select b.id, b.question, m.role, owner.username as owner, b.closed_at, b.closes_at, b.created_at,
       -- Its space, only while the reader is in it and it isn't deleted.
@@ -63,7 +64,8 @@ export async function listBoards(db: Db, clock: Clock, person: string): Promise<
       exists (select 1 from version v where v.board_id = b.id and v.author_id = any(${[...STARTER_PEOPLE]})) as example,
       greatest(
         b.created_at,
-        (select max(at) from change where board_id = b.id),
+        -- Deleting it and restoring it change nothing on it (I-08), so a restored one keeps its place.
+        (select max(at) from change where board_id = b.id and kind not in ('board_deleted', 'board_restored')),
         (select max(created_at) from argument where board_id = b.id),
         (select max(created_at) from version where board_id = b.id),
         (select max(voted_at) from importance_vote where board_id = b.id),
@@ -95,8 +97,11 @@ export async function listBoards(db: Db, clock: Clock, person: string): Promise<
           .orderBy("o.position")
           .execute();
 
+  const deleted = (await listDeleted(db, clock, person)).length;
   return {
     now: clock.now().toISOString(),
+    // Only when something is in Recently deleted (I-08).
+    ...(deleted > 0 ? { deleted } : {}),
     boards: boards.rows.map((board) => ({
       id: board.id,
       question: board.question,
