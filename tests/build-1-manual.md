@@ -5699,6 +5699,21 @@ Measured in Chromium with a hardware GPU on the builder's Mac at 1280×900, on t
 | Checked by machine | 68 browser tests about drafts and prices passed at 1280 and 375 px, with the full Vitest suite, typecheck, and ESLint |
 | Not checked | Staging, which has the old holds |
 
+## December 17 — The hexagon's hint explains the vote (M7-10; B-10, B-08)
+
+The builder looked at the busy example and said that the hexagon's hint "needs to explain that the vote represents that people who agree with the argument say the strongest arguments are represented below", and that it must be concise. Their screenshot also showed the end of the hint under the page's scrollbar.
+
+| Reader | The hint now |
+|---|---|
+| Hasn't agreed | "3 of 5 voters who agree say the strongest arguments are below. Agree first to vote." |
+| Hasn't agreed, and nobody has voted | "People who agree can vote on whether the strongest arguments are below." |
+| Can't vote | The reason, then "1 of 2 voters who agree says the strongest arguments are below." |
+| Agrees, or has voted | Unchanged: the question with the count, or "4 of 5 people say yes, including you." |
+
+It says "voters" because some people who agree haven't voted, and the number beside the thumbs-up counts everyone who agrees. The hint box now measures the page without its scrollbar.
+
+`app/e2e/hexagon-explained.spec.ts` has four tests, which failed on the old code and pass now. Nine runs of older tests in `case-votes.spec.ts` and `case-vote-hint.spec.ts` expect the old sentences, and their edits wait for the builder.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

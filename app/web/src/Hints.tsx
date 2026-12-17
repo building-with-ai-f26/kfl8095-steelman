@@ -165,7 +165,8 @@ export function Hints() {
     };
   }, []);
 
-  // Above the control, centred; below it if there's no room above; never past the window's sides.
+  // Above the control, centred; below it if there's no room above; never past the page's sides, or under its scrollbar,
+  // which window.innerWidth includes (M7-10).
   useLayoutEffect(() => {
     const element = box.current;
     if (!shown || !element) return;
@@ -173,7 +174,7 @@ export function Hints() {
     const { width, height } = element.getBoundingClientRect();
     const above = near.top - GAP - height;
     const top = above >= GAP ? above : near.bottom + GAP;
-    const left = Math.min(Math.max(GAP, near.left + near.width / 2 - width / 2), window.innerWidth - GAP - width);
+    const left = Math.min(Math.max(GAP, near.left + near.width / 2 - width / 2), document.documentElement.clientWidth - GAP - width);
     element.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
     element.style.visibility = "visible";
   }, [shown]);
