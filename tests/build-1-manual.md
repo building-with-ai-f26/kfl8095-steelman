@@ -5631,6 +5631,21 @@ The builder's note 9 of December 16: "all of that textual explanation can be cut
 | Existing tests changed | None. Eleven tests in eight files now fail and wait for the builder: the eight in the entry above, and one each for the apostrophe the old quote rule refused, the script’s reason for a dropped quote, and the first run’s prices |
 | Not checked | The new rule on a real model's answers. No model was called for this change |
 
+## December 17 — An AI draft with sources costs 6 credits (K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| The decision | On December 17 the builder chose 6 credits for both drafts with sources, down from 10. It was passed on by the coordinating agent |
+| The cap | 54¢, down from 75¢. The bands' guard allows at most 54.3¢ at 6 credits with a ceiling of 20, and a draft that is rewritten once needs about 52¢ at worst |
+| The weekly reprice | 6 is the floor, so it never goes lower. On December 16 the reprice wrote holds at 10 credits on staging, and they would have kept the old price there. Now only a raise or a fall sets a price, so they don't |
+| Who is owed a notice | No one. The notice comes only from a raise that waits, and none is written |
+| Jobs already started | They keep their own price and cap, and a refund gives back what they took. A page that still shows 10 credits is told that the price changed and spends nothing |
+| The board's words | They read the price from the server, so no sentence changed |
+| Tests first | `six-credits.test.ts` has 8 tests, and 7 failed before the change |
+| Existing tests changed | The numbers 10 and 75¢, what follows from them, and the words that state them, in 24 test files, with the builder’s approval of December 17. The eleven edits the two entries above wait for were approved the same day and are in |
+| Checked by machine | 68 browser tests about drafts and prices passed at 1280 and 375 px, with the full Vitest suite, typecheck, and ESLint |
+| Not checked | Staging, which has the old holds |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
