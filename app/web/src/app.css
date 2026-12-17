@@ -887,6 +887,9 @@ body { margin:0; }
   #steelman-study .sm-column-head .sm-column-tools { margin-right:-6px; gap:0; }
   #steelman-study .sm-column-head .sm-head-button:is(.cv, .hx, .sm-comment-button) { padding:0 5px; }
 }
+/* Strongest case (E-01, M7-9): a side with no arguments shows the outline of a card, where its first would be. */
+#steelman-study .sm-case-empty { position:relative; z-index:1; display:grid; place-items:center; min-height:96px; margin:0 24px 16px 40px; border:1px dashed var(--sm-wire); border-radius:8px; color:var(--sm-wire); }
+@media (max-width:640px) { #steelman-study .sm-case-empty { margin-right:0; } }
 @media (pointer:coarse) { #steelman-study .sm-case-panel .sm-button { min-height:44px; } }
 @media (prefers-reduced-motion:reduce) { #steelman-study .sm-head-button:is(.cv, .hx), #steelman-study .sm-case-panel .sm-button { transition:none; } }
 

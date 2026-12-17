@@ -5413,6 +5413,20 @@ The builder's note 6 of December 16: "The statistics in your account is boring r
 | Existing tests | Six tests in `e2e/statistics.spec.ts` expect the old sentences or the old place. They are not changed; the exact edits wait for the builder. |
 | Not checked | Staging, a screen reader, and a real phone. |
 
+## December 16 — Strongest case without its explanations (M7-9; E-01)
+The builder's note 9 of December 16: "all of that textual explanation can be cut. It's intuitive."
+
+| Check | Observed result |
+|---|---|
+| What is gone | The caption under each side's header, the notes for a side with one argument and with none, and the count of the arguments left on the board. The first card now sits as far under its header as on the board. |
+| What stays | The rank, the meter, the importance, and "best of 2" on each card, and the sentence a screen reader hears when the view opens, which nobody sees. |
+| A side with no arguments | The dashed outline of a card with a hexagon in it, where the first card would be. A screen reader hears "There are no arguments yet." |
+| Checked at | 1280 and 375 px, with four arguments, one, and none. The axe scan passes with an empty side. |
+| Tests first | `e2e/strongest-case-plain.spec.ts` (4 tests) failed on the old view and passes now. |
+| Existing tests | Two tests in `e2e/strongest-case.spec.ts` expect the caption and the notes. They are not changed; the exact edits wait for the builder. |
+| Not changed | The styles for the caption and the notes are in the prototype's stylesheet, which the prototype still uses. |
+| Not checked | Staging, a screen reader, and a real phone. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
