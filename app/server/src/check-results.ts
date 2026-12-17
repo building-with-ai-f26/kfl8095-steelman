@@ -43,13 +43,14 @@ export interface NewSnapshot {
 
 /**
  * Saves a page a job has just read, unless the steelman was deleted while it was being read, and answers its ID or null
- * (I-08). Reading a page takes up to two minutes and holds nothing, so the steelman is looked at again here, under a
- * lock that a deletion waits for, or is waited for. One that can still be restored keeps nothing either, since its
- * deletion has ended the job.
+ * (I-08). Reading a page takes up to two minutes and holds nothing, so the steelman is looked at again here. It's held
+ * FOR KEY SHARE, as the row's own foreign key holds it, which waits for an erasure under way and which an erasure waits
+ * for (eraseBoard), and for no other write. One that can still be restored keeps nothing either, since its deletion has
+ * ended the job.
  */
 export async function saveSnapshotIfStanding(db: Kysely<Database>, snapshot: NewSnapshot): Promise<string | null> {
   return db.transaction().execute(async (trx) => {
-    const standing = await trx.selectFrom("board").select("id").where("id", "=", snapshot.board).where("deleted_at", "is", null).forShare().executeTakeFirst();
+    const standing = await trx.selectFrom("board").select("id").where("id", "=", snapshot.board).where("deleted_at", "is", null).forKeyShare().executeTakeFirst();
     return standing ? saveSnapshot(trx, snapshot) : null;
   });
 }

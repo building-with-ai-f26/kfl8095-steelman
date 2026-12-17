@@ -44,6 +44,14 @@ afterAll(async () => {
   await watch.destroy();
 });
 
+async function untilWaiting(n: number): Promise<void> {
+  for (let tries = 0; tries < 2000; tries++) {
+    const waits = await sql<{ n: string }>`select count(*) as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`.execute(watch);
+    if (Number(waits.rows[0]!.n) >= n) return;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  throw new Error(`Expected ${n} calls to wait on a lock, and they didn't`);
+}
 const done = async (answer: Promise<{ status: string } | string>) => {
   const said = await answer;
   expect(typeof said === "string" ? said : said.status).toBe("done");
@@ -110,25 +118,44 @@ describe("a steelman deleted while a page is being read", () => {
     expect(await read.snapshots(ran.b.board)).toEqual([]);
   });
 
-  test("I-08, K-02: a page that comes back while the deletion is being saved waits for it, and then saves nothing", async () => {
-    let committed: Promise<unknown> | undefined;
+  test("I-08, K-02: a page that comes back while the steelman is being erased waits for the erasure, and then saves nothing", async () => {
+    let erased: Promise<string> | undefined;
+    let released: Promise<unknown> | undefined;
     const ran = await KINDS["an evidence check"](PAGES, async (b) => {
+      await db.client.query("delete from board_member where board_id = $1 and role <> 'owner'", [b.board]);
+      const name = await username(b.ana);
+      // The test holds an option, so the Owner's account deletion stops halfway through erasing the steelman. Until it
+      // commits, the steelman still looks as if it stood.
       await db.client.query("begin");
-      await db.client.query("select take_change_number($1)", [b.board]);
-      await db.client.query("update board set deleted_at = now(), trashed_at = now() where id = $1", [b.board]);
-      await db.client.query("update ai_job set state = 'cancelled', ended_at = now() where board_id = $1", [b.board]);
-      // Committed once the save waits on the board, or after five seconds when nothing does.
-      committed = (async () => {
-        for (let tries = 0; tries < 2000; tries++) {
-          const waits = await sql<{ n: string }>`select count(*) as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`.execute(watch);
-          if (Number(waits.rows[0]!.n) > 0) break;
-          await new Promise((resolve) => setImmediate(resolve));
-        }
-        await db.client.query("commit");
-      })();
+      await db.client.query("select 1 from option where board_id = $1 for update", [b.board]);
+      erased = deleteAccount(appDb, clock, b.ana, name);
+      await untilWaiting(1);
+      // Let go once the page's save waits for the erasure, or when it has been given long enough to.
+      released = untilWaiting(2).then(
+        () => db.client.query("rollback"),
+        () => db.client.query("rollback"),
+      );
     });
-    await committed;
+    await released;
+    expect(await erased).toBe("done");
     expect(await read.snapshots(ran.b.board)).toEqual([]);
+  });
+
+  test("I-08, K-02: an erasure waits for a page that is being saved, and takes it along", async () => {
+    const b = await checkBoard(db.client, appDb, ids, clock, [link(1)]);
+    await done(deleteSteelman(services, b.board, b.ana));
+    await db.client.query("begin");
+    let erased: Promise<{ status: string }>;
+    try {
+      // As a save that looked just before the deletion, and hasn't finished.
+      await db.client.query("insert into source_snapshot (board_id, source_id, asked_url, fetched_at, read, text) values ($1, $2, $3, $4, true, 'The page.')", [b.board, b.source, link(1), NOON]);
+      erased = eraseSteelman(services, b.board, b.ana);
+      await untilWaiting(1);
+    } finally {
+      await db.client.query("commit");
+    }
+    expect((await erased).status).toBe("done");
+    expect(await read.snapshots(b.board)).toEqual([]);
   });
 
   test("I-08, K-02: a steelman restored before the page comes back keeps it, though the check has ended", async () => {
