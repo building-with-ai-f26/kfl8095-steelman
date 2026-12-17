@@ -5593,6 +5593,26 @@ The builder's note 9 of December 16: "all of that textual explanation can be cut
 | Not changed | The styles for the caption and the notes are in the prototype's stylesheet, which the prototype still uses. |
 | Not checked | Staging, a screen reader, and a real phone. |
 
+## December 17 — Example questions on the first page (M6-5; L-10)
+
+The builder asked for "a rapid fire list of example questions", each labeled with who would be having the discussion. It was shown running locally first. The builder then cut its heading, and asked for better spacing in the box and a little color on the labels: "Otherwise good!"
+
+**Products compared,** read live on December 17: Claude's product page labels each example prompt with a role, such as "Finance", and Loomio's home page names the kinds of groups it's for. From these come one label on each example, and labels that name a kind of group. The button follows W3C's carousel pattern: its name says what it will do, and it comes before what moves. One part wasn't taken: the pattern also pauses on hover, and here a mouse resting mid-page would make the list look stuck.
+
+| Check | Observed result |
+|---|---|
+| New tests | 11 browser tests in `first-page-questions.spec.ts` and 2 in `first-page-questions.test.ts` pass, and the browser tests pass three times in a row. The first seven failed before the section was built. Three of the other four failed before the second reader's findings were fixed, and the fourth covers something that already worked |
+| Second reader | A second agent read the change and found nothing serious. All eight of its findings are fixed: the list could be scrolled out of its box for good, Pause let the first run go on for up to 1.7 seconds, the list never started on a screen under 180 px tall, the button stood far from the questions on a tall window, the observer could read an old entry, a comment was wrong, and two tests checked less than their names say |
+| The page's existing tests | All 25 in `first-page.spec.ts` pass, unedited. In one earlier run, on a Mac at about 130 load, "nothing jumps" timed out waiting for the page to catch up. It passed three times out of three right after |
+| Unit tests | 3,975 tests in `test` and `web/test` pass |
+| In screenshots | At 1280×800, 375×812, and 320×568, and with reduced motion at 1280 and 375 px, the box hugs each question, nothing is cut off, and no two labels in a row share a color |
+
+**Not checked:** Safari, Firefox, a real phone, and a screen reader.
+
+## December 17 — Staging: the first page (M6-2, M6-4; L-10)
+
+Pull request 234 deployed on December 17 (UTC). The address, `/sign-in`, and the link preview's image answered on staging, and the image's address in the page is complete.
+
 ## December 17 — A script measures whole drafts with a live search (K-03, K-04)
 
 | Check | Observed result |
@@ -5614,7 +5634,7 @@ The builder's note 9 of December 16: "all of that textual explanation can be cut
 | The result files | Two files in `app/evals/results/` hold each draft's cost and counts, and the drafts' guard passes them |
 | What the script saves now | Each draft's wording, the pages it cited, and what each check said, for invented steelmen only. It also settles unclear fee readings from the whole run's charge |
 | Tests first | `live-drafts-evidence.test.ts` (6) and `draft-prices-live.test.ts` (4): 8 of the 10 failed before the change. The other two guard things that were already true |
-| Existing tests changed | None. Eight tests in five files fail because they pin the two old estimates, and they wait for the builder |
+| Existing tests changed | None. Eight tests in five files fail because they pin the two old estimates. The builder approved their edits later on December 17, and they are in |
 | Not checked | Why the four sides kept no citation. The run didn't save it, and no model was called for this change |
 
 ## December 17 — The quote check forgives marks that are only typed differently (K-02, K-03, K-04)
@@ -5628,7 +5648,7 @@ The builder's note 9 of December 16: "all of that textual explanation can be cut
 | On real pages | 168 sentences with curly marks or dashes, from the evaluation's saved pages, were typed with plain marks, and all were found. So was a quote in p03's shape on its real page |
 | The measured costs | Both runs' 12 drafts are counted: 4.05¢ a row's draft and 4.89¢ a side's on average. The share not charged for comes from the first run only. The pricing rule still gives 2 and 4 credits, and nothing people pay changed |
 | Proposed, not built | One rewrite when the check says "partly" (`plans/build-plan.md`, M4g). The builder decides |
-| Existing tests changed | None. Eleven tests in eight files now fail and wait for the builder: the eight in the entry above, and one each for the apostrophe the old quote rule refused, the script’s reason for a dropped quote, and the first run’s prices |
+| Existing tests changed | None in this change. Eleven tests in eight files failed after it, and the builder approved their edits later on December 17: the eight in the entry above, and one each for the apostrophe the old quote rule refused, the script’s reason for a dropped quote, and the first run’s prices |
 | Not checked | The new rule on a real model's answers. No model was called for this change |
 
 ## December 17 — An AI draft with sources costs 6 credits (K-03, K-04)
@@ -5642,7 +5662,7 @@ The builder's note 9 of December 16: "all of that textual explanation can be cut
 | Jobs already started | They keep their own price and cap, and a refund gives back what they took. A page that still shows 10 credits is told that the price changed and spends nothing |
 | The board's words | They read the price from the server, so no sentence changed |
 | Tests first | `six-credits.test.ts` has 8 tests, and 7 failed before the change |
-| Existing tests changed | The numbers 10 and 75¢, what follows from them, and the words that state them, in 24 test files, with the builder’s approval of December 17. The eleven edits the two entries above wait for were approved the same day and are in |
+| Existing tests changed | The numbers 10 and 75¢, what follows from them, and the words that state them, in 25 test files, with the builder’s approval of December 17. The eleven edits the two entries above wait for were approved the same day and are in |
 | Checked by machine | 68 browser tests about drafts and prices passed at 1280 and 375 px, with the full Vitest suite, typecheck, and ESLint |
 | Not checked | Staging, which has the old holds |
 
