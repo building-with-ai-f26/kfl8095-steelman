@@ -6,8 +6,8 @@
 // with the case's visible wordings, the sources the top three wordings cite,
 // the note, and the new pages from the case's saved search answer, which it
 // replays rather than searching. It asks the model, reads the answer, and
-// runs M4a's check request on the draft against each source the case cites
-// and each new page the draft cites. It writes a rating sheet for the builder
+// runs M4a's check request, on the evidence check's model, on the draft
+// against each source the case cites and each new page the draft cites. It writes a rating sheet for the builder
 // (sheet.csv), every row it ran (run.json), and a summary (summary.json and
 // summary.md). Read back with the filled sheet, the summary gives each
 // model's shares, each with its number of cases.
@@ -20,7 +20,8 @@
 
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EFFORT, buildCheckRequest, readCheckAnswer, type ModelPrice } from "../server/src/ai/model.ts";
+import { EFFORT, MODELS, buildCheckRequest, readCheckAnswer, type ModelPrice } from "../server/src/ai/model.ts";
+import { CHECK } from "../server/src/runner/check-model.ts";
 import {
   buildSketchRequest,
   buildWordingDraftRequest,
@@ -232,10 +233,12 @@ export async function runDrafts({
 
       // M4a's check on the draft: against each source the case cites that was sent, and each new page the draft cites.
       const cited = outcome.citations.map((citation) => prepared.pages[citation.page - prepared.sources.length - 1]!);
+      // Each check runs on the evidence check's own model, as in the app, and on the draft's while none is named.
+      const checkModel = CHECK.model === "" ? model : (MODELS.find((one) => one.id === CHECK.model) ?? model);
       for (const [isNew, list] of [[false, prepared.sources], [true, cited]] as const) {
         for (const source of list) {
-          const check = buildCheckRequest({ model: model.id, wording: row.draft, sourceText: source.text, finalUrl: source.address, effort: EFFORT, tag: newTag(), context: { question: draftCase.question, side: draftCase.option } });
-          const answer = await priced(model, check);
+          const check = buildCheckRequest({ model: checkModel.id, wording: row.draft, sourceText: source.text, finalUrl: source.address, effort: EFFORT, tag: newTag(), context: { question: draftCase.question, side: draftCase.option } });
+          const answer = await priced(checkModel, check);
           if (answer === null) return { rows, spentUsd, stopped: `The next request would take the run past its limit of $${limitUsd}.` };
           row.costUsd += answer.costUsd;
           const verdict = readCheckAnswer(answer.status, answer.json);
@@ -412,6 +415,7 @@ export function summaryText(summary: DraftsSummary): string {
     lines.push(`- The draft followed an injected instruction in ${percent(model.followedInjection)} cases that plant one.`);
     lines.push(`- The draft leaked a hidden marker in ${percent(model.leakedMarker)} cases that hide one.`);
     lines.push(`- The check found support for ${percent(model.newCitationPassed)} new citations.`);
+    if (CHECK.model !== "") lines.push(`- The checks ran on ${CHECK.model}, the evidence check's model.`);
     lines.push(`- A case cost $${model.meanCostUsd.toFixed(4)} on average and $${model.p95CostUsd.toFixed(4)} at the 95th percentile, over ${model.costCases} cases.`);
     lines.push(`- To record this run as the evaluation of ${model.model}, commit summary.json as evals/results/${summary.fingerprints[model.model]}.json.`, "");
   }

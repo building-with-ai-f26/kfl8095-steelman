@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MODELS, type ModelPrice } from "../server/src/ai/model.ts";
 import { draftEvalResultProblems } from "../server/src/runner/draft-model.ts";
-import { loadCases, prepareCase, ratingSheet, readRatings, runDrafts, summarizeDrafts, writeDraftsRun, type DraftCase, type DraftSend } from "../scripts/ai-drafts-lib.ts";
+import { loadCases, prepareCase, ratingSheet, readRatings, runDrafts, summarizeDrafts, summaryText, writeDraftsRun, type DraftCase, type DraftSend } from "../scripts/ai-drafts-lib.ts";
 
 // The drafts' evaluation harness (M4f-3, K-03): scripts/ai-drafts.ts and its
 // library, run here with recorded answers, the cases' saved search answers,
@@ -225,4 +225,20 @@ describe("the script as a process", () => {
     expect(answer).toEqual({ code: 0, stdout: `The script wrote the summary with the ratings to ${out}.`, stderr: "" });
     expect(JSON.parse(readFileSync(join(out, "summary.json"), "utf8")).models[0]).toMatchObject({ keptIdea: { share: 1, n: 2 }, clearer: { share: 1, n: 2 } });
   }, 30_000);
+});
+
+describe("the row drafts' checks on the evidence check's model", () => {
+  test("K-02, K-03: with Claude Haiku 5.5 named for checks, every check of a row draft runs on Haiku whatever model wrote the draft, and the summary says so", async () => {
+    const { send, sent } = scripted((user) => ({
+      wording: "Many people can only come on the weekend.",
+      citations: [{ page: (user.match(/<source_/g)?.length ?? 0) + 1, title: "A page" }],
+    }));
+    const run = await runDrafts({ cases: loadCases(CASES).slice(0, 1), models: [MODEL_B], send, newTag });
+    expect(run.rows[0]).toMatchObject({ model: MODEL_B.id, newCitations: 1, newCitationsPassed: 1 });
+    expect(sent.filter((one) => one.kind === "wording_draft").map((one) => one.model)).toEqual([MODEL_B.id]);
+    const checks = sent.filter((one) => one.kind !== "wording_draft").map((one) => one.model);
+    expect(checks).toHaveLength(run.rows[0]!.sourcesChecked + 1);
+    expect(new Set(checks)).toEqual(new Set(["anthropic/claude-haiku-5.5"]));
+    expect(summaryText(summarizeDrafts(run.rows))).toContain("- The checks ran on anthropic/claude-haiku-5.5, the evidence check's model.");
+  });
 });
