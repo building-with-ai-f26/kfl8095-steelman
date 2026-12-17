@@ -5396,6 +5396,17 @@ The builder decided on December 16: "Stick with Gemini for now." `draft-model.ts
 | Checked by machine | In a separate copy with the ten edits: all 753 tooling and web tests, and the seven server files that failed or had failed. One test in `wording-draft-races.test.ts` timed out under load and passed when its file ran alone. Of the 93 server files that mention drafts or prices, 87 passed without the edits, five hold tests that wait for the builder, and the sixth was that same file, whose setup timed out. Typecheck, ESLint, and `git diff --check` pass |
 | Not checked | The whole server suite and the browser suite (CI runs them), staging, and a live search. The builder hasn't rated the drafts. This change made no model call |
 
+## December 17 — A script measures whole drafts with a live search (K-03, K-04)
+
+| Check | Observed result |
+|---|---|
+| What it is | `npm run ai:live-drafts` runs a row's draft and a side's draft on each of 8 invented steelmen, through the app's own start, search, fetcher, draft, checks, and save, on a throwaway database. It changes no price and no estimate mark |
+| The search's fee | It reads the key's usage before and after each search, and says whether OpenRouter's reported cost includes the fee |
+| The limits | It refuses a request whose worst case would pass `--limit`, or would take a draft past the app's own 75¢ cap, and then it stops |
+| Tests first | `server/test/runner/live-drafts.test.ts` has 15 tests with a pretend sender. Any use of the network in them throws an error |
+| Rehearsed by machine | The whole script ran twice with pretend answers in place of OpenRouter, a real throwaway Postgres, and the app's fetcher, which read real public pages. No model was called and nothing was spent |
+| Not checked | A real run, which the builder's side starts with a key. Until then, the fee's question and both prices stay open |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
