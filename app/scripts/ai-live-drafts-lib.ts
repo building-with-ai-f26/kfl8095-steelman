@@ -19,6 +19,10 @@
 // search's fee. So around each search it reads what the key has been charged
 // (GET /api/v1/key, `data.usage`), waits for the figure to settle, and
 // compares the two. Nothing else may use the key meanwhile.
+//
+// For each draft it also keeps the wording, the pages cited, and what each
+// check said, so a draft that wasn't posted can be explained. It runs only on
+// steelmen marked as invented, and it never keeps a page's text.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,12 +31,13 @@ import { MODELS, computedCost, worstCaseCost, type ModelPrice } from "../server/
 import { parsePairs } from "../server/src/ai/slice.ts";
 import { grantCredits } from "../server/src/credits.ts";
 import { CHECK } from "../server/src/runner/check-model.ts";
+import { quoteOnPage } from "../server/src/runner/check.ts";
 import { readCallCounts } from "../server/src/runner/counts.ts";
-import { SEARCH_WORST_USD, draftPromptVersion, draftWorstCaseCost, isDraftKind, searchWorstCaseCost, type DraftRequest } from "../server/src/runner/draft-model.ts";
+import { DRAFTS, SEARCH_WORST_USD, draftFingerprint, draftPromptVersion, draftWorstCaseCost, isDraftKind, searchWorstCaseCost, type DraftRequest } from "../server/src/runner/draft-model.ts";
 import type { Gateway } from "../server/src/runner/gateway.ts";
 import { startJob, type JobServices } from "../server/src/runner/jobs.ts";
 import { openRouterDraftsGateway, draftRoutes, routedGateway } from "../server/src/runner/openrouter-drafts.ts";
-import { openRouterGateway, type OpenRouterFetch } from "../server/src/runner/openrouter.ts";
+import { openRouterGateway, type CheckInput, type OpenRouterFetch } from "../server/src/runner/openrouter.ts";
 import { argumentDraftRunner } from "../server/src/runner/argument-draft.ts";
 import { priceOf } from "../server/src/runner/prices.ts";
 import type { Reader } from "../server/src/runner/reader.ts";
@@ -264,6 +269,47 @@ async function seed(admin: pg.Client, { db, clock, ids }: JobServices, steelman:
   return { board, asker, options, argumentIds };
 }
 
+// What a draft wrote and cited, and what each check said.
+
+/**
+ * What became of one check: the citation was kept; the check didn't say "supports"; its quote isn't on the page; or the
+ * quote is there but for its quotation marks, apostrophes, dashes, or bullets, which the app's rule also drops.
+ */
+export type CheckOutcome = "kept" | "not_supported" | "quote_not_found" | "quote_differs_in_marks";
+
+export interface LiveEvidence {
+  wording: string;
+  context: string;
+  citations: { page: number; title: string }[];
+  checks: { address: string; verdict: string; quote: string; basis: string; limits: string; outcome: CheckOutcome }[];
+}
+
+/** Text with curly quotation marks and apostrophes made straight, every dash a hyphen, and no bullets. Only for saying why a quote failed. */
+const plainMarks = (text: string) => text.replace(/[\u2018\u2019]/gu, "'").replace(/[\u201c\u201d]/gu, '"').replace(/[\u2010-\u2015\u2212]/gu, "-").replace(/[\u2022\u25cf\u25aa\u25e6\u00b7]/gu, " ");
+
+function outcomeOf(verdict: string, quote: string, page: string): CheckOutcome {
+  if (verdict !== "supports") return "not_supported";
+  if (quoteOnPage(quote, page) !== null) return "kept";
+  return quoteOnPage(plainMarks(quote), plainMarks(page)) !== null ? "quote_differs_in_marks" : "quote_not_found";
+}
+
+const asText = (value: unknown) => (typeof value === "string" ? value : "");
+
+/** Adds what one answered call said to the draft's evidence. */
+function keep(evidence: LiveEvidence, request: Parameters<Gateway["call"]>[0], answer: Awaited<ReturnType<Gateway["call"]>>): void {
+  if (answer.status !== "answered" || answer.output === null || typeof answer.output !== "object") return;
+  const said = answer.output as Record<string, unknown>;
+  if (request.kind === "check") {
+    const { address, sourceText } = request.input as CheckInput;
+    const [verdict, quote] = [asText(said.verdict), asText(said.quote)];
+    evidence.checks.push({ address, verdict, quote, basis: asText(said.basis), limits: asText(said.limits), outcome: outcomeOf(verdict, quote, sourceText) });
+  } else if (request.step === "write") {
+    evidence.wording = asText(said.wording);
+    evidence.context = asText(said.context);
+    evidence.citations = (Array.isArray(said.citations) ? (said.citations as { page: number; title: string }[]) : []).map(({ page, title }) => ({ page, title }));
+  }
+}
+
 // The run.
 
 /** What one draft did and cost. `draft` is the model's wording for an invented steelman, for the builder to read. */
@@ -290,6 +336,8 @@ export interface LiveRow {
   /** What the draft cost, with the search's fee when the key shows one that wasn't reported. */
   totalUsd: number;
   draft: string;
+  /** What the draft wrote and cited and what each check said, posted or not, or null when it never wrote. */
+  evidence: LiveEvidence | null;
   calls: LiveCall[];
 }
 
@@ -323,6 +371,7 @@ export interface LiveRunOptions {
 
 /** Runs a row's draft and a side's draft on each steelman, one at a time, and stops at the limit or at a draft's cap. */
 export async function runLiveDrafts({ steelmen, admin, services, reader, key, send, readUsage, wait, limitUsd, models = MODELS, onRow = () => {} }: LiveRunOptions): Promise<LiveRun> {
+  for (const steelman of steelmen) if (steelman.invented !== true) throw new Error(`The steelman ${steelman.id} isn't marked as invented, so the script doesn't run on it.`);
   const check = models.find((model) => model.id === CHECK.model);
   if (!check) throw new Error("The evidence check's model has no price.");
   const { state, fetch, prepare, keyTotal } = meter({ send, readUsage, wait, limitUsd, models });
@@ -331,12 +380,14 @@ export async function runLiveDrafts({ steelmen, admin, services, reader, key, se
     drafts: openRouterDraftsGateway({ key, routes: draftRoutes(models), fetch, estimate: () => false }),
   });
   // A step the app's own gateway refuses to send, for its cap or any other reason, would make a draft look cheaper than it is.
+  let evidence: LiveEvidence = { wording: "", context: "", citations: [], checks: [] };
   const gateway: Gateway = {
     takeCounts: (job) => gateways.takeCounts?.(job) ?? null,
     async call(request) {
       const sent = state.calls.length;
       const answer = await gateways.call(request);
       if (answer.status === "failed" && state.calls.length === sent) state.stopped ??= `The app's gateway sent nothing for a ${request.kind === "check" ? "check" : request.step}, so the run stopped. It said: ${answer.reason}`;
+      keep(evidence, request, answer);
       return answer;
     },
   };
@@ -349,6 +400,7 @@ export async function runLiveDrafts({ steelmen, admin, services, reader, key, se
       const started = await startJob(services, { kind, board: at.board, person: at.asker, promptVersion: draftPromptVersion(kind), ...target }, () => {});
       if (started.status !== "started") throw new Error(`The draft on ${steelman.id} wasn't started: ${JSON.stringify(started)}.`);
       const job = started.job.job;
+      evidence = { wording: "", context: "", citations: [], checks: [] };
       let pagesRead = 0;
       let citationsKept = 0;
       const result = await runJob(services, gateway, job, {
@@ -378,6 +430,7 @@ export async function runLiveDrafts({ steelmen, admin, services, reader, key, se
         appCostUsd: "costUsd" in result ? result.costUsd : 0,
         totalUsd: sum((call) => call.countedUsd),
         draft: posted?.wording ?? "",
+        evidence: evidence.wording === "" ? null : evidence,
         calls: state.calls,
       });
       run.spentUsd = state.spentUsd;
@@ -409,10 +462,17 @@ export interface LiveSummary {
 
 const mean = (values: readonly number[]) => (values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length);
 
+/** Whether the key was charged, over the whole run, what OpenRouter reported. Then every reported cost is a real one, fee and all, whatever single readings said. */
+const settled = (run: LiveRun) => run.keyUsd !== null && run.reportedUsd > 0 && Math.abs(run.keyUsd - run.reportedUsd) <= NO_DIFFERENCE_USD && run.rows.every((row) => row.calls.every((call) => call.reportedUsd !== null));
+
+/** What a draft cost: what was reported once the run is settled, and what the run counted until then. */
+const costOf = (run: LiveRun, row: LiveRow) => (settled(run) ? row.calls.reduce((sum, call) => sum + (call.reportedUsd ?? 0), 0) : row.totalUsd);
+
 /** Each kind's costs over its whole drafts. One the run stopped in is left out. */
 export function summarizeLive(run: LiveRun): LiveSummary {
   const searches = run.rows.flatMap((row) => row.calls).filter((call) => call.step === "search");
   const verdicts = new Set(searches.map((call) => call.fee));
+  const charged = searches.some((call) => call.fee === "included") && !verdicts.has("not_included");
   const fees = searches.map((call) => call.feeUsd).filter((fee): fee is number => fee !== null);
   return {
     planned: run.planned,
@@ -420,11 +480,11 @@ export function summarizeLive(run: LiveRun): LiveSummary {
     reportedUsd: run.reportedUsd,
     keyUsd: run.keyUsd,
     stopped: run.stopped,
-    fee: verdicts.size === 1 ? ([...verdicts][0] ?? "unclear") : "unclear",
+    fee: charged && settled(run) ? "included" : verdicts.size === 1 ? ([...verdicts][0] ?? "unclear") : "unclear",
     meanFeeUsd: fees.length === 0 ? null : mean(fees),
     kinds: (["wording_draft", "argument_draft"] as const).map((kind) => {
       const rows = run.rows.filter((row) => row.kind === kind && row.complete);
-      const costs = rows.map((row) => row.totalUsd).sort((a, b) => a - b);
+      const costs = rows.map((row) => costOf(run, row)).sort((a, b) => a - b);
       const reasons: Record<string, number> = {};
       for (const row of rows) if (row.reason !== null) reasons[row.reason] = (reasons[row.reason] ?? 0) + 1;
       return {
@@ -440,6 +500,37 @@ export function summarizeLive(run: LiveRun): LiveSummary {
         reasons,
       };
     }),
+  };
+}
+
+/** A kind's result file for evals/results/: each draft's cost, counts, and the fingerprint of its prompts, and no text. */
+export function liveResult(kind: LiveKind, run: LiveRun) {
+  if (!settled(run)) throw new Error("The run's costs aren't settled, because the key's charge over the run doesn't match what OpenRouter reported.");
+  const rows = run.rows.filter((row) => row.kind === kind && row.complete);
+  const { model } = DRAFTS[kind];
+  // Each cost is kept to a millionth of a dollar, which is finer than the prices it sets.
+  const round = (usd: number) => Math.round(usd * 1e6) / 1e6;
+  const fees = rows.map((row) => row.searchFeeUsd).filter((fee): fee is number => fee !== null);
+  return {
+    kind,
+    fingerprints: { [model]: draftFingerprint(kind) },
+    models: [
+      {
+        model,
+        live: {
+          drafts: rows.length,
+          posted: rows.filter((row) => row.posted).length,
+          noCitation: rows.filter((row) => row.reason === "no_citation").length,
+          checks: rows.reduce((sum, row) => sum + row.checks, 0),
+          citationsKept: rows.reduce((sum, row) => sum + row.citationsKept, 0),
+          meanCostUsd: round(mean(rows.map((row) => costOf(run, row)))),
+          costsUsd: rows.map((row) => round(costOf(run, row))).sort((a, b) => a - b),
+          meanSearchFeeUsd: round(mean(fees)),
+          meanInputTokens: Math.round(mean(rows.map((row) => row.inputTokens))),
+          meanOutputTokens: Math.round(mean(rows.map((row) => row.outputTokens))),
+        },
+      },
+    ],
   };
 }
 
@@ -473,4 +564,6 @@ export function writeLiveRun(outDir: string, run: LiveRun): void {
   writeFileSync(join(outDir, "run.json"), `${JSON.stringify(run, null, 2)}\n`);
   writeFileSync(join(outDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   writeFileSync(join(outDir, "summary.md"), summaryText(summary));
+  // The two files a settled run can commit under evals/results/.
+  if (settled(run)) for (const kind of ["wording_draft", "argument_draft"] as const) writeFileSync(join(outDir, `${draftFingerprint(kind)}-live.json`), `${JSON.stringify(liveResult(kind, run), null, 2)}\n`);
 }
