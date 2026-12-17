@@ -72,7 +72,7 @@ export type RunFailure =
   | "draft_same"
   | "argument_gone"
   // An argument draft's own endings (M4g-3): no page found or read, an argument that repeats one on the side, no
-  // citation the check kept, and the option or steelman deleted.
+  // citation the check kept, and the option or steelman deleted. A row's draft with Search on ends no_citation too.
   | "nothing_found"
   | "not_new"
   | "no_citation"

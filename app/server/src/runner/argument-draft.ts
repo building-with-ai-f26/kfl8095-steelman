@@ -21,14 +21,16 @@ import { DRAFT_FOCUS_MAX, can, closedSince } from "@steelman/shared";
 import type { BoardSnapshot, IdSource } from "@steelman/shared";
 import { entryTo } from "../access.ts";
 import { aiOn } from "../ai-switches.ts";
+import { MAX_QUOTE_CHARS } from "../ai/model.ts";
 import { saveSnapshot } from "../check-results.ts";
+import type { NewCheckSource } from "../check-results.ts";
 import type { Db } from "../db/database.ts";
 import type { FetcherAnswer } from "../fetcher/server.ts";
 import { readSnapshot } from "../read.ts";
 import { writeToBoard } from "../write-path.ts";
 import type { Services, Trx } from "../write-path.ts";
 import { insertVersion } from "../writing.ts";
-import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, plainCharacters, quoteOnPage, savedBasis, savedLimits } from "./check.ts";
+import { MODEL_STEP_MS, READ_STEP_MS, SAVE_ROOM_MS, plainCharacters, quoteOnPage, savedBasis, savedLimits, wordingVerdict } from "./check.ts";
 import { CHECK, checkRoomUsd } from "./check-model.ts";
 import { SIDE_MOST_PAGES, candidates } from "./candidates.ts";
 import { CITATION_TITLE_MAX, MAX_CITATIONS, SKETCH_CONTEXT_MAX, sameOption, type ArgumentRewriteInput, type ArgumentWriteInput } from "./draft-model.ts";
@@ -123,13 +125,15 @@ export function cutAtWord(text: string, max: number): string {
 //           breaks them, is dropped. A wording whose distinct words overlap 60%
 //           or more with a wording on the side ends not_new, before any check.
 //   check   One evidence check of each citation, with the check's own request
-//           and model (kind "check" through the gateway, checkCitations). Only
-//           "supports" with its quote found word for word is kept. With none
-//           kept the job ends no_citation.
+//           and model (kind "check" through the gateway, checkCitations). A
+//           page it says "supports" or "partly" supports the wording, with its
+//           quote found word for word, is kept, and each keeps its own verdict
+//           (the builder's decision of December 17). The argument still needs
+//           one that says "supports". With none the job ends no_citation.
 //
 // One rewrite (the builder's decision of December 17; plans/build-plan.md,
-// M4g). When every citation was checked, none was kept, and a check said
-// "partly" with its quote on the page, the draft's model gets one call to
+// M4g). When every citation was checked, none supports the draft, and a check
+// said "partly" with its quote on the page, the draft's model gets one call to
 // narrow the claim to what the first such page says, or to give up. Code
 // judges the answer (judgeRewrite), and one more evidence check of that page
 // must say "supports" with its quote. Anything else ends no_citation, as the
@@ -224,32 +228,25 @@ export async function openCandidates(
   return opened.filter((page) => page !== null);
 }
 
-/** One citation the check kept: the page, the model's title, and the check's quote as the page has it, its basis and limits. */
+/** One citation the check kept: the page, the model's title, whether the page supports the wording or partly does, and the check's quote as the page has it, its basis and limits. */
 export interface KeptCitation {
   page: OpenedPage;
   title: string;
+  outcome: "supports" | "partly";
   quote: string;
   basis: string;
   limits: string;
 }
 
-/** A citation the check found to back the wording only partly, with a quote that is on its page, and what the check said of it. */
-export interface PartlyCitation {
-  page: OpenedPage;
-  title: string;
-  basis: string;
-  limits: string;
-}
-
 export type CheckedCitations =
-  /** `partly` is the first citation found partly backed. It is left out when there is none, or when a citation wasn't checked because it didn't fit. */
-  | { status: "checked"; kept: KeptCitation[]; partly?: PartlyCitation; costUsd: number; model: string; calls: number }
+  /** `kept` is in the order cited. `allChecked` is false when a citation wasn't checked because it didn't fit. */
+  | { status: "checked"; kept: KeptCitation[]; allChecked: boolean; costUsd: number; model: string; calls: number }
   | { status: "failed"; reason: RunFailure; costUsd: number; calls: number }
   | { status: "ended_meanwhile"; costUsd: number; calls: number };
 
 /**
  * Checks each citation with the evidence check's request (kind "check", the check's prompt version) and keeps those the
- * check found to support the wording with its quote found word for word. `beforeEach` is the look for a stop before
+ * check found to support the wording, whole or partly, with its quote found word for word. `beforeEach` is the look for a stop before
  * each call: false when the job ended meanwhile. A refusal or failure ends it, and so does a cost over `maxCostUsd`.
  * A citation whose page could cost more than is left isn't checked, so it isn't kept.
  */
@@ -261,7 +258,6 @@ export async function checkCitations(
   beforeEach: () => Promise<boolean> = async () => true,
 ): Promise<CheckedCitations> {
   const kept: KeptCitation[] = [];
-  let partly: PartlyCitation | null = null;
   let allChecked = true;
   let costUsd = 0;
   let calls = 0;
@@ -285,10 +281,18 @@ export async function checkCitations(
     const onPage = quoteOnPage(said.quote, citation.page.text);
     if (onPage === null) continue;
     const words = { basis: typeof said.basis === "string" ? savedBasis(said.basis) : "", limits: typeof said.limits === "string" ? savedLimits(said.limits) : "" };
-    if (said.verdict === "supports") kept.push({ ...citation, quote: onPage, ...words });
-    else partly ??= { ...citation, ...words };
+    kept.push({ ...citation, outcome: said.verdict, quote: onPage.slice(0, MAX_QUOTE_CHARS), ...words });
   }
-  return { status: "checked", kept, ...(partly && allChecked ? { partly } : {}), costUsd, model, calls };
+  return { status: "checked", kept, allChecked, costUsd, model, calls };
+}
+
+/** Whether a kept page supports the wording whole, which a side's draft needs one of to be posted. */
+const supported = (kept: readonly KeptCitation[]): boolean => kept.some((one) => one.outcome === "supports");
+
+/** How many of the kept pages support the wording only partly, as a count a job records, or nothing when none does. */
+export function partlyCount(kept: readonly KeptCitation[]): { citationsPartly?: number } {
+  const citationsPartly = kept.filter((one) => one.outcome === "partly").length;
+  return citationsPartly === 0 ? {} : { citationsPartly };
 }
 
 /** Why code didn't take a rewrite's answer. */
@@ -316,14 +320,14 @@ export function judgeRewrite(output: unknown, { side, draft, sideWordings }: { s
  * Saves the citations a draft's check kept (M4g-3, and M4f-8 for a row's draft), inside the draft's save under its
  * change number `seq`: one new source for each, added by the asker, with the fetcher's final address as its link, the
  * model's title, and no description, cited on the wording's revision 1; a snapshot of each kept page; and the check's
- * result with its sources under the job. The job's version and revision must be set first, which the result names.
+ * result with each source's own outcome under the job, its verdict by the evidence check's rule (wordingVerdict). The job's version and revision must be set first, which the result names.
  */
 export async function saveCheckedCitations(
   trx: Trx,
   { board, version, asker, job, seq, at, kept, sourceIds, model }: { board: string; version: string; asker: string; job: string; seq: number; at: Date; kept: readonly KeptCitation[]; sourceIds: readonly string[]; model: string },
 ): Promise<void> {
   if (kept.length === 0) return;
-  const snapshots: string[] = [];
+  const sources: NewCheckSource[] = [];
   for (const [index, one] of kept.entries()) {
     await trx
       .insertInto("source")
@@ -331,37 +335,36 @@ export async function saveCheckedCitations(
       .execute();
     await trx.insertInto("revision_source").values({ version_id: version, rev: 1, source_id: sourceIds[index]!, board_id: board }).execute();
     const answer = one.page.answer;
-    snapshots.push(
-      await saveSnapshot(trx, {
-        board,
-        source: sourceIds[index]!,
-        askedUrl: one.page.address,
-        finalUrl: answer.finalUrl || null,
-        fetchedAt: at,
-        status: answer.status,
-        contentType: answer.contentType || null,
-        sizeBytes: answer.bytes,
-        read: true,
-        notReadReason: null,
-        textHash: answer.sha256,
-        text: answer.text,
-      }),
-    );
+    const snapshot = await saveSnapshot(trx, {
+      board,
+      source: sourceIds[index]!,
+      askedUrl: one.page.address,
+      finalUrl: answer.finalUrl || null,
+      fetchedAt: at,
+      status: answer.status,
+      contentType: answer.contentType || null,
+      sizeBytes: answer.bytes,
+      read: true,
+      notReadReason: null,
+      textHash: answer.sha256,
+      text: answer.text,
+    });
+    sources.push({ source: sourceIds[index]!, snapshot, outcome: one.outcome, quote: one.quote, basis: one.basis, limits: one.limits });
   }
   await trx
     .insertInto("ai_result")
-    .values({ job_id: job, board_id: board, version_id: version, rev: 1, verdict: "supports", sources_given: kept.length, sources_unread: 0, model, prompt_fingerprint: CHECK.promptVersion, created_at: at, changed_seq: seq })
+    .values({ job_id: job, board_id: board, version_id: version, rev: 1, verdict: wordingVerdict(sources), sources_given: sources.length, sources_unread: 0, model, prompt_fingerprint: CHECK.promptVersion, created_at: at, changed_seq: seq })
     .execute();
   await trx
     .insertInto("ai_result_source")
     .values(
-      kept.map((one, index) => ({
+      sources.map((one, index) => ({
         job_id: job,
         board_id: board,
         position: index + 1,
-        source_id: sourceIds[index]!,
-        snapshot_id: snapshots[index]!,
-        outcome: "supports",
+        source_id: one.source,
+        snapshot_id: one.snapshot,
+        outcome: one.outcome,
         not_read_reason: null,
         quote: one.quote,
         basis: one.basis,
@@ -379,6 +382,8 @@ export interface ArgumentDraftCounts {
   pagesLeftOut: number;
   citations: number;
   citationsKept: number;
+  /** How many of those support the wording only partly, left out when none does. */
+  citationsPartly?: number;
   /** 1 when the draft was rewritten, and left out otherwise, with the rewrite's own tokens and cost once it answered. */
   rewrites?: 1;
   rewriteInputTokens?: number;
@@ -418,7 +423,7 @@ interface Tally extends ArgumentDraftCounts {
   rewriteEnded?: RewriteEnding;
 }
 
-const COUNTS = ["searches", "pagesFound", "pagesRead", "pagesLeftOut", "citations", "citationsKept", "rewrites", "rewriteInputTokens", "rewriteOutputTokens", "rewriteCostUsd"] as const satisfies readonly (keyof ArgumentDraftCounts)[];
+const COUNTS = ["searches", "pagesFound", "pagesRead", "pagesLeftOut", "citations", "citationsKept", "citationsPartly", "rewrites", "rewriteInputTokens", "rewriteOutputTokens", "rewriteCostUsd"] as const satisfies readonly (keyof ArgumentDraftCounts)[];
 
 /** The numbers a job records, taken from the tally. */
 function countsOf(tally: Tally): ArgumentDraftCounts {
@@ -594,9 +599,9 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
   let final = { wording, context, model, kept: checked.kept, checkModel: checked.model };
 
   // Rewrite once, when no page backs the draft whole and one backs it partly. Nothing below runs twice.
-  if (checked.kept.length === 0) {
-    const { partly } = checked;
-    if (!partly || !fits(2 * MODEL_STEP_MS)) return await fail("no_citation");
+  if (!supported(checked.kept)) {
+    const partly = checked.kept[0];
+    if (!partly || !checked.allChecked || !fits(2 * MODEL_STEP_MS)) return await fail("no_citation");
     // The rewrite's worst case must fit what is left once its check's is set aside. The gateway sends nothing otherwise.
     const roomUsd = plus(plus(capUsd, -tally.costUsd), -checkRoomUsd({ question, side: side.name, sourceText: partly.page.text, address: partly.page.finalUrl }));
     stopReason = await stopNow();
@@ -630,7 +635,7 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
     const second = await check(judged.wording, [{ page: partly.page, title: partly.title }]);
     if (second.status === "ended_meanwhile") return await endedEarly();
     if (second.status === "failed" && second.reason === "over_cap") return await fail("over_cap");
-    if (second.status === "failed" || second.kept.length === 0) {
+    if (second.status === "failed" || !supported(second.kept)) {
       // A check that failed, or wasn't sent, says nothing about the page.
       tally.rewriteEnded = second.status === "failed" || second.calls === 0 ? "check_failed" : "not_kept";
       return await fail("no_citation");
@@ -639,6 +644,7 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
     final = { ...judged, model: rewrote.model, kept: second.kept, checkModel: second.model };
   }
   tally.citationsKept = final.kept.length;
+  Object.assign(tally, partlyCount(final.kept));
 
   // Save, as the asker's own write, and end the job in the same transaction.
   const costUsd = tally.costUsd;
@@ -683,8 +689,8 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
 
 /** The reasons a draft ends that are no fault: the log calls them INFO, and every other failure a WARNING. */
 const QUIET_REASONS: readonly RunFailure[] = ["nothing_found", "not_new", "no_citation", "option_gone", "ai_turned_off", "no_longer_allowed"];
-/** The rewrite's endings that are a fault, as in an outage. The person reads no_citation, so only the log's WARNING says it. */
-const REWRITE_FAULTS: readonly RewriteEnding[] = ["failed", "check_failed"];
+/** The rewrite's endings that are a fault, as in an outage, or a refusal, which the search and the write warn of too. The person reads no_citation, so only the log's WARNING says it. */
+const REWRITE_FAULTS: readonly RewriteEnding[] = ["refused", "failed", "check_failed"];
 
 /** The side's argument draft, for the runner (runJob's `kinds.argument_draft`). */
 export function argumentDraftRunner({ reader, ids, log = printArgumentDraftLine }: { reader: Reader; ids: IdSource; log?: ArgumentDraftLog }): KindRun {

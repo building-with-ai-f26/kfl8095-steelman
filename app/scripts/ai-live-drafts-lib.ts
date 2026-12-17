@@ -275,7 +275,8 @@ async function seed(admin: pg.Client, { db, clock, ids }: JobServices, steelman:
 // What a draft wrote and cited, and what each check said.
 
 /**
- * What became of one check: the citation was kept; the check didn't say "supports"; its quote isn't on the page; or the
+ * What became of one check: it said "supports"; it said anything else, "partly" among it, which the app attaches too since
+ * December 17 (the row's citationsKept counts it when the draft was posted); its quote isn't on the page; or the
  * quote's words are all there in order, and only a mark the app's rule doesn't forgive is different.
  */
 export type CheckOutcome = "kept" | "not_supported" | "quote_not_found" | "quote_differs_in_marks";

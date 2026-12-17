@@ -30,11 +30,15 @@ const VERDICT: Record<CheckShown, string> = {
 /** What an out-of-date check says, on its robot and as the first line of its panel. */
 export const STALE = VERDICT.stale;
 
-/** The robot's name and hint: the verdict in one sentence, and how many sources AI couldn't read when it read some. */
-export function verdictSentence(check: CheckSummary): string {
+/**
+ * The robot's name and hint: the verdict in one sentence, how many sources AI couldn't read when it read some, and how
+ * many of the wording's `cited` sources it checked when a draft's check read only the pages the draft added.
+ */
+export function verdictSentence(check: CheckSummary, cited = check.sourcesGiven): string {
   const shown = checkShown(check);
   const unread = shown !== "stale" && shown !== "unread" && check.sourcesUnread > 0 ? ` AI couldn’t read ${check.sourcesUnread} of ${check.sourcesGiven} sources.` : "";
-  return VERDICT[shown] + unread;
+  const some = shown !== "stale" && check.sourcesGiven < MAX_CHECK_SOURCES ? firstSourcesSentence(check.sourcesGiven, cited) : null;
+  return VERDICT[shown] + unread + (some === null ? "" : ` ${some}`);
 }
 
 /** What the busy robot says while the reader's own check runs. */
@@ -115,9 +119,13 @@ export function modelSentence(model: string): string | null {
 export const JUDGES_ONLY = "AI judges only what each source says, not whether the source is trustworthy.";
 export const HIDDEN_TEXT = "AI reads all of a page’s text, including text a browser may not show.";
 
-/** Said when the wording cites more sources than a check reads, or null. */
+/**
+ * Said when the wording cites more sources than its check read, or null. A person's check reads the first 10. One that
+ * read fewer is an AI draft's, which checked only the pages the draft added, and not the row's sources it carried over.
+ */
 export function firstSourcesSentence(given: number, cited: number): string | null {
-  return cited > given ? `AI checked the first ${given} of this wording’s ${cited} sources.` : null;
+  if (cited <= given) return null;
+  return `AI checked ${given < MAX_CHECK_SOURCES ? "" : "the first "}${given} of this wording’s ${cited} sources.`;
 }
 
 /** Said when the Check button's start isn't taken, where the person pressed. */

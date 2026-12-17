@@ -5800,6 +5800,24 @@ A second reader reviewed the rewrite, found no serious bug, and confirmed three 
 | The evaluation of December 17 | It had no check without a verdict, so the first script fix doesn't change its numbers, and its limit never stopped it |
 | Not checked | A real outage. Every failure here is a recorded answer |
 
+## December 17 — A draft with Search on adds its sources as evidence (K-03, K-02, K-01, K-04, C-01)
+
+| Check | Observed result |
+|---|---|
+| The decision | The builder ran a row's draft with Search on, on staging with real AI. It read 3 pages and posted a wording with no source. The builder's words: "When AI searches sources, it should add the sources as evidence for the argument." |
+| What is attached | Every page the draft cites that the check says supports the wording, or partly supports it, with its quote on the page. Each keeps its own verdict, quote, basis, and limits, and the wording's verdict follows the check's own rule for mixed sources |
+| What isn't | A page that doesn't support the wording, one the check couldn't judge, a quote that isn't on the page, and a page whose check didn't fit the cap |
+| A side's draft | It still needs one page that supports it whole, and the one rewrite is still tried first when there is none |
+| A row's draft with no source | It posts nothing, and the credits come back. With nothing read it ends before the write is paid for. With a source carried over from the row it still posts. A draft with Search off is unchanged |
+| A search that breaks | With no source to go on with, the draft ends with that fault and a WARNING, and not as a search that found nothing |
+| A rewrite the model refuses | It is a WARNING now, as a refused search or write is |
+| The words | The AI mark's hover says how many pages were added and how many support the wording only partly. The robot says "AI checked 1 of this wording’s 3 sources." when the draft's check read only the pages it added. Your account says why the credits came back, for a side's draft too |
+| Prompts | None changed, and both fingerprints are the ones evaluated today |
+| Tests first | `draft-partly-sources.test.ts` (17 tests, 15 failed before the change), `ai-mark-partly-count.test.ts`, `draft-partly-words.test.ts` (4, all failed before), and `e2e/draft-sources.spec.ts` |
+| In the browser | At 1280 and 375 px, a row's draft and a side's land with both sources as evidence, with no reload: the count and the half dot on the card, and each source's own verdict in the check's panel. The accessibility scan is clean. 6 browser tests passed on recorded answers |
+| Existing tests changed | None. The edits are proposed to the builder in a patch. They cover tests that expect a "partly" page to be dropped, or a row's draft to post with no source |
+| Not checked | A real model. How often a row's draft now ends with no source isn't measured |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
