@@ -5941,6 +5941,23 @@ The builder approved it: "Yes, hide them". Production has no AI queue, so its ap
 | On screen | Looked at in Chromium at 1280 and 375 px, with AI off and on: Your account, a steelman's settings, a space's settings, a new argument's form, and an opened card, and Your account with a purchase |
 | Not checked | Staging, production, a real phone, and a screen reader. The privacy pages weren't changed: they describe AI and payments as if both were on, and new wording is proposed to the builder |
 
+## December 17 — After the second reader: AI is asked about again when the answer fails or comes late (K-04, L-01)
+
+The second reader found that one failed or late answer from `GET /api/config` hid AI for the life of the page, on staging too. It also found four smaller things, fixed here.
+
+| Checked | Result |
+|---|---|
+| A failed answer | The page asks again after 1, 2, 4, and 8 seconds, and again on Try again when Steelman couldn't be reached. After the last failed try, AI stays hidden. `app/web/test/ai-here.test.ts` |
+| A late answer | After 5 seconds the page is drawn without AI. An answer that comes later and says AI is on turns it on, since losing Check and the drafts without a word is worse than controls that appear late. Nothing turns AI off once it shows, so production's first page never shows AI and then hides it |
+| In the browser | `app/e2e/ai-hidden-again.spec.ts`, where AI is on and where it is off: a 503 once, an answer held for 6 seconds, and five failed tries followed by Try again. Each ends with AI shown where it is on and hidden where it is off. The Try again test failed where AI is on when Try again didn't ask again |
+| Analytics | Unchanged: they take the page's first answer, and a failure keeps them off for the page. Starting them later would bring the notice and screen replays in partway through a visit. `app/web/test/config.test.ts` |
+| A component with no name | `app/test/ai-places.test.ts` now finds `export default function () {}` and `export default () => …`. Its new test cases failed before the change |
+| The check's route | It asks the same value as the page is told, as the drafts' routes do |
+| Sign-in where AI is off | At 1280 and 375 px, a code sign-in through the real screens, the username, Home, the first steelman, and Your account say nothing of AI or credits |
+| Purchases that can't be read | Where AI is off, someone whose credit history shows a purchase gets the Purchases card with "Steelman couldn’t read your purchases." and Try again, which brings back the purchase and its Refund. If the credit history can't be read either, there is no card, since nothing says they bought any |
+| Tests | The new and touched specs, and the account, settings, spaces, first-page, first-frame, and sign-in specs at 2 workers: 458 passed. Two rename tests in `board-settings.spec.ts` timed out once on the loaded machine and then passed 48 of 48 over three repeats. The vitest files for config, ai-here, ai-places, analytics, and the server's config and check routes: 52 passed. Typecheck, ESLint, and `git diff --check` are clean |
+| Not checked | Staging, a real phone, and a screen reader. A request that never answers at all isn't cut short: the page is drawn without AI after 5 seconds, and that request isn't asked again |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
