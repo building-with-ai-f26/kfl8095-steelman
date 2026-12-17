@@ -1,12 +1,12 @@
 # The next production release
 
-**Status:** prepared on December 17, 2026, from `main` at `4189448`. Nothing here has been run. Pull request 243 is still open, so update this list when the last change has merged.
+**Status:** prepared on December 17, 2026, and updated the same evening for pull requests 243 to 250. Nothing here has been run.
 
 Production has run commit `07d029f` since December 6. This release brings it to what staging serves. Every step is the builder's, and the commands run from the repository's root. They come from [infra/README.md](../infra/README.md), [AGENTS.md](../AGENTS.md) §4, and `release.yml`, with production's names in place of staging's. A command marked **(new)** isn't in those files.
 
 ## Decide first
 
-1. **Do AI's controls show in production while AI is off?** Nothing hides them today. Your account shows an AI switch and Credits at 0, and the settings of a steelman and a space show AI switches. If an Owner turns AI on, each wording with a source shows a Check button that says "You’re out of AI credits.", and nobody can buy any. The build plan says that "nothing in production says AI before a model really runs" (M4c). Either accept this or ask for a small change before the release.
+1. **Do AI's controls show in production while AI is off?** Nothing hides them today. Your account shows an AI switch and 25 free credits that can’t be spent on anything, and the settings of a steelman and a space show AI switches. If an Owner turns AI on, the Check and draft buttons show, and every start answers that it isn't found. The build plan says that "nothing in production says AI before a model really runs" (M4c). The choices are to hide AI's controls and credits in production until real AI is on there (recommended, a small change), to accept this, or to turn real AI on in production, which needs its own key, spending limit, and Terraform change first.
 2. **Does this release widen access beyond the class?** It adds a public first page, link previews, and invitations to any email address. The reviews ask for more work before access widens ("Still open" below).
 
 ## The steps
@@ -46,7 +46,7 @@ terraform -chdir=infra/production init
 terraform -chdir=infra/production plan -out=plan.tfplan
 ```
 
-You should see about `Plan: 32 to add, 3 to change, 0 to destroy.` The count is read from the code, not from a run. It is 33 if the 30-day log setting of November 29 was never applied.
+You should see about `Plan: 34 to add, 3 to change, 0 to destroy.` The count is read from the code, not from a run. It is 35 if the 30-day log setting of November 29 was never applied.
 
 - The 3 changes are the app's service (it gains `APP_ENVIRONMENT`, and its version name goes to `null`), the `steelman-daily` job, and the `steelman-operator` job.
 - **Stop** if the plan destroys or replaces anything, removes `POSTHOG_KEY`, or adds `AI_QUEUE`, `STRIPE_SECRET_KEY`, or `OPENROUTER_API_KEY` to anything.
@@ -105,15 +105,16 @@ You should see every step turn green. The last release took about 8 minutes. If 
 
 3. Open https://steelman-argument.com signed out, on a computer and a phone. The first page should show, its questions should roll, and Sign in should lead to `/sign-in`.
 4. Sign in with Google, and once with a code by email. Open a steelman, vote, and press the thumbs-up on one side.
-5. Open Your account. Email notifications should show two switches, and there should be no "Buy credits" button.
-6. Invite an email address of your own from Share. The email should arrive, and its link should let you in. No invitation has been opened from a real inbox yet.
-7. Send yourself the weekly report, which proves the jobs' email settings. It should arrive in your inbox.
+5. Sign up with an address that production has never seen. Home should show the hot dog steelman. Delete it, press Undo, delete it again, and restore it from Recently deleted.
+6. Open Your account. Email notifications should show two switches, and there should be no "Buy credits" button.
+7. Invite an email address of your own from Share. The email should arrive, and its link should let you in. No invitation has been opened from a real inbox yet.
+8. Send yourself the weekly report, which proves the jobs' email settings. It should arrive in your inbox.
 
    ```bash
    gcloud run jobs execute steelman-operator --project steelman-production --region us-central1 --args=margin-report,--email --wait
    ```
 
-8. The next day, after 3:30 in the morning Eastern, read the daily job's log **(new)**.
+9. The next day, after 3:30 in the morning Eastern, read the daily job's log **(new)**.
 
    ```bash
    gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="steelman-daily"' --project steelman-production --limit 5 --format='value(textPayload,jsonPayload)'
@@ -141,7 +142,7 @@ gcloud run jobs update steelman-operator --project steelman-production --region 
 ```
 
 - The database stays as it is, because migrations only go forward. Nothing needs to be undone in Terraform.
-- The old version doesn't know the new tables. An account deleted while it serves would leave its case votes and invitations behind, so keep a rollback short.
+- The old version doesn't know the new tables. An account deleted while it serves would leave its case votes and invitations behind, and would hand a steelman its Owner had deleted to someone else, so keep a rollback short.
 - The next release sends everyone to the newest version again.
 
 ## What the release changes
@@ -153,17 +154,22 @@ gcloud run jobs update steelman-operator --project steelman-production --region 
 | Two votes on a side's whole case: a thumbs-up and a hexagon. | 216 |
 | A calmer board: rows open smoothly, the plus stands alone, History and Settings are icons, menus are shorter, and statistics are drawn. | 239, 242, 219 |
 | Matching pills and a split question line on a phone, and steadier updates while you write. | 205, 231 |
-| An AI card in Your account, AI switches in settings, and longer privacy pages. | 206, 222, 226 |
+| A new account starts with its own example steelman, "Does a hot dog count as a sandwich?". An older account that is on no steelman gets one at its next sign-in. | 249 |
+| An Owner can delete a steelman, restore it for 30 days, or delete it forever. | 250 |
+| The first page moves down by itself after five idle seconds. | 248 |
+| The hexagon's hint says what it means. | 245 |
+| An AI card in Your account with 25 free credits, AI switches in settings, and longer privacy pages. | 206, 222, 226, 248 |
 
-Nobody can use these in production yet: evidence checks, AI drafts, buying credits, and prices that follow costs (208 to 211, 223 to 225, 229, 233, 235, 237, 238). The rest change plans, checks, the Product Page, the prototype, or staging (199 to 203, 207, 212, 214, 215, 217, 218, 220, 221, 227, 236).
+Nobody can use these in production yet: evidence checks, AI drafts, buying credits, and prices that follow costs (208 to 211, 223 to 225, 229, 233, 235, 237, 238, 243, 246, 247, and the AI parts of 248). The rest change plans, checks, the Product Page, the prototype, or staging (199 to 203, 207, 212, 214, 215, 217, 218, 220, 221, 227, 236, 244).
 
 ### The database
 
-Thirteen migrations run, `0022` to `0035`. There is no `0028`, on purpose.
+Sixteen migrations run, `0022` to `0038`. There is no `0028`, on purpose.
 
+- **One writes to existing accounts.** `0036` gives every account with an email 25 credits, once. They can't be spent while AI is off, and they count against the $5 a day once it is on.
 - **They only add.** They make 12 tables, and add columns, indexes, and triggers to `board`, `space`, `account`, `option`, `version_revision`, and the new tables. None drops or rewrites anything.
 - **The old version keeps working.** It never reads the new columns. The new triggers on `version_revision` act only on a wording that names an AI job, which the old version never writes.
-- **The lock is short.** All thirteen run in one transaction, which blocks reads of steelmen until it ends. On a laptop with 50,000 invented wordings the whole run took a tenth of a second. Production's small machine will be slower, and its time wasn't measured.
+- **The lock is short.** All sixteen run in one transaction, which blocks reads of steelmen until it ends. On a laptop with 50,000 invented wordings the first thirteen took a tenth of a second, and the last three weren't timed. Production's small machine will be slower, and its time wasn't measured.
 - **If one fails, none is kept.**
 
 ### What the apply adds
@@ -175,7 +181,7 @@ Thirteen migrations run, `0022` to `0035`. There is no `0028`, on purpose.
 | `steelman-operator` | The database only | Also gets `RESEND_API_KEY`, `EMAIL_FROM`, and `MARGIN_REPORT_TO` |
 | Secrets | Six | Three more, `stripe-secret-key`, `stripe-webhook-secret`, and `openrouter-api-key`, each holding the placeholder |
 | AI's parts | None | A queue, a runner, and a fetcher. They are private, they sit idle on Google's sample image, and they cost nothing while idle |
-| Alerts by email | Uptime and budget | Eight more, about AI jobs and payments |
+| Alerts by email | Uptime and budget | Ten more, about AI jobs, OpenRouter's key, and payments |
 
 The code reads no other setting that production lacks. `AI_QUEUE`, `AI_RUNNER_URL`, `AI_TASKS_ACCOUNT`, `AI_GATEWAY`, `AI_FETCHER_URL`, `OPENROUTER_API_KEY`, and Stripe's two belong to AI and payments, which stay off. No new schedule, webhook, or email domain is needed: the emails leave from `steelman-argument.com`, as sign-in codes do. Without the apply the release still works, but the daily email and Monday's report are never sent.
 
@@ -199,11 +205,18 @@ The code reads no other setting that production lacks. `AI_QUEUE`, `AI_RUNNER_UR
 - Five of the nine UI notes (239): the "?" for sources, New steelman without its Yes or No hint, the shorter option menu, the statistics tiles, and Strongest case.
 - Smooth rows (242), and the steadier updates while you write (231).
 - An invitation opened from a real inbox, and the daily email, which staging never sends.
-- The first page on a real phone, and a link preview pasted into a message.
-- A real AI check or draft, a lost payment, and a bank's inquiry. These matter only before AI and payments are on.
+- The hot dog steelman as a new account gets it (249), and deleting a steelman by a person (250).
+- The first page on a real phone, where it also moves down by itself, and a link preview pasted into a message.
+- A real AI draft whose sources are attached as evidence (248), a lost payment, and a bank's inquiry. These matter only before AI and payments are on.
+
+**Before payments or real AI in production:**
+
+- Several accounts could use up the $5 a day with free credits, and an account that is deleted and made again gets 25 more. A smaller daily limit for free credits would fix both.
 
 **Other gaps:**
 
+- A press on History did nothing once in a test on December 17, and its cause isn't known (the test log).
+- Restoring a database backup would bring back steelmen that were deleted forever after it was made.
 - A restore from a backup has never been tested (M1-14d).
 - The sign-in page says people agree to Steelman's Terms, and no terms exist (M-11).
 - `infra/README.md` and `SECURITY.md` still say that production is at `app.steelman-argument.com`. It moved, and the old address forwards.
