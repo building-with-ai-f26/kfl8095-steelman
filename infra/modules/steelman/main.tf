@@ -374,17 +374,21 @@ resource "google_artifact_registry_repository" "images" {
 
 locals {
   # The AI settings say where the service adds a job (the queue), which address the task calls (the runner), and
-  # which account Cloud Tasks signs the task's token as (M4c-6).
+  # which account Cloud Tasks signs the task's token as (M4c-6). Without them AI is off. Production gets them only
+  # with ai_model_on, because its runner refuses the fake model: before that a job would be charged and never run.
+  queue_env = var.environment != "production" || var.ai_model_on ? {
+    AI_QUEUE         = google_cloud_tasks_queue.ai_jobs.id
+    AI_RUNNER_URL    = google_cloud_run_v2_service.runner.uri
+    AI_TASKS_ACCOUNT = google_service_account.tasks.email
+  } : {}
   plain_env = merge(
     {
       APP_ORIGIN       = local.origin
       APP_ENVIRONMENT  = var.environment
       EMAIL_FROM       = var.email_from
       GOOGLE_CLIENT_ID = var.google_client_id
-      AI_QUEUE         = google_cloud_tasks_queue.ai_jobs.id
-      AI_RUNNER_URL    = google_cloud_run_v2_service.runner.uri
-      AI_TASKS_ACCOUNT = google_service_account.tasks.email
     },
+    local.queue_env,
     var.posthog_key == "" ? {} : { POSTHOG_KEY = var.posthog_key },
   )
   service_secrets = merge({
