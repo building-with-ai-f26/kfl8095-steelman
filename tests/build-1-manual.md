@@ -5593,6 +5593,26 @@ The builder's note 9 of December 16: "all of that textual explanation can be cut
 | Not changed | The styles for the caption and the notes are in the prototype's stylesheet, which the prototype still uses. |
 | Not checked | Staging, a screen reader, and a real phone. |
 
+## December 17 — Example questions on the first page (M6-5; L-10)
+
+The builder asked for "a rapid fire list of example questions", each labeled with who would be having the discussion. It was shown running locally first. The builder then cut its heading, and asked for better spacing in the box and a little color on the labels: "Otherwise good!"
+
+**Products compared,** read live on December 17: Claude's product page labels each example prompt with a role, such as "Finance", and Loomio's home page names the kinds of groups it's for. From these come one label on each example, and labels that name a kind of group. The button follows W3C's carousel pattern: its name says what it will do, and it comes before what moves. One part wasn't taken: the pattern also pauses on hover, and here a mouse resting mid-page would make the list look stuck.
+
+| Check | Observed result |
+|---|---|
+| New tests | 11 browser tests in `first-page-questions.spec.ts` and 2 in `first-page-questions.test.ts` pass, and the browser tests pass three times in a row. The first seven failed before the section was built. Three of the other four failed before the second reader's findings were fixed, and the fourth covers something that already worked |
+| Second reader | A second agent read the change and found nothing serious. All eight of its findings are fixed: the list could be scrolled out of its box for good, Pause let the first run go on for up to 1.7 seconds, the list never started on a screen under 180 px tall, the button stood far from the questions on a tall window, the observer could read an old entry, a comment was wrong, and two tests checked less than their names say |
+| The page's existing tests | All 25 in `first-page.spec.ts` pass, unedited. In one earlier run, on a Mac at about 130 load, "nothing jumps" timed out waiting for the page to catch up. It passed three times out of three right after |
+| Unit tests | 3,975 tests in `test` and `web/test` pass |
+| In screenshots | At 1280×800, 375×812, and 320×568, and with reduced motion at 1280 and 375 px, the box hugs each question, nothing is cut off, and no two labels in a row share a color |
+
+**Not checked:** Safari, Firefox, a real phone, and a screen reader.
+
+## December 17 — Staging: the first page (M6-2, M6-4; L-10)
+
+Pull request 234 deployed on December 17 (UTC). The address, `/sign-in`, and the link preview's image answered on staging, and the image's address in the page is complete.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
