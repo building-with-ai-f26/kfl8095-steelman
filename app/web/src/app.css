@@ -178,7 +178,7 @@ body { margin:0; }
 
 /* The hint box (Hints.tsx), as the prototype's page draws it: a small dark box above its control.
    It sits on <body>, outside #steelman-study, so it uses the page-wide tokens directly. */
-.sm-hint { position:fixed; z-index:1000; top:0; left:0; width:max-content; max-width:min(20rem, calc(100vw - 10px)); padding:5px 10px; border-radius:8px; background:var(--sm-ink); color:#fff; box-shadow:0 8px 18px rgb(15 23 42 / 20%); font:600 13px/18px var(--sm-sans); text-align:center; overflow-wrap:break-word; pointer-events:none; user-select:none; }
+.sm-hint { position:fixed; z-index:1000; top:0; left:0; box-sizing:border-box; width:max-content; max-width:min(calc(20rem + 20px), calc(100vw - 10px)); padding:5px 10px; border-radius:8px; background:var(--sm-ink); color:#fff; box-shadow:0 8px 18px rgb(15 23 42 / 20%); font:600 13px/18px var(--sm-sans); text-align:center; overflow-wrap:break-word; pointer-events:none; user-select:none; }
 
 /* Share takes the cursor itself when it opens (Sharing.tsx); the panel's own edge already shows where it is. */
 #steelman-study .sm-share:focus { outline:none; }
@@ -253,16 +253,6 @@ body { margin:0; }
 /* The back arrow (M3a-1, M-13; drawn in pages.css): min-width 0, so it never widens the page's grid. */
 #steelman-study .sm-back { min-width: 0; max-width: 100%; margin: 0 0 10px; }
 
-/* History (M3a-4) says its name in words beside its icon, as the audit asks (plans/reviews/m3-design-audit.md),
-   in the prototype's head button, widened as its comment button is. */
-#steelman-study .sm-head-button.sm-history-button { display:inline-flex; align-items:center; gap:6px; width:auto; padding:0 9px; font-size:13px; }
-/* Settings (M3b-2), the Owner's, beside History and drawn like it. At 860 px and narrower (M3d-48) its word goes and
-   its icon stays, named Settings, as the prototype's head buttons are, so it fits on the line with the sharing pill. */
-#steelman-study .sm-head-button.sm-settings-button { display:inline-flex; align-items:center; gap:6px; width:auto; padding:0 9px; font-size:13px; }
-@media(max-width:860px) {
-  #steelman-study .sm-head-button.sm-settings-button { width:32px; padding:0; justify-content:center; }
-  #steelman-study .sm-settings-button span { display:none; }
-}
 /* The prototype pulls a field's error up against its input; in Settings a hint follows, so it keeps the field's gap. */
 #steelman-study .sm-settings-drawer .sm-field-error { margin:0; }
 /* The question has the full width, and History sits under it, at the end of the line that says who can open the
@@ -782,9 +772,16 @@ body { margin:0; }
   #steelman-study .sm-fold-count::before { inset:-11px -6px; }
 }
 
-/* A new argument's or version's draft says, in one small light line under its fields, that sources come after saving
-   (the builder, Nov 29), as GOV.UK's hint text does. */
-#steelman-study .sm-compose-card .sm-draft-hint { margin:0; padding:2px 18px 10px; font:300 12px/1.45 var(--sm-sans); color:var(--sm-quiet); }
+/* Every draft's footer (DraftShell, M7-1): something at its left, and ✕ and ✓ at its right, in one line that never
+   wraps. A written draft's left holds the "?" whose bubble says that sources come after saving (the builder, Nov 29 and
+   Dec 16); an AI draft's holds Search and the price. The bubble opens above the footer, over the card's own fields, so
+   a row's scrolling track never clips it. */
+#steelman-study .sm-compose-card .sm-draft-foot { position:relative; flex-wrap:nowrap; }
+#steelman-study .sm-draft-foot > button { flex:none; }
+#steelman-study .sm-draft-foot-start { display:flex; align-items:center; gap:10px; min-width:0; margin-right:auto; }
+#steelman-study .sm-draft-foot .sm-info-bubble { top:auto; bottom:calc(100% + 2px); left:6px; right:6px; }
+#steelman-study .sm-draft-foot .sm-info[aria-expanded="true"]::after { top:auto; bottom:100%; }
+@media(pointer:coarse) { #steelman-study .sm-draft-foot .sm-info { width:44px; height:44px; } }
 
 /* The evidence check on the card (M4e-8), in the prototype's AI styles: the robot and its verdict dot (.sm-ai-glyph,
    .sm-ai-dot) beside the meter and beside "Does the evidence back this wording?", Check with its price on its face in
@@ -803,8 +800,8 @@ body { margin:0; }
   #steelman-study .sm-ai-check { min-height:44px; }
 }
 /* The AI mark's byline (K-01, M4f-5): the robot is a button, so on touch it takes the 44 px rule above, and a mouse keeps
-   the prototype's 18 px. It keeps the prototype's ochre (--sm-ai), which has 3.26:1 on the AI tint since the token was
-   darkened (the builder's decision of Dec 12), so every robot is one colour. What it says opens under the byline, as
+   the prototype's 18 px. It keeps the prototype's ochre (--sm-ai), which has 3.49:1 on the AI tint since the token was
+   darkened (the builder's decision of Dec 12) and the tint whitened (Dec 16), so every robot is one colour. What it says opens under the byline, as
    "edited" opens .sm-prev, in regular weight and to the left, so on a phone it never covers the wording it asks the
    reader to read. */
 /* Icons in place of sentences (the builder's decision of Dec 12): History's robot after the first edit of an AI draft,
@@ -830,44 +827,42 @@ body { margin:0; }
 #steelman-study .sm-evcheck-notes dd { margin:0; }
 #steelman-study .sm-evcheck-sources .sm-link-button { justify-self:start; display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
 
-/* A row's AI draft (M4f-4), in the prototype's styles: the toggle (.sm-mode-toggle), the AI form's one field
-   (.sm-draft-solo), and the running card (.sm-research). Start carries its price on its face in the AI's dotted ochre
-   edge, as Check does (.sm-ai-check), and faded with the lock when the credits are short ([data-locked]). A refused
-   start says why between the field and the buttons. */
-#steelman-study .sm-ai-start { position:relative; display:inline-flex; align-items:center; height:28px; padding:0 11px; border:1px dotted var(--sm-ai); border-radius:999px; background:var(--sm-card); color:var(--sm-ai-ink); font:600 12px/1 var(--sm-sans); white-space:nowrap; }
-#steelman-study .sm-ai-start > span { display:inline-flex; align-items:center; gap:5px; }
-#steelman-study .sm-ai-start svg { width:13px; height:13px; color:var(--sm-ai); }
-#steelman-study .sm-ai-start:not([aria-disabled]):hover { background:var(--sm-ai-hover); }
-/* The globe (M4g-8): a pill at the right of the AI form's top line, across from the pen and the robot, that fills with
-   ink when pressed, as the board's other pressed buttons do, and keeps the shared focus ring 3 px away. */
-#steelman-study .sm-ai-top { display:flex; align-items:center; justify-content:space-between; gap:6px; }
-#steelman-study .sm-ai-top .sm-ai-search { margin:8px 10px 0 0; }
-#steelman-study .sm-ai-top > :is(.sm-mode-toggle, .sm-ai-search) { flex:none; }
-#steelman-study .sm-ai-search { display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 9px; border:1px solid var(--sm-line); border-radius:999px; background:var(--sm-card); color:var(--sm-ink); font:600 11px/1 var(--sm-sans); white-space:nowrap; }
-#steelman-study .sm-ai-search svg { width:13px; height:13px; }
-#steelman-study .sm-ai-search:hover { background:var(--sm-soft); }
-#steelman-study .sm-ai-search[aria-pressed="true"], #steelman-study .sm-ai-search[aria-pressed="true"]:hover { background:var(--sm-ink); border-color:var(--sm-ink); color:var(--sm-card); }
-@media (max-width:860px) { #steelman-study .sm-ai-search, #steelman-study .sm-ai-start { min-height:44px; } }
+/* A row's or a side's AI draft (M4f-4, M4g-5), in the written draft's card since the builder's note of Dec 16 (M7-1):
+   the same toggle, field, footer, ✕, and ✓, on the AI's tint, with no dotted edge. The one field is as tall as the
+   written draft's two, so switching between them moves nothing. Short credits keep the prototype's lock
+   ([data-locked]) on ✓, which turns grey so the lock reads on it. A refused start says why between the field and the
+   footer. */
+#steelman-study .sm-compose-card .sm-draft-solo { min-height:148px; }
+#steelman-study .sm-compose-card .sm-ai-start[data-locked] { background:var(--sm-soft); }
+/* Search: the globe and the word label the settings' switch (.sm-switch), and the price sits right beside it. */
+#steelman-study .sm-ai-search { display:inline-flex; align-items:center; gap:6px; flex:none; }
+#steelman-study .sm-ai-search > label { display:inline-flex; align-items:center; gap:4px; font:500 12px/1 var(--sm-sans); color:var(--sm-ink); white-space:nowrap; cursor:pointer; }
+#steelman-study .sm-ai-search > label svg { width:13px; height:13px; }
+#steelman-study .sm-ai-price { flex:none; font:500 12px/1 var(--sm-sans); color:var(--sm-ai-ink); white-space:nowrap; }
+/* In a card too narrow for Search, the price, ✕, and ✓ on one line (a row's card, and a phone's), Search and the price
+   sit on their own line just above the footer. The field gives up that line's height, so the card keeps its own, and a
+   refusal shows above the line. Only a card too narrow for that line (a row's on a 320 px phone) drops the word
+   "Search", which the switch's name still says, for the globe. */
+#steelman-study .sm-compose-card.sm-ai { --sm-search-line:36px; }
+@media(pointer:coarse) { #steelman-study .sm-compose-card.sm-ai { --sm-search-line:44px; } }
+@container (max-width:290px) {
+  #steelman-study .sm-compose-card.sm-ai .sm-draft-solo { min-height:calc(148px - var(--sm-search-line)); }
+  #steelman-study .sm-compose-card.sm-ai .sm-draft-said { padding-bottom:var(--sm-search-line); }
+  #steelman-study .sm-compose-card.sm-ai .sm-draft-foot-start { position:absolute; left:10px; bottom:100%; height:var(--sm-search-line); gap:8px; }
+}
+@container (max-width:172px) {
+  #steelman-study .sm-ai-search-word { display:none; }
+  #steelman-study .sm-compose-card .sm-draft-foot { gap:2px; padding-left:4px; padding-right:4px; }
+}
 /* The refused start's line stays in the page while empty, with no height, so a screen reader announces what's written
    into it; display:none would take the live region away. */
 #steelman-study .sm-compose-card .sm-draft-said { margin:0; padding:0 18px; font-size:12px; line-height:1.45; color:var(--sm-ink); }
-/* The note's label sits above it, in the weight and size of the app's other field labels (.sm-field > label), so it
-   stays once the note is typed. */
-#steelman-study .sm-compose-card .sm-draft-label { display:block; margin:0; padding:12px 18px 0; font:600 12px/1.4 var(--sm-sans); color:var(--sm-ink); }
-#steelman-study .sm-compose-card .sm-draft-label + .sm-draft-solo { padding-top:6px; min-height:120px; }
 /* The row's Stop looks like the progress card's (.sm-job .sm-link-button). */
 #steelman-study .sm-research .sm-link-button { font-size:12px; font-weight:600; color:var(--sm-ink); text-decoration:underline; text-underline-offset:2px; }
-/* Short credits: the lock takes the robot's place on Start's face, and the price stays readable at half strength,
-   where the prototype's lock ([data-locked]) would sit over the middle of the words. */
-#steelman-study .sm-ai-start[data-locked] > span, #steelman-study .sm-ai-start[data-locked]:is(:hover,:focus-visible) > span { opacity:.5; }
-#steelman-study .sm-ai-start[data-locked]::after { inset:0 auto 0 11px; width:13px; height:13px; margin:auto 0; }
-#steelman-study .sm-ai-start[data-locked]:is(:hover,:focus-visible) svg { visibility:hidden; }
-@media (hover:none) { #steelman-study .sm-ai-start[data-locked] svg { visibility:hidden; } }
-/* On a touch screen the toggle's two icons, Start, Close, and Stop are a fingertip tall and wide (44 px). */
+/* On a touch screen the toggle's two icons, Close, and Stop are a fingertip tall and wide (44 px); ✕ and ✓ already are
+   (the prototype's .sm-icon-button), and the switch's press area is 44 px around it (pages.css). */
 @media(pointer:coarse) {
   #steelman-study .sm-sort.sm-mode-toggle button { width:44px; height:44px; }
-  #steelman-study .sm-ai-start, #steelman-study .sm-ai-search { min-height:44px; }
-  #steelman-study .sm-compose-card.sm-ai .sm-icon-button { min-width:44px; min-height:44px; }
   #steelman-study .sm-research .sm-link-button { min-width:44px; min-height:44px; }
 }
 
@@ -897,6 +892,9 @@ body { margin:0; }
   #steelman-study .sm-column-head .sm-column-tools { margin-right:-6px; gap:0; }
   #steelman-study .sm-column-head .sm-head-button:is(.cv, .hx, .sm-comment-button) { padding:0 5px; }
 }
+/* Strongest case (E-01, M7-9): a side with no arguments shows the outline of a card, where its first would be. */
+#steelman-study .sm-case-empty { position:relative; z-index:1; display:grid; place-items:center; min-height:96px; margin:0 24px 16px 40px; border:1px dashed var(--sm-wire); border-radius:8px; color:var(--sm-wire); }
+@media (max-width:640px) { #steelman-study .sm-case-empty { margin-right:0; } }
 @media (pointer:coarse) { #steelman-study .sm-case-panel .sm-button { min-height:44px; } }
 @media (prefers-reduced-motion:reduce) { #steelman-study .sm-head-button:is(.cv, .hx), #steelman-study .sm-case-panel .sm-button { transition:none; } }
 

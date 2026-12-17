@@ -15,6 +15,8 @@
 interface SwitchProps {
   /** Its name, such as "AI". */
   label: string;
+  /** Its id, so a visible label beside it can name it and pass on a click (the AI draft's Search, M7-1). */
+  id?: string;
   on: boolean;
   /** The id of the sentence that says what the switch covers. */
   describedBy?: string;
@@ -24,10 +26,11 @@ interface SwitchProps {
   onChange(next: boolean): void;
 }
 
-export function Switch({ label, on, describedBy, blocked = null, onChange }: SwitchProps) {
+export function Switch({ label, id, on, describedBy, blocked = null, onChange }: SwitchProps) {
   return (
     <button
       type="button"
+      id={id}
       role="switch"
       className="sm-switch cursor-interaction"
       aria-checked={on}

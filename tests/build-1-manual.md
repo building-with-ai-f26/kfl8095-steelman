@@ -5479,6 +5479,120 @@ Pairs p08 (Boston Globe) and p30 (Scientific American) were turned away as previ
 
 **What still gets through:** a preview whose page states the length of the preview and not of the article, if that is 800 words or more. A preview with no such metadata reaches the model, as before. **What is still turned away:** a full article under 800 words, or one whose page states no length.
 
+## December 16 — The plus alone in the box for a new argument (M7-1; A-03)
+
+The builder's note: "Remove the text 'Add an argument' in the dotted rectangle for arguments. The Plus is enough." The dashed box now shows only the plus, as the box for a better version does. Its name is still "Add an argument for Yes", and its hover is "Add an argument". Someone who may not add an argument still sees why on hover. The tests were written first and failed first. The comparison with the plus-only "new" tiles in Google Docs and Figma is from memory.
+
+| Check | Observed result |
+|---|---|
+| New tests | 2 browser tests in `add-argument-plus.spec.ts`, at 1280 and 375 px, and 1 in `add-argument-plus.test.tsx` pass |
+| Older tests that press the plus | The related specs find it by its name, which hasn't changed, and pass |
+
+**Not checked:** a real phone and a screen reader.
+
+## December 16 — The note on sources is behind a question mark (M7-1; A-03, A-05)
+
+The builder's note: "Remove the 'You can add source links after you save' or maybe like hide it under a hoverable '?' icon or something." A small "?" at the left of both written drafts' footers shows the sentence on hover, keyboard focus, and a press. It is the settings' info button with another icon. The ✓ is still described by the sentence for a screen reader. The bubble opens above the footer, so a row that scrolls sideways doesn't cut it. The tests were written first and failed first. The comparison with GitHub's and Figma's help icons is from memory.
+
+| Check | Observed result |
+|---|---|
+| New tests | 2 browser tests in `draft-source-question.spec.ts`, at 1280 and 375 px, and 1 in `draft-source-question.test.tsx` pass. Escape closes the bubble and leaves the draft open |
+| Older test | `draft-source-hint.spec.ts` expects the sentence printed on the card. It fails and waits for the builder, with the edit proposed |
+
+**Not checked:** a real phone and a screen reader.
+
+## December 16 — The AI draft uses the written draft's card (M7-1; K-03, K-04, K-01, M-05)
+
+The builder's note on the form that asks for an AI draft: it should look like the written draft in its fonts, sizes, sections, and buttons; Search should be a switch beside the cost; the dotted line around Start should go; and the background should be a little whiter. Both forms, on a side and in a row, now share one card (`DraftShell` in `Forms.tsx`), so they can't drift apart. The field's label is its placeholder. Search is the same switch AI has in a steelman's settings, and the price beside it goes from "1 credit" to "10 credits" when it's on. The ✓ starts the draft, and its name says the price. The AI tint went from `#f3efe7` to `#f9f7f2`, for this form and for every card AI wrote. The tests were written first and failed first. The comparison with ChatGPT's and Gemini's message boxes and Google's settings is from memory.
+
+| Check | Observed result |
+|---|---|
+| The two cards compared | At 1280, 375, and 320 px, on a side and in a row, the toggle, the field's font, color, and padding, the footer, the ✕, and the ✓ are the same and in the same place, and the card's height is within 1 px |
+| Narrow cards | A row's card is 214 px wide on a computer. There and on phones, Search and the price sit on their own line just above the footer, inside the same height. Only a row's card on a 320 px phone (147 px) drops the word "Search" and keeps the globe |
+| Short credits | The ✓ turns grey, shows the lock on hover, or always on a touch screen, and says why |
+| Contrast on the new tint | The ochre has 3.49:1 (it was 3.26:1), AI text 7.51:1, and the switch when off 4.24:1 |
+| New tests | 12 browser tests in `ai-draft-card.spec.ts`, 4 in `ai-draft-card.test.tsx`, and 2 in `ai-tint-whiter.test.ts` pass |
+| Older tests | 39 browser tests and 8 unit tests describe the old form, the old tint, or the printed note on sources. They fail and wait for the builder, with the exact edits proposed |
+
+**Not checked:** a real phone, Safari, Firefox, and a screen reader. At 320 px on staging, the header's test-person picker reaches past the screen's edge. It isn't part of this change.
+
+## December 16 — The hexagon's hint, made short (M7-2; B-10, B-08)
+The builder's note 2 of December 16: the hexagon's hint "needs to be much shorter", and "The color shows after 5 answers." doesn't belong in it. The hint box and the screen reader's description now say the same one or two short sentences.
+
+| Check | Observed result |
+|---|---|
+| Answered | "You said yes." when the reader is the only one who answered; otherwise "2 of 3 people say yes, including you." or "1 of 3 people says yes. You said no." |
+| Not answered | A reader who agrees sees the question, then "2 of 3 people say yes." once anyone has answered. A reader who doesn't agree sees "Agree with this case first." and the count. A Viewer, or anyone on a closed board, sees the reason and the count. When nobody who answered says yes, the count reads "None of the 3 people say yes." |
+| The colour | Nothing on the board mentions the colour or 5 answers. The lit edges stay the meter's neutral gray until the fifth answer. |
+| Tests first | `e2e/case-vote-hint.spec.ts` (7 tests) failed on the old hint and passes now. |
+| Existing tests | Eleven tests in `e2e/case-votes.spec.ts` expect the old sentences. They are not changed; the exact edits wait for the builder. `e2e/hints.spec.ts` passes. |
+| Not checked | Staging, a screen reader, and a real phone. |
+
+## December 16 — New steelman no longer warns about Yes or No (M7-3; F-02)
+The builder's note 3 of December 16: "Note options as positions, not Yes or No." is cut, because "People can do what they want." The loaded-word hint and the Why hint stay.
+
+| Check | Observed result |
+|---|---|
+| Options named Yes and No | No hint shows, in any capitals or with spaces around them. |
+| Other hints | A loaded word and a question that starts with Why still show their hints, in the same order. |
+| Tests first | The two tests in `web/test/question-hints-yes-no.test.ts` failed before the change. `e2e/question-hints-yes-no.spec.ts` passes. |
+| Existing tests | Two tests in `web/test/question-hints.test.ts` and four in `e2e/question-hints.spec.ts` expect the old hint. They are not changed; the exact edits wait for the builder. |
+| Not checked | Staging. |
+
+## December 16 — An option's menu without text under its items (M7-7; A-07, A-08)
+The builder's note 7 of December 16: Hide this column, Show only this column, and Delete "don't need description / explanations below them". A version's ⋯ menu had no such text, so only the option's menu changed.
+
+| Check | Observed result |
+|---|---|
+| The items | Rename, Delete, Hide this column, and Show only this column show their icon and name only. |
+| An item that can't be used | Delete with two options left, or Hide this column with one column left, stays faded. Its reason ("A question needs at least two options.", "At least one column stays visible.") is its hint, on hover and when the arrow keys reach it, and its description for a screen reader. Usable items have no hint. |
+| Products compared | GitHub's and Google Docs' menus keep an item to its name and explain a disabled one on hover (from memory). |
+| Tests first | `e2e/option-menu-plain.spec.ts` (2 tests) failed before the change and passes now. |
+| Existing tests | Four tests in `e2e/hide-columns.spec.ts` and two in `e2e/options.spec.ts` expect the old text under the items. They are not changed; the exact edits wait for the builder. Three motion and layout tests in `hide-columns.spec.ts` failed once with four workers and pass when run alone. |
+| Not checked | Staging, and a screen reader. |
+
+## December 16 — History and Settings as icons in the question's header (M7-8; J-03, I-01)
+The builder's note 8 of December 16: "the history and settings buttons don't need text. The icon is enough."
+
+| Check | Observed result |
+|---|---|
+| The buttons | At 1280 and 375 px, History and Settings are icons of 32 by 32 px, 2 px apart, as the comment button beside them is. Each keeps its name and shows it as a hint on hover and focus. The words were the only difference between the wide and the phone layouts, so their own styles are gone. Neither button had a count or a dot. |
+| Products compared | Google Docs shows version history as a clock icon with a tooltip, and Figma's toolbar has icons with tooltips (both from memory). |
+| Tests first | `e2e/head-icons.spec.ts` (3 tests) failed before the change and passes now. |
+| Existing tests | Two tests in `e2e/board-settings.spec.ts` and one in `e2e/history.spec.ts` expect the words. They are not changed; the exact edits wait for the builder. |
+| Not checked | Staging, a screen reader, and a real phone. |
+
+## December 16 — Your statistics, drawn, at the end of Your account (M7-6; L-09)
+The builder's note 6 of December 16: "The statistics in your account is boring right now. Make them less of sentences and more graphical. Move it to the bottom of settings in order though."
+
+| Check | Observed result |
+|---|---|
+| Where | Your statistics is the last group on Your account, above Sign out. The link from your own profile still lands on it after the groups above have loaded. |
+| The tiles | Each count is an icon, a big number, and a one-word label. Arguments and wordings also draw a hexagon for each, filled for those in their option's top three or leading their row. Past 14 the hexagons become one bar, which never looks empty when there are some or full when some are missing. A zero is lighter and has no fill. |
+| The sentences | Each tile's full sentence is its hint on hover and focus and its name for a screen reader. "Only you can see these numbers." is the hint of a lock beside the heading. |
+| A new account | Five outlined hexagons and "Nothing yet", with the sentence as the hint. |
+| Widths | At 1280, 375, and 320 px every tile holds its content, 1,234 included, and the axe scan passes. At 320 px the hint box was wider than the screen, so its width now counts its padding. |
+| Motion | The tiles rise into place one after another, as the lines did, and stay still under reduced motion. |
+| Products compared | GitHub's profile puts the number before a short noun (looked at on December 16). Stack Overflow's site refused the visit, so its grid of big numbers, Duolingo's tiles with an icon, and Apple Fitness's filled share are from memory. |
+| Tests first | Seven of the nine tests in `e2e/statistics-tiles.spec.ts` failed on the old page; the other two guard the link and reduced motion, which already worked. `web/test/statistics-tiles.test.ts` (4 tests) passes. |
+| Existing tests | Six tests in `e2e/statistics.spec.ts` expect the old sentences or the old place. They are not changed; the exact edits wait for the builder. |
+| Not checked | Staging, a screen reader, and a real phone. |
+
+## December 16 — Strongest case without its explanations (M7-9; E-01)
+The builder's note 9 of December 16: "all of that textual explanation can be cut. It's intuitive."
+
+| Check | Observed result |
+|---|---|
+| What is gone | The caption under each side's header, the notes for a side with one argument and with none, and the count of the arguments left on the board. The first card now sits as far under its header as on the board. |
+| What stays | The rank, the meter, the importance, and "best of 2" on each card, and the sentence a screen reader hears when the view opens, which nobody sees. |
+| A side with no arguments | The dashed outline of a card with a hexagon in it, where the first card would be. A screen reader hears "There are no arguments yet." |
+| Checked at | 1280 and 375 px, with four arguments, one, and none. The axe scan passes with an empty side. |
+| Tests first | `e2e/strongest-case-plain.spec.ts` (4 tests) failed on the old view and passes now. |
+| Existing tests | Two tests in `e2e/strongest-case.spec.ts` expect the caption and the notes. They are not changed; the exact edits wait for the builder. |
+| The zoom between views | At 1280 px, for a reader who can't add an option, the first card is now in the same place in both views, so when it is the one in the middle of the window, switching views moves nothing and no zoom plays. One test in `e2e/zoom-motion.spec.ts` relied on that card moving. Its proposed edit opens the board as the Owner, whose columns are narrower, and keeps every check. |
+| Not changed | The styles for the caption and the notes are in the prototype's stylesheet, which the prototype still uses. |
+| Not checked | Staging, a screen reader, and a real phone. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

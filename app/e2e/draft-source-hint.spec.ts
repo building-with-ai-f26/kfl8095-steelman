@@ -1,6 +1,7 @@
 // The builder's note after trying the app on Nov 29: a new argument's draft
 // and a new version's draft say, in one small light line, that sources can be
 // added after saving, since a card takes its sources only once it exists.
+// Since Dec 16 (M7-1) the sentence is behind a "?" at the footer's left.
 // GOV.UK's hint text is the model (from memory): grey, small, under the
 // field, and read out with the control it explains.
 
@@ -12,21 +13,17 @@ const LEAD = "Sunday is the only free day for many people who work weekdays.";
 const HINT = "You can add source links after you save.";
 
 async function expectQuietHint(form: Locator): Promise<void> {
-  const hint = form.getByText(HINT, { exact: true });
+  await form.getByRole("button", { name: "About source links" }).hover();
+  const hint = form.locator(".sm-info-bubble");
+  await expect(hint).toHaveText(HINT);
   await expect(hint).toBeVisible();
   const look = await hint.evaluate((element) => {
     const style = getComputedStyle(element);
-    const quiet = getComputedStyle(document.querySelector("#steelman-study")!).getPropertyValue("--sm-quiet").trim();
-    const probe = document.createElement("span");
-    probe.style.color = quiet;
-    document.body.append(probe);
-    const quietColor = getComputedStyle(probe).color;
-    probe.remove();
-    return { size: parseFloat(style.fontSize), weight: Number(style.fontWeight), color: style.color, quietColor };
+    return { size: parseFloat(style.fontSize), weight: Number(style.fontWeight), color: style.color };
   });
   expect(look.size).toBeLessThanOrEqual(12);
-  expect(look.weight).toBeLessThanOrEqual(400);
-  expect(look.color).toBe(look.quietColor);
+  expect(look.weight).toBeLessThanOrEqual(500);
+  expect(look.color).toBe("rgb(255, 255, 255)");
 }
 
 test("A-03, A-05: a new argument's draft and a new version's draft say in one quiet line that sources can be added after saving", async ({ board }) => {

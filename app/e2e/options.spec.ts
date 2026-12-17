@@ -44,10 +44,11 @@ test("M3a-2, A-07: the Owner renames an option in its header; another reader see
   // With two options, the prototype gives that reason first; with three, the arguments are the reason.
   expect(await menu(page).getByRole("menuitem").allTextContents()).toEqual([
     "Rename",
-    "DeleteA question needs at least two options.",
-    "Hide this columnIt folds to a strip. Click the strip to bring it back.",
-    "Show only this columnThis hides the other columns.",
+    "Delete",
+    "Hide this column",
+    "Show only this column",
   ]);
+  await expect(menu(page).getByRole("menuitem", { name: "Delete" })).toHaveAccessibleDescription("A question needs at least two options.");
   await menu(page).getByRole("menuitem", { name: "Rename" }).click();
   await expect(nameField(page)).toHaveValue("Yes");
   await expect(nameField(page)).toBeFocused();
@@ -105,7 +106,7 @@ test("M3a-2, A-07: a board has at most four options, so Add an option goes at fo
   const page = await board.open("maya.chen");
   await addOption(page, "Third");
   await menuButton(page, "Yes").click();
-  await expect(menu(page).getByRole("menuitem", { name: /Delete/ })).toHaveText("DeleteOnly an empty option can be deleted.");
+  await expect(menu(page).getByRole("menuitem", { name: /Delete/ })).toHaveAccessibleDescription("Only an empty option can be deleted.");
   await expect(menu(page).getByRole("menuitem", { name: /Delete/ })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await addOption(page, "Fourth");

@@ -1,6 +1,7 @@
 // Strongest case (E-01): each option's top three arguments, each in its best
 // wording, from the newest shared order the reader holds (shared/src/strongest.ts),
-// in the prototype's markup. Choosing one opens it on the board.
+// in the prototype's markup. Choosing one opens it on the board. Nothing explains the view in words (M7-9; the builder,
+// Dec 16: "all of that textual explanation can be cut. It's intuitive."): a side with no arguments shows an empty card.
 
 import { Fragment } from "react";
 import type { ReactNode } from "react";
@@ -24,8 +25,7 @@ interface StrongestCaseProps {
 
 export function StrongestCase({ view, leftOut, mine, onOpen, votes }: StrongestCaseProps) {
   return columns(view).map((option, index) => {
-    const { items, total } = strongestCase(view, option.id, leftOut);
-    const rest = total - items.length;
+    const { items } = strongestCase(view, option.id, leftOut);
     return (
       <Fragment key={option.id}>
         {index > 0 && <div className="sm-col-gap" aria-hidden="true" />}
@@ -35,18 +35,16 @@ export function StrongestCase({ view, leftOut, mine, onOpen, votes }: StrongestC
             <h2>{option.name}</h2>
             <div className="sm-column-tools">{votes(option)}</div>
           </div>
-          <p className="sm-case-caption">
-            {items.length === 0 ? "The case for this option" : `Its ${items.length === 1 ? "argument" : `${items.length} most important arguments`}, in the best wording`}
-          </p>
           {items.map((item, rank) => (
             <CaseCard key={item.argumentId} item={item} rank={rank + 1} view={view} mine={mine} onOpen={onOpen} />
           ))}
-          {total === 0 ? (
-            <p className="sm-case-note sm-case-thin">No arguments yet: this side has no case.</p>
-          ) : total < 2 ? (
-            <p className="sm-case-note sm-case-thin">Only one argument so far. This side needs a stronger case.</p>
-          ) : null}
-          {rest > 0 && <p className="sm-case-note">{`${rest} more ${rest === 1 ? "argument" : "arguments"} on the board.`}</p>}
+          {items.length === 0 && (
+            <div className="sm-case-empty" role="img" aria-label="There are no arguments yet.">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 2l8.66 5v10L12 22l-8.66-5V7z" />
+              </svg>
+            </div>
+          )}
         </section>
       </Fragment>
     );

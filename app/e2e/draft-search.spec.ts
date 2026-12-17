@@ -32,8 +32,9 @@ const track = (page: Page): Locator => leadRow(page).locator(".sm-track");
 type Where = "row" | "side";
 const writeForm = (page: Page, where: Where): Locator => page.getByRole("form", { name: where === "row" ? "Suggest a version" : "New argument for Yes" });
 const aiForm = (page: Page, where: Where): Locator => page.getByRole("form", { name: where === "row" ? "AI draft of a clearer wording" : "AI draft of a new argument" });
-const globe = (page: Page, where: Where): Locator => aiForm(page, where).getByRole("button", { name: "Search", exact: true });
+const globe = (page: Page, where: Where): Locator => aiForm(page, where).getByRole("switch", { name: "Search", exact: true });
 const start = (page: Page, where: Where): Locator => aiForm(page, where).locator(".sm-ai-start");
+const price = (page: Page, where: Where): Locator => aiForm(page, where).locator(".sm-ai-price");
 const running = (page: Page, where: Where): Locator => (where === "row" ? track(page).locator(".sm-research") : page.locator(".sm-new-idea .sm-research"));
 const sketched = (page: Page): Locator => page.locator(".sm-card").filter({ has: page.locator(".sm-claim", { hasText: SKETCH }) });
 const progress = (page: Page, where: Where): Locator => page.getByRole("region", { name: where === "row" ? "AI wording" : "AI argument" });
@@ -79,8 +80,8 @@ async function balanceOf(board: TestBoard): Promise<number> {
 const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
 
 /**
- * Nothing wraps or leaves the card: the globe shares the top line with the pen and the robot, Close and Start share the
- * bottom line, and every button sits inside the card.
+ * Nothing wraps or leaves the card: the pen and the robot share the top line, Close and Start share the bottom line,
+ * Search is under the pen and to the left of Close, and every button sits inside the card.
  */
 async function oneLine(page: Page, where: Where): Promise<void> {
   const form = aiForm(page, where);
@@ -95,8 +96,8 @@ async function oneLine(page: Page, where: Where): Promise<void> {
   ]);
   expect(Math.abs(middle(pen) - middle(robot))).toBeLessThanOrEqual(1);
   expect(Math.abs(middle(close) - middle(go))).toBeLessThanOrEqual(1);
-  expect(search.y).toBeLessThan(close.y);
-  expect(search.x).toBeGreaterThan(robot.x + robot.width);
+  expect(search.y).toBeGreaterThan(pen.y + pen.height);
+  expect(search.x + search.width).toBeLessThan(close.x);
   for (const one of [pen, robot, search, close, go]) {
     expect(one.x).toBeGreaterThanOrEqual(card.x);
     expect(one.x + one.width).toBeLessThanOrEqual(card.x + card.width);
@@ -112,20 +113,20 @@ test.describe("with the fake model", () => {
         await ready(board);
         const page = await board.open("jordan_w", { width });
         await openAi(page, where, width);
-        await expect(globe(page, where)).toHaveAttribute("aria-pressed", "false");
-        await expect(globe(page, where)).toHaveAttribute("data-tooltip", SEARCH_HOVER[where]);
+        await expect(globe(page, where)).toHaveAttribute("aria-checked", "false");
+        await expect(aiForm(page, where).locator(".sm-ai-search")).toHaveAttribute("data-tooltip", SEARCH_HOVER[where]);
         await expect(globe(page, where)).toHaveAccessibleDescription(SEARCH_HOVER[where]);
-        await expect(globe(page, where).locator("svg.lucide-globe")).toHaveCount(1);
-        await expect(start(page, where)).toHaveText("Start · 1 credit");
-        await expect(start(page, where)).toHaveAccessibleName("Start 1 credit");
+        await expect(aiForm(page, where).locator(".sm-ai-search svg.lucide-globe")).toHaveCount(1);
+        await expect(price(page, where)).toHaveText("1 credit");
+        await expect(start(page, where)).toHaveAccessibleName("Start the AI draft for 1 credit.");
         await oneLine(page, where);
         await cleanScan(page);
         await shot(page, `${where}-form-search-off`, width);
 
         // By mouse.
         await globe(page, where).click();
-        await expect(globe(page, where)).toHaveAttribute("aria-pressed", "true");
-        await expect(start(page, where)).toHaveText("Start · 10 credits");
+        await expect(globe(page, where)).toHaveAttribute("aria-checked", "true");
+        await expect(price(page, where)).toHaveText("10 credits");
         await oneLine(page, where);
         await cleanScan(page);
         await shot(page, `${where}-form-search-on`, width);
@@ -133,14 +134,18 @@ test.describe("with the fake model", () => {
         // By keyboard: Space and Enter each press it, with the shared focus ring 3 px away.
         await globe(page, where).focus();
         await page.keyboard.press("Space");
-        await expect(globe(page, where)).toHaveAttribute("aria-pressed", "false");
-        await expect(start(page, where)).toHaveText("Start · 1 credit");
+        await expect(globe(page, where)).toHaveAttribute("aria-checked", "false");
+        await expect(price(page, where)).toHaveText("1 credit");
         await page.keyboard.press("Enter");
-        await expect(globe(page, where)).toHaveAttribute("aria-pressed", "true");
+        await expect(globe(page, where)).toHaveAttribute("aria-checked", "true");
         await expect(globe(page, where)).toHaveCSS("outline-offset", "3px");
         await expect(globe(page, where)).toHaveCSS("outline-style", "solid");
         if (width === 375) {
-          const box = (await globe(page, where).boundingBox())!;
+          // The switch's press area, which reaches past its drawn track (pages.css).
+          const box = await globe(page, where).evaluate((element) => {
+            const area = getComputedStyle(element, "::before");
+            return { width: parseFloat(area.width), height: parseFloat(area.height) };
+          });
           expect(box.height).toBeGreaterThanOrEqual(44);
           expect(box.width).toBeGreaterThanOrEqual(44);
         }

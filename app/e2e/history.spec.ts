@@ -36,11 +36,12 @@ async function addAndDelete(board: TestBoard, name: string): Promise<string> {
   return id;
 }
 
-test("M3a-4, J-03: History, in words in the question header, opens a panel that says what happened, newest first, by day", async ({ board }) => {
+test("M3a-4, J-03: History, an icon in the question header, opens a panel that says what happened, newest first, by day", async ({ board }) => {
   await addAndDelete(board, "Only in winter");
   const page = await board.open("tess.b");
 
-  await expect(historyButton(page)).toHaveText("History");
+  await expect(historyButton(page)).toHaveAccessibleName("History");
+  await expect(historyButton(page)).toHaveAttribute("data-tooltip", "History");
   await openHistory(page);
 
   await expect(panel(page).getByRole("button", { name: "Close history" })).toBeFocused();

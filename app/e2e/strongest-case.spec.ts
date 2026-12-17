@@ -43,7 +43,7 @@ test("E-01 The switch: each option's top three arguments in their best wording, 
       .nth(1)
       .getByTitle(/best-articulated/),
   ).toHaveCount(0);
-  await expect(caseFor(reader, "Yes").locator(".sm-case-caption")).toHaveText("Its 3 most important arguments, in the best wording");
+  await expect(caseFor(reader, "Yes").locator("p")).toHaveCount(0);
   await expect(status(reader)).toHaveText("Strongest case: each option’s most important arguments, in their best wording. Choose one to open it on the board.");
   const axe = await new AxeBuilder({ page: reader }).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
@@ -106,7 +106,7 @@ test("E-01 A best wording that isn't first on the reader's screen opens with its
   await expect(claim).toBeFocused();
 });
 
-test("E-01 A side with more than three says how many more; a side with one says it needs a stronger case", async ({ board }) => {
+test("E-01 A side with more than three shows its top three, and a side with one shows its one, with no notes", async ({ board }) => {
   await board
     .api("omar_h")
     .post("arguments", { id: board.ids.itemId(), optionId: board.demo.options.yes, versionId: board.ids.itemId(), wording: "Other libraries nearby already open on Sundays.", context: "" });
@@ -116,10 +116,9 @@ test("E-01 A side with more than three says how many more; a side with one says 
 
   await view(reader, "Strongest case").click();
   expect(await caseClaims(reader, "Yes")).toEqual(YES);
-  await expect(caseFor(reader, "Yes").locator(".sm-case-note")).toHaveText("1 more argument on the board.");
+  await expect(caseFor(reader, "Yes").locator("p")).toHaveCount(0);
   expect(await caseClaims(reader, "No")).toEqual([NO[0]]);
-  await expect(caseFor(reader, "No").locator(".sm-case-caption")).toHaveText("Its argument, in the best wording");
-  await expect(caseFor(reader, "No").locator(".sm-case-note")).toHaveText("Only one argument so far. This side needs a stronger case.");
+  await expect(caseFor(reader, "No").locator("p")).toHaveCount(0);
 });
 
 test("E-01 On a phone both cases show, one under the other", async ({ board }) => {

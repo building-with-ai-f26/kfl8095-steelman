@@ -25,6 +25,7 @@ const leadRow = (page: Page): Locator => page.locator(".sm-idea").filter({ has: 
 const track = (page: Page): Locator => leadRow(page).locator(".sm-track");
 const aiForm = (page: Page): Locator => page.getByRole("form", { name: "AI draft of a clearer wording" });
 const start = (page: Page): Locator => aiForm(page).locator(".sm-ai-start");
+const price = (page: Page): Locator => aiForm(page).locator(".sm-ai-price");
 const aiGroup = (page: Page): Locator => page.getByRole("region", { name: "Your account" }).getByRole("region", { name: "AI", exact: true });
 const cardNotice = (page: Page): Locator => aiGroup(page).locator(".sm-price-notice");
 
@@ -69,16 +70,16 @@ test.describe("a rise waiting", () => {
       const page = await board.open("jordan_w", { width });
       await openAi(page, width);
 
-      await expect(start(page)).toHaveText("Start · 1 credit");
+      await expect(price(page)).toHaveText("1 credit");
       await expect(start(page)).toHaveAttribute("data-tooltip", NOTICE);
       await expect(start(page)).toHaveAccessibleDescription(NOTICE);
       await start(page).hover();
       await cleanScan(page);
       await shot(page, "start-hint", width);
       // Search on is the researched draft, which has no rise waiting.
-      await aiForm(page).getByRole("button", { name: "Search", exact: true }).click();
-      await expect(start(page)).toHaveText("Start · 10 credits");
-      await expect(start(page)).not.toHaveAttribute("data-tooltip");
+      await aiForm(page).getByRole("switch", { name: "Search", exact: true }).click();
+      await expect(price(page)).toHaveText("10 credits");
+      await expect(start(page)).toHaveAttribute("data-tooltip", "Start");
 
       await page.goto("/account");
       await expect(cardNotice(page)).toHaveText(NOTICE);
@@ -92,8 +93,8 @@ test.describe("a rise waiting", () => {
       await expect(cardNotice(page)).toHaveCount(0);
       const later = await board.open("jordan_w", { width });
       await openAi(later, width);
-      await expect(start(later)).toHaveText("Start · 2 credits");
-      await expect(start(later)).not.toHaveAttribute("data-tooltip");
+      await expect(price(later)).toHaveText("2 credits");
+      await expect(start(later)).toHaveAttribute("data-tooltip", "Start");
     });
   }
 });
@@ -105,7 +106,7 @@ test.describe("no rise waiting", () => {
     await board.api("maya.chen").put("ai", { on: true });
     const page = await board.open("jordan_w");
     await openAi(page, 1280);
-    await expect(start(page)).toHaveText("Start · 1 credit");
+    await expect(price(page)).toHaveText("1 credit");
     await expect(start(page)).toHaveAttribute("data-locked", "");
     // jordan_w has no credits, so the hint is the lock's sentence alone.
     await expect(start(page)).toHaveAttribute("data-tooltip", "You’re out of AI credits.");

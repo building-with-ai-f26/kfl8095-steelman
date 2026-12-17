@@ -34,7 +34,7 @@ const plus = (page: Page): Locator => track(page).getByRole("button", { name: "S
 const writeForm = (page: Page): Locator => page.getByRole("form", { name: "Suggest a version" });
 const aiForm = (page: Page): Locator => page.getByRole("form", { name: "AI draft of a clearer wording" });
 // The middle dot on its face is hidden from a screen reader (M4f-4, K-03: the second reader's fix), so its name is this.
-const start = (page: Page): Locator => aiForm(page).getByRole("button", { name: "Start 10 credits", exact: true });
+const start = (page: Page): Locator => aiForm(page).getByRole("button", { name: "Start the AI draft for 10 credits.", exact: true });
 const note = (page: Page): Locator => aiForm(page).getByRole("textbox", { name: "What to improve (optional)" });
 const running = (page: Page): Locator => track(page).locator(".sm-research");
 const progress = (page: Page): Locator => page.getByRole("region", { name: "AI wording" });
@@ -87,7 +87,7 @@ async function openPlus(page: Page, width: number): Promise<void> {
 async function toAi(page: Page, note = NOTE): Promise<void> {
   await writeForm(page).getByRole("button", { name: "AI draft", exact: true }).click();
   await expect(aiForm(page)).toBeVisible();
-  await aiForm(page).getByRole("button", { name: "Search", exact: true }).click();
+  await aiForm(page).getByRole("switch", { name: "Search", exact: true }).click();
   if (note) await aiForm(page).getByRole("textbox", { name: "What to improve (optional)" }).fill(note);
 }
 
@@ -122,11 +122,11 @@ test.describe("with the fake model's answer held", () => {
       await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI reads this row and writes a clearer wording of the same idea.");
       await toAi(page);
       await expect(aiForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("aria-pressed", "true");
-      await expect(note(page)).not.toHaveAttribute("placeholder");
+      await expect(note(page)).toHaveAttribute("placeholder", "What to improve (optional)");
       await expect(note(page)).toHaveAttribute("maxlength", "200");
-      await expect(start(page)).toHaveText("Start · 10 credits");
+      await expect(aiForm(page).locator(".sm-ai-price")).toHaveText("10 credits");
       await expect(start(page)).toHaveAccessibleDescription("");
-      // The scan's label-in-name rule, which isn't on by default, still passes with the face's dot hidden.
+      // The scan's label-in-name rule, which isn't on by default, still passes.
       expect((await new AxeBuilder({ page }).withRules(["label-content-name-mismatch"]).analyze()).violations).toEqual([]);
       await cleanScan(page);
       await shot(page, "ai-form", width, true);
@@ -302,7 +302,7 @@ test.describe("with the fake model's answer held", () => {
     await studentsRow(page).getByRole("button", { name: "Write another wording of this argument" }).click();
     await studentsRow(page).getByRole("button", { name: "Suggest a better version" }).click();
     await page.getByRole("form", { name: "Suggest a version" }).getByRole("button", { name: "AI draft", exact: true }).click();
-    await aiForm(page).getByRole("button", { name: "Search", exact: true }).click();
+    await aiForm(page).getByRole("switch", { name: "Search", exact: true }).click();
     await start(page).click();
     await expect.poll(async () => (await tick(page), await studentsRow(page).locator(".sm-research [data-state='now']").textContent())).toBe("Writing a clearer wording");
     // The Owner combines the row's only wording into the lead's row.
@@ -338,7 +338,7 @@ test.describe("with the fake model's answer held", () => {
     }
     await robot.tap();
     await expect(aiForm(phone)).toBeVisible();
-    await aiForm(phone).getByRole("button", { name: "Search", exact: true }).tap();
+    await aiForm(phone).getByRole("switch", { name: "Search", exact: true }).tap();
     for (const [name, target] of Object.entries({ pen: aiForm(phone).getByRole("button", { name: "Write it yourself" }), robot: aiForm(phone).getByRole("button", { name: "AI draft", exact: true }), start: start(phone), note: note(phone), close: aiForm(phone).getByRole("button", { name: "Close" }) })) {
       const box = await size(target);
       expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(44);
@@ -394,21 +394,22 @@ test.describe("with the fake model", () => {
       await expect(start(page)).toHaveAttribute("aria-disabled", "true");
       await expect(start(page)).toHaveAttribute("data-tooltip", "This costs 10 credits, and you have 1.");
       await expect(start(page)).toHaveAccessibleDescription("This costs 10 credits, and you have 1.");
-      // Hovered or focused, the lock takes the robot's place and the price stays readable (M4f-4, K-03: the second
-      // reader's fix).
+      // Hovered or focused, the lock takes the check's place, and the price beside Search stays readable (M4f-4, K-03:
+      // the second reader's fix).
       if (width === 1280) {
         await start(page).hover();
-        await expect(start(page).locator(":scope > span")).toHaveCSS("opacity", "0.5");
-        await expect(start(page).locator("svg")).toHaveCSS("visibility", "hidden");
+        await expect(aiForm(page).locator(".sm-ai-price")).toHaveText("10 credits");
+        await expect(aiForm(page).locator(".sm-ai-price")).toHaveCSS("opacity", "1");
+        await expect(start(page).locator("svg")).toHaveCSS("opacity", "0.12");
         await expect.poll(() => start(page).evaluate((button) => getComputedStyle(button, "::after").opacity)).toBe("1");
         const lock = await start(page).evaluate((button) => {
           const after = getComputedStyle(button, "::after");
-          const text = [...button.querySelector(":scope > span")!.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes("Start"))!;
-          const range = document.createRange();
-          range.selectNodeContents(text);
-          return { lockRight: button.getBoundingClientRect().left + parseFloat(after.left) + parseFloat(after.width), textLeft: range.getBoundingClientRect().left };
+          const price = button.closest("form")!.querySelector(".sm-ai-price")!.getBoundingClientRect();
+          const box = button.getBoundingClientRect();
+          return { lockLeft: box.left + parseFloat(after.left), lockRight: box.left + parseFloat(after.left) + parseFloat(after.width), buttonRight: box.right, priceRight: price.right };
         });
-        expect(lock.lockRight).toBeLessThanOrEqual(lock.textLeft);
+        expect(lock.lockLeft).toBeGreaterThanOrEqual(lock.priceRight);
+        expect(lock.lockRight).toBeLessThanOrEqual(lock.buttonRight);
       }
       // The lock makes it aria-disabled, which Playwright won't press unless told to.
       await start(page).click({ force: true });
@@ -430,8 +431,8 @@ test.describe("with the fake model", () => {
     await expect(writeForm(page)).toBeVisible();
     await writeForm(page).getByRole("button", { name: "AI draft", exact: true }).click();
     await expect(note(page)).toHaveValue(NOTE);
-    // The label stays above the field once the note is written.
-    await expect(aiForm(page).locator("label.sm-draft-label")).toBeVisible();
+    // The field keeps its name once the note is written over its placeholder.
+    await expect(aiForm(page).locator("textarea")).toHaveAccessibleName("What to improve (optional)");
     await aiForm(page).getByRole("button", { name: "Close" }).click();
     await plus(page).click();
     await writeForm(page).getByRole("button", { name: "AI draft", exact: true }).click();

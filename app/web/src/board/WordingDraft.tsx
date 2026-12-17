@@ -3,9 +3,9 @@
 // addSlot in docs/prototype/source/steelman-refined.html). The plus after a
 // row's wordings opens the form to write, and a pair of icons at its top
 // switches to an AI draft: the pen ("Write it yourself") and the robot ("AI
-// draft"). AI mode has one optional field, and Start carries the price on its
-// face, so the cost shows before anything runs; short credits fade it with
-// M4c-5's lock. As Google Docs puts its AI help in the writing surface itself
+// draft"). AI mode has one optional field in the same card, with Search and
+// the price at the footer's left and ✕ and ✓ at its right (M7-1), so the cost
+// shows before anything runs; short credits fade ✓ with M4c-5's lock. As Google Docs puts its AI help in the writing surface itself
 // and GitHub offers Copilot beside the form a person fills in by hand, the AI
 // is one choice of the same form, never a second place to go.
 //
@@ -31,7 +31,8 @@ import { JobSteps } from "../jobs/JobCard.tsx";
 import { jobStore, runningJobs, showStepsInRow, useJobs } from "../jobs/store.ts";
 import { shortSentence, stopFailedSentence } from "../jobs/words.ts";
 import { isPaused, noticeFor } from "../priceNotice.ts";
-import { ArgumentSlot, DraftCard, WORDING_CARD } from "./Forms.tsx";
+import { Switch } from "../Switch.tsx";
+import { ArgumentSlot, DraftCard, DraftCheck, DraftShell, WORDING_CARD } from "./Forms.tsx";
 import type { DraftText } from "./Forms.tsx";
 import { DRAFT_LANDED, ROW_DRAFT_WORDS, SEARCH_ABOUT, SIDE_DRAFT_WORDS, SIDE_LANDED, YOUR_NOTE, draftChoice, draftRunningTitle } from "./draft-words.ts";
 import type { DraftRefused as Refused, DraftWords } from "./draft-words.ts";
@@ -78,7 +79,7 @@ function useMyName(on: boolean): string | null {
 
 /**
  * The pen and the robot at the top of the row's form. The robot's hint is drawn only for the eye (Hints.tsx), so a
- * screen reader hears what an AI draft does from its description. Start's face says the price (M4f-9), and the toggle
+ * screen reader hears what an AI draft does from its description. The footer says the price (M4f-9, M7-1), and the toggle
  * is drawn only once the price is known, so it still takes one.
  */
 export function DraftToggle({ mode, onMode, words = ROW_DRAFT_WORDS }: { mode: "write" | "ai"; price: number; onMode(mode: "write" | "ai"): void; words?: DraftWords }) {
@@ -101,29 +102,42 @@ export function DraftToggle({ mode, onMode, words = ROW_DRAFT_WORDS }: { mode: "
 }
 
 /**
- * The globe beside the note (M4g-8): one pressed-or-not button named "Search", as the message boxes of ChatGPT and
- * Perplexity offer web search beside what is typed. Not pressed at first, so the cheaper draft is the default. Its
- * hover says what Search adds, and a screen reader hears it as its description.
+ * Search, in the AI form's footer (M4g-8, M7-1): the globe and the word "Search" label a switch, the same switch AI has
+ * in a steelman's settings (Switch.tsx), as Google's and ChatGPT's settings turn a feature on and off. A click on the
+ * globe or the word turns it too. Off at first, so the cheaper draft is the default. Its hover says what Search adds,
+ * and a screen reader hears it as the switch's description.
  */
 export function SearchToggle({ pressed, onToggle, about = SEARCH_ABOUT }: { pressed: boolean; onToggle(): void; about?: string }) {
+  const switchId = useId();
   const aboutId = useId();
   return (
-    <>
-      <button type="button" className="sm-ai-search cursor-interaction" data-action="search" aria-pressed={pressed} aria-describedby={aboutId} data-tooltip={about} onClick={onToggle}>
+    <span className="sm-ai-search" data-tooltip={about}>
+      <label htmlFor={switchId} className="cursor-interaction">
         <Icon name="globe" />
-        Search
-      </button>
+        <span className="sm-ai-search-word">Search</span>
+      </label>
+      <Switch id={switchId} label="Search" on={pressed} describedBy={aboutId} onChange={onToggle} />
       <span id={aboutId} className="sm-sr">
         {about}
       </span>
-    </>
+    </span>
+  );
+}
+
+/** The price beside Search, which changes the moment Search turns on or off (M7-1). */
+export function DraftPrice({ price }: { price: number }) {
+  return (
+    <span className="sm-ai-price" aria-live="polite">
+      {credits(price)}
+    </span>
   );
 }
 
 /**
- * Start, with the price on its face; faded with the lock when the credits can't cover it. In the 30 days before a rise
- * of its price, its hint and its description add the rise's sentence (M4j-7), after the lock's, and the face keeps the
- * old price until the date.
+ * The AI form's ✓, as the written draft's is (M7-1): its name says what it does and the price, and its hover is short.
+ * When the credits can't cover the price it keeps the prototype's lock ([data-locked]) and says why on hover and in its
+ * description. In the 30 days before a rise of its price, its hover and description add the rise's sentence (M4j-7),
+ * after the lock's, and the price beside Search stays the old one until the date.
  */
 export function DraftStart({
   price,
@@ -144,25 +158,17 @@ export function DraftStart({
 }) {
   const short = balance < price ? shortSentence(price, balance, canBuy) : null;
   const hint = [short, notice].filter((said) => said !== null).join(" ") || null;
-  // Its name is its face, as Check's is, so a person who says what they see can press it (WCAG 2.5.3). Its form is named
-  // "AI draft of a clearer wording", so it needs no sentence of its own (the builder's decision of Dec 12); a screen
-  // reader hears why it's faded when the credits are short. The face's middle dot is only for the eye, so the name is
-  // "Start 3 credits".
   return (
     <>
-      <button
+      <DraftCheck
         type="button"
-        className="sm-ai-start cursor-interaction"
+        className="sm-ai-start"
+        aria-label={`Start the AI draft for ${credits(price)}.`}
         aria-describedby={hint ? noteId : undefined}
         {...(short ? { "aria-disabled": true, "data-locked": "" } : sending ? { "aria-disabled": true } : {})}
-        {...(hint ? { "data-tooltip": hint } : {})}
+        data-tooltip={hint ?? "Start"}
         onClick={() => short || sending || onStart()}
-      >
-        <span>
-          <Icon name="bot" />
-          Start <span aria-hidden="true">·</span> {credits(price)}
-        </span>
-      </button>
+      />
       {hint ? (
         <span id={noteId} className="sm-sr">
           {hint}
@@ -243,22 +249,25 @@ interface AiFormProps {
   onNote(note: string): void;
   onMode(mode: "write" | "ai"): void;
   onClose(): void;
-  /** Starts the draft, naming the price Start showed (M4j-5). */
+  /** Starts the draft, naming the price the form showed (M4j-5). */
   onStart(focus: string, research: boolean, credits: number): Promise<Refused | null>;
 }
 
-/** The AI form: the toggle, the note under its label, Close, and Start. */
+/**
+ * The AI form, in the same card as the written draft (DraftShell, M7-1): the toggle, one field whose placeholder is its
+ * name, and the footer with Search and the price at its left and ✕ and ✓ at its right. Where Search isn't offered, the
+ * footer's left shows the price alone.
+ */
 export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchPrice, sources, note, onNote, onMode, onClose, onStart }: AiFormProps) {
   const jobs = useJobs();
   const [search, setSearch] = useState(false);
   const { price, research } = draftChoice({ search, price: basePrice, searchPrice, sources });
-  // The rise waiting for the kind Start would start, said in its hint (M4j-7).
+  // The rise waiting for the kind ✓ would start, said in its hint (M4j-7).
   const notice = words.kinds ? noticeFor(jobs?.priceChanges, research ? words.kinds.researched : words.kinds.plain) : null;
   const [sending, setSending] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const noteId = useId();
-  const fieldId = useId();
   useEffect(() => field.current?.focus(), []);
   const go = async () => {
     setSending(true);
@@ -270,31 +279,28 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
     setSaid(words.refusal(refused, price, jobStore.get()?.canBuy ?? false));
   };
   return (
-    <form
-      className="sm-card sm-compose-card sm-ai"
-      aria-label={words.formLabel}
-      onSubmit={(event) => event.preventDefault()}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          onClose();
-        }
-      }}
+    <DraftShell
+      label={words.formLabel}
+      className="sm-ai"
+      top={<DraftToggle mode="ai" price={price} onMode={onMode} words={words} />}
+      footStart={
+        <>
+          {searchPrice !== undefined ? <SearchToggle pressed={search} onToggle={() => setSearch((on) => !on)} about={words.searchAbout} /> : null}
+          <DraftPrice price={price} />
+        </>
+      }
+      closeLabel="Close"
+      check={<DraftStart price={price} balance={jobs?.balance ?? 0} canBuy={jobs?.canBuy ?? false} sending={sending} noteId={noteId} notice={notice} onStart={() => void go()} />}
+      onClose={onClose}
     >
-      {/* The globe sits at the right of the form's top line, across from the pen and the robot, so the buttons below keep
-          to one line in a row's narrow card. */}
-      <div className="sm-ai-top">
-        <DraftToggle mode="ai" price={price} onMode={onMode} words={words} />
-        {searchPrice !== undefined ? <SearchToggle pressed={search} onToggle={() => setSearch((on) => !on)} about={words.searchAbout} /> : null}
-      </div>
-      {/* Labelled above the field, as GOV.UK's text inputs are, so the label stays once the note is typed. GOV.UK's guidance
-          is to use no placeholder, so the label isn't said twice. */}
-      <label htmlFor={fieldId} className="sm-draft-label">{words.fieldLabel}</label>
+      {/* The field's name is its placeholder, in the written draft's style (the builder's note of Dec 16), and stays its
+          accessible name once the note is typed. */}
       <textarea
         ref={field}
-        id={fieldId}
         className="sm-draft-claim sm-draft-solo ph-no-capture"
         maxLength={DRAFT_FOCUS_MAX}
+        placeholder={words.fieldLabel}
+        aria-label={words.fieldLabel}
         value={note}
         onChange={(event) => onNote(event.target.value)}
       />
@@ -302,13 +308,7 @@ export function DraftAiForm({ words = ROW_DRAFT_WORDS, price: basePrice, searchP
       <p className="sm-draft-said" role="status">
         {said}
       </p>
-      <div className="sm-card-meta">
-        <button type="button" className="sm-icon-button cursor-interaction" aria-label="Close" data-tooltip="Close" onClick={onClose}>
-          <Icon name="x" />
-        </button>
-        <DraftStart price={price} balance={jobs?.balance ?? 0} canBuy={jobs?.canBuy ?? false} sending={sending} noteId={noteId} notice={notice} onStart={() => void go()} />
-      </div>
-    </form>
+    </DraftShell>
   );
 }
 

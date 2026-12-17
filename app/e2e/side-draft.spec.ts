@@ -36,7 +36,7 @@ const column = (page: Page): Locator => page.locator("section.sm-column[aria-lab
 const plus = (page: Page): Locator => page.getByRole("button", { name: "Add an argument for Yes" });
 const writeForm = (page: Page): Locator => page.getByRole("form", { name: "New argument for Yes" });
 const aiForm = (page: Page): Locator => page.getByRole("form", { name: "AI draft of a new argument" });
-const start = (page: Page): Locator => aiForm(page).getByRole("button", { name: "Start 10 credits", exact: true });
+const start = (page: Page): Locator => aiForm(page).getByRole("button", { name: "Start the AI draft for 10 credits.", exact: true });
 const note = (page: Page): Locator => aiForm(page).getByRole("textbox", { name: "What should it look into? (optional)" });
 const running = (page: Page): Locator => page.locator(".sm-new-idea .sm-research");
 const progress = (page: Page): Locator => page.getByRole("region", { name: "AI argument" });
@@ -70,7 +70,7 @@ async function openPlus(page: Page, width: number): Promise<void> {
 async function toAi(page: Page, text = NOTE): Promise<void> {
   await writeForm(page).getByRole("button", { name: "AI draft", exact: true }).click();
   await expect(aiForm(page)).toBeVisible();
-  await aiForm(page).getByRole("button", { name: "Search", exact: true }).click();
+  await aiForm(page).getByRole("switch", { name: "Search", exact: true }).click();
   if (text) await note(page).fill(text);
 }
 
@@ -96,9 +96,9 @@ test.describe("with the fake model's answers held", () => {
       await expect(writeForm(page).getByRole("group", { name: "How to add the argument" })).toBeVisible();
       await expect(writeForm(page).getByRole("button", { name: "AI draft", exact: true })).toHaveAttribute("data-tooltip", "AI reads the arguments on this side, looks for a reason none of them makes, and writes it.");
       await toAi(page);
-      await expect(aiForm(page).getByText("What should it look into? (optional)")).toBeVisible();
+      await expect(note(page)).toHaveAttribute("placeholder", "What should it look into? (optional)");
       await expect(note(page)).toHaveAttribute("maxlength", "200");
-      await expect(start(page)).toHaveText("Start · 10 credits");
+      await expect(aiForm(page).locator(".sm-ai-price")).toHaveText("10 credits");
       await cleanScan(page);
       await shot(page, "side-ai-form", width);
 
