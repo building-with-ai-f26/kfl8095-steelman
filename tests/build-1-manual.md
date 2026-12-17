@@ -5330,6 +5330,41 @@ A run counts as the evaluation of the check's prompt only when every check it se
 | Checked by machine | The new test file and `test/eval-fingerprint.test.ts`: 23 tests passed. `server/test/ai/hard-pairs.test.ts` and `server/test/ai/injection-request.test.ts`: 5 passed and the 1 above failed. `git diff --check` is clean. |
 | Not checked | The full `npm run check`. No model was called and nothing was spent. The labels haven't been confirmed by the builder. Pages on other machines or networks may be read differently. |
 
+## December 16 — The first page, designed with the builder (M6-1; L-10)
+
+The demo is `docs/design/explorations/first-page.html`, one file with no build step. It was checked by the agent in Chromium. Nothing in `app/` changed.
+
+| Check | Observed result |
+|---|---|
+| The story | The title, the sentence, "Together.", the three steps of the example, the result, and the ending were looked at in screenshots at 1280×800 and 375×812. The opening was also looked at at 1280×620, 1728×1000, 820×1100, 375×667, and 320×568. The page doesn't scroll sideways at those sizes |
+| Going back up | Ten points between 1.2 and 11.4 screens look the same on the way up as on the way down. This was repeated on the final version |
+| Keyboard | Tab reaches the skip link, the name, Sign in, the source, the second Sign in, How it works, and Privacy, in that order. The skip link lands on the last sentence |
+| Reduced motion | Seven still pictures tell the same story at both widths |
+| Contrast | The sentence and "Together." are at least 5.6:1 on the darkest dot behind their letters at six sizes, and the title at least 4.7:1. Text in the later steps is at least 9.4:1 on the canvas |
+| Smoothness | The opening held 60 frames a second in Chromium on the builder's Mac at 1280, 1728, and 375 px |
+| What the page contacts | Only its own server and Google Fonts. It stores nothing and has no fields |
+| The source | The International AI Safety Report 2026 was opened. It supports the claim about testing, and not the claim that AI models are already plotting to escape |
+
+**Not checked:** a real phone, Safari, Firefox, and a screen reader. The smallest text, in the claim that falls back, is about 11 px. Its votes and percentages are made up, and the page says the votes are.
+
+## December 16 — The first page in the app (M6-2, M6-3, M6-4; L-10, L-01, M-08)
+
+After the builder looked at the demo, three things changed in it before it was built: "Together." is in black italics with nothing behind it, a phone shows both sides with the board's own switch and the result shows one side and then the other, and the example opens with stronger arguments on both sides. The page in `app/` is the demo's, in TypeScript. The tests were written first and failed first.
+
+| Check | Observed result |
+|---|---|
+| New tests | 25 browser tests in `first-page.spec.ts`, 5 in `first-page.test.ts`, and 3 in `link-preview.test.ts` pass |
+| The app beside the demo | Seven moments at 1280×800 and 375×812 were compared in screenshots. Two differences were fixed: the app's text cut of the serif was used where the demo has the display cut, and the axes had no lines |
+| A jump in the demo | The contour map moved 360 px in one frame as the evidence step began. A test now checks that nothing jumps, and both the page and the demo are fixed |
+| Safari | In Safari on an iPhone 17 Pro simulator (iOS 26.2), the opening, the three steps, and the end were scrolled through and look right. The address `/#example` opens at the example |
+| The analytics notice | The picture makes room for it at 1280 and 375 px. Where a screen is too short for both, the notice covers the sentence under the picture until it's answered |
+| Second reader | A second agent read the change. It found no security, privacy, or redirect defect. Its other findings were fixed: a board that could turn upside down on a very short screen, the header's name at the end on some phones, losing the place when a phone is turned, `/#example` on a fresh load, the story for screen readers after How it works, and a kept copy of the page after signing in |
+| Related tests | 369 browser tests that start signed out or at the address pass |
+
+**Three older tests expect the sign-in card at the address,** and failed with the first page there: both in `app/e2e/sign-out.spec.ts`, and "with no boards yet" in `app/e2e/list.spec.ts`. The builder approved updating them on December 16 ("Yes to tests."). They now look for the card at `/sign-in`, and for the first page at the address after Sign out. Everything else they checked, they still check.
+
+**Not checked:** a real phone, Firefox, and a screen reader. On a phone held sideways, the board in the example is drawn at about a third of its size.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

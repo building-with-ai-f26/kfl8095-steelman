@@ -12,6 +12,9 @@
 // browser that asked for another. PNG and WOFF2 files are already compressed,
 // so they're read from disk and sent as they are.
 //
+// The picture in a link's preview gets its whole address, from the address the
+// site is at, because the apps that read it don't complete one (M6-4).
+//
 // Nothing outside the web app's folder is ever read, whatever the address.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -27,10 +30,11 @@ const COMPRESSED = new Set([".js", ".css", ".svg"]);
 
 type Encodings = { plain: Buffer; br: Buffer; gzip: Buffer };
 
-export function serveWebApp(app: FastifyInstance, directory: string): void {
+export function serveWebApp(app: FastifyInstance, directory: string, origin?: string): void {
   const root = normalize(directory + sep);
   // Read once, at start: a container without its page fails to start rather than answer 500s.
-  const page = readFileSync(join(root, "index.html"));
+  const built = readFileSync(join(root, "index.html"), "utf8");
+  const page = origin ? built.replace('property="og:image" content="/', `property="og:image" content="${origin}/`) : built;
   const compressed = compressAssets(root);
 
   app.get("/*", async (request, reply) => {

@@ -27,7 +27,7 @@ npm run db:seed                   # example boards and test accounts
 npm run dev
 ```
 
-Open http://localhost:5173. Sign-in codes print in the terminal instead of being emailed. To skip signing in, pick a test account under "Acting as" in the top bar. The example boards are at http://localhost:5173/b/example-0001 to `example-0007`.
+Open http://localhost:5173. Sign-in codes print in the terminal instead of being emailed. To skip signing in, open http://localhost:5173/sign-in and pick a test account under "Acting as" in the top bar. The example boards are at http://localhost:5173/b/example-0001 to `example-0007`.
 
 `npm run check` runs everything a pull request must pass: types, lint, every test, and the browser tests. It starts its own database. More commands and how the app is laid out: [`app/README.md`](app/README.md).
 
