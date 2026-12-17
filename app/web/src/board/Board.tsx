@@ -129,7 +129,7 @@ export function Board({ boardId, version = null, comment = null, zoom = "read", 
   const view = useMemo(() => (state.view ? leaveOptionsOut(leaveOut(state.view, state.leftOut), state.optionsLeftOut) : null), [state.view, state.leftOut, state.optionsLeftOut]);
 
   const deleted = state.phase === "deleted";
-  usePlaceKept(deleted);
+  usePlaceKept(deleted, session);
   if (state.phase === "missing") return <NotFound />;
   if (deleted && !view) return <Deleted />;
   if (state.phase === "no_access") return <NoAccess />;
@@ -149,7 +149,7 @@ export function Board({ boardId, version = null, comment = null, zoom = "read", 
 }
 
 /** Puts the cursor and the page's scroll back where they were, once a steelman deleted while it was open is restored (I-08). */
-function usePlaceKept(deleted: boolean): void {
+function usePlaceKept(deleted: boolean, session: BoardSession): void {
   const kept = useRef<{ focused: Element | null; top: number } | null>(null);
   // Read while the board is still drawn: hiding it takes the cursor away and can shorten the page.
   if (deleted && !kept.current) kept.current = { focused: document.activeElement, top: window.scrollY };
@@ -159,7 +159,8 @@ function usePlaceKept(deleted: boolean): void {
     kept.current = null;
     if (focused instanceof HTMLElement && focused !== document.body) focused.focus({ preventScroll: true });
     window.scrollTo(0, top);
-  }, [deleted]);
+    session.placed();
+  }, [deleted, session]);
 }
 
 interface BoardViewProps {
@@ -229,6 +230,8 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
   const mayStructure = can(reader, state.role, "structure", { closed }) === null;
   /** The ID of a new option being named, before it's sent; null otherwise. */
   const [naming, setNaming] = useState<string | null>(null);
+  /** What that name was when the steelman was deleted as it was sent, so the field has it again once it's restored (I-08). */
+  const [unsentName, setUnsentName] = useState("");
   /** A new option's ID, once added by Enter, so its "Add an argument" gets the cursor when it arrives. */
   const [added, setAdded] = useState<string | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -243,6 +246,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
   const nameNew = async (name: string, by: Finish) => {
     const id = naming;
     setNaming(null);
+    setUnsentName("");
     if (!id) return;
     if (!name) {
       if (by === "enter") session.announce("An option needs a name, so none was added.");
@@ -250,7 +254,13 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
       if (by !== "blur") window.setTimeout(() => addButton.current?.focus());
       return;
     }
-    if (!(await session.addOption(id, name))) return;
+    if (!(await session.addOption(id, name))) {
+      if (session.aside) {
+        setUnsentName(name);
+        setNaming(id);
+      }
+      return;
+    }
     // On a phone the new option's column is the one shown.
     setSide(id);
     if (by === "enter") setAdded(id);
@@ -1399,7 +1409,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
                   {naming ? (
                     <section className="sm-column sm-side-on" aria-label="New option">
                       <div className="sm-column-head">
-                        <OptionName initial="" onDone={(name, by) => void nameNew(name, by)} onCancel={() => void nameNew("", "escape")} />
+                        <OptionName session={session} initial={unsentName} onDone={(name, by) => void nameNew(name, by)} onCancel={() => void nameNew("", "escape")} />
                       </div>
                     </section>
                   ) : (
@@ -1924,6 +1934,8 @@ function HiddenColumn({ option, count, gap, onShow }: { option: OptionRow; count
 function OptionHead({ option, mayStructure, deleteBlocked, columnView, session, bubbles, votes }: { option: OptionRow; mayStructure: boolean; deleteBlocked: string | null; columnView: ColumnViewItems | null; session: BoardSession; bubbles: CommentBubbles; votes: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  /** The name that was sent as the steelman was deleted, so the field has it again once it's restored (I-08). */
+  const [unsent, setUnsent] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const back = () => window.setTimeout(() => trigger.current?.focus());
   const close = useCallback(() => setMenuOpen(false), []);
@@ -1945,16 +1957,24 @@ function OptionHead({ option, mayStructure, deleteBlocked, columnView, session, 
     <div className={`sm-column-head${bubbles.on === `o:${option.id}` ? " sm-commenting" : ""}`}>
       {renaming ? (
         <OptionName
-          initial={option.name}
+          session={session}
+          initial={unsent ?? option.name}
           onDone={(name, by) => {
             setRenaming(false);
+            setUnsent(null);
             // Only Enter puts the cursor back on ⋯: leaving the field leaves it where it went.
             if (by === "enter") back();
             if (!name) session.announce("An option needs a name, so the old name stays.");
-            else if (name !== option.name) void session.renameOption(option.id, name);
+            else if (name !== option.name)
+              void session.renameOption(option.id, name).then((taken) => {
+                if (taken || !session.aside) return;
+                setUnsent(name);
+                setRenaming(true);
+              });
           }}
           onCancel={() => {
             setRenaming(false);
+            setUnsent(null);
             back();
           }}
         />
@@ -2027,16 +2047,19 @@ function OptionHead({ option, mayStructure, deleteBlocked, columnView, session, 
 type Finish = "enter" | "escape" | "blur";
 
 /** The name field in an option's header, as the prototype's: Enter or leaving it keeps the name, Escape doesn't. */
-function OptionName({ initial, onDone, onCancel }: { initial: string; onDone(name: string, by: Finish): void; onCancel(): void }) {
+function OptionName({ session, initial, onDone, onCancel }: { session: BoardSession; initial: string; onDone(name: string, by: Finish): void; onCancel(): void }) {
   const [draft, setDraft] = useState(initial);
   const field = useRef<HTMLInputElement>(null);
   const finished = useRef(false);
+  const selected = useRef(false);
   useEffect(() => {
     field.current?.focus();
-    field.current?.select();
+    // Only as it opens: shown again after the steelman was deleted and restored, it has the cursor where it was.
+    if (!selected.current) field.current?.select();
+    selected.current = true;
   }, []);
   const finish = (by: Finish) => {
-    if (finished.current) return;
+    if (finished.current || (by === "blur" && session.aside)) return;
     finished.current = true;
     if (by === "escape") onCancel();
     else onDone(cleanText(draft).slice(0, 80), by);

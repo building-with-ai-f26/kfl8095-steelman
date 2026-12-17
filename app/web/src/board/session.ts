@@ -173,6 +173,11 @@ export class BoardSession {
   private tooManyTimer: number | undefined;
   /** Polls since the tab was hidden. */
   private hiddenPolls = 0;
+  /**
+   * The steelman is deleted, or just back with the cursor not yet where it was (I-08). Hiding the board and showing it
+   * again both take the cursor out of fields, so one that saves when the cursor leaves it saves nothing meanwhile.
+   */
+  aside = false;
   /** Polls since the steelman was deleted, or since the reader last came back to the tab on it. */
   private deletedPolls = 0;
   /** Regular polls held back in a row for a write on its way (pollDue). */
@@ -285,8 +290,14 @@ export class BoardSession {
     if (phase !== "deleted") return this.set({ phase, view: null });
     if (this.state.phase === "deleted") return;
     this.deletedPolls = 0;
+    this.aside = true;
     for (const timer of [this.undoTimer, this.optionTimer, this.restructureTimer]) window.clearTimeout(timer);
     this.set({ phase });
+  }
+
+  /** The board is drawn again, with the cursor where it was: fields save as before. */
+  placed(): void {
+    this.aside = false;
   }
 
   /** The Owner restored the steelman: what was waiting goes on. */
@@ -600,6 +611,7 @@ export class BoardSession {
     let answer: Answer;
     try {
       answer = await setClosingTime(this.board, closesAt);
+      if (answer.status === "not_found" && (await this.deletedMeanwhile())) return false;
     } catch (error) {
       if (!(error instanceof Unreachable)) throw error;
       this.fail("Couldn’t reach Steelman. Try again.");

@@ -50,8 +50,12 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
   /** The question a save is on its way to becoming, so leaving the field after Enter doesn't send it twice. */
   const saving = useRef<string | null>(null);
 
-  // A rename by someone else, or this one once it's taken, shows in the field unless the Owner is typing.
+  // A rename by someone else, or this one once it's taken, shows in the field unless the Owner is typing. The question
+  // is compared, since this also runs when a restored steelman is shown again with their words still here (I-08).
+  const asked = useRef(question);
   useEffect(() => {
+    if (asked.current === question) return;
+    asked.current = question;
     if (document.activeElement !== field.current) setText(question);
   }, [question]);
   // A board that closes while the Owner types keeps its question: the field goes back to it and is read only (M3b-5).
@@ -73,7 +77,7 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
   }, [onClose]);
 
   async function save() {
-    if (closed) return;
+    if (closed || session.aside) return;
     const next = cleanText(text);
     if (next === "") {
       setText(question);
@@ -85,8 +89,9 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
     saving.current = next;
     const taken = await session.renameQuestion(next);
     saving.current = null;
-    // Refused or unreachable: the session has said why, and the old question stays.
-    setText(taken ? next : question);
+    // Refused or unreachable: the session has said why, and the old question stays. On a deleted steelman the words stay,
+    // for when it is restored.
+    setText(taken || session.aside ? next : question);
   }
 
   return (
@@ -249,8 +254,11 @@ function Timing({ closing, session }: { closing: Closing | null; session: BoardS
   const latest = useRef(inputs);
   latest.current = inputs;
 
-  // A time set or cleared elsewhere, or this one once it's taken, shows in the inputs.
+  // A time set or cleared elsewhere, or this one once it's taken, shows in the inputs. It's compared, as the question is.
+  const set = useRef(closesAt);
   useEffect(() => {
+    if (set.current === closesAt) return;
+    set.current = closesAt;
     setInputs(closesAt ? inputsFor(closesAt) : null);
   }, [closesAt]);
   useEffect(() => {
@@ -280,7 +288,7 @@ function Timing({ closing, session }: { closing: Closing | null; session: BoardS
   /** Saves what the inputs say, once both are filled in and it differs from the time the board has. */
   function commit() {
     const inputs = latest.current;
-    if (!inputs) return;
+    if (!inputs || session.aside) return;
     if (saving.current) {
       pending.current = true;
       return;

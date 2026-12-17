@@ -109,9 +109,54 @@ test("I-08, H-03: nobody but the Owner is offered Delete, on the card or on the 
   await expect(menuButton(page)).toHaveCount(0);
 });
 
+/** The board's own polls that were answered 404. */
+function refusedPolls(page: Page): string[] {
+  const refused: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() === 404 && response.url().includes("/changes?")) refused.push(response.url());
+  });
+  return refused;
+}
+/**
+ * One poll can land after the service deleted the steelman and before the page has its answer, and its 404 is right.
+ * Nothing else may be in the console.
+ */
+function onlyOnePoll(errors: string[], refused: string[]): void {
+  expect(refused.length).toBeLessThanOrEqual(1);
+  expect(errors.splice(0)).toEqual(refused.map(() => "maya.chen: Failed to load resource: the server responded with a status of 404 (Not Found)"));
+}
+
+test("I-08, I-01, M-02: a poll that lands between the deletion and its answer changes nothing: Settings still leads to Your steelmen with Undo", async ({ board }) => {
+  const page = await board.open("maya.chen");
+  const refused = refusedPolls(page);
+  let answered!: () => void;
+  const poll404 = new Promise<void>((resolve) => (answered = resolve));
+  await page.route("**/api/boards/*", async (route) => {
+    if (route.request().method() !== "DELETE") return route.continue();
+    const response = await route.fetch();
+    await poll404;
+    await route.fulfill({ response });
+  });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.locator("#sm-settings").getByRole("button", { name: "Delete steelman" }).click();
+  const deletion = page.waitForRequest((request) => request.method() === "DELETE");
+  await dialog(page).getByRole("button", { name: "Delete", exact: true }).click();
+  await deletion;
+  await expect.poll(async () => (await board.inDatabase((db) => db.selectFrom("board").select("deleted_at").where("id", "=", board.demo.board).executeTakeFirstOrThrow())).deleted_at).not.toBeNull();
+  await poll(page);
+  answered();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(undoBar(page)).toContainText("You deleted the steelman.");
+  await undoBar(page).getByRole("button", { name: "Undo" }).click();
+  await expect(posts(page)).toHaveCount(1);
+  expect(refused).toHaveLength(1);
+  onlyOnePoll(board.errors, refused);
+});
+
 for (const width of SIZES) {
   test(`I-08, I-01: Settings ends with Delete steelman, which leads to Your steelmen with Undo, at ${width} px`, async ({ board }) => {
     const page = await board.open("maya.chen", { width });
+    const refused = refusedPolls(page);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const button = page.locator("#sm-settings").getByRole("button", { name: "Delete steelman" });
     await button.click();
@@ -128,17 +173,19 @@ for (const width of SIZES) {
     await expect(posts(page)).toHaveCount(0);
     await undoBar(page).getByRole("button", { name: "Undo" }).click();
     await expect(posts(page)).toHaveCount(1);
-    expect(board.errors).toEqual([]);
+    onlyOnePoll(board.errors, refused);
   });
 }
 
 test("I-08, I-05: a closed steelman is deleted the same way", async ({ board }) => {
   await board.api("maya.chen").put("closed", {});
   const page = await board.open("maya.chen");
+  const refused = refusedPolls(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator("#sm-settings").getByRole("button", { name: "Delete steelman" }).click();
   await dialog(page).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(undoBar(page)).toBeVisible();
+  onlyOnePoll(board.errors, refused);
 });
 
 test("I-08, M-06: an open tab says the steelman was deleted at its next poll, and so does its link; someone it was never shared with learns nothing", async ({ board }) => {
@@ -366,3 +413,84 @@ test("I-08, M-02: a menu that was open doesn't stay over the message", async ({ 
   await expect(page.locator(".sm-menu")).toBeHidden();
   onlyRefused(board.errors);
 });
+
+// ── Fields that save when the cursor leaves them, which hiding the board makes it do ──
+
+const optionsMenu = (page: Page, option: string): Locator => page.locator(`.sm-column[aria-label="${option}"]`).locator(".sm-column-tools [aria-haspopup='menu']");
+const FIELDS = [
+  {
+    name: "the question in Settings",
+    ids: "I-01",
+    words: "Should every branch open on Sundays?",
+    open: async (page: Page) => {
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      return page.locator("#sm-question");
+    },
+    saved: (page: Page) => expect(page.getByRole("heading", { level: 1 })).toHaveText("Should every branch open on Sundays?"),
+  },
+  {
+    name: "a closing date in Settings",
+    ids: "I-05",
+    words: "2027-03-04",
+    open: async (page: Page) => {
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("button", { name: "Add a date" }).click();
+      const date = page.getByLabel("Closing date");
+      await expect(date).toBeVisible();
+      await expect(page.getByRole("button", { name: "Remove the closing time" })).toBeEnabled();
+      return date;
+    },
+    saved: (page: Page) => expect(page.locator("#sm-status")).toContainText("The board closes on"),
+  },
+  {
+    name: "a new option's name",
+    ids: "A-07",
+    words: "Only in term time",
+    open: async (page: Page) => {
+      await page.getByRole("button", { name: "Add an option" }).click();
+      return page.getByRole("textbox", { name: "Option name" });
+    },
+    saved: (page: Page) => expect(page.locator('.sm-column[aria-label="Only in term time"]')).toBeVisible(),
+  },
+  {
+    name: "an option being renamed",
+    ids: "A-07",
+    words: "Yes, every week",
+    open: async (page: Page) => {
+      await optionsMenu(page, "Yes").click();
+      await page.getByRole("menuitem", { name: "Rename" }).click();
+      return page.getByRole("textbox", { name: "Option name" });
+    },
+    saved: (page: Page) => expect(page.locator('.sm-column[aria-label="Yes, every week"]')).toBeVisible(),
+  },
+] as const;
+
+for (const field of FIELDS) {
+  for (const when of ["while it is being typed", "just before Enter"] as const) {
+    test(`I-08, M-02, ${field.ids}: ${field.name} keeps its words when the steelman is deleted ${when}, and saves them once it is restored`, async ({ board }) => {
+      const page = await board.open("maya.chen", { missingBoards: true });
+      const box = await field.open(page);
+      await box.fill(field.words);
+      const writes: string[] = [];
+      page.on("request", (request) => {
+        if (request.method() !== "GET") writes.push(`${request.method()} ${new URL(request.url()).pathname}`);
+      });
+      await board.api("maya.chen").delete(`../${board.demo.board}`);
+      if (when === "just before Enter") await box.press("Enter");
+      else await poll(page);
+      await expect(gone(page)).toBeVisible();
+      await expect(box).toBeHidden();
+      expect(writes).toHaveLength(when === "just before Enter" ? 1 : 0);
+
+      await board.api("maya.chen").put("restore", {});
+      await poll(page);
+      await expect(box).toBeVisible();
+      await expect(box).toHaveValue(field.words);
+      await expect(box).toBeFocused();
+      await expect(page.locator(".sm-problem")).toHaveCount(0);
+      await box.press("Enter");
+      await field.saved(page);
+      onlyRefused(board.errors);
+    });
+  }
+}
