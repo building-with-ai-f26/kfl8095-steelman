@@ -85,7 +85,7 @@ interface Declared {
 }
 
 /** Whether this is a component, which draws. Anything else only hands its words on. */
-const draws = (place: string): boolean => /\.tsx [A-Z][a-z]/.test(place);
+const draws = (place: string): boolean => /\.tsx ([A-Z][a-z]|default$)/.test(place);
 
 /** What a file declares at its top level, with the words in each and what each uses. Types don't count. */
 function declaredIn(file: string, code: string): Declared[] {
@@ -100,6 +100,8 @@ function declaredIn(file: string, code: string): Declared[] {
       if (names && ts.isNamedImports(names)) for (const one of names.elements) from.set(one.name.text, `${imported} ${(one.propertyName ?? one.name).text}`);
     } else if (ts.isVariableStatement(statement)) for (const one of statement.declarationList.declarations) declared.push({ name: one.name.getText(), node: one });
     else if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) declared.push({ name: statement.name.text, node: statement });
+    // `export default function () {}` and `export default () => …` have no name of their own.
+    else if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement) || ts.isExportAssignment(statement)) declared.push({ name: "default", node: statement });
   }
   for (const { name } of declared) from.set(name, `${file} ${name}`);
   return declared.map(({ name, node }) => {
@@ -168,6 +170,8 @@ describe("the places that say AI or credits", () => {
     expect(found('const WORDS = "2 credits";\nexport function Ask() { return <p>{WORDS}</p>; }')).toEqual(["New.tsx Ask"]);
     expect(found("export function Ask() { void readMyCredits(); return null; }")).toEqual(["New.tsx Ask"]);
     expect(found("export function Ask() { return <AiHeading />; }")).toEqual(["New.tsx Ask"]);
+    expect(found("export default function () { return <p>Ask AI</p>; }")).toEqual(["New.tsx default"]);
+    expect(found("export default () => <p>Ask AI</p>;")).toEqual(["New.tsx default"]);
     expect(found('export function Ask() { return <button>Ask a person</button>; }')).toEqual([]);
   });
 });
