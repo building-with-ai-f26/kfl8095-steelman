@@ -235,10 +235,13 @@ release doesn't deploy it yet.
 
 The module makes two secrets, `stripe-secret-key` and `stripe-webhook-secret`. Each starts with the placeholder
 `not-set-yet`, and the builder adds the real value as a newer version. Only `steelman-service` may read them: the
-runner, the tasks account, the migrations, and the deploy account can't. The module also adds four alerts by email,
+runner, the tasks account, the migrations, and the deploy account can't. The module also adds six alerts by email,
 each on one JSON log line: `stripe_webhook_refused`, `credit_refund_failed` (a refund was marked failed),
-`credit_refund_unanswered` (Stripe couldn't be asked about a refund for more than a day), and
-`credit_refund_after_deletion` (a payment came after its account was deleted, and all of it is being refunded).
+`credit_refund_unanswered` (Stripe couldn't be asked about a refund for more than a day),
+`credit_refund_after_deletion` (a payment came after its account was deleted, and all of it is being refunded),
+`stripe_webhook_failed` (the service failed while handling an event, so Stripe sends it again), and
+`stripe_payment_recovered` (the service found a payment whose event never came, so check the endpoint in Stripe).
+The last two arrive with the next apply after December 16.
 
 The service gets the two settings, `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, only when `payments_on` is
 `true`. Staging sets it to `true`, with Stripe's test mode only, and production sets it to `false`. The service
@@ -250,7 +253,9 @@ Every step below is the builder's, and staging comes first.
 2. Create a restricted key in Stripe's dashboard (Developers, API keys, "Create restricted key"). Give it write
    access to Checkout Sessions and to Refunds, and read access to Charges and to Refunds: the service looks up a
    charge's payment when a dispute names only its charge (`paymentOfCharge` in `app/server/src/payments/stripe.ts`),
-   and lists a payment's refunds to finish a refund Stripe didn't answer (`findRefund`). It needs nothing else. The
+   and lists a payment's refunds to finish a refund Stripe didn't answer (`findRefund`). It also reads a Checkout
+   Session, to find a payment whose webhook was lost (`findCheckout`). Write access should include reading, and a
+   test purchase confirms it. It needs nothing else. The
    agent couldn't open Stripe's dashboard, so check the exact names of these permissions there. A test-mode
    restricted key starts with `rk_test_`.
 
@@ -315,7 +320,8 @@ Every step below is the builder's, and staging comes first.
    once the image carries M4d's code: an older image ignores the two settings.
 
 Production's two secrets stay as the placeholder, and its `payments_on` stays off, until the gate in
-`plans/build-plan.md` that turns Stripe's live mode on at a release.
+`plans/build-plan.md` that turns Stripe's live mode on at a release. Terraform refuses `payments_on` in production
+while `ai_model_on` is off, so production can't sell credits that nothing spends.
 
 ## The fetcher and the OpenRouter key (M4e-9)
 
@@ -439,6 +445,11 @@ gateway is still the fake would fail at that step every time. The release learns
 its `openrouter-api-key` and `ai_model_on` set to `true`. For production's apply, follow steps 2, 5, 6, and 8 with
 `production` and `steelman-production` in place of `staging` and `steelman-staging`, and skip the database start,
 since production's database is always on.
+
+Production's service gets `AI_QUEUE`, `AI_RUNNER_URL`, and `AI_TASKS_ACCOUNT` only when `ai_model_on` is `true`, so AI
+stays off there until then. The apply that turns it on leaves the runner on Google's sample image until a release
+deploys it. A job started in between never runs, and the sweep gives its credits back after 30 minutes. So merge the
+release's change first, and release straight after the apply. Turn `payments_on` on only once a check has finished.
 
 ## Taking something down
 

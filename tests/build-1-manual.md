@@ -5260,6 +5260,26 @@ The builder said yes to all four choices on pull request 231.
 
 The saved-document check raised the host page's storage limit in a test copy, because of the limit below.
 
+## December 16 — The audit of AI's limits and payments, and its seven fixes (K-02, K-03, K-04)
+A reviewer who hadn't seen the AI plan read its security and payments sections against the code. It found seven problems, the agent confirmed each one in the code, and the builder approved fixing all seven ("Yes, build all seven"). One commit each, on one pull request. Nothing here ran against staging, production, Stripe, or a real model.
+
+| Check | Observed result |
+|---|---|
+| 1. A check at its cost cap | A check failed and lost every verdict when its next page could cost more than the cap. At Gemini 4 Hydrogen's price that was about the fifth of ten 15 KB pages. Now that page is marked not read, with the reason "The check reached its cost limit, so AI couldn’t judge it.", the verdicts stand, and a shorter page after it is still judged. A check that judged nothing is refunded. A draft leaves such a citation out. `capProblems` fails a named model that couldn't judge one 30 KB page inside the cap. |
+| 2. Web addresses in a draft's check | A draft saved the model's basis and limits as they came. They now pass the same filter as a check's, so a page can't put a link in the panel. |
+| 3. A bank's inquiry | An inquiry that closed as `warning_closed` never gave the credits back. Now it does, once. A refund made in Stripe's dashboard while it was open takes its share then, on a row of its own with no cents, because the service's database role may not change a refund's credits. |
+| 4. Refunds over and over | Stripe keeps its fee on each refund. A person now gets at most 3 in 30 days, not counting any that failed. |
+| 5. A payment whose webhook was lost | The buyer paid and got nothing, and nobody was told. Now the service asks Stripe about a purchase still started after a minute, when its buyer opens their purchases and when the service starts. It records the payment once, dated from its charge, and prints an alert. |
+| 6. Unpaid AI jobs | One person could stop jobs over and over and use up the service's $5 for the day at no cost. Now one person's failed, stopped, and cancelled jobs may cost 50¢ a day (UTC). A job ended while it ran records its real cost, which the weekly reprice had counted as $0. |
+| 7. Production's settings | Production's service would have offered AI with no runner behind it, and could have sold credits with nothing to spend them on. Now it gets the queue's settings only with `ai_model_on`, and Terraform refuses `payments_on` there without it. A small local plan with the same rule refused that pair and accepted the other three tried. |
+| Second reader | It found no way to add or return credits twice and no deadlock, and ran 150 random orders of refunds and disputes with every balance right. It found five things. Four are fixed: a lost payment that Stripe had already refunded still added its credits; the alert fired for a person slow on Stripe's page; the account page could wait a minute or more on a Stripe outage (each lookup now waits 4 seconds and isn't tried again); and the margin report counted one refund as two. The fifth is left for the builder: a provider's timeout records the job's worst-case cost, so in an outage 6 to 11 failed checks could use up a person's 50¢ for the day. |
+| Tests first | The new tests for fixes 1, 2, 3, 4, 6, and 7 failed before their code. The tests for fix 5, its two alerts, the interface's new sentences, and the second reader's findings were written with their code and weren't seen to fail first. |
+| Existing tests changed | None. Tests and import lines were added to eight existing files. |
+| Products compared | The limits' sentences follow the app's own hourly limits. No product's refund limit was looked up. |
+| Checked by machine | The whole Vitest suite ran before the second reader's fixes: 3,887 passed, and the 2 in `history-additions` failed under load, as the December 16 invitations entry records, and pass alone. The payment tests ran again after those fixes and pass. Typecheck, ESLint, `terraform fmt`, `terraform validate` for both roots, and `git diff --check` are clean. |
+| Not checked | The browser tests, which CI runs. Staging. Stripe's sandbox: whether it sends `charge.dispute.closed` for an inquiry, what it sends when a closed inquiry becomes a dispute, and whether the restricted key can read a Checkout Session. The two new alerts arrive only with the builder's next Terraform apply. |
+| Still open | A page over about 33 KB goes unread at Hydrogen's price, because the builder kept the cap (December 15). A paused action still has no alert. "Ask the person who runs Steelman" names no address, because the app has none. |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

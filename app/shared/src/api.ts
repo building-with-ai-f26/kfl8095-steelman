@@ -803,6 +803,8 @@ export type TestJobAnswer =
   | { status: "refused"; reason: "short"; price: number; balance: number }
   | { status: "refused"; reason: "hourly_limit"; limit: number }
   | { status: "refused"; reason: "daily_ceiling" }
+  /** The person's stopped and failed jobs, which cost them nothing, have cost Steelman the most a day allows. */
+  | { status: "refused"; reason: "unpaid_limit" }
   /** A new buyer has spent the most bought credits a day allows in their first week (M4e-6). */
   | { status: "refused"; reason: "new_buyer_limit"; limit: number }
   /** The kind is switched off because it loses money, and nothing was spent (M4j-8). */
@@ -943,7 +945,8 @@ export type StartPurchaseAnswer =
 export type RefundPurchaseAnswer =
   | { status: "refunded"; credits: number; cents: number }
   | { status: "refused"; reason: "not_paid" | "disputed" | "too_late" | "nothing_unused" }
-  | { status: "refused"; reason: "hourly_limit"; limit: number }
+  /** The person has asked for the most refunds an hour allows, or has had the most 30 days allow. */
+  | { status: "refused"; reason: "hourly_limit" | "monthly_limit"; limit: number }
   | { status: "failed"; reason: "stripe_failed" | "stripe_unanswered"; credits: number };
 
 /**

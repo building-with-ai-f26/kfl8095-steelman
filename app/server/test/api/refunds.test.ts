@@ -6,7 +6,7 @@ import { buildApp } from "../../src/app.ts";
 import { grantCredits, spendCredits } from "../../src/credits.ts";
 import { createDatabase } from "../../src/db/database.ts";
 import type { Db } from "../../src/db/database.ts";
-import { HOURLY_REFUNDS, finishUnansweredRefunds } from "../../src/payments/refunds.ts";
+import { HOURLY_REFUNDS, MONTHLY_REFUNDS, finishUnansweredRefunds } from "../../src/payments/refunds.ts";
 import type { RefundAlert } from "../../src/payments/refunds.ts";
 import { fakePayments } from "../../src/payments/stripe.ts";
 import { STRIPE_WEBHOOK_PATH } from "../../src/payments/webhook.ts";
@@ -285,6 +285,24 @@ describe("each refusal", () => {
     clock.advance(60 * 60_000 + 1);
     stripe.failRefundsWith(null);
     expect((await refund(b.person, b.purchase)).status).toBe(200);
+  });
+
+  test("K-04: a person gets 3 refunds in 30 days, the fourth is refused with its credits kept, and one that failed doesn't count", async () => {
+    const person = await addAccount(db.client, ids, "rf_loop", { confirmed: true });
+    const failing = await paid("rf_loop", person);
+    stripe.failRefundsWith("invalid_request_error");
+    expect((await refund(person, failing.purchase)).status).toBe(502);
+    stripe.failRefundsWith(null);
+    expect((await refund(person, failing.purchase)).status).toBe(200);
+    for (let n = 1; n < MONTHLY_REFUNDS; n++) expect((await refund(person, (await paid("rf_loop", person)).purchase)).status).toBe(200);
+
+    const fourth = await paid("rf_loop", person);
+    expect(await refund(person, fourth.purchase)).toEqual({ status: 429, body: { status: "refused", reason: "monthly_limit", limit: 3 } });
+    expect(requestsFor(fourth)).toHaveLength(0);
+    expect(await balanceOf(person)).toBe(90);
+
+    clock.advance(30 * DAY + 1);
+    expect((await refund(person, (await paid("rf_loop", person)).purchase)).status).toBe(200);
   });
 });
 
