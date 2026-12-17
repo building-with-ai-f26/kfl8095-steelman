@@ -20,8 +20,12 @@
 // So does text over a pattern, text hidden by a shape that isn't a plain box,
 // and a font whose shapes don't match its letters.
 //
-// A page with nothing hidden keeps pdf.js's own text. Any other page is put
-// together from the glyphs that are left.
+// TeX's bitmap fonts name their glyphs only by number, so nothing in the file
+// says that a glyph is "fi", and pdf.js gives a control character for it. A
+// bitmap font that is plainly a TeX text font is read with TeX's own encoding.
+//
+// A page with nothing hidden and no such glyph keeps pdf.js's own text. Any
+// other page is put together from the glyphs that are left.
 
 import { Buffer } from "node:buffer";
 import console from "node:console";
@@ -44,6 +48,10 @@ const MIN_CONTRAST = 1.2;
 /** A page is a scan when images cover at least this share of it, and its own visible text is at most this share of the invisible text. */
 const SCAN_IMAGE_SHARE = 0.5;
 const SCAN_VISIBLE_SHARE = 0.2;
+
+/** TeX's newer text encoding (T1) and its older one (OT1), for the codes that aren't the same character in Unicode. */
+const TEX_NEWER = new Map([[16, "“"], [17, "”"], [18, "„"], [21, "–"], [22, "—"], [27, "ff"], [28, "fi"], [29, "fl"], [30, "ffi"], [31, "ffl"], [159, "§"]]);
+const TEX_OLDER = new Map([[11, "ff"], [12, "fi"], [13, "fl"], [14, "ffi"], [15, "ffl"], [34, "”"], [92, "“"], [123, "–"], [124, "—"]]);
 
 const EMPTY_BOX = [0, 0, 0, 0];
 const IMAGE_OPS = new Set([
@@ -118,7 +126,7 @@ function walkPage(list, page, layers, exact) {
     matrix: [1, 0, 0, 1, 0, 0], clip: page.view, clipIsBox: true, fill: [0, 0, 0], stroke: [0, 0, 0], fillAlpha: 1, strokeAlpha: 1, blended: false,
     // What the group being drawn is drawn with, which its own content can't undo.
     groupAlpha: 1, groupBlended: false,
-    lineWidth: 1, mode: 0, font: null, size: 0, charSpacing: 0, wordSpacing: 0, scale: 1, leading: 0, rise: 0, text: [1, 0, 0, 1, 0, 0], line: [1, 0, 0, 1, 0, 0],
+    lineWidth: 1, mode: 0, font: null, fontName: "", size: 0, charSpacing: 0, wordSpacing: 0, scale: 1, leading: 0, rise: 0, text: [1, 0, 0, 1, 0, 0], line: [1, 0, 0, 1, 0, 0],
   };
 
   const isBlended = () => state.blended || state.groupBlended;
@@ -214,8 +222,12 @@ function walkPage(list, page, layers, exact) {
       // pdf.js leaves out text off the page, so it is left out here too.
       const [left, bottom, right, top] = page.view;
       if (Math.max(from[4], to[4]) < left || from[4] > right || Math.max(from[5], to[5]) < bottom || from[5] > top) continue;
-      const isSpace = /^\s*$/.test(item.unicode);
-      glyphs.push({ text: item.unicode, isSpace, core, from, to: [to[4], to[5]], height: Math.abs(height) * Math.hypot(from[2], from[3]), hidden: isSpace ? null : whyHidden(core, points) });
+      // pdf.js gives a bitmap font's unnamed glyph its own number as text. This is one where TeX's encodings have something else.
+      const code = item.unicode.charCodeAt(0);
+      const numbered = font.isType3Font && (TEX_NEWER.has(code) || TEX_OLDER.has(code));
+      if (font.isType3Font) codesOf(state.fontName).add(code);
+      const isSpace = !numbered && /^\s*$/.test(item.unicode);
+      glyphs.push({ text: item.unicode, isSpace, font: numbered ? state.fontName : null, core, from, to: [to[4], to[5]], height: Math.abs(height) * Math.hypot(from[2], from[3]), hidden: isSpace ? null : whyHidden(core, points) });
     }
   };
 
@@ -225,6 +237,7 @@ function walkPage(list, page, layers, exact) {
   };
 
   const setFont = (name, size) => {
+    state.fontName = name;
     state.font = page.commonObjs.has(name) ? page.commonObjs.get(name) : null;
     state.size = size;
   };
@@ -307,6 +320,39 @@ function keepScanText({ glyphs, images }, view) {
   for (const glyph of layer) glyph.hidden = null;
 }
 
+/** The codes each bitmap font uses, in the whole document. */
+const fontCodes = new Map();
+function codesOf(font) {
+  if (!fontCodes.has(font)) fontCodes.set(font, new Set());
+  return fontCodes.get(font);
+}
+
+/**
+ * The TeX encoding a bitmap font uses, or null when that isn't plain. A text font has many small letters and a comma,
+ * a hyphen, or a period at their usual places, which TeX's math fonts don't. The two encodings keep their ligatures at
+ * different codes, so a font that uses codes from both places, or from neither, is left as it is.
+ */
+function texEncoding(codes) {
+  const uses = (from, to) => [...codes].filter((code) => code >= from && code <= to).length;
+  if (uses(97, 122) < 10 || uses(44, 46) === 0) return null;
+  const [older, newer] = [uses(11, 15) > 0, uses(27, 31) > 0];
+  if (older === newer) return null;
+  return older ? TEX_OLDER : TEX_NEWER;
+}
+
+/** Gives a page's numbered glyphs their letters, and says whether there were any. */
+function readNumbered(glyphs) {
+  let found = false;
+  for (const glyph of glyphs) {
+    if (glyph.font === null) continue;
+    const letters = texEncoding(codesOf(glyph.font))?.get(glyph.text.charCodeAt(0));
+    if (letters) found = true;
+    glyph.text = letters ?? glyph.text;
+    glyph.isSpace = /^\s*$/.test(glyph.text);
+  }
+  return found;
+}
+
 /** Puts the glyphs that are left together as text, with pdf.js's own measures for a space, a new piece, and a new line. */
 function textOf(glyphs) {
   const pieces = [];
@@ -370,22 +416,22 @@ async function glyphsOf(page, number) {
 }
 
 const pages = Math.min(pdf.numPages, MAX_PDF_PAGES);
-const parts = [];
+const texts = [];
+/** Pages with numbered glyphs wait until every page is read, because the whole document shows what a font is. */
+const waiting = new Map();
 let chars = 0;
 for (let number = 1; number <= pages && chars < MAX_CHARS; number += 1) {
   const page = await pdf.getPage(number);
   const glyphs = await glyphsOf(page, number);
-  let text;
-  if (glyphs.some((glyph) => glyph.hidden)) {
-    text = textOf(glyphs);
-  } else {
-    const content = await page.getTextContent();
-    text = content.items.map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "")).join("");
-  }
+  const isHidden = glyphs.some((glyph) => glyph.hidden);
+  const content = isHidden ? null : await page.getTextContent();
+  const text = content?.items.map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "")).join("") ?? textOf(glyphs);
+  if (glyphs.some((glyph) => glyph.font !== null)) waiting.set(texts.length, { glyphs, isHidden });
   page.cleanup();
-  parts.push(text);
+  texts.push(text);
   chars += text.length;
 }
+for (const [at, { glyphs, isHidden }] of waiting) if (readNumbered(glyphs) || isHidden) texts[at] = textOf(glyphs);
 await task.destroy();
 await withImages?.destroy();
-process.stdout.write(parts.join("\n\n").slice(0, MAX_CHARS));
+process.stdout.write(texts.join("\n\n").slice(0, MAX_CHARS));

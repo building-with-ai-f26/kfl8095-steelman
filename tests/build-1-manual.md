@@ -5371,6 +5371,20 @@ A scanned page's text layer is drawn invisibly too, and it is what the page show
 
 **One existing test expects the old behavior** and fails: "text hidden by an attribute or an inline style never reaches the model, and text hidden by a style sheet class or drawn invisibly in a PDF still does" in `app/server/test/ai/injection-request.test.ts`. The edit it needs waits for the builder.
 
+## December 17 — Ligatures in TeX's bitmap fonts are read as letters (K-02)
+
+The PDF of pair p17, a paper made with pdfTeX, was saved without its "fi", "ff", "fl", and "ffi". Its text fonts are bitmaps with no map to Unicode, and each glyph is named only by its number, such as "a28". pdf.js then gives the number itself as text, which is a control character, so "find" was saved as a control character and "nd". A correct quote could never match it. The PDF child now recognizes a TeX text font by the codes it uses and reads its glyphs with TeX's own encoding. The quote check is unchanged. The tests were written first and failed first.
+
+| Check | Observed result |
+|---|---|
+| New tests | 5 tests in `pdf-ligatures.test.ts` pass: both of TeX's text encodings, a quote that is now found, two wrong quotes that still aren't, the spacing between words and lines, and a font that is left alone because it isn't plainly a text font |
+| Pair p17 | 232 ligatures, 36 quotation marks, and a section sign were control characters, and only 2 symbols in formulas and a footnote mark are left. A quote from its summary with the word "find" was not found before and is found now |
+| The other four PDFs | Their text is the same as before, and none of them had lost a ligature |
+
+**This isn't what dropped p03 and p22.** p03's PDF has no lost letter: its answer is a list, and the saved text has a bullet mark between "outcomes for:" and "Mental wellbeing", so a quote that skips the mark isn't found. p22 is a web page, and its saved text has no lost letter either. A quote that types its curly apostrophe as a straight one isn't found. The run didn't save the quotes it dropped, so both are the likely cause and not a proven one. The quote check was left as strict as it was.
+
+**What is still lost:** a TeX bitmap font with few letters, such as a heading's, when its codes don't show which encoding it uses. Its glyphs stay as they were, so a quote from it fails and never passes wrongly.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
