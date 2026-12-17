@@ -156,6 +156,8 @@ export function Privacy() {
         {/* M4e-7's draft for the AI evidence check, for the builder to approve before it reaches production. */}
         <li>
           When you ask for an AI evidence check, Steelman sends the wording, its steelman’s question and side, and the text of its sources to OpenRouter, which passes them to the company that makes the AI model. Neither receives your email or your account details.
+          {/* Record 007, the builder's decision of December 16, 2026: "Use Haiku for checks." */} For the evidence check, that company is Anthropic, which makes Claude Haiku 5.5. AI drafts check each source
+          they cite in the same way, so Anthropic also receives each draft, its steelman’s question and side, and the text of the sources it cites.
         </li>
         {/* M4f-5's draft for AI drafts, for the builder to approve before it reaches production. */}
         <li>
