@@ -4,17 +4,29 @@
 // a page with almost no text each count as not read, with their own reason,
 // so a model is never asked to judge an article nobody could read
 // (ai-buildout.md §4, "When something goes wrong").
+//
+// A page's metadata may say that it isn't free to read and describe only the
+// subscription, while the page holds the whole article. Such a page is read
+// when its own data states the article's length and its text is that long. When
+// that is unclear it stays turned away, because a preview judged as the article
+// is worse than an article turned away.
 
 import { createHash } from "node:crypto";
 import type { Fetched } from "./fetch-source.ts";
 import { htmlToText, tidy, type PageText } from "./html-text.ts";
-import { MAX_TEXT_BYTES, MIN_TEXT_CHARS, type NotReadReason } from "./limits.ts";
+import { MAX_TEXT_BYTES, MIN_PROSE_LINE_WORDS, MIN_STATED_WORDS, MIN_TEXT_CHARS, WHOLE_ARTICLE_SHARES, type NotReadReason } from "./limits.ts";
 
 /** Hosts that only ever serve a sign-in page. */
 export const SIGN_IN_HOSTS: readonly string[] = ["accounts.google.com", "login.microsoftonline.com", "login.live.com", "appleid.apple.com", "login.yahoo.com"];
 
 const SIGN_IN_PATH = /(^|\/)(login|log-in|log_in|signin|sign-in|sign_in|sso|auth|authorize|authenticate)(\/|\.|$)/i;
 const SIGN_IN_TITLE = /\b(sign|log)[\s-]?in\b|\blogin\b/i;
+
+/** A line that asks the reader to pay or sign up, so it isn't part of the article. */
+const OFFER_LINE = /\bsubscri(be|ber|bers|bing|ption|ptions)\b|\bnewsletters?\b|\bsign up\b/i;
+
+/** Words that say the rest of the article is behind a wall. */
+const WALL = /\bsubscribers[ -]only\b|\bfor subscribers\b|\b(continue|keep|finish) reading\b|\balready (a|an) (subscriber|member)\b|\b(unlock|read|get|view) the (full|rest of the|whole|entire) (article|story)\b|\bunlock this (article|story)\b/i;
 
 /** Text this short beside a password field means the form is the page. */
 const SHORT_FORM_PAGE_CHARS = 1500;
@@ -49,6 +61,19 @@ export function decodeBody(bytes: Uint8Array, contentType: string): string {
   return new TextDecoder().decode(bytes);
 }
 
+/** Whether a page that says it isn't free to read holds the whole article anyway, going by the length its own data states. */
+function holdsWholeArticle(page: PageText): boolean {
+  if (page.htmlCut || page.statedWords < MIN_STATED_WORDS || WALL.test(page.text)) return false;
+  const countWords = (line: string) => line.split(/\s+/).filter((word) => word !== "").length;
+  const words = page.text
+    .split("\n")
+    .filter((line) => !OFFER_LINE.test(line))
+    .map(countWords)
+    .filter((count) => count >= MIN_PROSE_LINE_WORDS)
+    .reduce((sum, count) => sum + count, 0);
+  return words >= page.statedWords * WHOLE_ARTICLE_SHARES.least && words <= page.statedWords * WHOLE_ARTICLE_SHARES.most;
+}
+
 /** Why a page that opened still isn't enough to judge, or null when it is. */
 export function judgePage(page: PageText, finalUrl: string): { reason: NotReadReason; detail: string } | null {
   const url = new URL(finalUrl);
@@ -57,7 +82,7 @@ export function judgePage(page: PageText, finalUrl: string): { reason: NotReadRe
   const titleSaysSignIn = SIGN_IN_TITLE.test(page.title);
   if (page.signals.passwordField && (titleSaysSignIn || page.text.length < SHORT_FORM_PAGE_CHARS)) return signIn;
   if (page.signals.emailOnlyForm && titleSaysSignIn) return signIn;
-  if (page.signals.notFree) return { reason: "preview", detail: "The page says it isn't free to read, so it likely holds only a preview." };
+  if (page.signals.notFree && !holdsWholeArticle(page)) return { reason: "preview", detail: "The page says it isn't free to read, so it likely holds only a preview." };
   if (page.text.length < MIN_TEXT_CHARS) {
     return { reason: "too_little_text", detail: `The page has ${page.text.length} characters of text, which is under the minimum of ${MIN_TEXT_CHARS}.` };
   }
@@ -104,7 +129,7 @@ export async function readSource(fetched: Fetched, options: ReadOptions = {}): P
   const decoded = decodeBody(fetched.body, fetched.contentType);
   const plain = /^text\/plain\b/i.test(fetched.contentType.trim());
   const page: PageText = plain
-    ? { title: "", text: tidy(decoded), htmlCut: false, signals: { passwordField: false, emailOnlyForm: false, notFree: false } }
+    ? { title: "", text: tidy(decoded), htmlCut: false, statedWords: 0, signals: { passwordField: false, emailOnlyForm: false, notFree: false } }
     : htmlToText(decoded);
   const saved = page.title === "" && page.text === "" ? nothing : save(page.title, page.text);
   const verdict = judgePage(page, fetched.finalUrl);

@@ -12,6 +12,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { Icon } from "./icons.tsx";
+import type { IconName } from "./icons.tsx";
 import { Switch } from "./Switch.tsx";
 
 /**
@@ -22,8 +23,10 @@ import { Switch } from "./Switch.tsx";
  * the eye only; on a press the hint goes into the bubble's status region, which is in the tree before it fills, so
  * it is announced. The pointer can move from the button onto the bubble without it closing (WCAG 1.4.13), as the
  * cards' "edited" and robot hints do; Escape, leaving both, and moving focus away close it.
+ *
+ * `icon` is the info icon by default; a draft's footer draws a question mark for its note on sources (M7-1, A-03).
  */
-export function InfoHint({ id, about, text }: { id: string; about: string; text: string }) {
+export function InfoHint({ id, about, text, icon = "info" }: { id: string; about: string; text: string; icon?: IconName }) {
   /** How the bubble was opened, or null while it is shut: only a press announces it. */
   const [open, setOpen] = useState<"look" | "press" | null>(null);
   const look = () => setOpen((now) => now ?? "look");
@@ -55,7 +58,7 @@ export function InfoHint({ id, about, text }: { id: string; about: string; text:
         onBlur={() => setOpen(null)}
         onClick={() => setOpen("press")}
       >
-        <Icon name="info" />
+        <Icon name={icon} />
       </button>
       <span className="sm-info-bubble" role="status">
         {open === "press" ? text : open === "look" ? <span aria-hidden="true">{text}</span> : ""}

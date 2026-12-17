@@ -1,6 +1,9 @@
 // An option header's ⋯ menu (M3a-2, A-07), as the prototype's: Rename, and
 // Delete, which says why only when it can't be used ("Only an empty option
-// can be deleted."). The menu hangs from the option's own header, so its
+// can be deleted."). Since M7-7 (the builder, Dec 16) no item has text under
+// its name: an item that can't be used says why in its hint and its
+// description, as GitHub's and Google Docs' menus keep an item to its name
+// (from memory). The menu hangs from the option's own header, so its
 // items don't repeat "option", as Notion's and Trello's column menus don't.
 // It hangs from the board's main region and moves and closes like a version's
 // ⋯ menu (Card.tsx): the arrow keys, Home, and End move between items; Escape
@@ -13,7 +16,7 @@
 // named "Column view", from a button of its own. Neither is offered at 860 px
 // and narrower, where the board shows one side at a time.
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { useExit } from "./drawer.ts";
 import { createPortal } from "react-dom";
@@ -50,6 +53,11 @@ export function OptionMenu({ trigger, structure, columnView, onClose }: OptionMe
   // It fades out as it closes, as every panel and menu does (M3d-10).
   useExit(menu);
   const root = document.getElementById("sm-content");
+  const ids = useId();
+  /** Why an item can't be used, as its hint and, by a hidden note, its description. */
+  const why = (text: string | null, key: string) => (text ? { "aria-disabled": true as const, "data-tooltip": text, "aria-describedby": `${ids}-${key}` } : {});
+  const deleteWhy = structure?.deleteBlocked ?? null;
+  const hideWhy = columnView?.onlyOne ? "At least one column stays visible." : null;
 
   useLayoutEffect(() => {
     const element = menu.current;
@@ -119,16 +127,13 @@ export function OptionMenu({ trigger, structure, columnView, onClose }: OptionMe
             role="menuitem"
             className="sm-menu-item cursor-interaction"
             data-action="delete-card"
-            aria-disabled={structure.deleteBlocked ? true : undefined}
+            {...why(deleteWhy, "delete")}
             onClick={() => {
-              if (!structure.deleteBlocked) structure.onDelete();
+              if (!deleteWhy) structure.onDelete();
             }}
           >
             <Icon name="trash-2" />
-            <span>
-              Delete
-              {structure.deleteBlocked ? <small>{structure.deleteBlocked}</small> : null}
-            </span>
+            <span>Delete</span>
           </button>
         </>
       ) : null}
@@ -140,27 +145,31 @@ export function OptionMenu({ trigger, structure, columnView, onClose }: OptionMe
             role="menuitem"
             className="sm-menu-item cursor-interaction ph-no-capture"
             data-action="hide-col"
-            aria-disabled={columnView.onlyOne ? true : undefined}
+            {...why(hideWhy, "hide")}
             onClick={() => {
-              if (!columnView.onlyOne) columnView.onHide();
+              if (!hideWhy) columnView.onHide();
             }}
           >
             <Icon name="eye-off" />
-            <span>
-              Hide this column
-              <small>{columnView.onlyOne ? "At least one column stays visible." : "It folds to a strip. Click the strip to bring it back."}</small>
-            </span>
+            <span>Hide this column</span>
           </button>
           {columnView.onlyOne ? null : (
             <button type="button" role="menuitem" className="sm-menu-item cursor-interaction ph-no-capture" data-action="solo-col" onClick={columnView.onSolo}>
               <Icon name="maximize-2" />
-              <span>
-                Show only this column
-                <small>This hides the other columns.</small>
-              </span>
+              <span>Show only this column</span>
             </button>
           )}
         </>
+      ) : null}
+      {deleteWhy ? (
+        <span id={`${ids}-delete`} hidden>
+          {deleteWhy}
+        </span>
+      ) : null}
+      {hideWhy ? (
+        <span id={`${ids}-hide`} hidden>
+          {hideWhy}
+        </span>
       ) : null}
     </div>,
     root,

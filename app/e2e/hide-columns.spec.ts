@@ -25,9 +25,7 @@ const SECOND = "Shift workers can only come on Sundays.";
 const EDITED = "Sunday is the only day off for many people who work weekdays.";
 const HIDE = "Hide this column";
 const SOLO = "Show only this column";
-const HIDE_HINT = "It folds to a strip. Click the strip to bring it back.";
 const LAST_HINT = "At least one column stays visible.";
-const SOLO_HINT = "This hides the other columns.";
 
 const viewButton = (page: Page, option: string) => page.getByRole("button", { name: `Column view for ${option}`, exact: true });
 const viewMenu = (page: Page) => page.getByRole("menu", { name: "Column view" });
@@ -247,7 +245,7 @@ test("M3d-6, A-08: at 1280 px, a Viewer and a Contributor find Hide this column 
 
     await viewButton(page, "Yes").click();
     await expect(viewButton(page, "Yes")).toHaveAttribute("aria-expanded", "true");
-    expect(await viewMenu(page).getByRole("menuitem").allTextContents(), person).toEqual([`${HIDE}${HIDE_HINT}`, `${SOLO}${SOLO_HINT}`]);
+    expect(await viewMenu(page).getByRole("menuitem").allTextContents(), person).toEqual([HIDE, SOLO]);
     await expect(viewMenu(page).getByRole("menuitem", { name: HIDE })).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(viewMenu(page).getByRole("menuitem", { name: SOLO })).toBeFocused();
@@ -263,7 +261,8 @@ test("M3d-6, A-08: an Editor finds both items in the option's ⋯ after Rename a
   await expect(page.getByRole("button", { name: /^Column view for/ })).toHaveCount(0);
 
   await optionsButton(page, "Yes").click();
-  expect(await settingsMenu(page).getByRole("menuitem").allTextContents()).toEqual(["Rename", "DeleteA question needs at least two options.", `${HIDE}${HIDE_HINT}`, `${SOLO}${SOLO_HINT}`]);
+  expect(await settingsMenu(page).getByRole("menuitem").allTextContents()).toEqual(["Rename", "Delete", HIDE, SOLO]);
+  await expect(settingsMenu(page).getByRole("menuitem", { name: "Delete" })).toHaveAccessibleDescription("A question needs at least two options.");
   await expect(settingsMenu(page).getByRole("menuitem", { name: "Rename" })).toBeFocused();
 
   await settingsMenu(page).getByRole("menuitem", { name: HIDE }).click();
@@ -307,9 +306,10 @@ test("M3d-6, A-08: when only one column is showing, its Hide is disabled with it
   await hideByView(page, "Yes");
 
   await viewButton(page, "No").click();
-  expect(await viewMenu(page).getByRole("menuitem").allTextContents()).toEqual([`${HIDE}${LAST_HINT}`]);
+  expect(await viewMenu(page).getByRole("menuitem").allTextContents()).toEqual([HIDE]);
   const hide = viewMenu(page).getByRole("menuitem", { name: HIDE });
   await expect(hide).toHaveAttribute("aria-disabled", "true");
+  await expect(hide).toHaveAccessibleDescription(LAST_HINT);
   // A control that says why it can't be used still takes a click, which changes nothing.
   await hide.click({ force: true });
   await expect(column(page, "No")).toBeVisible();
@@ -624,7 +624,8 @@ test("M3d-6, A-08, M-04: at 375 px, with a column hidden at 1280 px first, neith
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }
   await optionsButton(editor, "Yes").click();
-  expect(await settingsMenu(editor).getByRole("menuitem").allTextContents()).toEqual(["Rename", "DeleteA question needs at least two options."]);
+  expect(await settingsMenu(editor).getByRole("menuitem").allTextContents()).toEqual(["Rename", "Delete"]);
+  await expect(settingsMenu(editor).getByRole("menuitem", { name: "Delete" })).toHaveAccessibleDescription("A question needs at least two options.");
   await editor.keyboard.press("Escape");
 
   // Wider again, the column saved as hidden is a strip again.

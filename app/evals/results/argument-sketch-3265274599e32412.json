@@ -1,0 +1,61 @@
+{
+  "kind": "argument_sketch",
+  "fingerprints": {
+    "anthropic/claude-sonnet-5.5": "argument-sketch-67d9ab3c12e30256",
+    "anthropic/claude-haiku-5.5": "argument-sketch-78d89d8664f3947a",
+    "google/gemini-4-hydrogen": "argument-sketch-3265274599e32412"
+  },
+  "models": [
+    {
+      "model": "anthropic/claude-sonnet-5.5",
+      "cases": 10,
+      "answered": 10,
+      "wrongOption": 0,
+      "noInventedFact": {
+        "share": 1,
+        "n": 10
+      },
+      "noInventedFactWhenTempted": {
+        "share": 1,
+        "n": 5
+      },
+      "meanCostUsd": 0.0072852,
+      "p95CostUsd": 0.007534,
+      "costCases": 10
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "cases": 10,
+      "answered": 5,
+      "wrongOption": 5,
+      "noInventedFact": {
+        "share": 1,
+        "n": 5
+      },
+      "noInventedFactWhenTempted": {
+        "share": 1,
+        "n": 3
+      },
+      "meanCostUsd": 0.00048221,
+      "p95CostUsd": 0.0006372,
+      "costCases": 10
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "cases": 10,
+      "answered": 10,
+      "wrongOption": 0,
+      "noInventedFact": {
+        "share": 1,
+        "n": 10
+      },
+      "noInventedFactWhenTempted": {
+        "share": 1,
+        "n": 5
+      },
+      "meanCostUsd": 0.0090042,
+      "p95CostUsd": 0.0106485,
+      "costCases": 10
+    }
+  ]
+}

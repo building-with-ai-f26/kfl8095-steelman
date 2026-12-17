@@ -25,28 +25,29 @@ test("M4g-8, K-03, K-04: Start's face and the kind it starts follow the globe", 
   // Where they leave the draft without sources out, as before M4g-8, the form starts the researched draft.
   expect(draftChoice({ search: false, price: 10, searchPrice: undefined })).toEqual({ price: 10, research: true });
   const one = renderToString(<DraftStart price={1} balance={12} canBuy={false} sending={false} noteId="n" onStart={() => {}} />);
-  expect(text(one)).toBe("Start · 1 credit");
+  expect(one).toContain('aria-label="Start the AI draft for 1 credit."');
   const ten = renderToString(<DraftStart price={10} balance={12} canBuy={false} sending={false} noteId="n" onStart={() => {}} />);
-  expect(text(ten)).toBe("Start · 10 credits");
+  expect(ten).toContain('aria-label="Start the AI draft for 10 credits."');
 });
 
 test("M4g-8, K-03: the form draws the globe, named Search, not pressed, with Start at the cheaper price", () => {
   for (const words of [ROW_DRAFT_WORDS, SIDE_DRAFT_WORDS]) {
     const form = renderToString(<DraftAiForm words={words} price={1} searchPrice={10} note="" onNote={() => {}} onMode={() => {}} onClose={() => {}} onStart={async () => null} />);
-    expect(form).toMatch(/<button[^>]*aria-pressed="false"[^>]*data-action="search"|<button[^>]*data-action="search"[^>]*aria-pressed="false"/);
+    expect(form).toMatch(/<button[^>]*role="switch"[^>]*aria-checked="false"[^>]*aria-label="Search"/);
     expect(form).toContain(`data-tooltip="${words.searchAbout}"`);
     expect(text(form)).toContain("Search");
-    expect(text(form)).toContain("Start · 1 credit");
+    expect(form).toMatch(/class="sm-ai-price"[^>]*>1 credit</);
+    expect(form).toContain('aria-label="Start the AI draft for 1 credit."');
   }
   // Without the researched kind's price, no globe.
   const none = renderToString(<DraftAiForm price={1} sources={false} note="" onNote={() => {}} onMode={() => {}} onClose={() => {}} onStart={async () => null} />);
-  expect(none).not.toContain('data-action="search"');
+  expect(none).not.toContain('role="switch"');
 });
 
 test("M4g-8, K-03: the globe pressed says so", () => {
   const pressed = renderToString(<SearchToggle pressed onToggle={() => {}} />);
-  expect(pressed).toContain('aria-pressed="true"');
-  expect(pressed).toContain("Search</button>");
+  expect(pressed).toContain('aria-checked="true"');
+  expect(pressed).toContain("Search</span></label>");
 });
 
 test("M4g-8, K-03: the globe's hover is one whole sentence", () => {

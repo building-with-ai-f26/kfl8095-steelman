@@ -182,7 +182,7 @@ test("I-01, M-04: keyboard only, the Owner opens Settings, renames, and closes i
   await expect(settings(page)).toBeFocused();
 });
 
-test("I-01: at 375 px, History stays on the sharing pill's line with Settings beside it, as an icon named Settings", async ({ board }) => {
+test("I-01: at 375 px, History stays on the sharing pill's line with Settings beside it, as icons with their names", async ({ board }) => {
   const page = await board.open("maya.chen", { width: 375 });
   const history = page.getByRole("button", { name: "History" });
   const access = page.locator(".sm-head .sm-meta-pill");
@@ -190,16 +190,18 @@ test("I-01: at 375 px, History stays on the sharing pill's line with Settings be
 
   for (const box of [h, s]) expect(Math.abs(box.y + box.height / 2 - (a.y + a.height / 2))).toBeLessThan(6);
   expect(s.x).toBeGreaterThan(h.x + h.width - 1);
-  await expect(history.getByText("History")).toBeVisible();
-  await expect(settings(page).getByText("Settings")).toBeHidden();
+  await expect(history).toHaveText("");
+  await expect(history).toHaveAttribute("data-tooltip", "History");
+  await expect(settings(page)).toHaveText("");
   await expect(settings(page)).toHaveAttribute("data-tooltip", "Settings");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test("I-01: at 1280 px, Settings says its name in words, with no hint box to repeat it", async ({ board }) => {
+test("I-01: at 1280 px, Settings is its icon alone, with its name in the hint box", async ({ board }) => {
   const page = await board.open("maya.chen");
-  await expect(settings(page).getByText("Settings")).toBeVisible();
-  await expect(settings(page)).not.toHaveAttribute("data-tooltip");
+  await expect(settings(page)).toBeVisible();
+  await expect(settings(page)).toHaveText("");
+  await expect(settings(page)).toHaveAttribute("data-tooltip", "Settings");
 });
 
 test("I-01: an Owner who stops being the Owner while the panel is open loses it, and the board takes its room back", async ({ board }) => {

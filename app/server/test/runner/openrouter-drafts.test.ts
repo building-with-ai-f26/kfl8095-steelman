@@ -249,8 +249,8 @@ describe("the fingerprint and the router", () => {
     expect(draftPromptVersion("wording_draft")).not.toBe(checkFingerprint(""));
   });
 
-  test("M4f-3, K-03: no model is named for the row draft until record 007 names one", () => {
-    expect(DRAFTS.wording_draft.model).toBe("");
+  test("M4f-3, K-03: the row draft's model is Gemini 4 Hydrogen, which record 007 names, and a table without it gives the draft no route", () => {
+    expect(DRAFTS.wording_draft.model).toBe("google/gemini-4-hydrogen");
     expect(draftRoutes([MODEL_A])).toEqual({});
   });
 

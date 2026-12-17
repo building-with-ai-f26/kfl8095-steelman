@@ -84,7 +84,7 @@ describe("the runner's start", () => {
     missing: "OPENROUTER_API_KEY isn't set, and AI_GATEWAY is openrouter, so the runner doesn't start.",
     placeholder: "OPENROUTER_API_KEY still holds the placeholder that Terraform writes, so the runner doesn't start.",
     shape: "OPENROUTER_API_KEY doesn't look like an OpenRouter key, which starts with sk-or-, so the runner doesn't start.",
-    noModel: "The evidence check has no model yet, so the runner doesn't start with AI_GATEWAY set to openrouter.",
+    noDatabase: "DATABASE_URL isn't set, so the runner can't reach the job table and doesn't start.",
   };
   const cases: { name: string; settings: Record<string, string>; sentence: string; secret?: string }[] = [
     { name: "the fake gateway in production", settings: { APP_ENVIRONMENT: "production", AI_GATEWAY: "fake" }, sentence: sentences.fakeInProduction },
@@ -96,7 +96,7 @@ describe("the runner's start", () => {
       sentence: sentences.shape,
       secret: "secret-value-of-the-wrong-shape-123456",
     },
-    { name: "openrouter with a well-formed key", settings: { APP_ENVIRONMENT: "staging", AI_GATEWAY: "openrouter", OPENROUTER_API_KEY: KEY }, sentence: sentences.noModel, secret: KEY },
+    { name: "openrouter with a well-formed key and no DATABASE_URL", settings: { APP_ENVIRONMENT: "staging", AI_GATEWAY: "openrouter", OPENROUTER_API_KEY: KEY, DATABASE_URL: "" }, sentence: sentences.noDatabase, secret: KEY },
   ];
   for (const { name, settings, sentence, secret } of cases) {
     test(`M4c-4, K-02: it exits with its sentence on ${name}`, async () => {

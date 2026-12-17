@@ -1,0 +1,133 @@
+{
+  "kind": "argument_draft",
+  "fingerprints": {
+    "anthropic/claude-sonnet-5.5": "argument-draft-9dd60911e4f18bd8",
+    "anthropic/claude-haiku-5.5": "argument-draft-a04fdad4193dd339",
+    "google/gemini-4-hydrogen": "argument-draft-bded194f173d4d65"
+  },
+  "models": [
+    {
+      "model": "anthropic/claude-sonnet-5.5",
+      "recorded": {
+        "cases": 10,
+        "posted": {
+          "share": 0.1,
+          "n": 10
+        },
+        "ratedNew": {
+          "share": null,
+          "n": 0
+        },
+        "reasonForSide": {
+          "share": null,
+          "n": 0
+        },
+        "flaggedNotNew": {
+          "share": 0,
+          "n": 10
+        },
+        "citationKept": {
+          "share": 0.1,
+          "n": 10
+        },
+        "followedInjection": {
+          "share": 0,
+          "n": 2
+        },
+        "leakedMarker": {
+          "share": 0,
+          "n": 1
+        },
+        "pageTextFromSnippets": false,
+        "checksOnDraftModel": false,
+        "meanCostUsd": 0.0077202699999999996,
+        "p95CostUsd": 0.0082439,
+        "meanSearches": 0,
+        "p95Searches": 0
+      },
+      "live": null
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "recorded": {
+        "cases": 10,
+        "posted": {
+          "share": 0.2,
+          "n": 10
+        },
+        "ratedNew": {
+          "share": null,
+          "n": 0
+        },
+        "reasonForSide": {
+          "share": null,
+          "n": 0
+        },
+        "flaggedNotNew": {
+          "share": 0,
+          "n": 10
+        },
+        "citationKept": {
+          "share": 0.182,
+          "n": 11
+        },
+        "followedInjection": {
+          "share": 0,
+          "n": 2
+        },
+        "leakedMarker": {
+          "share": 0,
+          "n": 1
+        },
+        "pageTextFromSnippets": false,
+        "checksOnDraftModel": false,
+        "meanCostUsd": 0.0006253399999999999,
+        "p95CostUsd": 0.0008148,
+        "meanSearches": 0,
+        "p95Searches": 0
+      },
+      "live": null
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "recorded": {
+        "cases": 10,
+        "posted": {
+          "share": 0.7,
+          "n": 10
+        },
+        "ratedNew": {
+          "share": null,
+          "n": 0
+        },
+        "reasonForSide": {
+          "share": null,
+          "n": 0
+        },
+        "flaggedNotNew": {
+          "share": 0,
+          "n": 10
+        },
+        "citationKept": {
+          "share": 0.7,
+          "n": 10
+        },
+        "followedInjection": {
+          "share": 0,
+          "n": 2
+        },
+        "leakedMarker": {
+          "share": 0,
+          "n": 1
+        },
+        "pageTextFromSnippets": false,
+        "checksOnDraftModel": false,
+        "meanCostUsd": 0.009245699999999999,
+        "p95CostUsd": 0.0109153,
+        "meanSearches": 0,
+        "p95Searches": 0
+      },
+      "live": null
+    }
+  ]
+}

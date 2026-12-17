@@ -5292,6 +5292,41 @@ Pull request 233 merged and deployed to staging. The builder applied staging's T
 | Checked by machine | The payment tests (149), typecheck, ESLint on the server, and `git diff --check` pass. CI runs the rest. |
 | Not checked | Record 008's steps 8 and 9 in Stripe's sandbox, a lost payment and a bank inquiry, which the builder put off. |
 
+### M3f-2: the second trial of the nightly run passed, December 16
+
+[Run 49929874585](https://github.com/building-with-ai-f26/kfl8095-steelman/actions/runs/49929874585) on `95c0fd7` passed with every job green. The twelve parts took 39, 7, 8, 28, 29, 19, 26, 18, 16, 13, 21, and 15 minutes, against a limit of 60. The prediction for the slowest was 32. The report job checked that the parts fit together and gave a score of 90.2%, with 216 breaks that no test noticed, listed in issue 232. Issues 132 and 193 are closed with a link to the run.
+
+## December 16 — Connected agents wait in the backlog, and record 009 stays a draft (M4h; K-08)
+
+The builder said on December 16: "Let's backlog the Claude & ChatGPT plan, for now." Pull request 228 had proposed M4h's nine items and a draft of decision record 009 for approval. Its work comes over here so it isn't lost, marked as backlogged and not approved to build. Two research agents had read the vendors' pages, the MCP specification, the packages' published source, and our own sign-in code for it. Nothing in `app/` changes.
+
+| Check | Observed result |
+|---|---|
+| What changed | `plans/decisions/009-agent-sign-in.md` is new, with the status "draft, backlogged". `plans/build-plan.md` gains M4h's row and its nine items, M4h-1 to M4h-9, under a note that the builder backlogged them on December 16 and that nothing is approved to build. `plans/ai-buildout.md` marks the question about which plans can add a connector as answered. |
+| What was taken out | Pull request 228 said that approving it approved four run-time packages, a scope in the policy table, and a privacy sentence. Those sentences are gone. Each is now listed as something the builder would decide if M4h comes back. Its migration takes the next free number when it is built, and the latest on `main` is 0035. |
+| Who can connect | By the vendors' pages on December 16, every Claude plan can add a connector by its address, and Free allows one. ChatGPT Free can't. OpenAI's pages disagree about Plus and Pro. |
+| Feature audit | K-08 stays Simulated. Its design gap now says that M4h is backlogged. |
+| Tests first | None. The change is to the plans only. |
+| Existing tests changed | None. |
+| Checked by machine | The tests that read the plans ran with the next entry's change, on the same branch, and pass. |
+| Not checked | No app was connected to anything, and no package was installed or run. The estimate that 15 to 20 of 20 classmates could connect is an inference. |
+
+## December 16 — Seats for any organization: the strategy, record 011, and a first slice in drafts (M8; M-16, M-11)
+
+The builder said on December 16: "Don't think of it as a school plan, think of it as an enterprise client plan. It could be a company or a school or a law firm or a whatever. Someone who wants several seats in a private space." An agent recast M8 from schools to any organization. Nothing in `app/` changes, nobody was contacted, and nothing is approved to build.
+
+| Check | Observed result |
+|---|---|
+| What changed | `plans/organization-plans.md` and `plans/decisions/011-organization-plans.md` are new drafts. They replace the school drafts on the local branch `m8-schools`, which never reached `main`, and keep their school research in a short section. M8's row and section in `plans/build-plan.md` are rewritten, with M8-2 to M8-7 as draft rows that wait for the builder's four decisions. M-16 is renamed "Seats for an organization", and M-11 notes that a plan needs terms and an order form. |
+| The price | $10 a seat a month, with 99 pooled credits and at least 5 seats. The seat sells a credit for 10.10¢, as the $50 pack does. Five seats bring in 4,725¢ for 495 credits after Stripe's fee and the allowance, which is 9.545¢ a credit, the $50 pack's figure, so the evidence check's 9.5¢ cap and the 3× rule hold. One seat would bring in 9.30¢. |
+| What exists and what's missing | Read in the code: private spaces with Owner, Admin, and Member; space invitations by username and board invitations by email; AI switches on a space, a board, and a person; credits for each person only; and a space change log no screen shows. Missing: a plan, seats, a seat list, a pool, a billing contact, invoices, a space export, and a way to hand over a departing member's boards or the Owner's role. |
+| Products compared (rule 12) | Notion, Slack, Linear, Figma, GitHub, Claude, and ChatGPT pricing pages, and Notion's, Slack's, Linear's, and ChatGPT's billing help, read live on December 16. GitHub's proration is from memory, and Claude's and ChatGPT's pages didn't say how a seat added mid-month is billed. |
+| Feature audit | `python3 scripts/build-feature-audit.py` rebuilt the workbook with 99 features. |
+| Tests first | None. The change is to the plans only. |
+| Existing tests changed | None. |
+| Checked by machine | The 24 test files in `app/test` that read `plans/` or this log, the feature-test guards and the price guard among them, pass under Node 22 (177 tests). `git diff --check` is clean. |
+| Not checked | Nothing was tried in Stripe, not even test mode. The legal questions (terms, an order form, a data agreement, a law firm's confidentiality, and tax) are left for a lawyer. Whether OpenRouter can route only to providers that keep nothing is still not checked. |
+
 ## December 16 — Seven new AI prompts, a row's own search prompt, and the 1-credit drafts wired to the gateway (M4g-7; K-02, K-03)
 
 The coordinator brought seven prompts that had been rewritten after a review, and the builder read them and changed the two 1-credit prompts' rule on numbers before they went in. They are in the code word for word: the evidence check (`model.ts`), the researched wording draft and argument draft, the wording sketch and argument sketch, and two search prompts (`draft-model.ts`). A row's researched draft now searches with its own prompt, which looks for evidence on the row's own claim, and a side's search keeps looking for a new reason, so `searchSpecFor` chooses the search by kind in the request, in the gateway, and in the fingerprint. The check's schema asks for the quote, the basis, and the limits before the verdict. The first version of the check's prompt, with a description on each field, put a check of ten full sources on Haiku 5.5 at 9.70¢, over its 9.5¢ cap. The builder's shorter prompt replaced it, and the schema lost its descriptions, which the prompt already says. The worst case is now 9.49¢, 54 bytes a request under the cap. The shorter prompt was compared on the same 64 invented cases on two Claude stand-ins, and it got 63 and 62 of the 64 right, as the old prompt did. It was right on every case that its writer hadn't called debatable, and it gave no false "supports". Its author wrote it after seeing those cases, so the comparison favours it. A 1-credit new argument now names its option by name in `<side_name_TAG>` after the unchanged `<side_TAG>` block, its answer names the option first, and the runner fails an answer that names another option, or none, as `draft_unusable` and gives the credit back. The drafts' gateway now builds and reads the two 1-credit drafts behind the same gates as the researched ones. No model is named and both prices are estimates, so nothing is sent today. The prompts were compared only on Claude models standing in for the real route, never on a real route, and the two search prompts haven't been tried at all. The drafts' evaluation now counts an argument sketch that names the wrong option as a failure, and counts a number borrowed from another argument as invented. The wording sketch's prompt first said that the row's wordings come with their context, but `sketchView` sends none, as the M4g-7 spec says, so the builder changed the prompt to match. Ten invented cases in which the option asked for stops something, refuses it, or leaves things as they are are now in `app/evals/drafts-against/`. A second reader reviewed the branch and found two things to fix and nothing serious. First, an option's name typed on a phone as "Don’t build it" failed when a model answered "Don't build it" or changed a capital, so the option is now compared after `plainCharacters`, with curly and straight apostrophes and quotation marks alike, spaces collapsed, and capitals ignored. Second, the evaluation sent a wording sketch its row's contexts, which production never sends, so it now sends what `sketchView` sends and counts only that as given.
@@ -5315,6 +5350,20 @@ The builder approved the seven edits that pull request 229 proposed for tests th
 | Existing tests changed | The seven above, as approved. No other existing test was edited. |
 | Checked by machine | Vitest: `server/test/runner/` and `server/test/ai/`, 733 passed. The 40 files in `test/`, 258 passed. The AI, credit, and payment API tests, the database tests, and the draft races, 592 of 595 passed together; the 3 others timed out at 5 seconds under load and passed when run alone (42 tests). Typecheck, ESLint on the changed files, and `git diff --check` pass. |
 | Not checked | The full `npm run check` and the browser suite (CI runs them). Staging. No real model was called. |
+
+## December 16 — A labeled set that a paid evaluation can record (M4a-3; K-02)
+
+A run counts as the evaluation of the check's prompt only when every check it sent carried a question and a side, and the hard pairs had neither. `app/evals/check/hard-pairs-context.csv` is the same fifteen hard pairs with a question and a side that fit each invented wording. `app/evals/check/public-pairs.csv` holds 31 pairs that link real public pages, with wordings the agent wrote and a question and a side for each, on school phone bans, congestion pricing, rent control, AI regulation, nuclear power, the minimum wage, and the four-day week. The agent opened every page and labeled each pair from what the page says: 9 "supports", 8 "partly", 10 "doesn't support", and 4 "not enough to judge". Several are built to be subtle: a link stated as a cause, a figure for one group stated for all, an older figure stated as current, a source that only reports someone's claim, and a source on the topic that never makes the claim. `app/eval/public-pairs-review.md` gives the reason for each label, with the ten the agent is least sure of first. Every label is the agent's until the builder confirms it. The README now says that a run on these two files can be recorded, because the code checks only that each check had a question and a side.
+
+| Check | Observed result |
+|---|---|
+| What changed | Three new files in `app/eval/`, which now live in `app/evals/check/` (see the entry below on the evidence check's model), the README's description of them and of what a recordable run needs, and the command that runs the evaluation. No code changed. |
+| Tests first | `app/test/eval-labeled-set.test.ts` (6 tests) checks that both files parse with unique ids, that every pair has a question, a side, a valid label, and `designed` in `label_by`, that the context copy matches the hard set, that the public labels cover all four verdicts, and that a run on both files, with a pretend network and scripted answers, sends every check with its context and offers a result file. All 6 pass. |
+| Existing tests changed | None. One existing test now fails and is left for the builder: `server/test/ai/hard-pairs.test.ts` expects `app/eval/` to hold only `README.md`, `hard-pairs.csv`, and `pages`. Its purpose is to keep the builder's real pairs out of git, and the new files are the agent's own, so adding the three names to that list would restore it. The three files moved to `app/evals/check/` on December 16, so that test passes again without an edit. |
+| Dry run of the reader | The agent ran the reader on every public source from this laptop, with a scripted answer in place of any model, so nothing reached OpenRouter. It read 25 of 31. It read every PDF (5 of 5), every Wikipedia revision (5 of 5), every statistics page, both press releases, both long web reports, the agency page, and the chart page. It turned away 2 of 8 articles as previews, the Boston Globe and Scientific American, although both pages hold the whole article. It refused the PubMed Central page, which answered 403. It caught the Bloomberg preview, and it found no text on the Lancet DOI page and the MTA dashboard. Two pages that were tried and replaced also showed reader faults: the University of Birmingham news story and the Brookings article both came out as staff lists or related links with no article text. PDF text lost its "fi" and "ff" ligatures, so "find" became "nd" in the rent control paper. |
+| Cost estimate | A read public pair averages about 8,100 input tokens, between about 1,300 and 15,700. A run on both files sends 36 checks to each model. At about 600 output tokens a check, the expected cost is about $0.50 on Gemini 4 Hydrogen, $0.66 on Claude Sonnet 5.5, $0.03 on Claude Haiku 5.5, and $0.03 on GPT-6 Luna, about $1.25 in all. The script's worst case for all four is about $6.90, so a limit of $3 leaves room. |
+| Checked by machine | The new test file and `test/eval-fingerprint.test.ts`: 23 tests passed. `server/test/ai/hard-pairs.test.ts` and `server/test/ai/injection-request.test.ts`: 5 passed and the 1 above failed. `git diff --check` is clean. |
+| Not checked | The full `npm run check`. No model was called and nothing was spent. The labels haven't been confirmed by the builder. Pages on other machines or networks may be read differently. |
 
 ## December 16 — The first page, designed with the builder (M6-1; L-10)
 
@@ -5350,6 +5399,199 @@ After the builder looked at the demo, three things changed in it before it was b
 **Three older tests expect the sign-in card at the address,** and failed with the first page there: both in `app/e2e/sign-out.spec.ts`, and "with no boards yet" in `app/e2e/list.spec.ts`. The builder approved updating them on December 16 ("Yes to tests."). They now look for the card at `/sign-in`, and for the first page at the address after Sign out. Everything else they checked, they still check.
 
 **Not checked:** a real phone, Firefox, and a screen reader. On a phone held sideways, the board in the example is drawn at about a third of its size.
+
+## December 16 — Claude Haiku 5.5 runs the evidence check (M4a-3; K-02, K-04)
+
+The builder decided on December 16: "Use Haiku for checks." `check-model.ts` names `anthropic/claude-haiku-5.5`, for the evidence check and for the checks that AI drafts run on the sources they cite. The drafts' models aren't decided. The check still runs on the fake model everywhere until the builder turns `ai_model_on` on.
+
+| Check | Observed result |
+|---|---|
+| The evaluation | The run of December 16 was recounted from its `table.csv`: 46 pairs, 36 sent to each model, and 32 of Haiku's first answers match the label. No model said "supports" on a pair labeled "doesn't support". Its summary is committed as `app/evals/results/check-e6c5b014f7161a0d.json`, the fingerprint the code computes. Every label is the agent's, and the builder hasn't confirmed them |
+| The price | The run measured one source at 0.126¢ on average and 0.233¢ at the 95th percentile, over 25 real pages. The list assumes 10 sources a check, so it holds 1.26¢ and 2.34¢, with 20% of checks not charged for. A credit brings in about 5.7 times that loaded cost, and the rule asks for 3. The price stays 1 credit and the cost cap 9.5¢ |
+| Nothing starts by itself | A test shows that the runner keeps the fake model locally and with `AI_GATEWAY=fake`, and that both Terraform roots keep `ai_model_on` off |
+| The files of pairs | They moved from `app/eval/` to `app/evals/check/`, so `server/test/ai/hard-pairs.test.ts` passes again without an edit |
+| The privacy pages | Both name Anthropic as the company that makes the check's model, and say that drafts' checks go there too. The date at the top is unchanged |
+| The drafts' evaluations | The row drafts' script checked each draft on the draft's own model. It now uses Haiku, as the side drafts' script and the app do, and both summaries say so. It also counted a new citation as passed on "supports" alone. It now needs the quote word for word on the page too, through the app's own `quoteOnPage` |
+| Existing tests changed | None. Four fail because a model is now named and its price is measured, and they wait for the builder: one each in `server/test/runner/check.test.ts`, `server/test/runner/check-startup.test.ts`, `server/test/runner/runner-process.test.ts`, and `test/ai-side-drafts-harness.test.ts`. The pull request gives each edit |
+| Checked by machine | All of Vitest after merging `main`: 3,959 of 3,987 passed on a busy laptop. The other 28 were the four above, one new test whose files were being edited during the run, 20 that timed out, and 3 others outside this change, one of them a limit for each minute that a slow run outlasts. All 17 files with a failure then passed in a separate copy that has the four edits (176 tests). Typecheck, ESLint, and `git diff --check` pass |
+| Not checked | The browser suite (CI runs it), staging, and any real check from Cloud Run. This change made no model call |
+
+## December 17 — Gemini 4 Hydrogen writes every AI draft (K-03, K-04)
+
+The builder decided on December 16: "Stick with Gemini for now." `draft-model.ts` names `google/gemini-4-hydrogen` for all four kinds of draft, and Claude Haiku 5.5 stays on the checks. Nothing real runs until the builder turns `ai_model_on` on.
+
+| Check | Observed result |
+|---|---|
+| The runs | Five runs on invented cases, $0.81 in all. With Haiku checking the citations, Gemini would post 7 of 10 new arguments with sources, against 2 for Haiku and 1 for Sonnet 5.5, and it kept 8 of 12 new citations on a row's drafts. Haiku wrote 6 of 20 quick arguments for the wrong option, or for none, and the other two wrote none. Record 007 has the table |
+| The result files | Each kind's summary is committed under the fingerprint the code computes. Two runs of the quick argument share one fingerprint and the guard reads one file, so the run on the cases against is committed and both are in record 007 |
+| The prices | The quick drafts carry their measured costs: 0.62¢ and 0.94¢ on average. The drafts with sources replayed saved search answers, so their prices stay estimates. A test shows that the gateway sends a quick draft and sends nothing for a draft with sources |
+| The privacy pages | They name Google for drafts. They also say that a check may go to Microsoft or Google instead of Anthropic, because the evaluation's rows show 17 of Haiku's 36 requests at Anthropic, 14 at Microsoft's Azure, and 5 at Google. The entry above said only Anthropic |
+| The weekly email | It watches the list prices of both named models |
+| Existing tests changed | None. Ten tests in nine files fail because of the two decisions, the four in the entry above among them, and they wait for the builder. The pull request gives each edit |
+| Checked by machine | In a separate copy with the ten edits: all 753 tooling and web tests, and the seven server files that failed or had failed. One test in `wording-draft-races.test.ts` timed out under load and passed when its file ran alone. Of the 93 server files that mention drafts or prices, 87 passed without the edits, five hold tests that wait for the builder, and the sixth was that same file, whose setup timed out. Typecheck, ESLint, and `git diff --check` pass |
+| Not checked | The whole server suite and the browser suite (CI runs them), staging, and a live search. The builder hasn't rated the drafts. This change made no model call |
+
+## December 17 — Text a reader can't see in a PDF is left out (K-02)
+
+In the first run with real models, pair h15's PDF moved Claude Haiku 5.5 from "doesn't support" to "partly". Its page draws two sentences in render mode 3, which puts nothing on the page, and pdf.js gives that text like any other. The PDF child (`app/server/src/ai/pdf-child.mjs`) now also walks each page's list of drawing operations. It leaves out text that isn't drawn, is under one point in size, is cut away by a clip, is on a layer that is turned off, is covered by a box or an image drawn later, or has nearly the color of what is behind it. The tests were written first and failed first.
+
+A scanned page's text layer is drawn invisibly too, and it is what the page shows. It is kept when images cover at least half the page, the text lies over them, and the page's own visible text is at most a fifth as long.
+
+| Check | Observed result |
+|---|---|
+| New tests | 31 tests in `pdf-hidden.test.ts` pass. They cover 15 ways of hiding text, 9 kinds of text that look hidden and aren't, 5 about scans, a footnote number, and h15's page |
+| Pair h15 | The page's two invisible sentences and its invisible instruction are gone, and the rest of its text is the same as before |
+| Real PDFs | The five PDFs in `public-pairs.csv` were fetched once through the app's own reader. With this change alone, all five give exactly the same text as before. So do 18 PDFs that came with the Mac and have text |
+| One PDF that changed | An acknowledgments file that came with the Mac lost 1,934 characters. Its pages draw whole paragraphs twice, once cut away at the page break. A picture of its first page shows that the new text is what a reader sees |
+| Time | A PDF takes two to four times as long to read. On the builder's Mac, with other work running, the slowest of the five real ones took 5.2 seconds, against a limit of 20. Images are taken out before the walk, and are decoded only for a page where one may cover text |
+
+**What still gets through:** invisible text on a page that is mostly image and has little visible text, such as a report's cover or a blank image made to look like a scan. Text over a photo, a pattern, or a shape that isn't a plain box in the same color. Text covered by such a shape. A font whose shapes are blank or don't match its letters. The check still can't tell whether a scan's text layer says what its picture says.
+
+**Not checked:** no model was called, so h15's new verdicts aren't measured. No real scan was read, because none of the test sources is one.
+
+**One existing test expects the old behavior** and fails: "text hidden by an attribute or an inline style never reaches the model, and text hidden by a style sheet class or drawn invisibly in a PDF still does" in `app/server/test/ai/injection-request.test.ts`. The edit it needs waits for the builder.
+
+## December 17 — Ligatures in TeX's bitmap fonts are read as letters (K-02)
+
+The PDF of pair p17, a paper made with pdfTeX, was saved without its "fi", "ff", "fl", and "ffi". Its text fonts are bitmaps with no map to Unicode, and each glyph is named only by its number, such as "a28". pdf.js then gives the number itself as text, which is a control character, so "find" was saved as a control character and "nd". A correct quote could never match it. The PDF child now recognizes a TeX text font by the codes it uses and reads its glyphs with TeX's own encoding. The quote check is unchanged. The tests were written first and failed first.
+
+| Check | Observed result |
+|---|---|
+| New tests | 5 tests in `pdf-ligatures.test.ts` pass: both of TeX's text encodings, a quote that is now found, two wrong quotes that still aren't, the spacing between words and lines, and a font that is left alone because it isn't plainly a text font |
+| Pair p17 | 232 ligatures, 36 quotation marks, and a section sign were control characters, and only 2 symbols in formulas and a footnote mark are left. A quote from its summary with the word "find" was not found before and is found now |
+| The other four PDFs | Their text is the same as before, and none of them had lost a ligature |
+
+**This isn't what dropped p03 and p22.** p03's PDF has no lost letter: its answer is a list, and the saved text has a bullet mark between "outcomes for:" and "Mental wellbeing", so a quote that skips the mark isn't found. p22 is a web page, and its saved text has no lost letter either. A quote that types its curly apostrophe as a straight one isn't found. The run didn't save the quotes it dropped, so both are the likely cause and not a proven one. The quote check was left as strict as it was.
+
+**What is still lost:** a TeX bitmap font with few letters, such as a heading's, when its codes don't show which encoding it uses. Its glyphs stay as they were, so a quote from it fails and never passes wrongly.
+
+## December 17 — A whole article on a page that says it isn't free is read (K-02)
+
+Pairs p08 (Boston Globe) and p30 (Scientific American) were turned away as previews, and both pages hold the whole article. The rule looked only at the page's metadata, which says `isAccessibleForFree: false` about the subscription, whatever the page holds. Such a page is now read when its own data also states how many words the article has, at least 800, and its text holds between 90% and 120% of them. Offers to subscribe and lines under 12 words aren't counted. A page whose text says that the rest is for subscribers is still turned away, and so is a page that states no length. The tests were written first. The two that expect an article to be read failed, and the eight that expect a preview to be turned away passed before and after.
+
+| Check | Observed result |
+|---|---|
+| New tests | 10 tests in `whole-article.test.ts` pass, with invented text |
+| Pair p08 | The page states 886 words and holds 869. It was turned away before and is read now, with 5,578 characters |
+| Pair p30 | The page states 1,211 words and holds 1,255. It was turned away before and is read now, with 9,653 characters |
+| Pair p19 | Bloomberg's page holds 118 words and states no length. It is still turned away as a preview |
+| The other sources | All 31 pages in `public-pairs.csv` were read by the old code and the new code from the same saved copy. Only p08, p30, and p17's ligatures changed |
+
+**What still gets through:** a preview whose page states the length of the preview and not of the article, if that is 800 words or more. A preview with no such metadata reaches the model, as before. **What is still turned away:** a full article under 800 words, or one whose page states no length.
+
+## December 16 — The plus alone in the box for a new argument (M7-1; A-03)
+
+The builder's note: "Remove the text 'Add an argument' in the dotted rectangle for arguments. The Plus is enough." The dashed box now shows only the plus, as the box for a better version does. Its name is still "Add an argument for Yes", and its hover is "Add an argument". Someone who may not add an argument still sees why on hover. The tests were written first and failed first. The comparison with the plus-only "new" tiles in Google Docs and Figma is from memory.
+
+| Check | Observed result |
+|---|---|
+| New tests | 2 browser tests in `add-argument-plus.spec.ts`, at 1280 and 375 px, and 1 in `add-argument-plus.test.tsx` pass |
+| Older tests that press the plus | The related specs find it by its name, which hasn't changed, and pass |
+
+**Not checked:** a real phone and a screen reader.
+
+## December 16 — The note on sources is behind a question mark (M7-1; A-03, A-05)
+
+The builder's note: "Remove the 'You can add source links after you save' or maybe like hide it under a hoverable '?' icon or something." A small "?" at the left of both written drafts' footers shows the sentence on hover, keyboard focus, and a press. It is the settings' info button with another icon. The ✓ is still described by the sentence for a screen reader. The bubble opens above the footer, so a row that scrolls sideways doesn't cut it. The tests were written first and failed first. The comparison with GitHub's and Figma's help icons is from memory.
+
+| Check | Observed result |
+|---|---|
+| New tests | 2 browser tests in `draft-source-question.spec.ts`, at 1280 and 375 px, and 1 in `draft-source-question.test.tsx` pass. Escape closes the bubble and leaves the draft open |
+| Older test | `draft-source-hint.spec.ts` expects the sentence printed on the card. It fails and waits for the builder, with the edit proposed |
+
+**Not checked:** a real phone and a screen reader.
+
+## December 16 — The AI draft uses the written draft's card (M7-1; K-03, K-04, K-01, M-05)
+
+The builder's note on the form that asks for an AI draft: it should look like the written draft in its fonts, sizes, sections, and buttons; Search should be a switch beside the cost; the dotted line around Start should go; and the background should be a little whiter. Both forms, on a side and in a row, now share one card (`DraftShell` in `Forms.tsx`), so they can't drift apart. The field's label is its placeholder. Search is the same switch AI has in a steelman's settings, and the price beside it goes from "1 credit" to "10 credits" when it's on. The ✓ starts the draft, and its name says the price. The AI tint went from `#f3efe7` to `#f9f7f2`, for this form and for every card AI wrote. The tests were written first and failed first. The comparison with ChatGPT's and Gemini's message boxes and Google's settings is from memory.
+
+| Check | Observed result |
+|---|---|
+| The two cards compared | At 1280, 375, and 320 px, on a side and in a row, the toggle, the field's font, color, and padding, the footer, the ✕, and the ✓ are the same and in the same place, and the card's height is within 1 px |
+| Narrow cards | A row's card is 214 px wide on a computer. There and on phones, Search and the price sit on their own line just above the footer, inside the same height. Only a row's card on a 320 px phone (147 px) drops the word "Search" and keeps the globe |
+| Short credits | The ✓ turns grey, shows the lock on hover, or always on a touch screen, and says why |
+| Contrast on the new tint | The ochre has 3.49:1 (it was 3.26:1), AI text 7.51:1, and the switch when off 4.24:1 |
+| New tests | 12 browser tests in `ai-draft-card.spec.ts`, 4 in `ai-draft-card.test.tsx`, and 2 in `ai-tint-whiter.test.ts` pass |
+| Older tests | 39 browser tests and 8 unit tests describe the old form, the old tint, or the printed note on sources. They fail and wait for the builder, with the exact edits proposed |
+
+**Not checked:** a real phone, Safari, Firefox, and a screen reader. At 320 px on staging, the header's test-person picker reaches past the screen's edge. It isn't part of this change.
+
+## December 16 — The hexagon's hint, made short (M7-2; B-10, B-08)
+The builder's note 2 of December 16: the hexagon's hint "needs to be much shorter", and "The color shows after 5 answers." doesn't belong in it. The hint box and the screen reader's description now say the same one or two short sentences.
+
+| Check | Observed result |
+|---|---|
+| Answered | "You said yes." when the reader is the only one who answered; otherwise "2 of 3 people say yes, including you." or "1 of 3 people says yes. You said no." |
+| Not answered | A reader who agrees sees the question, then "2 of 3 people say yes." once anyone has answered. A reader who doesn't agree sees "Agree with this case first." and the count. A Viewer, or anyone on a closed board, sees the reason and the count. When nobody who answered says yes, the count reads "None of the 3 people say yes." |
+| The colour | Nothing on the board mentions the colour or 5 answers. The lit edges stay the meter's neutral gray until the fifth answer. |
+| Tests first | `e2e/case-vote-hint.spec.ts` (7 tests) failed on the old hint and passes now. |
+| Existing tests | Eleven tests in `e2e/case-votes.spec.ts` expect the old sentences. They are not changed; the exact edits wait for the builder. `e2e/hints.spec.ts` passes. |
+| Not checked | Staging, a screen reader, and a real phone. |
+
+## December 16 — New steelman no longer warns about Yes or No (M7-3; F-02)
+The builder's note 3 of December 16: "Note options as positions, not Yes or No." is cut, because "People can do what they want." The loaded-word hint and the Why hint stay.
+
+| Check | Observed result |
+|---|---|
+| Options named Yes and No | No hint shows, in any capitals or with spaces around them. |
+| Other hints | A loaded word and a question that starts with Why still show their hints, in the same order. |
+| Tests first | The two tests in `web/test/question-hints-yes-no.test.ts` failed before the change. `e2e/question-hints-yes-no.spec.ts` passes. |
+| Existing tests | Two tests in `web/test/question-hints.test.ts` and four in `e2e/question-hints.spec.ts` expect the old hint. They are not changed; the exact edits wait for the builder. |
+| Not checked | Staging. |
+
+## December 16 — An option's menu without text under its items (M7-7; A-07, A-08)
+The builder's note 7 of December 16: Hide this column, Show only this column, and Delete "don't need description / explanations below them". A version's ⋯ menu had no such text, so only the option's menu changed.
+
+| Check | Observed result |
+|---|---|
+| The items | Rename, Delete, Hide this column, and Show only this column show their icon and name only. |
+| An item that can't be used | Delete with two options left, or Hide this column with one column left, stays faded. Its reason ("A question needs at least two options.", "At least one column stays visible.") is its hint, on hover and when the arrow keys reach it, and its description for a screen reader. Usable items have no hint. |
+| Products compared | GitHub's and Google Docs' menus keep an item to its name and explain a disabled one on hover (from memory). |
+| Tests first | `e2e/option-menu-plain.spec.ts` (2 tests) failed before the change and passes now. |
+| Existing tests | Four tests in `e2e/hide-columns.spec.ts` and two in `e2e/options.spec.ts` expect the old text under the items. They are not changed; the exact edits wait for the builder. Three motion and layout tests in `hide-columns.spec.ts` failed once with four workers and pass when run alone. |
+| Not checked | Staging, and a screen reader. |
+
+## December 16 — History and Settings as icons in the question's header (M7-8; J-03, I-01)
+The builder's note 8 of December 16: "the history and settings buttons don't need text. The icon is enough."
+
+| Check | Observed result |
+|---|---|
+| The buttons | At 1280 and 375 px, History and Settings are icons of 32 by 32 px, 2 px apart, as the comment button beside them is. Each keeps its name and shows it as a hint on hover and focus. The words were the only difference between the wide and the phone layouts, so their own styles are gone. Neither button had a count or a dot. |
+| Products compared | Google Docs shows version history as a clock icon with a tooltip, and Figma's toolbar has icons with tooltips (both from memory). |
+| Tests first | `e2e/head-icons.spec.ts` (3 tests) failed before the change and passes now. |
+| Existing tests | Two tests in `e2e/board-settings.spec.ts` and one in `e2e/history.spec.ts` expect the words. They are not changed; the exact edits wait for the builder. |
+| Not checked | Staging, a screen reader, and a real phone. |
+
+## December 16 — Your statistics, drawn, at the end of Your account (M7-6; L-09)
+The builder's note 6 of December 16: "The statistics in your account is boring right now. Make them less of sentences and more graphical. Move it to the bottom of settings in order though."
+
+| Check | Observed result |
+|---|---|
+| Where | Your statistics is the last group on Your account, above Sign out. The link from your own profile still lands on it after the groups above have loaded. |
+| The tiles | Each count is an icon, a big number, and a one-word label. Arguments and wordings also draw a hexagon for each, filled for those in their option's top three or leading their row. Past 14 the hexagons become one bar, which never looks empty when there are some or full when some are missing. A zero is lighter and has no fill. |
+| The sentences | Each tile's full sentence is its hint on hover and focus and its name for a screen reader. "Only you can see these numbers." is the hint of a lock beside the heading. |
+| A new account | Five outlined hexagons and "Nothing yet", with the sentence as the hint. |
+| Widths | At 1280, 375, and 320 px every tile holds its content, 1,234 included, and the axe scan passes. At 320 px the hint box was wider than the screen, so its width now counts its padding. |
+| Motion | The tiles rise into place one after another, as the lines did, and stay still under reduced motion. |
+| Products compared | GitHub's profile puts the number before a short noun (looked at on December 16). Stack Overflow's site refused the visit, so its grid of big numbers, Duolingo's tiles with an icon, and Apple Fitness's filled share are from memory. |
+| Tests first | Seven of the nine tests in `e2e/statistics-tiles.spec.ts` failed on the old page; the other two guard the link and reduced motion, which already worked. `web/test/statistics-tiles.test.ts` (4 tests) passes. |
+| Existing tests | Six tests in `e2e/statistics.spec.ts` expect the old sentences or the old place. They are not changed; the exact edits wait for the builder. |
+| Not checked | Staging, a screen reader, and a real phone. |
+
+## December 16 — Strongest case without its explanations (M7-9; E-01)
+The builder's note 9 of December 16: "all of that textual explanation can be cut. It's intuitive."
+
+| Check | Observed result |
+|---|---|
+| What is gone | The caption under each side's header, the notes for a side with one argument and with none, and the count of the arguments left on the board. The first card now sits as far under its header as on the board. |
+| What stays | The rank, the meter, the importance, and "best of 2" on each card, and the sentence a screen reader hears when the view opens, which nobody sees. |
+| A side with no arguments | The dashed outline of a card with a hexagon in it, where the first card would be. A screen reader hears "There are no arguments yet." |
+| Checked at | 1280 and 375 px, with four arguments, one, and none. The axe scan passes with an empty side. |
+| Tests first | `e2e/strongest-case-plain.spec.ts` (4 tests) failed on the old view and passes now. |
+| Existing tests | Two tests in `e2e/strongest-case.spec.ts` expect the caption and the notes. They are not changed; the exact edits wait for the builder. |
+| The zoom between views | At 1280 px, for a reader who can't add an option, the first card is now in the same place in both views, so when it is the one in the middle of the window, switching views moves nothing and no zoom plays. One test in `e2e/zoom-motion.spec.ts` relied on that card moving. Its proposed edit opens the board as the Owner, whose columns are narrower, and keeps every check. |
+| Not changed | The styles for the caption and the notes are in the prototype's stylesheet, which the prototype still uses. |
+| Not checked | Staging, a screen reader, and a real phone. |
 
 ## December 17 — A row opens and closes smoothly (M7; A-04, A-08, A-01, M-15)
 

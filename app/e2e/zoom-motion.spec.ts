@@ -295,7 +295,9 @@ async function vote(page: Page): Promise<void> {
 
 for (const width of WIDTHS) {
   test(`E-01 M-15: at ${width} px, the View switch scales the scene from the centred card in one animation on --sm-slow, and each view ends at its own layout`, async ({ board }) => {
-    const page = await board.open("jordan_w", { width });
+    // The Owner, whose board also has the column to add an option: for anyone else at 1280 px the first card is drawn in
+    // the same place in both views, so nothing would move.
+    const page = await board.open("maya.chen", { width });
     await settled(page);
     const centre = await centredCard(page);
 
@@ -313,7 +315,7 @@ for (const width of WIDTHS) {
     expect(await page.locator(".sm-scene").getAttribute("style")).toBeNull();
 
     // The same switch with no motion, on a second page, is today's layout.
-    const still = await board.open("jordan_w", { width });
+    const still = await board.open("maya.chen", { width });
     await still.emulateMedia({ reducedMotion: "reduce" });
     await view(still, "Strongest case").click();
     await settled(still);
@@ -323,7 +325,7 @@ for (const width of WIDTHS) {
     expect(toBoard.map((caught) => caught.on)).toEqual(["scene"]);
     expect(await othersThan(page, "board")).toBe(0);
     await finish(page, "board");
-    const fresh = await board.open("jordan_w", { width });
+    const fresh = await board.open("maya.chen", { width });
     await settled(fresh);
     expect(near(await places(page), await places(fresh), 1)).toEqual([]);
     expect(await page.locator(".sm-scene").getAttribute("style")).toBeNull();

@@ -25,10 +25,10 @@ interface Arrivals {
 /** Your account's rows. */
 const accountRows: Arrivals = { rows: [], first: 0 };
 /**
- * Your statistics' lines (L-09, M3d-14), staggered among themselves from one turn in, so they follow Username, which
- * enters at once. They keep a turn of their own so the rows above and below keep theirs.
+ * Your statistics' tiles (L-09, M3d-14), the last group on the page, staggered among themselves. They keep a turn of
+ * their own so the rows above keep theirs.
  */
-const statisticLines: Arrivals = { rows: [], first: 1 };
+const statisticTiles: Arrivals = { rows: [], first: 1 };
 /** Every row that has entered, so a row drawn twice (development's StrictMode) enters once. */
 const entered = new WeakSet<Element>();
 
@@ -56,7 +56,7 @@ export function useRowEntrance(row: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => arrive(accountRows, row.current));
 }
 
-/** A line of Your statistics rises into place the same way, after the lines above it. */
-export function useStatisticEntrance(line: RefObject<HTMLElement | null>): void {
-  useLayoutEffect(() => arrive(statisticLines, line.current));
+/** A tile of Your statistics rises into place the same way, after the tiles before it. */
+export function useStatisticEntrance(tile: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => arrive(statisticTiles, tile.current));
 }

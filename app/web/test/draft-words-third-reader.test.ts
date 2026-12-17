@@ -2,7 +2,7 @@
 // K-01, K-03): the side's globe says only what a side's draft does, since it
 // reads no sources the side already cites; the hover on a draft whose model
 // cited no new page doesn't speak of a check that never ran; and the side's
-// note is named by its visible label (WCAG 2.5.3).
+// note is named by the words it shows, its placeholder (WCAG 2.5.3).
 
 import { renderToString } from "react-dom/server";
 import { createElement } from "react";
@@ -25,11 +25,12 @@ test("M4g-8, K-03: the row's globe keeps its hover, and the side's globe says on
   expect(form(SIDE_DRAFT_WORDS)).not.toContain(ROW_DRAFT_WORDS.searchAbout);
 });
 
-test("M4g-5, K-03: each form's note is named by its visible label, with no other name over it", () => {
+test("M4g-5, K-03: each form's note is named by the words it shows as its placeholder", () => {
   for (const words of [ROW_DRAFT_WORDS, SIDE_DRAFT_WORDS]) {
     const html = form(words);
-    expect(html).toContain(`>${words.fieldLabel}</label>`);
-    expect(html).not.toMatch(/<textarea[^>]*aria-label=/);
+    const field = /<textarea[^>]*>/.exec(html)![0];
+    expect(field).toContain(`placeholder="${words.fieldLabel}"`);
+    expect(field).toContain(`aria-label="${words.fieldLabel}"`);
   }
   expect(SIDE_DRAFT_WORDS.fieldLabel).toBe("What should it look into? (optional)");
 });

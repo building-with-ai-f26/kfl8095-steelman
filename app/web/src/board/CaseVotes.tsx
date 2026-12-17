@@ -29,31 +29,37 @@ interface CaseVoteProps {
   announce(text: string): void;
 }
 
-// ── The sentences, word for word from the mock-up ──
-// The counts show from the first vote (the builder: "Show immediately."); only the hexagon's colour waits for 5 answers.
+// ── The sentences ──
+// The counts show from the first vote (the builder: "Show immediately."); only the hexagon's colour waits for 5 answers,
+// which the hint doesn't say (the builder, Dec 16: the hint "needs to be much shorter").
 const COLOUR_FROM = 5;
 // The number is said even when it is 0, because the name must hold the count drawn on the button (label in name).
 const agreeTotal = (agree: number) => (agree === 1 ? "1 person agrees with this case." : `${agree} people agree with this case.`);
-function ratioSentence({ yes, no }: CaseVotes): string {
+/** "2 of 3 people say yes", or "None of the 3 people say yes", without its full stop. */
+const ofThem = (yes: number, n: number) => (yes === 0 ? `None of the ${n} people say yes` : `${yes} of ${n} people ${yes === 1 ? "says" : "say"} yes`);
+/** "2 of 3 people say yes." for everyone who answered; null when nobody has. */
+function countSentence({ yes, no }: CaseVotes): string | null {
   const n = yes + no;
-  let said =
-    n === 0
-      ? "Nobody has answered yet."
-      : n === 1
-        ? yes
-          ? "The one person who answered says that the strongest arguments are represented here."
-          : "The one person who answered says that the strongest arguments are not yet represented here."
-        : yes === 0
-          ? `None of the ${n} people who answered say that the strongest arguments are represented here.`
-          : `${yes} of the ${n} people who answered ${yes === 1 ? "says" : "say"} that the strongest arguments are represented here.`;
-  if (n > 0 && n < COLOUR_FROM) said += " The colour shows after 5 answers.";
-  return said;
+  if (n === 0) return null;
+  if (n === 1) return yes ? "1 person says yes." : "1 person says no.";
+  return `${ofThem(yes, n)}.`;
 }
-function answerSentence(votes: CaseVotes): string | null {
-  if (!votes.myAgree) return "Agree with this case first.";
-  if (votes.myStrongest === true) return "You said that the strongest arguments are represented here.";
-  if (votes.myStrongest === false) return "You said that the strongest arguments are not yet represented here.";
-  return null;
+/**
+ * The hexagon's one short hint (M7-2), the same in the hint box and for a screen reader: the reader's own answer with
+ * the count, or what stands in their way, or the question, then the count.
+ */
+function hexHint(votes: CaseVotes, why: string | null, question: string): string {
+  const n = votes.yes + votes.no;
+  const count = countSentence(votes);
+  const mine = why === null && votes.myAgree ? votes.myStrongest : null;
+  if (mine !== null) {
+    const said = mine ? "You said yes." : "You said no.";
+    if (n === 1) return said;
+    const of = ofThem(votes.yes, n);
+    return mine ? `${of}, including you.` : `${of}. You said no.`;
+  }
+  const first = why ?? (votes.myAgree ? question : "Agree with this case first.");
+  return count ? `${first} ${count}` : first;
 }
 
 /** The thumbs-up and the hexagon for one side, before its comments button. */
@@ -68,8 +74,7 @@ export function CaseVoteControls({ option, view, mine, blocked, onPress, announc
   const answers = votes.yes + votes.no;
   const name = option.name;
   const question = "Are the strongest arguments for the case represented here?";
-  const said = answerSentence(votes);
-  const ratio = ratioSentence(votes);
+  const hint = hexHint(votes, blocked?.why ?? null, question);
   const mineNow = votes.myAgree ? votes.myStrongest : null;
   // The panel closes when the reader no longer agrees with this side, or can no longer vote.
   const showing = open && votes.myAgree && blocked === null;
@@ -112,7 +117,6 @@ export function CaseVoteControls({ option, view, mine, blocked, onPress, announc
   };
 
   const agreeTip = blocked ? blocked.why : votes.myAgree ? "You agree with this case." : "I agree with this case.";
-  const hexTip = blocked ? `${blocked.why} ${ratio}` : `${said ?? question} ${ratio}`;
   const hexNote = `${ids}-hex`;
   return (
     <>
@@ -142,7 +146,7 @@ export function CaseVoteControls({ option, view, mine, blocked, onPress, announc
         aria-expanded={showing}
         aria-label={`${question} ${answers === 1 ? "1 person has" : `${answers} people have`} answered.`}
         aria-describedby={blocked ? `${blocked.noteId} ${hexNote}` : hexNote}
-        data-tooltip={hexTip}
+        data-tooltip={hint}
         {...(mineNow !== null ? { "data-answered": mineNow ? "yes" : "no" } : {})}
         {...(blocked ? { "aria-disabled": true, "data-blocked": "" } : !votes.myAgree ? { "aria-disabled": true } : {})}
         onClick={pressHex}
@@ -155,7 +159,7 @@ export function CaseVoteControls({ option, view, mine, blocked, onPress, announc
         </span>
       </button>
       <span id={hexNote} hidden>
-        {blocked ? ratio : `${said ?? "You have not answered."} ${ratio}`}
+        {blocked ? hint.slice(blocked.why.length).trim() : hint}
       </span>
       {showing && <StrongestPanel question={question} answer={votes.myStrongest} hexButton={hexButton} onAnswer={answer} onClose={close} />}
     </>

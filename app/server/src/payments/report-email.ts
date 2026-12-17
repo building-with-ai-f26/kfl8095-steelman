@@ -27,6 +27,7 @@ import type { Db } from "../db/database.ts";
 import { resendEmail } from "../email.ts";
 import type { MarginReportSender } from "../email.ts";
 import { CHECK } from "../runner/check-model.ts";
+import { DRAFTS } from "../runner/draft-model.ts";
 import { PRICE_BANDS, PRICE_LIST } from "../runner/prices.ts";
 import type { BandedKind } from "../runner/prices.ts";
 import { repriceText } from "./reprice.ts";
@@ -54,8 +55,8 @@ export type MarginDelivery = { to: string; sender: MarginReportSender } | null;
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** The models a feature names today: the evidence check's, which is empty until record 007 names one. */
-export const NAMED_MODELS: readonly string[] = [CHECK.model];
+/** The models the features name (record 007): the evidence check's and the AI drafts', each once. */
+export const NAMED_MODELS: readonly string[] = [...new Set([CHECK.model, ...Object.values(DRAFTS).map((draft) => draft.model)])];
 
 /** Whether the daily job sends the email today: on Mondays, in UTC. */
 export function isReportDay(now: Date): boolean {

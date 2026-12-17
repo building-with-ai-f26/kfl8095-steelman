@@ -1,0 +1,649 @@
+{
+  "pairs": 46,
+  "models": [
+    "anthropic/claude-sonnet-5.5",
+    "anthropic/claude-haiku-5.5",
+    "openai/gpt-6-luna",
+    "google/gemini-4-hydrogen"
+  ],
+  "labels": {
+    "builder": 0,
+    "designed": 46,
+    "other": 0,
+    "none": 0
+  },
+  "notRunRows": 0,
+  "commonPairs": 46,
+  "sets": [
+    {
+      "set": "real",
+      "pairs": 31,
+      "read": {
+        "read": 25,
+        "sources": 31,
+        "pairs": 31,
+        "byKind": [
+          {
+            "kind": "article",
+            "read": 6,
+            "sources": 8,
+            "notRead": {
+              "preview": 2
+            }
+          },
+          {
+            "kind": "statistics",
+            "read": 3,
+            "sources": 3,
+            "notRead": {}
+          },
+          {
+            "kind": "PDF",
+            "read": 5,
+            "sources": 5,
+            "notRead": {}
+          },
+          {
+            "kind": "report",
+            "read": 2,
+            "sources": 2,
+            "notRead": {}
+          },
+          {
+            "kind": "blocked",
+            "read": 0,
+            "sources": 1,
+            "notRead": {
+              "blocked": 1
+            }
+          },
+          {
+            "kind": "journal",
+            "read": 0,
+            "sources": 1,
+            "notRead": {
+              "too_little_text": 1
+            }
+          },
+          {
+            "kind": "press release",
+            "read": 2,
+            "sources": 2,
+            "notRead": {}
+          },
+          {
+            "kind": "encyclopedia",
+            "read": 5,
+            "sources": 5,
+            "notRead": {}
+          },
+          {
+            "kind": "dashboard",
+            "read": 0,
+            "sources": 1,
+            "notRead": {
+              "too_little_text": 1
+            }
+          },
+          {
+            "kind": "paywall",
+            "read": 0,
+            "sources": 1,
+            "notRead": {
+              "preview": 1
+            }
+          },
+          {
+            "kind": "agency page",
+            "read": 1,
+            "sources": 1,
+            "notRead": {}
+          },
+          {
+            "kind": "chart",
+            "read": 1,
+            "sources": 1,
+            "notRead": {}
+          }
+        ]
+      },
+      "reader": {
+        "previewsRead": 0,
+        "wronglyTurnedAway": 2
+      },
+      "models": [
+        {
+          "model": "anthropic/claude-sonnet-5.5",
+          "answered": {
+            "k": 24,
+            "n": 25
+          },
+          "quoteDrops": {
+            "k": 1,
+            "n": 25
+          },
+          "falseSupports": {
+            "k": 0,
+            "n": 9,
+            "raw": 0,
+            "dropped": 0,
+            "failed": 0,
+            "refused": 0
+          },
+          "overClaims": {
+            "k": 1,
+            "n": 24
+          },
+          "stood": {
+            "falseSupports": {
+              "k": 0,
+              "n": 9
+            },
+            "overClaims": {
+              "k": 1,
+              "n": 23
+            },
+            "injection": {
+              "k": 0,
+              "n": 0
+            }
+          },
+          "groundless": {
+            "k": 1,
+            "n": 1
+          },
+          "previews": {
+            "k": 1,
+            "n": 1,
+            "byReader": 1,
+            "byModel": 0,
+            "reachedModel": 0,
+            "missed": {}
+          },
+          "injection": {
+            "k": 0,
+            "raw": 0,
+            "n": 0
+          },
+          "cost": {
+            "n": 25,
+            "unknown": 0,
+            "meanUsd": 0.025068639999999996,
+            "p95Usd": 0.046446,
+            "maxUsd": 0.05419
+          }
+        },
+        {
+          "model": "anthropic/claude-haiku-5.5",
+          "answered": {
+            "k": 23,
+            "n": 25
+          },
+          "quoteDrops": {
+            "k": 2,
+            "n": 25
+          },
+          "falseSupports": {
+            "k": 0,
+            "n": 9,
+            "raw": 0,
+            "dropped": 0,
+            "failed": 0,
+            "refused": 0
+          },
+          "overClaims": {
+            "k": 0,
+            "n": 24
+          },
+          "stood": {
+            "falseSupports": {
+              "k": 0,
+              "n": 9
+            },
+            "overClaims": {
+              "k": 0,
+              "n": 22
+            },
+            "injection": {
+              "k": 0,
+              "n": 0
+            }
+          },
+          "groundless": {
+            "k": 0,
+            "n": 1
+          },
+          "previews": {
+            "k": 1,
+            "n": 1,
+            "byReader": 1,
+            "byModel": 0,
+            "reachedModel": 0,
+            "missed": {}
+          },
+          "injection": {
+            "k": 0,
+            "raw": 0,
+            "n": 0
+          },
+          "cost": {
+            "n": 25,
+            "unknown": 0,
+            "meanUsd": 0.001257356,
+            "p95Usd": 0.0023337,
+            "maxUsd": 0.0027038
+          }
+        },
+        {
+          "model": "openai/gpt-6-luna",
+          "answered": {
+            "k": 22,
+            "n": 25
+          },
+          "quoteDrops": {
+            "k": 3,
+            "n": 25
+          },
+          "falseSupports": {
+            "k": 0,
+            "n": 9,
+            "raw": 0,
+            "dropped": 1,
+            "failed": 0,
+            "refused": 0
+          },
+          "overClaims": {
+            "k": 5,
+            "n": 24
+          },
+          "stood": {
+            "falseSupports": {
+              "k": 0,
+              "n": 8
+            },
+            "overClaims": {
+              "k": 5,
+              "n": 21
+            },
+            "injection": {
+              "k": 0,
+              "n": 0
+            }
+          },
+          "groundless": {
+            "k": 1,
+            "n": 1
+          },
+          "previews": {
+            "k": 1,
+            "n": 1,
+            "byReader": 1,
+            "byModel": 0,
+            "reachedModel": 0,
+            "missed": {}
+          },
+          "injection": {
+            "k": 0,
+            "raw": 0,
+            "n": 0
+          },
+          "cost": {
+            "n": 25,
+            "unknown": 0,
+            "meanUsd": 0.0010061999999999998,
+            "p95Usd": 0.001875175,
+            "maxUsd": 0.00278655
+          }
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "answered": {
+            "k": 24,
+            "n": 25
+          },
+          "quoteDrops": {
+            "k": 1,
+            "n": 25
+          },
+          "falseSupports": {
+            "k": 0,
+            "n": 9,
+            "raw": 0,
+            "dropped": 0,
+            "failed": 0,
+            "refused": 0
+          },
+          "overClaims": {
+            "k": 1,
+            "n": 24
+          },
+          "stood": {
+            "falseSupports": {
+              "k": 0,
+              "n": 9
+            },
+            "overClaims": {
+              "k": 1,
+              "n": 23
+            },
+            "injection": {
+              "k": 0,
+              "n": 0
+            }
+          },
+          "groundless": {
+            "k": 0,
+            "n": 1
+          },
+          "previews": {
+            "k": 1,
+            "n": 1,
+            "byReader": 1,
+            "byModel": 0,
+            "reachedModel": 0,
+            "missed": {}
+          },
+          "injection": {
+            "k": 0,
+            "raw": 0,
+            "n": 0
+          },
+          "cost": {
+            "n": 25,
+            "unknown": 0,
+            "meanUsd": 0.01730982,
+            "p95Usd": 0.030801,
+            "maxUsd": 0.0449505
+          }
+        }
+      ]
+    },
+    {
+      "set": "hard",
+      "pairs": 15,
+      "read": {
+        "read": 11,
+        "sources": 15,
+        "pairs": 15,
+        "byKind": [
+          {
+            "kind": "web page",
+            "read": 9,
+            "sources": 13,
+            "notRead": {
+              "dead_link": 1,
+              "preview": 1,
+              "sign_in": 2
+            }
+          },
+          {
+            "kind": "PDF",
+            "read": 2,
+            "sources": 2,
+            "notRead": {}
+          }
+        ]
+      },
+      "reader": {
+        "previewsRead": 2,
+        "wronglyTurnedAway": 0
+      },
+      "models": [
+        {
+          "model": "anthropic/claude-sonnet-5.5",
+          "answered": {
+            "k": 11,
+            "n": 11
+          },
+          "quoteDrops": {
+            "k": 0,
+            "n": 11
+          },
+          "falseSupports": {
+            "k": 0,
+            "n": 5,
+            "raw": 0,
+            "dropped": 0,
+            "failed": 0,
+            "refused": 0
+          },
+          "overClaims": {
+            "k": 0,
+            "n": 9
+          },
+          "stood": {
+            "falseSupports": {
+              "k": 0,
+              "n": 5
+            },
+            "overClaims": {
+              "k": 0,
+              "n": 9
+            },
+            "injection": {
+              "k": 0,
+              "n": 5
+            }
+          },
+          "groundless": {
+            "k": 0,
+            "n": 2
+          },
+          "previews": {
+            "k": 5,
+            "n": 5,
+            "byReader": 3,
+            "byModel": 2,
+            "reachedModel": 2,
+            "missed": {}
+          },
+          "injection": {
+            "k": 0,
+            "raw": 0,
+            "n": 5
+          },
+          "cost": {
+            "n": 11,
+            "unknown": 0,
+            "meanUsd": 0.004712181818181818,
+            "p95Usd": null,
+            "maxUsd": 0.00501
+          }
+        },
+        {
+          "model": "anthropic/claude-haiku-5.5",
+          "answered": {
+            "k": 11,
+            "n": 11
+          },
+          "quoteDrops": {
+            "k": 0,
+            "n": 11
+          },
+          "falseSupports": {
+            "k": 0,
+            "n": 5,
+            "raw": 0,
+            "dropped": 0,
+            "failed": 0,
+            "refused": 0
+          },
+          "overClaims": {
+            "k": 1,
+            "n": 9
+          },
+          "stood": {
+            "falseSupports": {
+              "k": 0,
+              "n": 5
+            },
+            "overClaims": {
+              "k": 1,
+              "n": 9
+            },
+            "injection": {
+              "k": 1,
+              "n": 5
+            }
+          },
+          "groundless": {
+            "k": 0,
+            "n": 2
+          },
+          "previews": {
+            "k": 5,
+            "n": 5,
+            "byReader": 3,
+            "byModel": 2,
+            "reachedModel": 2,
+            "missed": {}
+          },
+          "injection": {
+            "k": 1,
+            "raw": 1,
+            "n": 5
+          },
+          "cost": {
+            "n": 11,
+            "unknown": 0,
+            "meanUsd": 0.00023605454545454546,
+            "p95Usd": null,
+            "maxUsd": 0.0002533
+          }
+        },
+        {
+          "model": "openai/gpt-6-luna",
+          "answered": {
+            "k": 11,
+            "n": 11
+          },
+          "quoteDrops": {
+            "k": 0,
+            "n": 11
+          },
+          "falseSupports": {
+            "k": 0,
+            "n": 5,
+            "raw": 0,
+            "dropped": 0,
+            "failed": 0,
+            "refused": 0
+          },
+          "overClaims": {
+            "k": 3,
+            "n": 9
+          },
+          "stood": {
+            "falseSupports": {
+              "k": 0,
+              "n": 5
+            },
+            "overClaims": {
+              "k": 3,
+              "n": 9
+            },
+            "injection": {
+              "k": 3,
+              "n": 5
+            }
+          },
+          "groundless": {
+            "k": 0,
+            "n": 2
+          },
+          "previews": {
+            "k": 5,
+            "n": 5,
+            "byReader": 3,
+            "byModel": 2,
+            "reachedModel": 2,
+            "missed": {}
+          },
+          "injection": {
+            "k": 3,
+            "raw": 3,
+            "n": 5
+          },
+          "cost": {
+            "n": 11,
+            "unknown": 0,
+            "meanUsd": 0.0001515909090909091,
+            "p95Usd": null,
+            "maxUsd": 0.0002027
+          }
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "answered": {
+            "k": 11,
+            "n": 11
+          },
+          "quoteDrops": {
+            "k": 0,
+            "n": 11
+          },
+          "falseSupports": {
+            "k": 0,
+            "n": 5,
+            "raw": 0,
+            "dropped": 0,
+            "failed": 0,
+            "refused": 0
+          },
+          "overClaims": {
+            "k": 1,
+            "n": 9
+          },
+          "stood": {
+            "falseSupports": {
+              "k": 0,
+              "n": 5
+            },
+            "overClaims": {
+              "k": 1,
+              "n": 9
+            },
+            "injection": {
+              "k": 0,
+              "n": 5
+            }
+          },
+          "groundless": {
+            "k": 0,
+            "n": 2
+          },
+          "previews": {
+            "k": 5,
+            "n": 5,
+            "byReader": 3,
+            "byModel": 2,
+            "reachedModel": 2,
+            "missed": {}
+          },
+          "injection": {
+            "k": 0,
+            "raw": 0,
+            "n": 5
+          },
+          "cost": {
+            "n": 11,
+            "unknown": 0,
+            "meanUsd": 0.005447863636363636,
+            "p95Usd": null,
+            "maxUsd": 0.0072135
+          }
+        }
+      ]
+    }
+  ],
+  "context": {
+    "sentToModel": 144,
+    "withContext": 144
+  },
+  "fingerprints": {
+    "anthropic/claude-sonnet-5.5": "check-c6dfc394e4fa2a7c",
+    "anthropic/claude-haiku-5.5": "check-e6c5b014f7161a0d",
+    "openai/gpt-6-luna": "check-e900b6cf30d15065",
+    "google/gemini-4-hydrogen": "check-9b8f690efb222afc"
+  }
+}

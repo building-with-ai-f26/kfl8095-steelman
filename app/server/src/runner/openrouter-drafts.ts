@@ -10,9 +10,9 @@
 // refusal comes back refused, and an error inside a 200, a key at its cap
 // (402), no route, a timeout, and an answer it can't read come back failed.
 //
-// It sends nothing for a kind whose model is empty (record 007 names none
-// yet) or whose price on the list is still an estimate, for a job started for
-// another prompt version, and for a request whose worst case is more than the
+// It sends nothing for a kind whose model is empty or whose price on the list
+// is still an estimate, as the drafts with sources are until a live search's
+// cost is measured (record 007), for a job started for another prompt version, and for a request whose worst case is more than the
 // job may still spend. The drafts without sources (M4g-7) go through the same
 // gates, with one write step each (Dec 16). An answer's cost is its usage.cost, or the request's
 // worst case when that is missing.

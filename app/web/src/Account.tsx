@@ -11,10 +11,9 @@
 // username to confirm a deletion is GitHub's way too (checked on
 // docs.github.com). Sign out sits at the foot of the card, above Delete
 // account, as in the prototype; GitHub and Google keep it last in the account
-// menu too (from memory). Your statistics (L-09, M3d-14) follows Username:
-// counts of what you wrote, each said as a sentence, as Wikipedia's
-// Special:Contributions says "A user with 15,156 edits." (checked Nov 25),
-// with zeros shown quieter, as the prototype's profile Points do. With
+// menu too (from memory). Your statistics (L-09, M3d-14) is the last group
+// (M7-6): counts of what you wrote, as numbers with short labels, hexagons,
+// and bars, with zeros shown quieter, as the prototype's profile Points do. With
 // bought credits left, Delete account says how many are lost and offers
 // Refund first (M4d-6), as OpenRouter warns that unused credits are forfeited
 // and Google asks you to spend a Play balance before closing an account (both
@@ -44,8 +43,8 @@ import { TitleBar, usePlaceBefore } from "./BackLink.tsx";
 import { forgetPlaces, rememberPlace } from "./places.ts";
 import { busyButton } from "./busy.ts";
 import { useRowEntrance, useStatisticEntrance } from "./rows.ts";
-import { statisticLines } from "./statistics.ts";
-import type { StatisticLine } from "./statistics.ts";
+import { MOST_HEXAGONS, NOTHING_YET, barPercent, statisticTiles } from "./statistics.ts";
+import type { Share, StatisticTile } from "./statistics.ts";
 import type { IconName } from "./icons.tsx";
 
 const DELETED = "deleted_account";
@@ -148,20 +147,6 @@ export function Account() {
             <ChangeUsername username={account.username ?? ""} onChanged={(username) => setAccount({ ...account, username })} onStatus={setStatus} />
             {account.email && <ChangeEmail email={account.email} onChanged={(email) => setAccount({ ...account, email })} onStatus={setStatus} />}
           </div>
-          {/* ph-no-capture: what you wrote is counted for you alone, so analytics and screen replays don't see it (L-09). */}
-          <div id="statistics" className="sm-rgroup sm-stats ph-no-capture">
-            <h2>Your statistics</h2>
-            <p className="sm-stats-note">Only you can see these numbers.</p>
-            {statistics === "failed" ? (
-              <p className="sm-stats-failed">Steelman couldn’t count what you wrote. Reload the page to try again.</p>
-            ) : (
-              <ul className="sm-stats-list">
-                {statisticLines(statistics).map((line) => (
-                  <Statistic key={line.name} line={line} />
-                ))}
-              </ul>
-            )}
-          </div>
           {/* As Notion: Google signs in to the account with the same email, so there's nothing to connect or
               disconnect (M2-8b). Accounts without an email are the demo's test people, who can't sign in. */}
           {account.email && (
@@ -203,6 +188,17 @@ export function Account() {
                 </a>
               </span>
             </Row>
+          </div>
+          {/* The last group (the builder, Dec 16). ph-no-capture: what you wrote is counted for you alone, so analytics
+              and screen replays don't see it (L-09). */}
+          <div id="statistics" className="sm-rgroup sm-stats ph-no-capture">
+            <div className="sm-stats-head">
+              <h2>Your statistics</h2>
+              <span className="sm-stats-lock" role="img" tabIndex={0} aria-label={ONLY_YOU} data-tooltip={ONLY_YOU}>
+                <Icon name="lock" size={14} />
+              </span>
+            </div>
+            {statistics === "failed" ? <p className="sm-stats-failed">Steelman couldn’t count what you wrote. Reload the page to try again.</p> : <Statistics counts={statistics} />}
           </div>
           <div ref={end} className="sm-account-end">
             <button ref={signOutButton} type="button" className="sm-button sm-signout cursor-interaction" {...busyButton(signingOut)} onClick={() => void leave()}>
@@ -454,24 +450,82 @@ function AiGroup({ onChange, openHistory }: { onChange(status: string): void; op
   );
 }
 
-const STATISTIC_ICONS: Record<StatisticLine["name"], IconName> = {
+const ONLY_YOU = "Only you can see these numbers.";
+
+const STATISTIC_ICONS: Record<StatisticTile["name"], IconName> = {
   arguments: "arrow-up-down",
   wordings: "arrow-left-right",
   sources: "paperclip",
   comments: "message-square",
   boards: "layout-grid",
-  nothing: "pencil",
 };
 
-/** One line of Your statistics, with the icon the prototype's profile gives the same kind of count. */
-function Statistic({ line }: { line: StatisticLine }) {
+/**
+ * Your statistics as a grid of tiles (M7-6): an icon, a big number, a short label, and for arguments and wordings
+ * the share in their option's top three or leading their row. The number over its short noun is how GitHub's profile
+ * counts followers; the grid of tiles is Duolingo's and Stack Overflow's; and the filled share is Apple Fitness's ring,
+ * drawn with Steelman's hexagon (GitHub checked Dec 16, the others from memory).
+ */
+function Statistics({ counts }: { counts: AccountStatistics }) {
+  const tiles = statisticTiles(counts);
+  if (!tiles.length) return <NothingYet />;
+  return (
+    <ul className="sm-stats-grid">
+      {tiles.map((tile) => (
+        <Statistic key={tile.name} tile={tile} />
+      ))}
+    </ul>
+  );
+}
+
+/** One count. Its full sentence is its hint, on hover and focus, and its name for a screen reader. */
+function Statistic({ tile }: { tile: StatisticTile }) {
   const item = useRef<HTMLLIElement>(null);
   useStatisticEntrance(item);
   return (
-    <li ref={item} className="sm-stat" data-zero={line.zero ? "" : undefined}>
-      <Icon name={STATISTIC_ICONS[line.name]} size={16} />
-      <span>{line.text}</span>
+    <li ref={item} data-statistic={tile.name}>
+      <div className="sm-stat" role="img" tabIndex={0} aria-label={tile.text} data-tooltip={tile.text} data-zero={tile.zero ? "" : undefined}>
+        <Icon name={STATISTIC_ICONS[tile.name]} size={16} />
+        <span className="sm-stat-value">{tile.value}</span>
+        <span className="sm-stat-label">{tile.label}</span>
+        {tile.share && <ShareMark share={tile.share} />}
+      </div>
     </li>
+  );
+}
+
+/** A new account's statistics: hexagons waiting to be filled. */
+function NothingYet() {
+  return (
+    <div className="sm-stats-nothing" role="img" tabIndex={0} aria-label={NOTHING_YET} data-tooltip={NOTHING_YET}>
+      <Hexagons share={{ some: 0, of: 5 }} />
+      <span>Nothing yet</span>
+    </div>
+  );
+}
+
+/** A hexagon for each, filled for the ones that count; past one line of them, a bar filled by their share. */
+function ShareMark({ share }: { share: Share }) {
+  if (share.of <= MOST_HEXAGONS) return <Hexagons share={share} />;
+  return (
+    <span className="sm-stat-bar">
+      <span style={{ width: `${barPercent(share)}%` }} />
+    </span>
+  );
+}
+
+const HEX_WIDE = 14;
+/** One point-up hexagon, as the logo and the hexagon on a side's header are, 5.5 units from its centre to each corner. */
+const HEX_CORNERS = Array.from({ length: 6 }, (_, k) => [5.5 * Math.cos(Math.PI / 6 + (k * Math.PI) / 3), 5.5 * Math.sin(Math.PI / 6 + (k * Math.PI) / 3)] as const);
+
+function Hexagons({ share }: { share: Share }) {
+  const width = share.of * HEX_WIDE;
+  return (
+    <svg className="sm-stat-hexes" width={width} height={14} viewBox={`0 0 ${width} 14`} aria-hidden="true">
+      {Array.from({ length: share.of }, (_, at) => (
+        <polygon key={at} data-on={at < share.some ? "" : undefined} points={HEX_CORNERS.map(([x, y]) => `${(x + 5.5 + at * HEX_WIDE).toFixed(2)},${(y + 7).toFixed(2)}`).join(" ")} />
+      ))}
+    </svg>
   );
 }
 
