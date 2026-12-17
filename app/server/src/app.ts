@@ -48,7 +48,7 @@ import {
   purchaseInput,
   spaceAiInput,
 } from "@steelman/shared";
-import type { EmailInviteDone, AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer } from "@steelman/shared";
+import type { EmailInviteDone, AccountJobs, AccountPurchases, RefundPurchaseAnswer, StartPurchaseAnswer, Clock, IdSource, PublicConfig, RefusalReason, Role, StopJobAnswer, TestJobAnswer, CheckStartAnswer, DraftStartAnswer, SideDraftStartAnswer, AiStarts } from "@steelman/shared";
 import { createEvents } from "./events.ts";
 import type { ServerEvent } from "./events.ts";
 import { accessOf, entryTo, joinByLink, spaceClosedFor, spaceShownTo } from "./access.ts";
@@ -282,6 +282,10 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   });
   const policy = contentSecurityPolicy(analytics);
   const saved = createEvents(analytics, sendEvent);
+  // What AI can be started here (K-04). Without a queue there is nothing to run a job, so none can. In production no
+  // draft's model is named yet (record 007), so drafts and the test job can't. The routes that start a job ask this, and
+  // so does what the page is told, so a control never shows where its start would be refused as not there.
+  const aiStarts: AiStarts | null = jobs ? { checks: true, drafts: jobs.environment !== "production" } : null;
   // When the site's address is https, every answer tells the browser to use https here for a year, so a later
   // visit typed as http:// never leaves the browser unencrypted (M-07, F20, M3d-29). A local run on http
   // sends none. It leaves out includeSubDomains and preload, because both are hard to undo and the other names
@@ -297,7 +301,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
 
   // What the web app needs to know before it draws anything. The PostHog key is public (it can only send events),
   // but it comes from the service's settings so one build of the web app runs anywhere, with analytics or without.
-  app.get("/api/config", (): PublicConfig => ({ analytics: analytics ?? null }));
+  // The same goes for AI (K-04, Dec 17): the page shows AI's controls only where the routes below would take a start.
+  app.get("/api/config", (): PublicConfig => ({ analytics: analytics ?? null, ...(aiStarts ? { ai: aiStarts } : {}) }));
 
   if (webDirectory) serveWebApp(app, webDirectory, signInDependencies?.origin);
 
@@ -496,7 +501,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   // Your AI jobs (K-02, K-04, M4c-5; plans/ai-buildout.md §4, "Progress has its own endpoint"): those queued or
   // running and your last 10 that ended, after the sweep, with whether the test job can be started here, its price,
   // your balance, and the service's time. The request names no account: it is always the asker's.
-  const canTest = jobs !== undefined && jobs.environment !== "production";
+  const canTest = aiStarts?.drafts ?? false;
   app.get("/api/account/jobs", async (request, reply) => {
     const person = request.person;
     if (person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
@@ -505,7 +510,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     // kind's price now in the price table (M4j-5), so a button's face and the lock's sentence say what a start charges.
     const now = clock.now();
     const prices = await currentPrices(db, now);
-    const drafts = jobs !== undefined && jobs.environment !== "production";
+    const drafts = aiStarts?.drafts ?? false;
     // The raises waiting to take effect (M4j-7), for the kinds whose price this list carries, so a hint can say each one.
     const offered = (kind: string) => kind === "check" || (drafts && kind !== "test");
     const paused = Object.values(prices)
@@ -570,7 +575,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   // for AI. Without a queue there is nothing to run it, and in production no draft's model is named yet (record 007),
   // so the route isn't there. Each refusal carries its reason and its numbers (jobStartReply).
   app.post<{ Params: { board: string; argument: string } }>("/api/boards/:board/arguments/:argument/drafts", async (request, reply) => {
-    if (!jobs || jobs.environment === "production") return reply.code(404).send({ reason: "not_found" });
+    if (!jobs || !aiStarts?.drafts) return reply.code(404).send({ reason: "not_found" });
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const { board, argument } = request.params;
     if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(argument).success) return reply.code(404).send({ reason: "not_found" });
@@ -586,7 +591,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   // an optional note that steers AI's search. The same 404s as a row's draft: no queue, or production before a draft's
   // model is named.
   app.post<{ Params: { board: string; option: string } }>("/api/boards/:board/options/:option/drafts", async (request, reply) => {
-    if (!jobs || jobs.environment === "production") return reply.code(404).send({ reason: "not_found" });
+    if (!jobs || !aiStarts?.drafts) return reply.code(404).send({ reason: "not_found" });
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
     const { board, option } = request.params;
     if (!boardIdInput.safeParse(board).success || !itemIdInput.safeParse(option).success) return reply.code(404).send({ reason: "not_found" });
