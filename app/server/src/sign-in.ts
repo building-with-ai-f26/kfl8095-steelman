@@ -24,6 +24,7 @@ import { sql } from "kysely";
 import type { Kysely } from "kysely";
 import { CODE_LASTS_MINUTES, SESSION_LASTS_DAYS, emailAddress, isAllowedUsername, USERNAME } from "@steelman/shared";
 import type { Clock, IdSource } from "@steelman/shared";
+import { giveStartCredits } from "./credits.ts";
 import type { Db } from "./db/database.ts";
 import type { EmailSender } from "./email.ts";
 import { claimFirstUsername } from "./username.ts";
@@ -211,8 +212,20 @@ export function createSignIn({ db, clock, ids, origin, secret, email, google }: 
             // ?error=ACCOUNT_SUSPENDED.
             const account = await db.selectFrom("account").select("suspended_at").where("id", "=", session.userId).executeTakeFirst();
             if (account?.suspended_at) throw new APIError("FORBIDDEN", { code: SUSPENDED, message: "This account is suspended." });
+            // Every account starts with free credits (K-04, Dec 17). They are given here and not where the account is made,
+            // because Better Auth runs its hook after that write, so a crash between the two would lose them. Without a
+            // session nobody can use the account, so none is ever used before its credits are there.
+            await giveStartCredits(db, session.userId, clock.now());
             // Better Auth merges what this returns over the session, so the two are blanked rather than left out.
             return { data: { ...session, userAgent: undefined, ipAddress: undefined } };
+          },
+        },
+        update: {
+          // Better Auth renews a session in use once a day. That reaches a person the version before this one signed up
+          // while it was being replaced, who has a session and no starting credits. A session that ended at that moment
+          // was not renewed, and Better Auth then passes null, whatever its types say.
+          after: async (session: { userId: string } | null) => {
+            if (session) await giveStartCredits(db, session.userId, clock.now());
           },
         },
       },

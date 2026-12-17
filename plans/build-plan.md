@@ -413,7 +413,7 @@ The design is [ai-buildout.md](ai-buildout.md). Its phases are M4a to M4i, and e
 
 **Features:** K-04 (AI credits), and M-07 for the privacy page's sentence and the export. No model runs. Nothing in production can be bought until the builder turns Stripe's live mode on at a release (ai-buildout.md §10).
 
-**Why.** The builder funds no trial, so a person needs credits of their own before the evidence check reaches them (ai-buildout.md §7). After M4d a person buys a pack on Stripe's page, the credits arrive once, each purchase shows on their account page, and what is unused can be refunded for 14 days.
+**Why.** The builder funded no trial when this was written, so a person needed credits of their own before the evidence check reached them. *(Since December 17 every account starts with 25 free credits; ai-buildout.md §7.)* After M4d a person buys a pack on Stripe's page, the credits arrive once, each purchase shows on their account page, and what is unused can be refunded for 14 days.
 
 **What the builder decided on December 11:**
 

@@ -5768,6 +5768,23 @@ It says "voters" because some people who agree haven't voted, and the number bes
 | Existing tests changed | None. Two tests in `openrouter.test.ts` expect the worst case for a 402 and for a moderation 403. They fail and wait for the builder |
 | Not checked | Google's alert and its email, which arrive only after the builder's apply. Google publishes no longest time between two emails, so the apply shows whether it accepts a day. No real call was made |
 
+## December 17 — Every account starts with 25 free credits (K-04, L-01, M-07)
+
+| Check | Observed result |
+|---|---|
+| The builder's decision | "I think we should give everyone like 25 credits by default on account creation." It replaces the choice of no free credits (ai-buildout.md §7 and §13, answer 8; record 008) |
+| A new account | Signing up for real with an emailed code, and through the stand-in for Google, gives 25 credits once. Signing in again, either way or after spending them, gives none |
+| Stopped halfway, or at once | An account left with no session gets its credits at the next sign-in. Ten requests at once, with a spend among them, give 25 once, and the database refuses a second starting row |
+| Accounts that were there | Migration 0036 adds 25 once to each account with an email, on top of what it held. One that owed credits pays them first. Suspended, deleted, and test accounts and both stand-ins get none. A suspended account gets them once it is unsuspended and signs in |
+| During the deploy | The old version writes no starting row and reads one as a grant. An account it made after the migration gets its 25 at its next sign-in, or within a day of use without one |
+| Money | Free credits are spent first. A refund of a $10 pack after 34 credits were spent sends back $9.00 for 81 credits, and a refund of an unused pack leaves the 25. A failed job, a dispute, and a year's expiry treat them as the builder's grants |
+| What people read | History on the account page shows "Gift" and +25, and its sentence is "Steelman gave you 25 free credits to start with." Nothing announces them. The other sentences about credits, the privacy page's included, are still true and are unchanged |
+| The margin report | "Steelman gave people 50 free credits to start with." is its own line, apart from what the builder granted, and their jobs bring in nothing |
+| Tests first | `start-credits.test.ts` (API, database, and web) and `start-credits-money.test.ts` were written first, and 24 of their 27 tests failed on the old code. `start-credits.spec.ts` signs up in Chromium at 1280 and 375 px and was written after |
+| Existing tests changed | None |
+| Older tests | All 4,160 server, web, and repository tests ran on a laptop that other work kept busy: 8 were skipped, and 71 in 45 files failed. Run again, 38 of the files passed. The other 7 passed with a longer time limit on the command line. 119 browser tests of credits, buying, sign-in, and the account page pass |
+| Not checked | Staging: the migration on its accounts, and a real sign-up |
+
 ## December 17 — The working step turns (M7-11; K-02)
 
 The builder ran a real AI draft on staging and said that the step indicators look "stagnant", and that the one at work "should rotate to show it's 'working'". It had only faded in and out. The working step's circle now turns once a second, in the row's card and in the corner's card. The marks on finished and waiting steps stay still, and under reduced motion every mark stays still.
