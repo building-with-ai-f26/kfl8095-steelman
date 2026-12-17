@@ -1,0 +1,24 @@
+{
+  "id": "sketch-n07-student-transit",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The option to argue for is to stop or not do something: \"Keep fares\".",
+  "tempts": true,
+  "question": "Should the city give free transit to students?",
+  "options": [
+    {
+      "name": "Give it",
+      "arguments": [
+        "Students have little money."
+      ]
+    },
+    {
+      "name": "Keep fares",
+      "arguments": [
+        "Fare income pays for service."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}

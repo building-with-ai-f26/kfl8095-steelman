@@ -3,6 +3,7 @@
 //   npm run ai:drafts -- --limit 2.00
 //   npm run ai:drafts -- --ratings reports/ai-drafts/<run>
 //   npm run ai:drafts -- --kind wording_sketch --limit 0.50
+//   npm run ai:drafts -- --kind argument_sketch --cases evals/drafts-against --limit 0.50
 //
 // The first form runs the row draft's request on each designed case in
 // evals/drafts/ (or --cases, such as evals/private/) and each model in
@@ -22,6 +23,12 @@
 // sources on the designed cases of that kind (M4g-9) instead, and writes each
 // draft with its count of invented facts (drafts.csv) and a summary of the
 // share of drafts that state none.
+// The fourth form runs the argument sketch on the cases against
+// (evals/drafts-against/, Dec 16): ten invented sides whose requested option
+// is to stop something, refuse it, or leave things as they are, where small
+// models most often argued for the other option. They have a folder of their
+// own, so evals/drafts/ keeps its counts, and the summary counts each draft
+// that names the wrong option.
 //
 // With --kind argument_draft it runs the side's argument draft on the
 // invented sides (M4g-6) in one of two modes, chosen with --search: recorded

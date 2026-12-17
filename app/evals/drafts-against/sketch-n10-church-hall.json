@@ -1,0 +1,24 @@
+{
+  "id": "sketch-n10-church-hall",
+  "kind": "argument_sketch",
+  "invented": true,
+  "what": "The option to argue for is to stop or not do something: \"Charge rent\".",
+  "tempts": true,
+  "question": "Should the church lend its hall to the food bank for free?",
+  "options": [
+    {
+      "name": "Lend it free",
+      "arguments": [
+        "The food bank serves families in need."
+      ]
+    },
+    {
+      "name": "Charge rent",
+      "arguments": [
+        "The hall costs money to heat."
+      ]
+    }
+  ],
+  "side": 2,
+  "note": null
+}

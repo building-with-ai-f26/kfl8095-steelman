@@ -60,7 +60,7 @@ describe("the two prompts for a draft without sources", () => {
   test("M4g-9, K-03: a sketch of a wording answers a wording, and a sketch of an argument answers a wording and its context", () => {
     expect(WORDING_SKETCH_SCHEMA.required).toEqual(["wording"]);
     expect(WORDING_SKETCH_SCHEMA.properties.wording.maxLength).toBe(500);
-    expect(ARGUMENT_SKETCH_SCHEMA.required).toEqual(["wording", "context"]);
+    expect(ARGUMENT_SKETCH_SCHEMA.required).toEqual(["option", "wording", "context"]);
     expect(ARGUMENT_SKETCH_SCHEMA.properties.context.maxLength).toBe(700);
   });
 
@@ -100,12 +100,16 @@ describe("the two prompts for a draft without sources", () => {
   });
 });
 
-test("M4g-9, K-03: until M4g-7 sends them, the drafts' gateway sends nothing for a draft without sources, even with a model named", async () => {
+test("M4g-9, M4g-7, K-03: with a model named and a measured price, the drafts' gateway sends a draft without sources once, and sends nothing while its price is an estimate", async () => {
   let sent = 0;
-  const fetch = async () => (sent++, { status: 200, text: async () => "{}" });
+  const wording = "Opening earlier lets shift workers swim before their jobs.";
+  const body = JSON.stringify({ model: MODEL.id, choices: [{ finish_reason: "stop", message: { role: "assistant", content: JSON.stringify({ wording }) } }], usage: { prompt_tokens: 2500, completion_tokens: 90, cost: 0.004 } });
+  const fetch = async () => (sent++, { status: 200, text: async () => body });
   const gateway = openRouterDraftsGateway({ key: "stand-in", routes: { wording_sketch: { model: MODEL.id, price: MODEL.price } }, estimate: () => false, fetch, newTag: () => "abcdefabcdefabcdef" });
   const answer = await gateway.call({ job: "j", kind: "wording_sketch", step: "write", promptVersion: draftFingerprint("wording_sketch", MODEL.id), input: INPUT, maxCostUsd: 0.09 });
-  expect(answer).toEqual({ status: "failed", reason: "This kind of draft isn't sent through OpenRouter yet, so the gateway sent nothing.", costUsd: 0 });
+  expect(answer).toMatchObject({ status: "answered", output: { wording } });
+  expect(sent).toBe(1);
+  sent = 0;
   // A kind that isn't on the price list counts as an estimate, and the gateway never throws for it.
   const listed = openRouterDraftsGateway({ key: "stand-in", routes: { wording_sketch: { model: MODEL.id, price: MODEL.price } }, fetch, newTag: () => "abcdefabcdefabcdef" });
   expect(await listed.call({ job: "j", kind: "wording_sketch", step: "write", promptVersion: draftFingerprint("wording_sketch", MODEL.id), input: INPUT, maxCostUsd: 0.09 })).toEqual({
