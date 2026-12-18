@@ -116,6 +116,11 @@ interface CommentsProps {
   onReply(threadId: string, id: string, body: string): Promise<string | null>;
   /** Resolves or reopens a thread (M3b-12): null once it's done, or why it wasn't. */
   onResolve(threadId: string, resolved: boolean): Promise<string | null>;
+  /**
+   * Whether the reader may resolve and reopen a thread, by its first comment: its author, the author of the wording
+   * it's on, or a moderator (the `resolve` rule, the class simulation of Dec 17). Everyone may when it's left out.
+   */
+  mayResolve?(thread: CommentRow): boolean;
   /** Deletes the reader's own comment (M3b-12): null once it's deleted, or why it wasn't. */
   onDelete(id: string): Promise<string | null>;
   /** Copies a comment's address (M3b-13) and says so. */
@@ -152,7 +157,7 @@ interface Folding {
   reply: CommentRow | null;
 }
 
-export function Comments({ target, view, question, reader, draft, onDraft, onSend, onReply, onResolve, onDelete, onCopyLink, mayHide = false, onHide, arrive = null, announce, onClose }: CommentsProps) {
+export function Comments({ target, view, question, reader, draft, onDraft, onSend, onReply, onResolve, mayResolve = () => true, onDelete, onCopyLink, mayHide = false, onHide, arrive = null, announce, onClose }: CommentsProps) {
   const drawer = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const replyField = useRef<HTMLTextAreaElement>(null);
@@ -473,7 +478,7 @@ export function Comments({ target, view, question, reader, draft, onDraft, onSen
     const actions: CommentActions | null = standing
       ? {
           reply: !reply && !thread.comment.resolved ? () => openReply(thread.comment.id) : undefined,
-          resolve: !reply ? () => void resolve(thread.comment.id, !thread.comment.resolved) : undefined,
+          resolve: !reply && mayResolve(thread.comment) ? () => void resolve(thread.comment.id, !thread.comment.resolved) : undefined,
           resolved: thread.comment.resolved,
           link: () => onCopyLink(comment.id),
           delete: comment.authorId === reader ? () => askDelete(comment.id, !thread.comment.resolved) : undefined,

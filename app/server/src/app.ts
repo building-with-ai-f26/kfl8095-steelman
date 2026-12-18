@@ -1256,7 +1256,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     answer(reply, await deleteComment(services, request.params.board, request.person, request.params.id)),
   );
 
-  // Resolving and reopening a thread (D-01, M3b-9): anyone who can comment, on any thread. Neither is counted.
+  // Resolving and reopening a thread (D-01, M3b-9): its author, the wording's author, or a moderator. Neither is counted.
   app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/comments/:id/resolved", async (request, reply) =>
     answer(reply, await resolveThread(services, request.params.board, request.person, request.params.id)),
   );

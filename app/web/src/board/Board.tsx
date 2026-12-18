@@ -34,7 +34,7 @@
 import { Activity, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { OPTIONS_PER_BOARD, can, cleanText, isExamplePerson, leaveOut, openCount } from "@steelman/shared";
-import type { ArgumentRow, CaseItem, CommentLinkState, CommentTarget, OptionRow, ReaderView, VersionRow } from "@steelman/shared";
+import type { ArgumentRow, CaseItem, CommentLinkState, CommentRow, CommentTarget, OptionRow, ReaderView, VersionRow } from "@steelman/shared";
 import { Icon } from "../icons.tsx";
 import type { IconName } from "../icons.tsx";
 import { NoAccess } from "../NoAccess.tsx";
@@ -1305,6 +1305,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
             onResolve={(thread, resolved) => session.setResolved(thread, resolved)}
             onDelete={(id) => session.deleteComment(id)}
             onCopyLink={(id) => copyLink(commentPath(boardId, id))}
+            mayResolve={(thread) => can(reader, state.role, "resolve", { closed }, threadAuthors(view, thread)) === null}
             mayHide={can(reader, state.role, "hide", { closed }) === null}
             onHide={(id, reason) => session.setCommentHidden(id, reason)}
             arrive={onLinkedThread ? linkedThread.id : null}
@@ -1545,6 +1546,15 @@ function boardColumns(options: OptionRow[], wide: string | undefined, extra: "ad
   const columns = options.map((option) => (hidden.has(option.id) ? "44px" : option.id === wide ? "minmax(0,2.6fr)" : rest)).join(" 32px ");
   // After the last option, the prototype's dashed "Add an option", or the new option being named (M3a-2).
   return extra === "add" ? `${columns} 20px max-content` : extra === "naming" ? `${columns} 32px ${rest}` : columns;
+}
+
+/**
+ * Who may resolve or reopen a thread without being a moderator (the `resolve` rule): the person who started it and, on
+ * a wording, the wording's author, as the service decides it (comments.ts).
+ */
+function threadAuthors(view: ReaderView, thread: CommentRow): string[] {
+  const subject = thread.versionId !== null ? view.rows.versions[thread.versionId]?.authorId : undefined;
+  return subject ? [thread.authorId, subject] : [thread.authorId];
 }
 
 /** The row Update keeps in place: the unfolded one, else the first at least partly in view. */

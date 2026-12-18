@@ -948,6 +948,7 @@ export class BoardSession {
     void this.refresh();
     if (answer.status === "not_found") return "This comment is no longer on the board.";
     if (answer.status === "refused" && answer.reason === "thread_deleted") return resolved ? "This comment was deleted, so its thread can’t be resolved." : "This comment was deleted, so its thread can’t be reopened.";
+    if (answer.status === "refused" && answer.reason === "not_author") return resolved ? "Only the person who started this thread, the author of what it’s on, or a moderator can resolve it." : "Only the person who started this thread, the author of what it’s on, or a moderator can reopen it.";
     return refusalNote(answer);
   }
 
