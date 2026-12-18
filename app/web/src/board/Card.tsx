@@ -125,20 +125,27 @@ export function Card({ version, opening, inTrack = false, row }: { version: Vers
           </>
         ) : null}
         {version.wording !== null ? (
-          <p className="sm-removed-note">
-            <button
-              type="button"
-              className="sm-removed-show cursor-interaction"
-              aria-expanded={showClaim}
-              aria-controls={showClaim ? claimId : undefined}
-              data-tooltip={showClaim ? "Hide what it said" : "Show what it said"}
-              onClick={() => setShowClaim(!showClaim)}
-            >
-              <Icon name="eye-off" />
-              {removedNote(version.hiddenReason)}
-              <Icon name={showClaim ? "chevron-up" : "chevron-down"} />
-            </button>
-          </p>
+          <>
+            <p className="sm-removed-note">
+              <button
+                type="button"
+                className="sm-removed-show cursor-interaction"
+                aria-expanded={showClaim}
+                aria-controls={showClaim ? claimId : undefined}
+                aria-describedby={`${claimId}-hint`}
+                data-tooltip={showClaim ? "Hide what it said" : "Show what it said"}
+                onClick={() => setShowClaim(!showClaim)}
+              >
+                <Icon name="eye-off" />
+                {removedNote(version.hiddenReason)}
+                <Icon name={showClaim ? "chevron-up" : "chevron-down"} />
+              </button>
+            </p>
+            {/* What pressing does, in a sentence, for a screen reader (rule 13; the second reader, Dec 17). */}
+            <p className="sm-sr" id={`${claimId}-hint`}>
+              {showClaim ? "Press to hide what it said." : "Press to show what it said."}
+            </p>
+          </>
         ) : (
           <p className="sm-removed-note">
             <Icon name="eye-off" />
