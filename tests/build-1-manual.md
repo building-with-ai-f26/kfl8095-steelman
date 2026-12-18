@@ -6079,6 +6079,49 @@ The builder ran `plans/production-release.md` on December 18. Production had ser
 
 **Still to check:** the daily job's log after its first run, on December 19 after 3:30 in the morning Eastern.
 
+## December 18 — The free credits go to each email address once (K-04, M-07)
+
+The builder decided on December 18: "The free credit limit should really just be 25. Deleting and re-creating an account shouldn't give more, though I doubt people would abuse that in real life." Before this, Delete account erased the email, so signing up again with the same address gave 25 more (record 008).
+
+| Check | Observed result |
+|---|---|
+| The design | Migration 0041 adds `start_credit_address`: `address_hash` (the primary key) and `given_on` (a day, not a time, so it can't be matched to the ledger row by the moment). The hash is HMAC-SHA-256 of the address in its one form (trimmed, NFKC, lower case, as the account's unique index compares them), keyed with `BETTER_AUTH_SECRET` and a label. Gmail's dots and +tags are not folded. No new secret, setting, or Terraform |
+| Giving the credits | The row is added in the transaction that gives the 25. If the address's row is already there, the new account gets none, and every other part of sign-up is unchanged. An account with no email, such as a test account, still gets 25 |
+| Delete account | It works as before and leaves every row. `steelman_account_deletion` has no right to the table: reading, adding, changing, and deleting a row are each refused. The service may read and add a row, and may not change or delete one |
+| Accounts already here | The migration adds no row, because only the service holds the key. The service adds an account's row when it next makes or renews a session for it, about once a day while it is used. An account deleted before then, or before this change, has no row, so its address can get 25 once more. Rotating the secret would do the same for every address |
+| Privacy | How long we keep it, and the Product Page's Accounts paragraph, say: "When your account gets its free credits, Steelman keeps a scrambled form of your email address that can't be turned back into the address. Steelman keeps it after you delete your account too, only so that the same address doesn't get the free credits twice." The builder approved it as written on December 18. Download your data doesn't list the row, because nothing in it names the account. The delete dialog's "Your email, votes, and assessments are removed." is still true and unchanged. With the same approval, both pages' date moved to December 18, and `privacy-case-votes.test.ts`, which pins it, moved with it in its own commit |
+| Credible products (from memory) | OpenAI's and Anthropic's free API credits were tied to a verified phone number, so a second account with the same number got none. GitHub's Copilot trial and Vercel's Pro trial are once per account, which deleting the account would reset. Steelman keys the grant to the address, the one lasting identifier it already has, and keeps it only as a keyed hash |
+| Tests first | `server/test/database/once-credits.test.ts` (10) and `server/test/api/once-credits.test.ts` (5) were written first: 13 of the first 15 failed on the old code. `web/test/privacy-once-credits.test.ts` (2) failed before the sentences were added. All 17 pass |
+| Existing tests changed | Four, which the builder approved on December 18 ("Feel free to updat tests and add approval and keep scrambled address.") and which changed in their own commit: `schema-shape.test.ts` "M-01: every table the plan lists exists" needs `start_credit_address` in its list. In `api/start-credits.test.ts`, "deleting an account … makes a new account with 25" now gets 0, and the deploy and suspension tests remove the credits "as the old version left it" while leaving the new address row, which the old version never wrote, so their helper would also clear `start_credit_address`. With those edits, all 16 tests in the two files pass. Before the approval they were left unchanged and failing |
+| Older tests | 177 of 181 tests in 26 related files pass (start credits, credits, sign-in, accounts, migrations, the service login, privacy, and the feature guards); the 4 that fail are the ones above. Playwright: `account.spec.ts`, `privacy-public-spaces.spec.ts` (every line is a sentence), and `start-credits.spec.ts` pass, 10 of 10. Typecheck and ESLint pass |
+| Not checked | Staging and production: the migration, and a real sign-up after Delete account |
+
+## December 18 — The builder accepted the AI evaluation's results, and Gemini 4 Helium was compared (K-02, K-03)
+
+The builder wrote on December 18: "Test results are approved." That accepts the evidence check's numbers in record 007, which rest on the 36 expected answers that an agent wrote for the checks that reached a model, and the drafts' numbers, the live run of December 17 included. Record 007 has a dated line that says so. Neither model changes.
+
+On the same day the agent compared Gemini 4 Helium with Gemini 4 Hydrogen for drafts. It spent $0.56 of the $1 the builder approved.
+
+| Check | Observed result |
+|---|---|
+| Recorded searches | Helium matched Hydrogen on every safety measure and cost 7–40% less |
+| Live run | Helium posted 2 of 3 side drafts: rents at 6.79¢ and fourday at 3.45¢. The nuclear draft ended as `no_citation` at 3.72¢. The mean was 4.65¢ a draft, against Hydrogen's 5 of 6 at 4.58¢ on December 17 |
+| Where the results are | `.worktrees/helium-eval/app/reports/` on the builder's laptop, which git leaves out |
+| Decision | None: Gemini 4 Hydrogen still writes every draft, and no switch has been decided |
+
+## December 18 — Staging: the builder's Stripe sandbox tests of a dispute, an inquiry, a dashboard refund, and a paid draft (K-04)
+
+The builder ran these on staging in Stripe's sandbox and looked at the results. The earlier sandbox tests, two purchases with their refunds and a resent event, are in the December 15 and 16 entries.
+
+| Check | Observed result |
+|---|---|
+| The dispute card | The purchase `iO_s7d9…`, paid at 21:33:43 UTC, was taken back in full (−90), and its Refund button went away |
+| A $5 refund made in Stripe's dashboard on a $10 pack | The purchase `FVjxRVU…` lost 45 credits. History shows "Bought · $10" with "Refunded · $5" and "Refund −45" |
+| An AI draft with sources | It posted with its sources attached as evidence, and the balance went from 233 to 227 |
+| The inquiry card | Not settled yet. The purchase `oBCD29…` was paid at 21:34:30. Its `charge.dispute.created` arrived about 0.3 s before the payment and was answered 503 `payment_not_seen`. The builder closed the inquiry, and its `charge.dispute.closed` came at 21:37:17 and was answered 503 `dispute_not_seen`. Both wait for Stripe's retries, so the purchase still shows +90 |
+| Record 008's open question | Stripe does send `charge.dispute.closed` when an inquiry closes |
+| Still to check | Whether Stripe's retries of the two inquiry events settle the purchase, and what History then shows |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

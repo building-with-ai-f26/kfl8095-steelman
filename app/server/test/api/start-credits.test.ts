@@ -38,6 +38,8 @@ const ledgerOf = async (account: string) => (await db.client.query("select amoun
 const asTheOldVersionLeftIt = async (account: string) => {
   await db.client.query("delete from credit_ledger where account_id = $1", [account]);
   await db.client.query("delete from credit_account where account_id = $1", [account]);
+  // The version before December 18 remembered no address (migration 0041).
+  await db.client.query("delete from start_credit_address");
 };
 const asApp = <T>(work: (trx: Trx) => Promise<T>) =>
   kysely.transaction().execute(async (trx) => {
@@ -121,7 +123,7 @@ describe("a new account's starting credits", () => {
     expect(await balanceOf(fay)).toBe(25);
   });
 
-  test("K-04, M-07: deleting an account writes its starting credits off, and signing up again with the same address makes a new account with 25", async () => {
+  test("K-04, M-07: deleting an account writes its starting credits off, and signing up again with the same address makes a new account with none, as the builder decided on December 18", async () => {
     const cookie = await api.signedIn("gus@x.edu", "sc_gus");
     const first = await accountOf("gus@x.edu");
     expect((await api.request("POST", "/api/account/delete", { cookie, body: { username: "sc_gus" } })).status).toBe(200);
@@ -130,7 +132,7 @@ describe("a new account's starting credits", () => {
     await api.signedIn("gus@x.edu");
     const second = await accountOf("gus@x.edu");
     expect(second).not.toBe(first);
-    expect(await balanceOf(second)).toBe(25);
+    expect(await balanceOf(second)).toBe(0);
   });
 });
 

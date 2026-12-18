@@ -4,6 +4,8 @@
 
 > **Both models are decided, and some sections still wait.** The agent wrote the context, the options, and what was checked on December 10 before any run. The evaluation ran on December 16, and its numbers are below. On the same day the builder decided that Claude Haiku 5.5 runs the evidence check and that Gemini 4 Hydrogen writes the drafts. The labels the check's numbers rest on are still the agent's, the builder hasn't rated the drafts, and the sections still marked *for the builder* wait for the builder.
 
+> **December 18, 2026: the builder accepted the evaluation's results.** The builder wrote: "Test results are approved." This accepts the evidence check's numbers below, which rest on the 36 expected answers that an agent wrote for the checks that reached a model, and the drafts' numbers, the live run of December 17 included. It changes neither model. A comparison of Gemini 4 Helium for drafts ran on the same day (`tests/build-1-manual.md`, December 18), and no switch has been decided.
+
 ## Context
 Steelman's AI features ask a model whether a source supports a wording (the evidence check, K-02), and later to draft a clearer wording or a new idea. Before any of that is built, Phase 0 (M4a) asks the riskiest question: can a model read the sources people really cite and judge them as a careful person does, at a cost a credit can cover? The slice script (`app/scripts/ai-slice.ts`) answers it. It reads each source under the first version of the fetcher's rules, asks five models for a verdict with a quote, and writes a table and a summary of four numbers. This record picks the route to the models and each feature's model from those numbers.
 

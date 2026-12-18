@@ -233,8 +233,9 @@ export function createSignIn({ db, clock, ids, origin, secret, email, google }: 
             if (account?.suspended_at) throw new APIError("FORBIDDEN", { code: SUSPENDED, message: "This account is suspended." });
             // Every account starts with free credits (K-04, Dec 17). They are given here and not where the account is made,
             // because Better Auth runs its hook after that write, so a crash between the two would lose them. Without a
-            // session nobody can use the account, so none is ever used before its credits are there.
-            await giveStartCredits(db, session.userId, clock.now());
+            // session nobody can use the account, so none is ever used before its credits are there. Each email address
+            // gets them once, ever (Dec 18): the secret keys the hash that remembers it (migration 0041).
+            await giveStartCredits(db, session.userId, clock.now(), secret);
             // And with a steelman of its own, so nobody's first Home is empty (M-09, Dec 17).
             await starterBoard(session.userId);
             // Better Auth merges what this returns over the session, so the two are blanked rather than left out.
@@ -244,10 +245,11 @@ export function createSignIn({ db, clock, ids, origin, secret, email, google }: 
         update: {
           // Better Auth renews a session in use once a day. That reaches a person the version before this one signed up
           // while it was being replaced, who has a session and no starting credits. A session that ended at that moment
-          // was not renewed, and Better Auth then passes null, whatever its types say.
+          // was not renewed, and Better Auth then passes null, whatever its types say. It also remembers the address of an
+          // account that had its credits before migration 0041, so deleting that account doesn't free the address.
           after: async (session: { userId: string } | null) => {
             if (!session) return;
-            await giveStartCredits(db, session.userId, clock.now());
+            await giveStartCredits(db, session.userId, clock.now(), secret);
             // The same for the starter steelman, which an account made before December 17 gets here if it is on none.
             await starterBoard(session.userId);
           },

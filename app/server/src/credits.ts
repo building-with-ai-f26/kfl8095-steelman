@@ -21,7 +21,9 @@
 // which takes a key share of the account row. So Delete account holds that
 // row FOR NO KEY UPDATE, which a key share doesn't wait for (account.ts).
 
+import { createHmac } from "node:crypto";
 import type { Kysely } from "kysely";
+import { emailAddress } from "@steelman/shared";
 import type { AccountCredits, CreditRow } from "@steelman/shared";
 import type { Database, Db } from "./db/database.ts";
 import type { Trx } from "./write-path.ts";
@@ -116,22 +118,65 @@ export function isStartGrant(row: { reason: string; account_id: string; caused_b
 }
 
 /**
- * Gives an account its starting credits, unless it has had them. Sign-in calls it before each session is made
- * (sign-in.ts), and nobody can use an account without a session, so a sign-up that stops halfway gets them at the next
- * try. Calls at once take turns at the credit account row, and the database refuses a second starting row
- * (credit_ledger_one_start). A deleted or suspended account gets none. The account row is locked first, as a deletion
- * locks it.
+ * How start_credit_address remembers an email address (K-04, M-07; migration 0041): HMAC-SHA-256 of the address in its
+ * one form (trimmed, Unicode NFKC, lower case, as the account's unique index compares them), keyed with the service's
+ * sign-in secret. Gmail's dots and +tags are left as they are, so those are different addresses here, as they are to
+ * the account's index. Without the secret the hash can't be worked out, or checked against a guessed address. The
+ * label keeps this use of the secret apart from Better Auth's signing of cookies.
  */
-export async function giveStartCredits(db: Db, account: string, at: Date): Promise<void> {
+export function startCreditAddress(secret: string, email: string): string {
+  return createHmac("sha256", secret).update(`steelman start credits\n${emailAddress(email)}`).digest("hex");
+}
+
+/** Remembers that an address has had its free credits, unless it is remembered already. The day is UTC's. */
+async function rememberAddress(from: Kysely<Database>, hash: string, at: Date): Promise<boolean> {
+  const added = await from
+    .insertInto("start_credit_address")
+    .values({ address_hash: hash, given_on: at.toISOString().slice(0, 10) })
+    .onConflict((c) => c.column("address_hash").doNothing())
+    .returning("address_hash")
+    .executeTakeFirst();
+  return added !== undefined;
+}
+
+/**
+ * Gives an account its starting credits, unless it has had them, or its email address has had them under an account
+ * that was deleted (the builder's decision of December 18: "Deleting and re-creating an account shouldn't give
+ * more."). Sign-in calls it before each session is made and when one is renewed (sign-in.ts), and nobody can use an
+ * account without a session, so a sign-up that stops halfway gets them at the next try. Calls at once take turns at
+ * the credit account row, and the database refuses a second starting row (credit_ledger_one_start). A deleted or
+ * suspended account gets none. The account row is locked first, as a deletion locks it.
+ *
+ * `secret` keys the address's hash (startCreditAddress). Sign-in always passes it. Without it, as the tests written
+ * before December 18 call it, no address is remembered or checked. An account with no email, such as a test account,
+ * gets its credits as before. An account that had its credits before migration 0041 has its address remembered here,
+ * at its next session, so deleting it later doesn't free the address either.
+ */
+export async function giveStartCredits(db: Db, account: string, at: Date, secret?: string): Promise<void> {
   const given = (from: Kysely<Database>) =>
     from.selectFrom("credit_ledger").select("id").where("account_id", "=", account).where("caused_by", "=", account).where("reason", "=", "grant").executeTakeFirst();
-  // A ledger row never goes away, so every sign-in after the first stops here and locks nothing.
-  if (await given(db)) return;
+  // A ledger row never goes away, so every sign-in after the first stops here, and at most adds the address's row.
+  if (await given(db)) {
+    if (secret === undefined) return;
+    const email = (await db.selectFrom("account").select("email").where("id", "=", account).where("deleted_at", "is", null).executeTakeFirst())?.email;
+    if (email) await rememberAddress(db, startCreditAddress(secret, email), at);
+    return;
+  }
   await db.transaction().execute(async (trx) => {
-    const live = await trx.selectFrom("account").select("id").where("id", "=", account).where("deleted_at", "is", null).where("suspended_at", "is", null).forShare().executeTakeFirst();
+    const live = await trx
+      .selectFrom("account")
+      .select("email")
+      .where("id", "=", account)
+      .where("deleted_at", "is", null)
+      .where("suspended_at", "is", null)
+      .forShare()
+      .executeTakeFirst();
     if (!live) return;
     await lockCredits(trx, account, at);
     if (await given(trx)) return;
+    // The address had its credits before, under an account that was deleted: this one gets none. The account's own
+    // calls take turns at its credit account row above, so only the first can find its address unremembered.
+    if (secret !== undefined && live.email && !(await rememberAddress(trx, startCreditAddress(secret, live.email), at))) return;
     await grantCredits(trx, { account, amount: START_CREDITS, causedBy: account, at });
   });
 }
