@@ -6079,6 +6079,23 @@ The builder ran `plans/production-release.md` on December 18. Production had ser
 
 **Still to check:** the daily job's log after its first run, on December 19 after 3:30 in the morning Eastern.
 
+## December 18 — The free credits go to each email address once (K-04, M-07)
+
+The builder decided on December 18: "The free credit limit should really just be 25. Deleting and re-creating an account shouldn't give more, though I doubt people would abuse that in real life." Before this, Delete account erased the email, so signing up again with the same address gave 25 more (record 008).
+
+| Check | Observed result |
+|---|---|
+| The design | Migration 0041 adds `start_credit_address`: `address_hash` (the primary key) and `given_on` (a day, not a time, so it can't be matched to the ledger row by the moment). The hash is HMAC-SHA-256 of the address in its one form (trimmed, NFKC, lower case, as the account's unique index compares them), keyed with `BETTER_AUTH_SECRET` and a label. Gmail's dots and +tags are not folded. No new secret, setting, or Terraform |
+| Giving the credits | The row is added in the transaction that gives the 25. If the address's row is already there, the new account gets none, and every other part of sign-up is unchanged. An account with no email, such as a test account, still gets 25 |
+| Delete account | It works as before and leaves every row. `steelman_account_deletion` has no right to the table: reading, adding, changing, and deleting a row are each refused. The service may read and add a row, and may not change or delete one |
+| Accounts already here | The migration adds no row, because only the service holds the key. The service adds an account's row when it next makes or renews a session for it, about once a day while it is used. An account deleted before then, or before this change, has no row, so its address can get 25 once more. Rotating the secret would do the same for every address |
+| Privacy | How long we keep it, and the Product Page's Accounts paragraph, say: "When your account gets its free credits, Steelman keeps a scrambled form of your email address that can't be turned back into the address. Steelman keeps it after you delete your account too, only so that the same address doesn't get the free credits twice." It is a draft for the builder. Download your data doesn't list the row, because nothing in it names the account. The delete dialog's "Your email, votes, and assessments are removed." is still true and unchanged. The page's date stays December 17, because `privacy-case-votes.test.ts` pins it, so moving it to December 18 needs the builder's yes |
+| Credible products (from memory) | OpenAI's and Anthropic's free API credits were tied to a verified phone number, so a second account with the same number got none. GitHub's Copilot trial and Vercel's Pro trial are once per account, which deleting the account would reset. Steelman keys the grant to the address, the one lasting identifier it already has, and keeps it only as a keyed hash |
+| Tests first | `server/test/database/once-credits.test.ts` (10) and `server/test/api/once-credits.test.ts` (5) were written first: 13 of the first 15 failed on the old code. `web/test/privacy-once-credits.test.ts` (2) failed before the sentences were added. All 17 pass |
+| Existing tests that need the builder's yes | Four, left unchanged and failing: `schema-shape.test.ts` "M-01: every table the plan lists exists" needs `start_credit_address` in its list. In `api/start-credits.test.ts`, "deleting an account … makes a new account with 25" now gets 0, and the deploy and suspension tests remove the credits "as the old version left it" while leaving the new address row, which the old version never wrote, so their helper would also clear `start_credit_address`. With those edits, all 16 tests in the two files pass |
+| Older tests | 177 of 181 tests in 26 related files pass (start credits, credits, sign-in, accounts, migrations, the service login, privacy, and the feature guards); the 4 that fail are the ones above. Playwright: `account.spec.ts`, `privacy-public-spaces.spec.ts` (every line is a sentence), and `start-credits.spec.ts` pass, 10 of 10. Typecheck and ESLint pass |
+| Not checked | Staging and production: the migration, and a real sign-up after Delete account |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

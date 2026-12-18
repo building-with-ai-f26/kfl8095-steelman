@@ -238,6 +238,11 @@ export function Privacy() {
           sent and the invitations to your email.
         </li>
         <li>We hold a deleted account’s username for 30 days so that no one can take it straight away. After that, anyone can choose it.</li>
+        {/* K-04, the builder's decision of December 18: the free credits go to each email address once (migration 0041). A draft for the builder to approve before it reaches production. */}
+        <li>
+          When your account gets its free credits, Steelman keeps a scrambled form of your email address that can’t be turned back into the address. Steelman keeps it after you delete your
+          account too, only so that the same address doesn’t get the free credits twice.
+        </li>
         <li>When you change your username, Steelman keeps your old one for 30 days so that no one else takes it and links to it still work.</li>
         <li>
           The block that keeps you out of a space ends when an admin invites you back or when you delete your account. The space’s record of changes keeps the removal, even after the space is
