@@ -196,7 +196,9 @@ for (const width of [1280, 375]) {
 
   test(`D-01, M-06: at ${width} px, a link to a comment in a resolved thread shows the resolved threads with the comment focused`, async ({ board }) => {
     const id = await commentOn(board, "omar_h");
-    await board.api("tess.b").put(`comments/${id}/resolved`, {});
+    await board.api("omar_h").put(`comments/${id}/resolved`, {});
+    // Reopen is only for the thread's author and a moderator (the `resolve` rule), so Jordan is an Editor here.
+    await board.setRole("jordan_w", "editor");
     const page = await board.open("jordan_w", { width });
 
     await page.goto(linkTo(board.demo.board, id));
@@ -272,15 +274,17 @@ test("D-01, M-06: Link is on every standing comment, replies and resolved thread
   const first = await commentOn(board, "jordan_w");
   await commentOn(board, "omar_h", { parentId: first }, "The city's survey, from last spring.");
   const resolved = await commentOn(board, "lin.zhao", {}, "Who would staff it?");
-  await board.api("tess.b").put(`comments/${resolved}/resolved`, {});
+  await board.api("lin.zhao").put(`comments/${resolved}/resolved`, {});
   const page = await board.open("jordan_w");
   await questionBubble(page).click();
   await toggle(page).click();
 
   const names = (item: Locator) => item.locator(".sm-comment-actions").getByRole("button").allInnerTexts();
   expect(await names(comment(page, "You", TEXT))).toEqual(["Reply", "Resolve", "Link", "Delete"]);
-  expect(await names(comment(page, "omar_h", "The city's survey"))).toEqual(["Link"]);
-  expect(await names(comment(page, "lin.zhao", "Who would staff it?"))).toEqual(["Reopen", "Link"]);
+  expect(await names(comment(page, "omar_h", "The city's survey"))).toEqual(["Link", "Report"]);
+  // Reopen is only for the thread's author, the author of what it's on, and a moderator (the `resolve` rule), and
+  // someone else's comment offers Report last (J-01).
+  expect(await names(comment(page, "lin.zhao", "Who would staff it?"))).toEqual(["Link", "Report"]);
 
   await action(comment(page, "You", TEXT), "Delete").click();
   await panel(page).getByRole("group", { name: "Delete this comment?" }).getByRole("button", { name: "Delete" }).click();
