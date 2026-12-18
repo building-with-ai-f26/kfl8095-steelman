@@ -924,3 +924,10 @@ body { margin:0; }
 #steelman-study .sm-share .sm-people .sm-person > select, #steelman-study .sm-share .sm-people .sm-person > .sm-person-remove { flex:none; }
 /* Share's columns hold their width, so one long line inside is cut short rather than widening the panel. */
 #steelman-study .sm-share .sm-people { grid-template-columns:minmax(0, 1fr); }
+
+/* A hidden wording's note is a button for an Editor or the Owner (J-02; the class simulation, Dec 17): it shows what the
+   wording said, struck through, only when pressed, so a teacher's projector doesn't keep it on the wall. It reads as
+   the note it replaces, with a chevron that turns. */
+#steelman-study .sm-removed-note .sm-removed-show { display:flex; align-items:center; gap:6px; width:100%; margin:-4px -6px; padding:4px 6px; border:0; border-radius:6px; background:transparent; color:inherit; font:inherit; text-align:left; }
+#steelman-study .sm-removed-note .sm-removed-show:hover { background:var(--sm-soft); color:var(--sm-ink); }
+#steelman-study .sm-removed-note .sm-removed-show svg:last-child { margin-left:auto; }
