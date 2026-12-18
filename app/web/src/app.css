@@ -937,3 +937,6 @@ body { margin:0; }
 #steelman-study .sm-removed-note .sm-removed-show { display:flex; align-items:center; gap:6px; width:100%; margin:-4px -6px; padding:4px 6px; border:0; border-radius:6px; background:transparent; color:inherit; font:inherit; text-align:left; }
 #steelman-study .sm-removed-note .sm-removed-show:hover { background:var(--sm-soft); color:var(--sm-ink); }
 #steelman-study .sm-removed-note .sm-removed-show svg:last-child { margin-left:auto; }
+/* A long address in a wording's Context breaks onto the next line rather than running past the card (the class
+   simulation, Dec 17). It stays plain text, as everything people write does. */
+#steelman-study .sm-card-context .sm-brief { overflow-wrap:anywhere; }
