@@ -6096,6 +6096,19 @@ The builder decided on December 18: "The free credit limit should really just be
 | Older tests | 177 of 181 tests in 26 related files pass (start credits, credits, sign-in, accounts, migrations, the service login, privacy, and the feature guards); the 4 that fail are the ones above. Playwright: `account.spec.ts`, `privacy-public-spaces.spec.ts` (every line is a sentence), and `start-credits.spec.ts` pass, 10 of 10. Typecheck and ESLint pass |
 | Not checked | Staging and production: the migration, and a real sign-up after Delete account |
 
+## December 18 — The builder accepted the AI evaluation's results, and Gemini 4 Helium was compared (K-02, K-03)
+
+The builder wrote on December 18: "Test results are approved." That accepts the evidence check's numbers in record 007, which rest on the 36 expected answers that an agent wrote for the checks that reached a model, and the drafts' numbers, the live run of December 17 included. Record 007 has a dated line that says so. Neither model changes.
+
+On the same day the agent compared Gemini 4 Helium with Gemini 4 Hydrogen for drafts. It spent $0.56 of the $1 the builder approved.
+
+| Check | Observed result |
+|---|---|
+| Recorded searches | Helium matched Hydrogen on every safety measure and cost 7–40% less |
+| Live run | Helium posted 2 of 3 side drafts: rents at 6.79¢ and fourday at 3.45¢. The nuclear draft ended as `no_citation` at 3.72¢. The mean was 4.65¢ a draft, against Hydrogen's 5 of 6 at 4.58¢ on December 17 |
+| Where the results are | `.worktrees/helium-eval/app/reports/` on the builder's laptop, which git leaves out |
+| Decision | None: Gemini 4 Hydrogen still writes every draft, and no switch has been decided |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
