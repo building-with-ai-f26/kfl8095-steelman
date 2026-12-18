@@ -142,6 +142,11 @@ export async function renameQuestion(board: string, question: string): Promise<A
   return answerOf(await call("PUT", `boards/${board}/question`, { question }));
 }
 
+/** Writes the steelman's context (I-09, M7-2), or removes it with "": the Owner's, in Settings. */
+export async function setQuestionContext(board: string, context: string): Promise<Answer> {
+  return answerOf(await call("PUT", `boards/${board}/context`, { context }));
+}
+
 /** Closes the board now, or reopens it (M3b-6, I-05): the Owner's, in Settings. */
 export async function setClosed(board: string, closed: boolean): Promise<Answer> {
   return answerOf(await call(closed ? "PUT" : "DELETE", `boards/${board}/closed`));
@@ -320,6 +325,12 @@ export async function deleteComment(board: string, comment: string): Promise<Ans
 /** An Editor or the Owner hides someone else's comment with a reason (M3b-14, D-01, J-02), or with `null` restores it. Not queued. */
 export async function setCommentHidden(board: string, comment: string, reason: ReportReason | null): Promise<Answer> {
   const path = `boards/${board}/comments/${encodeURIComponent(comment)}/hidden`;
+  return answerOf(reason ? await call("PUT", path, { reason }) : await call("DELETE", path));
+}
+
+/** Reports someone else's comment with a reason (J-01, D-01), or with `null` withdraws the reader's report. Not queued. */
+export async function setCommentReport(board: string, comment: string, reason: ReportReason | null): Promise<Answer> {
+  const path = `boards/${board}/comments/${encodeURIComponent(comment)}/report`;
   return answerOf(reason ? await call("PUT", path, { reason }) : await call("DELETE", path));
 }
 

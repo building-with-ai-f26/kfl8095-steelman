@@ -1,6 +1,6 @@
 # The next production release
 
-**Status:** prepared on December 17, 2026, and updated the same evening for pull requests 243 to 251. Nothing here has been run.
+**Status:** prepared on December 17, 2026, updated the same evening for pull requests 243 to 251, and on December 18 for 253. Nothing here has been run.
 
 Production has run commit `07d029f` since December 6. This release brings it to what staging serves. Every step is the builder's, and the commands run from the repository's root. They come from [infra/README.md](../infra/README.md), [AGENTS.md](../AGENTS.md) §4, and `release.yml`, with production's names in place of staging's. A command marked **(new)** isn't in those files.
 
@@ -106,21 +106,22 @@ You should see every step turn green. The last release took about 8 minutes. If 
 3. Open https://steelman-argument.com signed out, on a computer and a phone. The first page should show, its questions should roll, and Sign in should lead to `/sign-in`.
 4. Sign in with Google, and once with a code by email. Open a steelman, vote, and press the thumbs-up on one side.
 5. Sign up with an address that production has never seen. Home should show the hot dog steelman. Delete it, press Undo, delete it again, and restore it from Recently deleted.
-6. Open Your account. Email notifications should show two switches, and nothing should say AI or credits.
+6. On a steelman of your own, add a sentence to Context in Settings. A chevron under the question should open it, and it should be closed again after a reload. Remove it afterwards.
+7. Open Your account. Email notifications should show two switches, and nothing should say AI or credits.
 
    ```bash
    curl -s https://steelman-argument.com/api/config
    ```
 
    It should show the PostHog key and no `ai`.
-7. Invite an email address of your own from Share. The email should arrive, and its link should let you in. No invitation has been opened from a real inbox yet.
-8. Send yourself the weekly report, which proves the jobs' email settings. It should arrive in your inbox.
+8. Invite an email address of your own from Share. The email should arrive, and its link should let you in. No invitation has been opened from a real inbox yet.
+9. Send yourself the weekly report, which proves the jobs' email settings. It should arrive in your inbox.
 
    ```bash
    gcloud run jobs execute steelman-operator --project steelman-production --region us-central1 --args=margin-report,--email --wait
    ```
 
-9. The next day, after 3:30 in the morning Eastern, read the daily job's log **(new)**.
+10. The next day, after 3:30 in the morning Eastern, read the daily job's log **(new)**.
 
    ```bash
    gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="steelman-daily"' --project steelman-production --limit 5 --format='value(textPayload,jsonPayload)'
@@ -148,7 +149,7 @@ gcloud run jobs update steelman-operator --project steelman-production --region 
 ```
 
 - The database stays as it is, because migrations only go forward. Nothing needs to be undone in Terraform.
-- The old version doesn't know the new tables. An account deleted while it serves would leave its case votes and invitations behind, and would hand a steelman its Owner had deleted to someone else, so keep a rollback short.
+- The old version doesn't know the new tables. An account deleted while it serves would leave its case votes, invitations, and comment reports behind, and would hand a steelman its Owner had deleted to someone else, so keep a rollback short.
 - The next release sends everyone to the newest version again.
 
 ## What the release changes
@@ -166,17 +167,20 @@ gcloud run jobs update steelman-operator --project steelman-production --region 
 | The first page moves down by itself after five idle seconds. | 248 |
 | The hexagon's hint says what it means. | 245 |
 | Longer privacy pages. AI and credits stay hidden until AI is on. | 226, 251 |
+| An Owner can add context under the question, which opens with a chevron. | 253 |
+| Someone can report a comment, and only the thread's author, the author of what it's on, or an Editor or Owner can resolve it. | 253 |
+| A hidden wording shows only its note until a moderator presses it, Settings lies over the board instead of squeezing it, and several small fixes for phones and closed steelmen. | 253 |
 
 Nobody can use these in production yet: evidence checks, AI drafts, buying credits, and prices that follow costs (208 to 211, 223 to 225, 229, 233, 235, 237, 238, 243, 246, 247, and the AI parts of 248). The rest change plans, checks, the Product Page, the prototype, or staging (199 to 203, 207, 212, 214, 215, 217, 218, 220, 221, 227, 236, 244).
 
 ### The database
 
-Sixteen migrations run, `0022` to `0038`. There is no `0028`, on purpose.
+Eighteen migrations run, `0022` to `0040`. There is no `0028`, on purpose.
 
 - **One writes to existing accounts.** `0036` gives every account with an email 25 credits, once. They can't be spent while AI is off, and they count against the $5 a day once it is on.
-- **They only add.** They make 12 tables, and add columns, indexes, and triggers to `board`, `space`, `account`, `option`, `version_revision`, and the new tables. None drops or rewrites anything.
-- **The old version keeps working.** It never reads the new columns. The new triggers on `version_revision` act only on a wording that names an AI job, which the old version never writes.
-- **The lock is short.** All sixteen run in one transaction, which blocks reads of steelmen until it ends. On a laptop with 50,000 invented wordings the first thirteen took a tenth of a second, and the last three weren't timed. Production's small machine will be slower, and its time wasn't measured.
+- **They only add.** They make 13 tables, and add columns, indexes, and triggers to `board`, `space`, `account`, `option`, `version_revision`, and the new tables. `0039` adds the question's context to `board`, and `0040` makes `comment_report`. None drops or rewrites anything.
+- **The old version keeps working.** It never reads the new columns or tables. The new triggers on `version_revision` act only on a wording that names an AI job, which the old version never writes.
+- **The lock is short.** All eighteen run in one transaction, which blocks reads of steelmen until it ends. On a laptop with 50,000 invented wordings the first thirteen took a tenth of a second, and the last five weren't timed. Production's small machine will be slower, and its time wasn't measured.
 - **If one fails, none is kept.**
 
 ### What the apply adds

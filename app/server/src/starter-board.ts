@@ -169,12 +169,16 @@ async function writeAndUndo(db: Db): Promise<Written> {
   return { ...written!, items };
 }
 
-/** The example people, the first time any account needs them, as the first deletion makes its stand-in. */
-async function addExamplePeople(db: Db | Trx, now: Date): Promise<void> {
+/**
+ * The example people, the first time any account needs them, as the first deletion makes its stand-in. Two first copies
+ * at once can both pass the check on `id`, and the second then meets the username's unique index, so the insert does
+ * nothing on any conflict, not only on `id` (the flake in "ten requests at once", Dec 17). Exported for its test.
+ */
+export async function addExamplePeople(db: Db | Trx, now: Date): Promise<void> {
   await db
     .insertInto("account")
     .values(STARTER_PEOPLE.map((id) => ({ id, username: id, created_at: now, deleted_at: now })))
-    .onConflict((conflict) => conflict.column("id").doNothing())
+    .onConflict((conflict) => conflict.doNothing())
     .execute();
 }
 

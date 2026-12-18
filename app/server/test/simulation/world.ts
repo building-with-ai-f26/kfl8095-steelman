@@ -515,8 +515,15 @@ export async function playSequence(code: ServerCode, { db, client }: { db: Db; c
     } else if (step.kind === "resolve") {
       const thread = pick(held.filter((row) => row.parentId === null));
       if (!thread) return null;
-      const t = await one("select parent_id, resolved_at, deleted_at, hidden_at from comment where id = $1", [thread.id]);
-      if (t.parent_id !== null) expected = "not_a_thread";
+      const t = await one(
+        "select c.parent_id, c.resolved_at, c.deleted_at, c.hidden_at, c.author_id, v.author_id as subject_author from comment c left join version v on v.board_id = c.board_id and v.id = c.version_id where c.id = $1",
+        [thread.id],
+      );
+      // The thread's author, the wording's author, or a moderator (the `resolve` rule), asked before anything else.
+      const role = (await one("select role from board_member where board_id = $1 and account_id = $2", [b.board, r.person]))?.role;
+      const mayResolve = r.person === t.author_id || r.person === t.subject_author || role === "editor" || role === "owner";
+      if (!mayResolve) expected = "not_author";
+      else if (t.parent_id !== null) expected = "not_a_thread";
       else if ((t.resolved_at !== null) !== step.reopen) expected = "already_done";
       else if (t.deleted_at || t.hidden_at) expected = "thread_deleted";
       else expected = "done";

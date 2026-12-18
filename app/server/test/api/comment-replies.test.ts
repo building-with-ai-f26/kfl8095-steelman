@@ -8,8 +8,10 @@ import { useTestDatabase } from "../support/database.ts";
 // Replies, resolving, and reopening on the service (M3b-9, D-01). A reply goes
 // one level deep, under a thread's first comment, and names the same target
 // as its thread. Resolve and reopen set a flag on the first comment. Anyone
-// who can comment may do all three to any thread, on a closed board too, as
-// in the prototype and Google Docs. None of them adds a row to the change log.
+// who can comment may reply to any thread, on a closed board too; resolving
+// and reopening are the thread's author's, the wording's author's, and a
+// moderator's (comment-resolve-who.test.ts). None of them adds a row to the
+// change log.
 
 const db = useTestDatabase({ migrated: true });
 const api = useApi(db);
@@ -64,10 +66,11 @@ describe("who may reply, resolve, and reopen", () => {
     }
   });
 
-  test("D-01, H-03: anyone who can read may resolve and reopen someone else's thread; signed out and a non-member may not, and a refusal uses no change number", async () => {
+  test("D-01, H-03: the thread's author, an Editor, and the Owner may resolve and reopen it; anyone else, signed out, and a non-member may not, and a refusal uses no change number", async () => {
     for (const persona of PERSONAS) {
+      // Ben, the Contributor, starts each thread.
       const first = await thread();
-      const allowed = persona !== "signed out" && persona !== "non-member";
+      const allowed = persona === "owner" || persona === "editor" || persona === "contributor";
       const status = allowed ? 200 : persona === "signed out" ? 401 : 403;
 
       let before = await seqOf();
@@ -86,13 +89,13 @@ describe("who may reply, resolve, and reopen", () => {
     }
   });
 
-  test("D-01, I-05: a board closed by its route accepts a reply, a resolve, and a reopen from a Viewer", async () => {
+  test("D-01, I-05: a board closed by its route accepts a reply from a Viewer, and a resolve and a reopen from the thread's author", async () => {
     const first = await thread();
     expect((await api.put(`/api/boards/${b.board}/closed`, { as: b.ana })).status).toBe(200);
 
     expect((await reply(person.viewer, first)).body).toMatchObject({ status: "done" });
-    expect((await resolve(person.viewer, first)).body).toMatchObject({ status: "done" });
-    expect((await reopen(person.viewer, first)).body).toMatchObject({ status: "done" });
+    expect((await resolve(b.ben, first)).body).toMatchObject({ status: "done" });
+    expect((await reopen(b.ben, first)).body).toMatchObject({ status: "done" });
   });
 });
 
@@ -206,11 +209,11 @@ describe("resolving and reopening", () => {
     const second = ids.itemId();
     await reply(b.ana, first, { id: second, versionId: b.version });
 
-    expect((await resolve(person.viewer, first)).body).toMatchObject({ status: "done" });
+    expect((await resolve(b.ben, first)).body).toMatchObject({ status: "done" });
     expect((await row(first)).resolved_at).toBeInstanceOf(Date);
     expect((await row(second)).resolved_at).toBeNull();
 
-    expect((await reopen(person.viewer, first)).body).toMatchObject({ status: "done" });
+    expect((await reopen(b.ben, first)).body).toMatchObject({ status: "done" });
     expect((await row(first)).resolved_at).toBeNull();
   });
 
@@ -308,13 +311,13 @@ describe("sent twice", () => {
     api.clock.advance(60_000);
     let before = await seqOf();
 
-    expect((await resolve(person.viewer, first)).body).toEqual({ status: "already_done" });
+    expect((await resolve(b.ben, first)).body).toEqual({ status: "already_done" });
     expect(await seqOf()).toBe(before);
     expect((await row(first)).resolved_at).toEqual(resolvedAt);
 
     await reopen(b.ana, first);
     before = await seqOf();
-    expect((await reopen(person.viewer, first)).body).toEqual({ status: "already_done" });
+    expect((await reopen(b.ben, first)).body).toEqual({ status: "already_done" });
     expect(await seqOf()).toBe(before);
     expect((await row(first)).resolved_at).toBeNull();
   });

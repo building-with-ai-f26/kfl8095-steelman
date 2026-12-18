@@ -51,7 +51,7 @@ const SEQUENCE: Step[] = [
   { kind: "comment", reader: 2, on: "question", target: 0 },
   { kind: "minutePasses" },
   { kind: "deleteComment", reader: 2, target: 0, mine: false },
-  { kind: "resolve", reader: 2, target: 1, reopen: true },
+  { kind: "resolve", reader: 0, target: 1, reopen: true },
   { kind: "deleteComment", reader: 2, target: 0, mine: true },
   { kind: "update", reader: 0 },
   { kind: "update", reader: 1 },
@@ -69,7 +69,8 @@ test("D-01, M-02, M0-5: comments with every check after each step: a caught-up r
   expect(tally.commentsDeleted).toBe(1);
   // Someone else's comment isn't theirs to delete.
   expect(tally.commentRefused.not_author).toBe(1);
-  // Cy reopens the option's thread, which Ana resolved, while the board is closed.
+  // Ana, the Owner, reopens the option's thread, which she resolved, while the board is closed. Cy, who neither
+  // started it nor wrote what it's on, may not (the `resolve` rule).
   expect(tally.reopens).toBe(1);
   // Each reader's first poll after the Restore gets the wording's comment and its reply again: Ana's, Cy's, and Ben's.
   expect(tally.commentsResent).toBe(6);

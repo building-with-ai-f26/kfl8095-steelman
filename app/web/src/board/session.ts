@@ -4,9 +4,9 @@
 // (`openView`, `receive`, `pressUpdate`, `pillCount`, `enqueue`); this only
 // runs them at the right moments and tells React when something changed.
 
-import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage, isEmailAddress } from "@steelman/shared";
+import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage, isEmailAddress, cleanQuestionContext } from "@steelman/shared";
 import type { EmailInviteDone, PendingInvite, CaseVotePress, Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
-import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, readSharing, invite, inviteByEmail, setInviteRole, cancelInvite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
+import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setCommentReport, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, readSharing, invite, inviteByEmail, setInviteRole, cancelInvite, removeMember, renameOption, renameQuestion, setQuestionContext, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
 import { browserIds } from "../system.ts";
 import { accessAnnouncement } from "./spaceAccess.ts";
@@ -64,6 +64,8 @@ export interface SessionState {
   view: ReaderView | null;
   /** The board's question: as it was when the board opened, then as the Owner renames it (M3b-2). */
   question: string;
+  /** The steelman's context (I-09, M7-2), or "" for none: as it was when the board opened, then as the Owner changes it. */
+  context: string;
   /** Actions not yet accepted by the service. */
   waiting: number;
   offline: boolean;
@@ -129,6 +131,7 @@ export class BoardSession {
     phase: "loading",
     view: null,
     question: "",
+    context: "",
     waiting: 0,
     offline: false,
     tooMany: null,
@@ -278,7 +281,7 @@ export class BoardSession {
       this.closedAs(snapshot);
       return false;
     }
-    this.set({ phase: "ready", view: openView(snapshot), question: snapshot.board.question, access: snapshot.access, role: snapshot.role, space: snapshot.space ?? null, closing: snapshot.closing ?? null, spaceClosed: snapshot.spaceClosed === true, ai: snapshot.ai ?? null });
+    this.set({ phase: "ready", view: openView(snapshot), question: snapshot.board.question, context: snapshot.board.context ?? "", access: snapshot.access, role: snapshot.role, space: snapshot.space ?? null, closing: snapshot.closing ?? null, spaceClosed: snapshot.spaceClosed === true, ai: snapshot.ai ?? null });
     return true;
   }
 
@@ -575,6 +578,21 @@ export class BoardSession {
   }
 
   /**
+   * Writes the steelman's context (I-09, M7-2), or removes it with "": sent now, as renaming the question is,
+   * and shown once the service has it. Refused or unreachable, the old context stays and the message says why.
+   */
+  async setQuestionContext(context: string): Promise<boolean> {
+    const answer = await this.ask(() => setQuestionContext(this.board, context), "Context can be at most 500 characters.");
+    if (!answer) return false;
+    const now = cleanQuestionContext(context);
+    this.set({ context: now });
+    // Already done means another tab made this same change first: nothing changed here, so nothing is said.
+    if (answer.status === "done") this.announce(now === "" ? "The context was removed." : "The context was saved.");
+    await this.refresh();
+    return true;
+  }
+
+  /**
    * Closes the board now, or reopens it (M3b-6, I-05): the Owner's, sent at once and not queued, with no confirmation.
    * Once the service has it, the board is read again and the status line says what happened.
    */
@@ -696,7 +714,8 @@ export class BoardSession {
   }
 
   /** Sends a write that isn't queued. Answers what the service said when it was taken; otherwise says why not, and answers null. */
-  private async ask(request: () => Promise<Answer>): Promise<Extract<Answer, { status: "done" | "already_done" }> | null> {
+  /** @param invalid What to say when the service finds the request invalid, where that has one plain cause (I-09). */
+  private async ask(request: () => Promise<Answer>, invalid?: string): Promise<Extract<Answer, { status: "done" | "already_done" }> | null> {
     let answer: Answer;
     try {
       answer = await request();
@@ -712,7 +731,7 @@ export class BoardSession {
       return null;
     }
     if (answer.status !== "done" && answer.status !== "already_done") {
-      this.fail(refusalNote(answer));
+      this.fail(answer.status === "invalid" && invalid ? invalid : refusalNote(answer));
       return null;
     }
     this.worked();
@@ -948,6 +967,7 @@ export class BoardSession {
     void this.refresh();
     if (answer.status === "not_found") return "This comment is no longer on the board.";
     if (answer.status === "refused" && answer.reason === "thread_deleted") return resolved ? "This comment was deleted, so its thread can’t be resolved." : "This comment was deleted, so its thread can’t be reopened.";
+    if (answer.status === "refused" && answer.reason === "not_author") return resolved ? "Only the person who started this thread, the author of what it’s on, or a moderator can resolve it." : "Only the person who started this thread, the author of what it’s on, or a moderator can reopen it.";
     return refusalNote(answer);
   }
 
@@ -996,6 +1016,31 @@ export class BoardSession {
     if (answer.status === "not_found") return "This comment is no longer on the board.";
     if (answer.status === "refused" && answer.reason === "comment_deleted") return reason ? "This comment was deleted, so it wasn’t hidden." : "This comment was deleted, so it wasn’t restored.";
     if (answer.status === "refused" && answer.reason === "own_comment") return reason ? "You can’t hide your own comment." : "You can’t restore your own comment.";
+    return refusalNote(answer);
+  }
+
+  /**
+   * Reports someone else's comment with a reason (J-01, D-01; the class simulation, Dec 17), or with `null` withdraws
+   * the reader's report. Not queued, like reporting a wording. The board is read again before it answers, so the panel
+   * has drawn the new button by the time it puts the focus there. Answers null once it's done, or why it wasn't.
+   */
+  async setCommentReport(id: string, reason: ReportReason | null): Promise<string | null> {
+    let answer: Answer;
+    try {
+      answer = await setCommentReport(this.board, id, reason);
+    } catch (error) {
+      if (!(error instanceof Unreachable)) throw error;
+      return reason ? "You’re offline, so the comment wasn’t reported." : "You’re offline, so your report wasn’t withdrawn.";
+    }
+    if (answer.status === "done" || answer.status === "already_done") {
+      this.announce(reason ? "You reported this comment. Editors will see it." : "Your report was withdrawn.");
+      await this.refresh();
+      return null;
+    }
+    void this.refresh();
+    if (answer.status === "not_found") return "This comment is no longer on the board.";
+    if (answer.status === "refused" && answer.reason === "comment_deleted") return "This comment was removed, so it wasn’t reported.";
+    if (answer.status === "refused" && answer.reason === "own_comment") return "You can’t report your own comment.";
     return refusalNote(answer);
   }
 
@@ -1245,7 +1290,7 @@ export class BoardSession {
         }
         const wasClosed = this.state.closing?.closed ?? false;
         const closing = changes.closing ?? null;
-        this.set({ phase: "ready", view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ai: changes.ai ?? null, ...(accessSettled ? { access: changes.access, spaceClosed: changes.spaceClosed === true } : {}), ...(changes.question === undefined ? {} : { question: changes.question }) });
+        this.set({ phase: "ready", view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ai: changes.ai ?? null, ...(accessSettled ? { access: changes.access, spaceClosed: changes.spaceClosed === true } : {}), ...(changes.question === undefined ? {} : { question: changes.question }), ...(changes.context === undefined ? {} : { context: changes.context }) });
         if (back) this.cameBack();
         // Said once, when it changes: the board closed, by hand or by its time, or opened again (M3b-5).
         if ((closing?.closed ?? false) !== wasClosed && !this.closingOwn) this.announce(closing?.closed ? "This board is closed." : "This board is open again.");

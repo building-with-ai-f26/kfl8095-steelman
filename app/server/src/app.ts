@@ -4,6 +4,7 @@ import {
   accessInput,
   boardSpaceInput,
   reportInput,
+  commentReportInput,
   hideInput,
   hideWordingInput,
   memberRoleInput,
@@ -22,6 +23,7 @@ import {
   newOptionInput,
   renameOptionInput,
   renameQuestionInput,
+  questionContextBody,
   closingInput,
   inviteInput,
   emailInviteInput,
@@ -73,11 +75,11 @@ import { takeInviteEmail } from "./email-limits.ts";
 import { cancelInvite, inviteByEmail, listInvites, setInviteRole, takeUpInvite } from "./invites.ts";
 import { createSpace, findSpaces, inviteToSpace, joinSpace, listSpacePeople, listSpaces, readMakePublicCounts, readSpace, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpaceSettings } from "./spaces.ts";
 import type { SpaceWriteResult } from "./spaces.ts";
-import { setReport, withdrawReport } from "./reports.ts";
+import { setCommentReport, setReport, withdrawCommentReport, withdrawReport } from "./reports.ts";
 import { addComment, commentLink, deleteComment, reopenThread, resolveThread } from "./comments.ts";
 import { hideComment, hideWording, restoreComment, restoreWording } from "./moderation.ts";
 import { addOption, deleteOption, renameOption, restoreOption } from "./options.ts";
-import { renameQuestion } from "./settings.ts";
+import { renameQuestion, setQuestionContext } from "./settings.ts";
 import { deleteSteelman, deletedFor, eraseSteelman, listDeleted, restoreSteelman } from "./deleted-boards.ts";
 import { closeBoard, closingFor, reopenBoard, setClosingTime } from "./closing.ts";
 import { boardAiFor, readOwnAi, readSpaceAi, setBoardAi, setOwnAi } from "./ai-switches.ts";
@@ -1005,6 +1007,13 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     return answer(reply, await renameQuestion(services, request.params.board, request.person, body.data.question));
   });
 
+  // The steelman's context (I-09, M7-2): the Owner writes it in Settings, or removes it with empty text.
+  app.put<{ Params: { board: string } }>("/api/boards/:board/context", { config: { limit: "writing" } }, async (request, reply) => {
+    const body = questionContextBody.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setQuestionContext(services, request.params.board, request.person, body.data.context));
+  });
+
   // Closing (M3b-3, I-05): the Owner closes the board now, reopens it, or sets or clears the moment it closes.
   app.put<{ Params: { board: string } }>("/api/boards/:board/closed", async (request, reply) => answer(reply, await closeBoard(services, request.params.board, request.person)));
   app.delete<{ Params: { board: string } }>("/api/boards/:board/closed", async (request, reply) => answer(reply, await reopenBoard(services, request.params.board, request.person)));
@@ -1256,12 +1265,23 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     answer(reply, await deleteComment(services, request.params.board, request.person, request.params.id)),
   );
 
-  // Resolving and reopening a thread (D-01, M3b-9): anyone who can comment, on any thread. Neither is counted.
+  // Resolving and reopening a thread (D-01, M3b-9): its author, the wording's author, or a moderator. Neither is counted.
   app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/comments/:id/resolved", async (request, reply) =>
     answer(reply, await resolveThread(services, request.params.board, request.person, request.params.id)),
   );
   app.delete<{ Params: { board: string; id: string } }>("/api/boards/:board/comments/:id/resolved", async (request, reply) =>
     answer(reply, await reopenThread(services, request.params.board, request.person, request.params.id)),
+  );
+
+  // Reporting a comment (J-01, D-01; the class simulation, Dec 17): anyone who can read, on someone else's comment, or
+  // withdrawing their report. Counted against the same limit as a wording's report.
+  app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/comments/:id/report", { config: { limit: "report" } }, async (request, reply) => {
+    const body = commentReportInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setCommentReport(services, request.params.board, request.person, request.params.id, body.data.reason));
+  });
+  app.delete<{ Params: { board: string; id: string } }>("/api/boards/:board/comments/:id/report", async (request, reply) =>
+    answer(reply, await withdrawCommentReport(services, request.params.board, request.person, request.params.id)),
   );
 
   // Hiding and restoring a comment (M3b-14, D-01, J-02): an Editor or the Owner, on someone else's comment, as for a

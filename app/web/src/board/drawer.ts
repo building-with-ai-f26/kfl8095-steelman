@@ -116,3 +116,35 @@ export function useDrawerTop(scene: RefObject<HTMLElement | null>, open: boolean
     };
   }, [scene, open]);
 }
+
+/** The drawer's width and gap at 1200 px and wider, which the board gives up when it makes room (app.css). */
+const DRAWER_ROOM = 380;
+/**
+ * The narrowest an option's column may be beside an open drawer: with three sides at 1280 px and no drawer each is
+ * about 350 px, which leaves a wording about 170 px of text.
+ */
+const COLUMN_ROOM = 340;
+
+/**
+ * Whether the board moves aside for an open drawer (M3b-11), as the prototype makes room at 1200 px and wider; or, when
+ * that would squeeze each side to a few words a line, the drawer lies over the board's right edge, as it does below
+ * 1200 px (M-03; the class simulation of Dec 17, three sides at 1280 px).
+ * @param columns The sides drawn at full width; `folded` are drawn as narrow strips; `adding` is the "Add an option" column.
+ */
+export function drawerMakesRoom(windowWidth: number, columns: number, folded = 0, adding = false): boolean {
+  if (windowWidth < 1200) return false;
+  // The scene's padding, each side, the 32 px between columns, each folded strip, and "Add an option".
+  const needed = 56 + columns * COLUMN_ROOM + Math.max(0, columns + folded - 1) * 32 + folded * 44 + (adding ? 120 : 0);
+  return windowWidth - DRAWER_ROOM >= needed;
+}
+
+/** The window's width, kept current as it changes. */
+export function useWindowWidth(): number {
+  const [width, setWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const changed = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", changed);
+    return () => window.removeEventListener("resize", changed);
+  }, []);
+  return width;
+}

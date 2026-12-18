@@ -19,8 +19,8 @@ export function isNarrow(): boolean {
  * Pins the side tabs to the top of the window while their side scrolls under them, as the prototype's placeSides does
  * (M3d-48): the bar moves down by a transform, never past the board's foot, and carries `.sm-pinned` (the prototype's
  * deeper shadow) while it's moved. A transform, not `position: sticky`, so the wires can still measure where the bar
- * rests and keep its branches still. `app.css` keeps the bar's height clear in the page's scroll padding, so what the
- * browser scrolls to stops below the pinned bar.
+ * rests and keep its branches still. `app.css` keeps the bar's height, which this measures into --sm-sides-h, clear in
+ * the page's scroll padding, so what the browser scrolls to stops below the pinned bar.
  */
 export function useSidesPin(scene: RefObject<HTMLElement | null>): void {
   useEffect(() => {
@@ -30,6 +30,10 @@ export function useSidesPin(scene: RefObject<HTMLElement | null>): void {
       const bar = scene.current?.querySelector<HTMLElement>(".sm-board > .sm-sides");
       const board = bar?.parentElement;
       if (!bar || !board) return;
+      // The bar's height, for the page's scroll padding (app.css): a long side name makes it taller (the class
+      // simulation, Dec 17).
+      const height = `${bar.offsetHeight}px`;
+      if (bar.offsetParent !== null && document.documentElement.style.getPropertyValue("--sm-sides-h") !== height) document.documentElement.style.setProperty("--sm-sides-h", height);
       const was = new DOMMatrix(getComputedStyle(bar).transform).m42;
       let shift = 0;
       if (bar.offsetParent !== null) {

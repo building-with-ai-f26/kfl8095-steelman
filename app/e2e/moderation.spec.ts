@@ -1,8 +1,8 @@
 // Hide and restore (M2-4; J-02), with two people, as the prototype does it:
 // an Editor hides a wording from its ⋯ menu, or from its report flag, with
 // a reason; it keeps its place as "Removed by a moderator · Spam", its text
-// shown, struck through, only to Editors and the Owner, who restore it from
-// the same menu. Everyone else's board learns of it with its next poll.
+// shown, struck through, only to Editors and the Owner when they press that
+// note, and they restore it from the same menu. Everyone else's board learns of it with its next poll.
 
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
@@ -27,6 +27,9 @@ test("M2-4, J-02: an Editor hides a wording with a reason; it keeps its place, a
 
   await expect(status(editor)).toHaveText("Hidden.");
   await expect(card(editor, version).locator(".sm-removed-note")).toHaveText("Removed by a moderator · Spam");
+  // Its text shows only when the Editor presses the note, so a projector doesn't keep it on the wall (the class simulation, Dec 17).
+  await expect(card(editor, version).locator(".sm-removed-claim")).toHaveCount(0);
+  await card(editor, version).getByRole("button", { name: "Removed by a moderator · Spam" }).click();
   await expect(card(editor, version).locator(".sm-removed-claim")).toHaveText(LEAD);
 
   await reader.clock.runFor(10_000);

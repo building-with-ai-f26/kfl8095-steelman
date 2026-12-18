@@ -8,7 +8,9 @@
 // who can get in, changes the board's settings, closes and reopens it, M3b,
 // and deletes and restores it, I-08). Editing and deleting a wording stay its author's, for an
 // Editor too (Q28). Anyone who can read may comment, and only a comment's
-// author deletes it (M3b-8).
+// author deletes it (M3b-8). A thread is resolved or reopened by its author,
+// the author of the wording it's on, or a moderator (the class simulation,
+// Dec 17).
 
 export type Role = "viewer" | "voter" | "contributor" | "editor" | "owner";
 
@@ -18,7 +20,7 @@ export const ROLES: readonly Role[] = ["viewer", "voter", "contributor", "editor
 /** The roles a board's link can give. Editor and Owner never come by the link. */
 export const LINK_ROLES = ["viewer", "voter", "contributor"] as const satisfies readonly Role[];
 
-export type Action = "read" | "vote" | "assess" | "add" | "edit" | "delete" | "uncite" | "share" | "report" | "unreport" | "hide" | "structure" | "settings" | "close" | "trash" | "comment" | "uncomment" | "check";
+export type Action = "read" | "vote" | "assess" | "add" | "edit" | "delete" | "uncite" | "share" | "report" | "unreport" | "hide" | "structure" | "settings" | "close" | "trash" | "comment" | "uncomment" | "resolve" | "check";
 
 interface Rule {
   /** The least role that may do it. */
@@ -73,13 +75,18 @@ export const POLICY: Record<Action, Rule> = {
   /** Deleting the steelman, restoring it, and deleting it forever (I-08): the Owner's, whether it is open or closed. */
   trash: { least: "owner", openBoard: false, authorOnly: false },
   /**
-   * Adding a comment on the question, an option, or a wording (D-01, M3b-8), and later replying, resolving, and
-   * reopening (M3b-9): anyone who can read, as permissions.md's matrix has it. Allowed on a closed board
-   * (architecture §7).
+   * Adding a comment on the question, an option, or a wording (D-01, M3b-8), and replying (M3b-9): anyone who can
+   * read, as permissions.md's matrix has it. Allowed on a closed board (architecture §7).
    */
   comment: { least: "viewer", openBoard: false, authorOnly: false },
   /** Deleting your own comment (D-01, M3b-8): its author only. Allowed on a closed board, so a person can always take their own words back. */
   uncomment: { least: "viewer", openBoard: false, authorOnly: true },
+  /**
+   * Resolving and reopening a thread (D-01, J-02; M3b-9, narrowed after the class simulation of Dec 17): the person who
+   * started it and the author of the wording it's on, and an Editor or the Owner on anyone's, as GitHub lets a pull
+   * request's author or someone with write access resolve a conversation. Allowed on a closed board, as commenting is.
+   */
+  resolve: { least: "viewer", openBoard: false, authorOnly: true, anyoneFrom: "editor" },
   /** Asking AI to check a wording's evidence (K-02, M4e-6; ai-buildout.md §13, answer 18): a Voter and every role above, not once the board is closed. */
   check: { least: "voter", openBoard: true, authorOnly: false },
 };

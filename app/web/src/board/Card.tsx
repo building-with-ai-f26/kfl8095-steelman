@@ -83,9 +83,14 @@ export function Card({ version, opening, inTrack = false, row }: { version: Vers
   const menuButton = useRef<HTMLButtonElement>(null);
   /** The flag opens the menu at Hide's reasons (M2-4), when the reader may hide. */
   const [startAt, setStartAt] = useState<"items" | "hideReasons">("items");
+  /** Whether an Editor or the Owner has asked to see what a hidden wording said (J-02). */
+  const [showClaim, setShowClaim] = useState(false);
   if (version.hidden && !version.deleted) {
-    // Hidden by a moderator (M2-4), in the prototype's words. An Editor or the Owner also sees what it said, and Restore.
+    // Hidden by a moderator (M2-4), in the prototype's words. An Editor or the Owner also has Restore, and sees what it
+    // said only when they press the note, since their screen is often the class's projector (J-02; the class
+    // simulation, Dec 17), as GitHub folds a hidden comment under "Show comment".
     const items = opening.menu.items(version);
+    const claimId = `sm-removed-claim-${version.id}`;
     return (
       <article className={`sm-card sm-removed${face}`} data-card={version.id}>
         {items.includes("restore") ? (
@@ -119,12 +124,40 @@ export function Card({ version, opening, inTrack = false, row }: { version: Vers
             ) : null}
           </>
         ) : null}
-        <p className="sm-removed-note">
-          <Icon name="eye-off" />
-          {removedNote(version.hiddenReason)}
-        </p>
+        {version.wording !== null ? (
+          <>
+            <p className="sm-removed-note">
+              <button
+                type="button"
+                className="sm-removed-show cursor-interaction"
+                aria-expanded={showClaim}
+                aria-controls={showClaim ? claimId : undefined}
+                aria-describedby={`${claimId}-hint`}
+                data-tooltip={showClaim ? "Hide what it said" : "Show what it said"}
+                onClick={() => setShowClaim(!showClaim)}
+              >
+                <Icon name="eye-off" />
+                {removedNote(version.hiddenReason)}
+                <Icon name={showClaim ? "chevron-up" : "chevron-down"} />
+              </button>
+            </p>
+            {/* What pressing does, in a sentence, for a screen reader (rule 13; the second reader, Dec 17). */}
+            <p className="sm-sr" id={`${claimId}-hint`}>
+              {showClaim ? "Press to hide what it said." : "Press to show what it said."}
+            </p>
+          </>
+        ) : (
+          <p className="sm-removed-note">
+            <Icon name="eye-off" />
+            {removedNote(version.hiddenReason)}
+          </p>
+        )}
         {/* ph-no-capture: PostHog's autocapture would send this text, which someone wrote. */}
-        {version.wording !== null ? <p className="sm-removed-claim ph-no-capture">{version.wording}</p> : null}
+        {version.wording !== null && showClaim ? (
+          <p className="sm-removed-claim ph-no-capture" id={claimId}>
+            {version.wording}
+          </p>
+        ) : null}
       </article>
     );
   }
