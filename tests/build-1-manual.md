@@ -6007,6 +6007,20 @@ A simulated class of students and a professor used the app on December 17 and fo
 
 Existing tests changed: none. Nine existing test files expect the old behavior: anyone resolving a thread, no Report button, a hidden wording's text shown at once, and no `comment_report` table. The edits are proposed to the builder in a patch, and each patched file passed when run against the branch. `shared/src/policy.ts` and this plan's M7 rows are protected, so the batch needs the builder's label.
 
+A second reader reviewed the batch and found no security or privacy fault. Four fixes followed, each with its tests first:
+
+- **A reported comment that is deleted.** Its open reports used to stay open forever, beside "This comment was deleted." Deleting it, or erasing it with its author's account, now resolves them, and a deleted comment never shows a flag (`comment-reports-deleted.test.ts`, `comments-reported-deleted.test.ts`).
+- **The context's links (I-09).** An address with brackets in its path, such as Wikipedia's "Straw_man_(disambiguation)", now links whole (`question-context-links.test.ts`). An address with a name and an "@" before its host stays plain text, and the context loses its bidirectional control characters (`question-context-userinfo.test.ts`, `question-context-clean.test.ts`).
+- **The hidden wording's note.** A screen reader now hears "Press to show what it said." or "Press to hide what it said." as its description (`hidden-wording-hint.spec.ts`).
+- **Two tests the reader asked for.** One shows that a Viewer resolves their own thread on a closed board (`comment-resolve-closed.test.ts`). The other plays a fixed simulation sequence where someone who isn't allowed gets `not_author` (`simulation/comment-resolve-who.test.ts`). The second needs the patch to `world.ts` and passes with it.
+
+Known, and left as a wording's reports behave:
+
+- A closed board refuses reports and hiding.
+- A report from someone later removed from the board still counts.
+- A report moves the board's change number.
+- The sentence after reporting says "Editors will see it." even though the Owner sees it too.
+
 Not checked: the screens on a real phone or a real projector, and staging.
 
 ## Limits
