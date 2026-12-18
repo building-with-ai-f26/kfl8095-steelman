@@ -49,6 +49,8 @@ export type Link =
   | { kind: "new" }
   | { kind: "account" }
   | { kind: "privacy" }
+  /** The terms (M-11). */
+  | { kind: "terms" }
   /** The sign-in card's own address, where the first page's Sign in leads (M6-2, L-10). */
   | { kind: "sign-in" }
   | { kind: "board"; board: string; version: string | null; comment?: string }
@@ -61,6 +63,7 @@ export function readLink(path: string): Link {
   if (/^\/new\/?$/.test(path)) return { kind: "new" };
   if (/^\/deleted\/?$/.test(path)) return { kind: "deleted" };
   if (/^\/privacy\/?$/.test(path)) return { kind: "privacy" };
+  if (/^\/terms\/?$/.test(path)) return { kind: "terms" };
   if (/^\/sign-in\/?$/.test(path)) return { kind: "sign-in" };
   if (path === "/u" || path.startsWith("/u/")) return { kind: "profile", username: PROFILE.exec(path)?.[1] ?? null };
   if (/^\/spaces\/new\/?$/.test(path)) return { kind: "new-space" };

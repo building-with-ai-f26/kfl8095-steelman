@@ -6079,6 +6079,26 @@ The builder ran `plans/production-release.md` on December 18. Production had ser
 
 **Still to check:** the daily job's log after its first run, on December 19 after 3:30 in the morning Eastern.
 
+## December 18 — The terms, a draft for the builder (M-11, L-01, L-10)
+
+An agent drafted Steelman's terms as a page at `/terms` (`app/web/src/Terms.tsx`), drawn as the privacy page is and readable signed out. **It is a draft by an AI for the builder to review, not legal advice.** The sign-in card's sentence now links "Terms" to `/terms` and "Privacy Policy" to `/privacy`, the first page's footer links to the terms beside Privacy, and `docs/terms.html` says the Product Page has no accounts and points to the app's terms.
+
+**Compared (rule 12), read live on December 18:** GitHub's Terms of Service gave the order of the sections, from accounts to changes, and its plain words. Wikimedia's Terms of Use gave a list of what not to do and moderation by the people who run each page. Anthropic's Consumer Terms and OpenAI's Terms of Use gave the AI section: output can be wrong, a person checks it, and the person answers for what they post. Figma's terms gave prepaid credits that expire. No sentence was copied, and the liability sections are plain sentences rather than capitals. Figma's and GitHub's pages were cut short when read, so their last sections came from a summary.
+
+**Placeholders for the builder:** the legal name of whoever runs Steelman, the law that governs the terms, the courts that hear disputes, and an email address for questions and legal notices. **Drafted for the builder to confirm:** a parent's permission to buy credits under 18; refunds of unused bought credits if Steelman stops selling AI, closes, or ends an account for a reason other than a breach; 30 days' notice before closing and before a change that takes away a right or adds a cost; and a liability cap of what was paid in 12 months or $50.
+
+| Check | Observed result |
+|---|---|
+| `web/test/terms.test.ts` (new) | Failed before `Terms.tsx` existed, then passed. `/terms` is the terms page and changes with the page transition. Every paragraph and list item is whole sentences that start with a capital and end with a full stop, with no semicolons or middle dots. The age matches the privacy page's 13. |
+| `test/terms-numbers.test.ts` (new) | Failed before `Terms.tsx` existed, then passed. The 25 free credits, the 14 days for a refund, the 3 refunds in 30 days, and the 12 months that bought credits last equal the server's constants. |
+| `e2e/terms.spec.ts` (new) | Passed. The page loads signed out at 1280 and 375 px with its 15 headings, no sideways scroll, and no accessibility violations. The sign-in card's Terms and Privacy Policy links and the first page's Terms link open their pages. |
+| `test/ai-places.test.ts` | It failed on the new page, because the page says AI and credits. The page is now listed beside the privacy page as one whose words stay where no AI can start, since its sections say they apply only where Steelman offers them. The entry is added, and nothing in the test is loosened. |
+| Related specs | `sign-in.spec.ts` (its saved screenshots still match with the two links underlined), `privacy.spec.ts`, and `first-page.spec.ts` passed, 55 tests in all with 4 workers on Docker. |
+| `docs/terms.html` | No sideways scroll and no accessibility violations at 1280 and 375 px, opened from the file. |
+| Typecheck, ESLint, `git diff --check` | Passed. |
+
+**Not checked:** the whole browser suite, which CI runs; a real phone; a screen reader; and staging. The terms record no date of the version someone agreed to, and Your account has no link to them.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

@@ -13,6 +13,7 @@ import { ReaderContext } from "./reader.ts";
 import { NewSteelman } from "./NewSteelman.tsx";
 import { NotFound } from "./NotFound.tsx";
 import { Privacy } from "./Privacy.tsx";
+import { Terms } from "./Terms.tsx";
 import { Profile } from "./Profile.tsx";
 import { whoIsSignedIn } from "./signIn/account.ts";
 import type { Me } from "./signIn/account.ts";
@@ -177,6 +178,12 @@ export function App({ path: first = typeof window === "undefined" ? "/" : window
         <>
           <header className="sm-site">{wordmark}</header>
           <Privacy />
+        </>
+      ) : link.kind === "terms" ? (
+        // Readable by anyone, signed in or not, as the privacy page is (M-11).
+        <>
+          <header className="sm-site">{wordmark}</header>
+          <Terms />
         </>
       ) : (
         <SignedIn

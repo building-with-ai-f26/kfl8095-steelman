@@ -97,6 +97,7 @@ export function FirstPage() {
           <span>The votes in the example are made up.</span>
           <a href={`#${EXAMPLE}`}>How it works</a>
           <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
         </div>
       </footer>
     </div>
