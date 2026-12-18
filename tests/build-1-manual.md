@@ -6062,6 +6062,23 @@ On staging, signed in as the builder, a private test steelman got context with a
 
 **Not checked:** reporting and resolving between two people, a hidden wording, and a real phone.
 
+## December 18 — The production release (all of staging, pull requests 199 to 253)
+
+The builder ran `plans/production-release.md` on December 18. Production had served commit `07d029f` since December 6.
+
+| Step | Observed result |
+|---|---|
+| Checkout and staging | `main` fast-forwarded to `c3fb914`; staging's last deploy, of that merge, had succeeded. |
+| PostHog key in the settings file | Present (`1`). |
+| Terraform plan | `35 to add, 3 to change, 0 to destroy`. The 35th is the 30-day log setting of November 29, never applied to production before, as the steps foresaw. The 3 changes were the app (`APP_ENVIRONMENT`, version name to null), `steelman-daily`, and `steelman-operator`. Nothing was destroyed or replaced, and the app gained no `AI_` or `STRIPE_` setting. The only drift was the domain mapping's certificate status. |
+| Apply | `Apply complete! Resources: 35 added, 3 changed, 0 destroyed.` It made revision `steelman-00011-cgp` (the old code with `APP_ENVIRONMENT`), which took all traffic; `/api/config` still had the PostHog key. |
+| Version to go back to | `steelman-00011-cgp`, image `app@sha256:b114ed2f…cda30`. |
+| Release run 50384904775 | Released staging's image (`steelman-00321-jis`, `app@sha256:39c7b114…bf05`) as `steelman-00018-fad` in 2 m 15 s. The migrations ran (`0022` to `0040`), the smoke test passed on the candidate, and then traffic moved to it. |
+| After the release | The smoke test passed at `https://steelman-argument.com`. The service has `APP_ENVIRONMENT=production`, `APP_ORIGIN`, and `POSTHOG_KEY`, and no `AI_` or `STRIPE_` setting. `/api/config` shows analytics and no `ai`. |
+| The builder's checks | All passed, as the builder reported: the first page signed out on a computer and a phone, sign-in with Google and with a code, voting and the thumbs-up, a new account's hot dog steelman with delete, Undo, and restore, context under the question, Your account with two email switches and no AI or credits, an invitation by email, and the weekly report by email. |
+
+**Still to check:** the daily job's log after its first run, on December 19 after 3:30 in the morning Eastern.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
