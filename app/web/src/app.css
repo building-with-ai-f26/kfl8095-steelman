@@ -36,6 +36,12 @@ body { margin:0; }
 /* A person's row keeps its name and role on one line, and so does General access (below). */
 #steelman-study .sm-head .sm-share .sm-person { flex-wrap:nowrap; }
 #steelman-study .sm-head .sm-share .sm-people .sm-person > span:nth-child(2) { flex:1 1 0; }
+/* At every width the panel's one column is the panel's own width, so a long choice, such as a space's name in General
+   access, gives way inside its row rather than pushing Remove and the link past the panel's edge (H-02; the class
+   simulation, Dec 17). */
+#steelman-study .sm-head .sm-share, #steelman-study .sm-head .sm-share-body { grid-template-columns:minmax(0, 1fr); }
+#steelman-study .sm-head .sm-share .sm-person > span:nth-child(2) { min-width:0; }
+#steelman-study .sm-head .sm-share .sm-person > span:nth-child(2) select { max-width:100%; }
 @media(max-width:640px) {
   #steelman-study .sm-head .sm-share { left:0; right:0; width:auto; max-width:none; grid-template-columns:minmax(0, 1fr); }
   #steelman-study .sm-head .sm-share-body { grid-template-columns:minmax(0, 1fr); }
