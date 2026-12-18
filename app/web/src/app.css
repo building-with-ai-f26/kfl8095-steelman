@@ -738,7 +738,15 @@ body { margin:0; }
    to on focus, or a card scrolled into view, stops below the pinned tabs instead of under them (WCAG 2.4.11). It's
    set here rather than measured, so it's in place before anything scrolls. */
 @media(max-width:860px) {
-  html:has(#steelman-study .sm-board > .sm-sides) { scroll-padding-top:59px; }
+  html:has(#steelman-study .sm-board > .sm-sides) { scroll-padding-top:calc(var(--sm-sides-h, 51px) + 8px); }
+}
+/* A side tab shows its whole name on a phone (the class simulation, Dec 17): a long one wraps onto up to three lines at
+   the same size, rather than being cut to "Ban cars dow…", as Material's tabs let a label wrap. The tabs keep one
+   height, with each count at the foot. useSidesPin measures the bar into --sm-sides-h, so the scroll padding above
+   grows with it; 51 px is the bar with one line. */
+@media(max-width:860px) {
+  #steelman-study .sm-sides button { grid-template-rows:1fr auto; align-items:center; }
+  #steelman-study .sm-sides button span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; white-space:normal; text-wrap:balance; }
 }
 /* The tour's opening sentence (L-02, the builder, Nov 29): above the first step's heading, in ink rather than the
    steps' muted grey, so it reads as what the board is for before the three votes. */
