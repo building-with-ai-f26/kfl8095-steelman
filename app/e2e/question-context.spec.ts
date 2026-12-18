@@ -216,8 +216,15 @@ test("I-09, M-04: the chevron draws no word, and is named and hinted Context, th
 
   await expect(toggle(page)).toHaveText("");
   await expect(toggle(page)).toHaveAttribute("data-tooltip", "Context");
-  const [chevron, history] = [(await toggle(page).boundingBox())!, (await head(page).getByRole("button", { name: "History" }).boundingBox())!];
-  expect([chevron.width, chevron.height]).toEqual([history.width, history.height]);
+  // Measured once both have settled, as the board may still be laying out.
+  const history = head(page).getByRole("button", { name: "History" });
+  await expect
+    .poll(async () => {
+      const [a, b] = [await toggle(page).boundingBox(), await history.boundingBox()];
+      return a && b ? a.width === b.width && a.height === b.height : false;
+    })
+    .toBe(true);
+  const chevron = (await toggle(page).boundingBox())!;
   expect(chevron.width).toBeGreaterThanOrEqual(24);
   // On its own line right under the question, where the question's text starts.
   const question = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
