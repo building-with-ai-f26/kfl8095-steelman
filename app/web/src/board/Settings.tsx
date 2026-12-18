@@ -8,9 +8,14 @@
 // app's option rename and GitHub's Rename button do, and Escape puts the old
 // text back. Space, How it runs, Who's weighed in, and the prototype's reset
 // are left out; closing the board (M3b-6) and deleting it (I-08) go below these.
+//
+// Context (I-09, M7-2) sits under Question, as Google Classroom puts a
+// question's instructions under it and Padlet keeps a board's description
+// under its title in Settings (checked live, December 17). Line breaks are
+// kept, so only leaving the field saves it, and Escape puts the old text back.
 
 import { useEffect, useRef, useState } from "react";
-import { LIMITS, cleanText } from "@steelman/shared";
+import { QUESTION_CONTEXT_MAX, LIMITS, cleanQuestionContext, cleanText } from "@steelman/shared";
 import type { BoardAi, Closing } from "@steelman/shared";
 import { AiHeading } from "../AiHeading.tsx";
 import { useAiHere } from "../ai-here.ts";
@@ -27,6 +32,8 @@ interface SettingsProps {
   /** The board's ID, for the test job (M4c-5). */
   board: string;
   question: string;
+  /** The steelman's context (I-09), or "" for none. */
+  context: string;
   /** A closed board's question can't be renamed (M3b-5): the field is read only and says why. */
   closed: boolean;
   /** Whether the board is closed and when, for the Timing group (M3b-6); null when it's open with no closing time. */
@@ -41,7 +48,7 @@ interface SettingsProps {
   onDeleted(): void;
 }
 
-export function Settings({ board, question, closed, closing, ai, session, onClose, onShare, onDeleted }: SettingsProps) {
+export function Settings({ board, question, context, closed, closing, ai, session, onClose, onShare, onDeleted }: SettingsProps) {
   const [text, setText] = useState(question);
   const [empty, setEmpty] = useState(false);
   const aiHere = useAiHere();
@@ -145,6 +152,7 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
             Ask it neutrally, so each option can make its strongest case.
           </p>
         </div>
+        <ContextField context={context} closed={closed} session={session} />
         <div className="sm-field">
           <button type="button" className="sm-text-button cursor-interaction" onClick={onShare}>
             <Icon name="user-plus" />
@@ -156,6 +164,56 @@ export function Settings({ board, question, closed, closing, ai, session, onClos
         {/* Deleting comes last, set apart by the rule that ends Timing, as GitHub's settings keep such actions last (M3b-6, I-08). */}
         <DeleteRow steelman={{ id: board, question }} onDeleted={onDeleted} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * The steelman's context (I-09, M7-2), under Question: no hint and no counter, only the field's limit. Leaving the
+ * field saves it, and empty text removes it. Context the service refuses stays in the field, with the message.
+ */
+function ContextField({ context, closed, session }: { context: string; closed: boolean; session: BoardSession }) {
+  const [text, setText] = useState(context);
+  const field = useRef<HTMLTextAreaElement>(null);
+  /** The text a save is on its way to becoming, so leaving the field twice doesn't send it twice. */
+  const saving = useRef<string | null>(null);
+  // A change by someone else, or this one once it's taken, shows in the field unless the Owner is typing; a board that
+  // closes puts the saved text back, as the question's field does (M3b-5).
+  useEffect(() => {
+    if (closed || document.activeElement !== field.current) setText(context);
+  }, [context, closed]);
+
+  async function save() {
+    const next = cleanQuestionContext(text);
+    if (closed || next === context || next === saving.current) return;
+    saving.current = next;
+    const taken = await session.setQuestionContext(text);
+    saving.current = null;
+    if (taken) setText(next);
+  }
+
+  return (
+    <div className="sm-field">
+      <label htmlFor="sm-question-context">Context</label>
+      <textarea
+        ref={field}
+        id="sm-question-context"
+        className="ph-no-capture"
+        rows={4}
+        maxLength={QUESTION_CONTEXT_MAX}
+        placeholder="Add background, or a link to read first."
+        readOnly={closed}
+        {...(closed ? { "aria-describedby": WHY.closed.noteId, "data-tooltip": WHY.closed.why } : {})}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={() => void save()}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && cleanQuestionContext(text) !== context) {
+            event.preventDefault();
+            setText(context);
+          }
+        }}
+      />
     </div>
   );
 }

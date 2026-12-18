@@ -62,6 +62,27 @@ export const contextInput = optional(LIMITS.context);
 export const spaceNameInput = required(SPACE_LIMITS.name);
 export const spaceAboutInput = optional(SPACE_LIMITS.about);
 
+/** Most characters in a steelman's context (I-09, M7-2): as many as a wording. Not in LIMITS, as COMMENT_MAX isn't. */
+export const QUESTION_CONTEXT_MAX = 500;
+
+/**
+ * Tidies a steelman's context (I-09): unlike a wording, its line breaks are kept, so a reading's link can have a
+ * line of its own. Within each line, runs of spaces become one and the line's ends are trimmed; more than one empty
+ * line in a row becomes one; and the ends of the whole text are trimmed.
+ */
+export function cleanQuestionContext(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** A steelman's context, which may be empty: empty means it has none. */
+export const questionContextInput = z.string().transform(cleanQuestionContext).pipe(z.string().max(QUESTION_CONTEXT_MAX));
+
 /** A comment's text: its line breaks are kept and only its ends are trimmed, unlike a wording's (M3b-8). */
 export const commentBodyInput = z
   .string()

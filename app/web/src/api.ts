@@ -142,6 +142,11 @@ export async function renameQuestion(board: string, question: string): Promise<A
   return answerOf(await call("PUT", `boards/${board}/question`, { question }));
 }
 
+/** Writes the steelman's context (I-09, M7-2), or removes it with "": the Owner's, in Settings. */
+export async function setQuestionContext(board: string, context: string): Promise<Answer> {
+  return answerOf(await call("PUT", `boards/${board}/context`, { context }));
+}
+
 /** Closes the board now, or reopens it (M3b-6, I-05): the Owner's, in Settings. */
 export async function setClosed(board: string, closed: boolean): Promise<Answer> {
   return answerOf(await call(closed ? "PUT" : "DELETE", `boards/${board}/closed`));

@@ -3,7 +3,7 @@
 // can't disagree (plans/architecture.md §8, layer 1).
 
 import { z } from "zod";
-import { OPTIONS_PER_BOARD, commentBodyInput, emailAddress, contextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
+import { OPTIONS_PER_BOARD, commentBodyInput, emailAddress, contextInput, questionContextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
 import type { AiOffBy, BoardAi } from "./ai.ts";
 import type { CheckOutcome, CheckVerdict } from "./check.ts";
 import type { Closing } from "./closing.ts";
@@ -37,6 +37,8 @@ export const newOptionInput = z.strictObject({ id: itemIdInput, name: optionName
 export const renameOptionInput = z.strictObject({ name: optionNameInput });
 /** The board's question, renamed in Settings (M3b-2, I-01), by New steelman's rules. */
 export const renameQuestionInput = z.strictObject({ question: questionInput });
+/** The steelman's context (I-09, M7-2), written in Settings: empty text removes it. */
+export const questionContextBody = z.strictObject({ context: questionContextInput });
 /** The moment a board closes (M3b-3, I-05), as an ISO date and time with its offset, or null to clear it. */
 export const closingInput = z.strictObject({ closesAt: z.iso.datetime({ offset: true }).nullable() });
 /** Combining a wording into another argument (M3a-6): the one it goes into. */
@@ -370,6 +372,8 @@ export type UsernameChangeAnswer =
 export const newBoardInput = z
   .strictObject({
     question: questionInput,
+    /** Its context (I-09, M7-2), if New steelman's Add context was used; empty or left out, none. */
+    context: questionContextInput.optional(),
     options: z.array(optionNameInput).min(OPTIONS_PER_BOARD.min).max(OPTIONS_PER_BOARD.max),
     /** Who can get in from the start; left out, anyone with the link, as Contributor. */
     access: accessInput.optional(),
@@ -627,7 +631,8 @@ export interface LogRow {
 }
 
 export interface BoardSnapshot {
-  board: { id: string; question: string; closed: boolean; seq: number };
+  /** `context` (I-09, M7-2) only on a steelman that has some, so one without it answers as before. */
+  board: { id: string; question: string; closed: boolean; seq: number; context?: string };
   options: OptionRow[];
   arguments: ArgumentRow[];
   versions: VersionRow[];
@@ -650,6 +655,8 @@ export interface BoardChanges {
   log: LogRow[];
   /** The board's question, only when it was renamed after S (M3b-2), so an ordinary answer keeps its shape. */
   question?: string;
+  /** The steelman's context (I-09, M7-2), only when it changed after S: an empty string once it was removed. */
+  context?: string;
   /**
    * Comments stamped after S whose subject stands, and every comment on a subject History's Restore brought back after
    * S (M3b-10). Only when there are some, so an ordinary answer keeps its shape.

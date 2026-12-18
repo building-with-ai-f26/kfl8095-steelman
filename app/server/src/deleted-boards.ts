@@ -180,7 +180,7 @@ export async function eraseBoard(trx: Trx, boardId: string, now: Date, seq: numb
   // Its change number is taken already, which other writes wait for. A page that a job has just read is saved without
   // one (saveSnapshotIfStanding), so this waits for those too, and keeps out any that come after.
   await trx.selectFrom("board").select("id").where("id", "=", boardId).forUpdate().execute();
-  await trx.updateTable("board").set({ question: "", deleted_at: now }).where("id", "=", boardId).execute();
+  await trx.updateTable("board").set({ question: "", question_context: null, deleted_at: now }).where("id", "=", boardId).execute();
   await trx.updateTable("option").set({ name: "", agree_voters: 0, strongest_yes: 0, strongest_no: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("version_revision").set({ wording: null, context: null }).where("board_id", "=", boardId).execute();
   await trx.updateTable("source").set({ name: "", locator: "", finding: "", backs_up: "", limits: "", changed_seq: seq }).where("board_id", "=", boardId).execute();

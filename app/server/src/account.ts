@@ -237,7 +237,7 @@ export async function exportData(db: Db, clock: Clock, person: string) {
   const boards = boardIds.length
     ? await db
         .selectFrom("board")
-        .select(["id", "question", "created_by", "created_at", "space_id", "trashed_at"])
+        .select(["id", "question", "question_context", "created_by", "created_at", "space_id", "trashed_at"])
         .where("id", "in", boardIds)
         // One its Owner deleted (I-08) still holds what they wrote until it is erased, so it is here, and says so.
         .where((eb) => eb.or([eb("deleted_at", "is", null), eb.and([eb("trashed_at", "is not", null), eb("question", "<>", "")])]))
@@ -421,7 +421,8 @@ export async function exportData(db: Db, clock: Clock, person: string) {
       ...(board.trashed_at ? { deleted: board.trashed_at.toISOString(), erasedAfter: erasedAfter(board.trashed_at).toISOString() } : {}),
       // The space it's in (M3d-18), by ID, for a space they're in, as their memberships list it; no key otherwise.
       ...(board.space_id && spaces.some((space) => space.space_id === board.space_id) ? { space: board.space_id } : {}),
-      ...(board.created_by === person ? { asked: { question: board.question, options: options.filter((o) => o.board_id === board.id).map((o) => o.name) } } : {}),
+      // The context (I-09) is the asker's words too, so it goes with the question, only when there is some.
+      ...(board.created_by === person ? { asked: { question: board.question, ...(board.question_context !== null ? { context: board.question_context } : {}), options: options.filter((o) => o.board_id === board.id).map((o) => o.name) } } : {}),
       wrote: wrote
         .filter((w) => w.board_id === board.id)
         .map((w) => ({ argument: w.argument_id, version: w.version_id, rev: w.rev, wording: w.wording, context: w.context, at: w.created_at.toISOString() })),
