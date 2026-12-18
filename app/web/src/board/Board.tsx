@@ -68,7 +68,7 @@ import { Settings } from "./Settings.tsx";
 import { CommentBubble, Comments, targetKey, targetStands } from "./Comments.tsx";
 import { commentLanding } from "./comment-link.ts";
 import type { CommentBubbles } from "./Comments.tsx";
-import { useDrawerTop, useLinger } from "./drawer.ts";
+import { drawerMakesRoom, useDrawerTop, useLinger, useWindowWidth } from "./drawer.ts";
 import { NARROW_QUERY, isNarrow, useSidesPin } from "./narrow.ts";
 import { paintInk } from "./ink.ts";
 import { captureRects, drawnRect, duration, flip, startDrift, stopMoves } from "./motion.ts";
@@ -1155,6 +1155,9 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
     if (inside) question.current?.focus();
   }, [view.rows, commentsOn, state.leftOut, state.optionsLeftOut]);
   const drawerOpen = historyOpen || settingsOpen || commentsOn !== null;
+  // The board moves aside for the drawer only where each side keeps a readable width (M-03).
+  const windowWidth = useWindowWidth();
+  const drawerRoom = drawerMakesRoom(windowWidth, options.length - hidden.size, hidden.size, addColumn);
   useDrawerTop(scene, drawerOpen);
   // On a narrow screen the side tabs stay at the top of the window while their side scrolls (M3d-48).
   useSidesPin(scene);
@@ -1175,7 +1178,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
     if (!view.rows.versions[versionId]) return;
     const shown = showVersion(versionId);
     // Where the panel covers the board, it closes, so the wording, or the note that says how to see it, can be seen.
-    if (!window.matchMedia("(max-width: 1199px)").matches) return;
+    if (drawerRoom) return;
     setHistoryOpen(false);
     if (!shown) setFocusTo(".sm-link-note button");
   };
@@ -1217,7 +1220,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
           {why}
         </span>
       ))}
-      <div ref={scene} className={`sm-scene${drawerOpen ? " sm-with-drawer" : ""}`}>
+      <div ref={scene} className={`sm-scene${drawerOpen && drawerRoom ? " sm-with-drawer" : ""}`}>
         <Wires view={view} mine={state.mine} />
         <section className={`sm-head${commentKey === "question" ? " sm-commenting" : ""}`} aria-label="The question">
           <div className="sm-head-tools">
