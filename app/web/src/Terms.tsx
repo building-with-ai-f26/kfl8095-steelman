@@ -1,7 +1,7 @@
 // The terms (M-11): what the sign-in card's sentence asks people to agree to.
 // Readable signed out, at /terms, drawn as the privacy page is. A draft by an
-// agent for the builder to review: it is not legal advice, and what it says is
-// the builder's call. Each [BUILDER: …] is a fact only the builder can give.
+// agent, reviewed and approved by the builder on December 18, 2026, with the
+// operator, the governing law, the courts, and the contact address they gave.
 //
 // Its order and plain-language approach follow GitHub's Terms of Service
 // (sections from accounts to changes, with plain words throughout), Wikimedia's
@@ -32,7 +32,7 @@ export function Terms() {
         These terms are the agreement between you and Steelman. They say what you may do on Steelman, what we may do with what you post, how credits work, and what we are and aren’t responsible for.
       </p>
       <p>
-        In these terms, “we” and “us” mean [BUILDER: the legal name of the person or company that runs Steelman], who runs Steelman as a class project. “You” means the person who uses
+        In these terms, “we” and “us” mean Kieran LaMee, who runs Steelman as a class project. “You” means the person who uses
         Steelman.
       </p>
       <p>
@@ -217,16 +217,15 @@ export function Terms() {
 
       <h2>Law and disputes</h2>
       <ul>
-        <li>These terms are governed by the laws of [BUILDER: the state or country whose law governs these terms].</li>
-        <li>Any dispute about Steelman goes to the courts of [BUILDER: the place whose courts hear disputes], unless the law where you live lets you bring it there.</li>
+        <li>These terms are governed by the laws of the State of New York.</li>
+        <li>Any dispute about Steelman goes to the courts of Kings County, New York, unless the law where you live lets you bring it there.</li>
         <li>If a court finds that part of these terms can’t be enforced, the rest still applies.</li>
         <li>If we don’t enforce part of these terms at once, we can still enforce it later.</li>
       </ul>
 
       <h2 id="questions">Questions</h2>
       <p>
-        If you have a question about these terms, want to report something that breaks them, or think we made a mistake, ask Kieran LaMee, email [BUILDER: an email address for questions and
-        legal notices], or <a href={ISSUES}>open an issue on GitHub</a>.
+        If you have a question about these terms, want to report something that breaks them, or think we made a mistake, ask Kieran LaMee, email <a href="mailto:kieranlamee@gmail.com">kieranlamee@gmail.com</a>, or <a href={ISSUES}>open an issue on GitHub</a>.
       </p>
     </main>
   );

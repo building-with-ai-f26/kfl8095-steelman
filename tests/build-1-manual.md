@@ -6099,6 +6099,10 @@ An agent drafted Steelman's terms as a page at `/terms` (`app/web/src/Terms.tsx`
 
 **Not checked:** the whole browser suite, which CI runs; a real phone; a screen reader; and staging. The terms record no date of the version someone agreed to, and Your account has no link to them.
 
+## December 18 — The builder approves the terms (M-11)
+
+The builder read the draft and answered: the operator is Kieran LaMee, the terms are governed by the law of the State of New York, disputes go to the courts of Kings County, New York, and questions and legal notices go to kieranlamee@gmail.com, which the builder asked to put on the page. They approved the draft's four promises (a parent's permission to buy credits under 18, refunds of unused bought credits if Steelman closes or stops selling AI, 30 days' notice, and the liability cap), the one line added to `app/test/ai-places.test.ts` that lists the terms page beside the privacy page, and the `builder-approved` label ("Approve all."). The four blanks in `Terms.tsx` now hold those facts, and M-11 is built. It is still not legal advice, and a qualified read is still asked for before live payments.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
