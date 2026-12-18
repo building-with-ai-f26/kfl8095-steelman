@@ -59,7 +59,8 @@ export function threadsOn(rows: BoardRows, target: CommentTarget): Thread[] {
  * comment can't be tucked under "1 resolved" out of their sight (the class simulation, Dec 17).
  */
 export function reportedThread(thread: Thread): boolean {
-  return [thread.comment, ...thread.replies].some((comment) => (comment.reports?.count ?? 0) > 0);
+  // A deleted comment's reports don't count: its deletion resolves them (the second reader, Dec 17).
+  return [thread.comment, ...thread.replies].some((comment) => !comment.deleted && (comment.reports?.count ?? 0) > 0);
 }
 
 /**

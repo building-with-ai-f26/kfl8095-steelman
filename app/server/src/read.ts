@@ -378,9 +378,11 @@ async function commentRows(db: Reader, boardId: string, after: number, restored:
     select c.id, c.option_id, c.version_id, c.parent_id, c.author_id, author.username as author_name, c.body, c.created_at,
            c.resolved_at is not null as resolved, c.deleted_at is not null as deleted, c.hidden_at is not null as hidden,
            c.hidden_reason, c.changed_seq,
-           (select r.reason from comment_report r where r.comment_id = c.id and r.reporter_id = ${me} and r.withdrawn_at is null and r.resolved_at is null) as my_report,
-           -- Open reports by reason, for an Editor or the Owner only, and never who made them.
-           case when ${moderator} then (select jsonb_object_agg(reason, n) from (
+           (select r.reason from comment_report r where r.comment_id = c.id and r.reporter_id = ${me} and r.withdrawn_at is null and r.resolved_at is null
+              and c.deleted_at is null) as my_report,
+           -- Open reports by reason, for an Editor or the Owner only, and never who made them; none on a deleted comment,
+           -- whose reports its deletion resolves (the second reader, Dec 17).
+           case when ${moderator} and c.deleted_at is null then (select jsonb_object_agg(reason, n) from (
              select r.reason, count(*)::int as n from comment_report r
              where r.comment_id = c.id and r.withdrawn_at is null and r.resolved_at is null group by r.reason) open_reports)
            end as report_reasons

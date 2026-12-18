@@ -7,8 +7,8 @@
 -- One report per person per comment, like a wording's: reporting again
 -- replaces the reason, and withdrawing marks it withdrawn, so a report made
 -- again later reuses the row. Reasons are words the service checks (Q24).
--- Hiding the comment resolves its open reports (resolved_at, resolved_by,
--- resolved_how). There is no note: the comment itself is short and in view.
+-- Hiding or deleting the comment resolves its open reports (resolved_at,
+-- resolved_by, resolved_how "hidden" or "deleted"). There is no note: the comment itself is short and in view.
 --
 -- A report isn't board content and isn't in the change log: the table is the
 -- only place that links a person to it. It is deleted with the reporter's
@@ -42,6 +42,7 @@ create index comment_report_changes on comment_report (board_id, changed_seq);
 grant select, insert, update on comment_report to steelman_app;
 
 -- Account deletion: a reporter's reports go with them; a moderator's
--- resolutions are credited to the deleted-account stand-in.
+-- resolutions are credited to the deleted-account stand-in; and open reports
+-- on the comments it erases are resolved as deleted.
 grant select, delete on comment_report to steelman_account_deletion;
-grant update (resolved_by) on comment_report to steelman_account_deletion;
+grant update (resolved_at, resolved_by, resolved_how, changed_seq) on comment_report to steelman_account_deletion;

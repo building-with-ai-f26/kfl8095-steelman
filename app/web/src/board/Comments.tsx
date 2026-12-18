@@ -546,7 +546,7 @@ export function Comments({ target, view, question, reader, draft, onDraft, onSen
             ? { kind: pickKind, pick: (reason) => void (pickKind === "hide" ? setHidden(comment.id, reason) : setReported(comment.id, reason)), no: () => cancelHide(comment.id) }
             : null
         }
-        flagged={!ghost && !comment.hidden && comment.reports ? comment.reports : null}
+        flagged={!ghost && !comment.hidden && !comment.deleted && comment.reports ? comment.reports : null}
         problem={!ghost && actionProblem?.id === comment.id ? actionProblem.text : null}
       />
     );

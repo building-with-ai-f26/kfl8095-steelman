@@ -642,16 +642,31 @@ async function deleteReports(trx: Trx, boardId: string, person: string, seq: num
 
 /**
  * Their comments lose their text and author and stay as deleted rows, as a deleted wording's do (M3b-8; architecture
- * §2, the deletion table), so a thread with replies still reads. A comment they hid as a moderator is credited to the
- * stand-in.
+ * §2, the deletion table), so a thread with replies still reads, and their open reports are resolved. A comment they hid
+ * as a moderator is credited to the stand-in.
  */
 async function eraseComments(trx: Trx, boardId: string, person: string, now: Date, seq: number): Promise<void> {
-  await trx
-    .updateTable("comment")
-    .set({ body: null, author_id: DELETED_ACCOUNT, deleted_at: sql`coalesce(deleted_at, ${now})`, changed_seq: seq } as never)
-    .where("board_id", "=", boardId)
-    .where("author_id", "=", person)
-    .execute();
+  const erased = (
+    await trx
+      .updateTable("comment")
+      .set({ body: null, author_id: DELETED_ACCOUNT, deleted_at: sql`coalesce(deleted_at, ${now})`, changed_seq: seq } as never)
+      .where("board_id", "=", boardId)
+      .where("author_id", "=", person)
+      .returning("id")
+      .execute()
+  ).map((row) => row.id);
+  // Their comments' open reports are resolved with them, as deleting one comment resolves its own (J-01; the second
+  // reader, Dec 17), credited to the stand-in.
+  if (erased.length > 0) {
+    await trx
+      .updateTable("comment_report")
+      .set({ resolved_at: now, resolved_by: DELETED_ACCOUNT, resolved_how: "deleted", changed_seq: seq })
+      .where("board_id", "=", boardId)
+      .where("comment_id", "in", erased)
+      .where("withdrawn_at", "is", null)
+      .where("resolved_at", "is", null)
+      .execute();
+  }
   await trx.updateTable("comment").set({ hidden_by: DELETED_ACCOUNT, changed_seq: seq }).where("board_id", "=", boardId).where("hidden_by", "=", person).execute();
 }
 

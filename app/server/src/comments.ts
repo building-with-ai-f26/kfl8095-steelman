@@ -135,7 +135,18 @@ export function deleteComment({ db, clock }: Services, boardId: string, person: 
     authorOf: (comment) => comment.author_id,
     async change(trx, comment, seq) {
       if (comment.deleted_at) return "already_done";
-      await trx.updateTable("comment").set({ body: null, deleted_at: clock.now(), changed_seq: seq }).where("id", "=", commentId).execute();
+      const now = clock.now();
+      await trx.updateTable("comment").set({ body: null, deleted_at: now, changed_seq: seq }).where("id", "=", commentId).execute();
+      // Its open reports are resolved with it, as hiding resolves them, since no one can hide or resolve a deleted
+      // comment afterwards (J-01; the second reader, Dec 17).
+      await trx
+        .updateTable("comment_report")
+        .set({ resolved_at: now, resolved_by: person!, resolved_how: "deleted", changed_seq: seq })
+        .where("board_id", "=", boardId)
+        .where("comment_id", "=", commentId)
+        .where("withdrawn_at", "is", null)
+        .where("resolved_at", "is", null)
+        .execute();
       return "done";
     },
   });
