@@ -157,7 +157,6 @@ Checked by the coding agent at 1280 px and 390 px. Most interactions were script
 | Narrow | At 390 px the drawer covers the full width; no horizontal overflow with it open or closed |
 | Browser errors | No prototype errors in the console |
 
-
 ## November 7 — Comments (batch 2)
 
 Checked by the coding agent at 390, 1024, 1280 and 1400 px. Thread actions were scripted on an unsandboxed copy of the synced page; placement and persistence were also checked with pointer clicks on the sandboxed standalone page.
@@ -1564,7 +1563,6 @@ Build plan M2-5, with Q22 (Nov 11): the "edited" mark explains itself on hover, 
 | Tests first | `server/test/api/edited-counts.test.ts`, 5 tests seen to fail first, and a sixth added after the second reader (a change of sources before and after an edit): the counts just before the edit, not after later votes; none for a wording never edited; after a second edit, the counts just before it; an edit sent twice keeps one revision and the same counts; none once deleted. `web/test/card-menu.test.ts` gains one: the reader's own edit, before the service has it, shows no counts. `e2e/edited-counts.spec.ts`, 2 tests seen to fail with the card's change set aside (hover and leave with a mouse; tap and tap again on a 375 px touch screen), and 2 added after the second reader: the pointer can move onto what it shows, and Escape hides it; a click keeps it open after the pointer leaves, and a second click closes it |
 | Second reader | A fresh agent found nothing blocking, and confirmed the counts are the ones saved just before the edit, a change of sources around an edit picks the right ones, nothing shows for a hidden or deleted wording, live changes carry them, and no saved screenshot shows an edited wording. Fixed: what "edited" showed vanished as the pointer moved onto it, and Escape didn't hide it (WCAG 1.4.13); with a mouse, a click after hovering seemed to do nothing, and `aria-expanded` followed the pointer, not the click; the build plan's row said a migration was needed. Noted: an argument's importance votes belong to the argument, so on an argument with several wordings they include votes cast while another wording led, as the data model decided. M2-4 will show a hidden wording's counts to Editors |
 | After the builder's review, Nov 20 | The builder asked for the earlier wording to look designed: inset from the card's edges, a background that says it's the past, and the votes in a different type from the text. It's now a panel inside the card, 18 px from its sides, warm light gray (#f3f1ec) with a hairline border; a small "Before this edit" label in the board's tracked capitals; the wording struck through; and, under a rule, each count in the serif with its words in small sans. The test's expected text changed with it (new in this pull request). Types, lint, and the edited-counts and menu browser tests pass |
-
 
 ## November 21 — Sign out and the analytics switch on Your account (L-04, M-08)
 
@@ -4015,7 +4013,6 @@ The builder decided on December 12 that deleting an account no longer refunds un
 | Waits for the builder | Reading record 008 (decision 18). The test-mode refund on staging. |
 | Not checked | I didn't see the dialog on staging, and no person tried it. The warning counts unused credits as the service reports them. A purchase whose 12 months have passed still counts until the daily job writes its expiry, which matches what the write-off would take. |
 
-
 ## December 12 — Ten sources a check (M4e-5; K-02, K-04)
 
 One evidence check now reads up to 10 sources for 1 credit, as the builder decided (decision 8). `MAX_CHECK_SOURCES` in `shared/src/check.ts` is 10, the price list's version is `2026-12-12-check-ten-sources-estimate`, and the measured cost stays §7's estimate, marked as one, so the OpenRouter gateway still refuses to start on it. The cost cap is 9.5¢, not the 10¢ the builder chose, because the price guard refuses a cap above what one credit brings in, and the cheapest credit sold ($50 pack, after Stripe's fee and the 2% allowance) brings in 9.55¢. With a 10¢ cap the guard says: "The kind check has a cost cap of $0.1000, which is more than the $0.0955 its 1 credits bring in."
@@ -4122,7 +4119,6 @@ The second reader found that the check's fingerprint always covers the context's
 | Departures from the decisions | None. The record lines stay as they were for a recordable run. No test that exists on `main` was edited, and none pinned the changed sentence. |
 | Waits for the builder | A recordable run needs pairs with `question` and `side` filled, such as the builder's own pairs in `eval/private/`. A run on the hard pairs alone can't unlock the guard. |
 | Not checked | The script wasn't run end to end, because that would call a model. |
-
 
 ## December 12 — A card opened again during its check, and a stopped check, announce the right verdict (M4e-8; K-02)
 
@@ -4248,7 +4244,6 @@ The new ochre against `--sm-ai-ink` is 2.15:1 (was 2.99:1), so text and its robo
 | Waits for the builder | The builder may want to see the darker ochre on staging. |
 | Not checked | No person has looked at the new shade. The rendered pixels with the card's grain overlay were not measured; the grain is faint, and the ratios use the flat card colour. |
 
-
 ## December 12 — A backlog item to explore votes on a side's whole case (M5-1; B-10, B-08)
 
 The builder asked for a backlog item, to take up relatively soon, that explores two votes on a side as a whole: "I agree with this case", and, from the people who agree, that the current arguments steelman the case. Only the plan changed.
@@ -4261,7 +4256,6 @@ The builder asked for a backlog item, to take up relatively soon, that explores 
 | Compared first (AGENTS.md rule 12) | Nothing was compared yet. The item names four products to read live (Pol.is, Kialo, X's Community Notes, and GitHub's pull-request review), and they are from memory until it does. |
 | Checks | `python3 scripts/build-feature-audit.py` rebuilt the audit with 97 features, and `git diff --check` is clean. No code changed, so no test was written or run locally. |
 | Not checked | Whether the two votes are a good idea, and how they read to a person. That is what the item is for. |
-
 
 ## December 12 — A clickable mock-up of the two votes on a side's case (M5-1; B-10)
 
@@ -6022,6 +6016,51 @@ Known, and left as a wording's reports behave:
 - The sentence after reporting says "Editors will see it." even though the Owner sees it too.
 
 Not checked: the screens on a real phone or a real projector, and staging.
+
+## December 17 — Staging: the first page, the AI card, the example questions, and the drafts form (L-10, K-03, A-03, B-10, J-03, I-01)
+
+The coordinating session made these checks on `https://staging.steelman-argument.com` after the deploys of pull requests 229, 234, 239, and 240 (rule 14). The session that built pull request 240 checked its row.
+
+| Check | Observed result |
+|---|---|
+| The first page (234) | It was checked signed out at 1280 and 375 px. |
+| The UI notes (239), on a steelman | The AI card, the box for a new argument with only the plus, the icons in the question's header, and the hexagon's short hint are there. The service logged no errors. |
+| The example questions (240) | They roll, pause, and play at laptop and phone widths. With reduced motion they are a plain list. |
+| The drafts form (229) | It opens. |
+| Not checked | The other notes of pull request 239: the "?" for the note on sources, New steelman without its Yes or No hint, the option menu, the statistics tiles, and Strongest case. The smooth rows of pull request 242. No draft was run with the new prompts, and no real model ran. A real phone and a screen reader. |
+
+## December 17 — A press on History that did nothing, once (J-03, A-08; open)
+
+On pull request 249, `app/e2e/hide-columns.spec.ts`, "opening a wording in a hidden column from Strongest case or from History shows the column", failed once in the Docker group 4 of 8. The test hides a column and then presses History. The recording shows the press 87 ms after the menu's Hide press had finished, at the History button's place, and History neither opened nor said that it was open. The page had been scrolled 321 px just before the column was hidden.
+
+It didn't happen again: 40 runs with the change and 40 without it passed, and so did 92 presses at different moments, some on a page slowed 4 to 8 times. **The cause isn't known.** The change doesn't touch History or hiding a column. The builder agreed to run that group once more. If it fails again, look first at the press that lands while the page scrolls or the columns move (`app/web/src/board/glide.ts`).
+
+## December 17 — Deleting a steelman and the hot dog steelman, on staging (I-08, M-09)
+
+Pull request 249 deployed, and then 250 (`steelman-00315-cew`). An agent, signed in as the builder in the app's browser, made one private test steelman and used it:
+
+- Delete on its card asked with its name. The card went, Undo and Recently deleted showed, and Undo put it back in the same place.
+- Deleted again, its link said "This steelman was deleted." Recently deleted showed it with "30 days left", and Restore brought it back. It was then left deleted.
+- The daily job's run on the deploy finished with `boardsErased=0`. The service logged no server error.
+
+**Not checked:** a new account getting the hot dog steelman, deleting as someone else on the steelman sees it, a real phone, and the erasing after 30 days, which only tests have run.
+
+## December 17 — Hiding AI where it can't start, and the sign-up fixes, on staging (K-04, L-01, M-09)
+
+Pull request 251 deployed (`steelman-00317-xif`). Staging's `/api/config` says `"ai":{"checks":true,"drafts":true}`. Your account, signed in as the builder, still shows the AI card, Credits, and Buy credits, so nothing changed where AI is on. The service logged no server error and no "starter steelman wasn't given" line.
+
+**Not checked:** a page where AI is off outside the tests, which production will be; a real Google sign-up; and a new account's hot dog steelman on staging.
+
+## December 18 — The class fixes and the question's context, on staging (I-09, J-01, J-02, M-03, M-15)
+
+Pull request 253 merged as `52b0ea8` and deployed (`steelman-00319-fug`); the staging log shows `0040_comment_reports` applied. Before it merged, the builder approved on December 18 the `comment_report` record, the erasing role's update grant on it, the nine existing test files (commit `a88e285`), and the `builder-approved` label. Two CI failures came first:
+
+- `e2e/board-polish.spec.ts:458` failed in both setups because the Settings drawer's leaving copy was 3.8 px shorter than the panel: the Context field's height came from a rule keyed on its ID, which the copy drops. The rule now uses a class (`ebd94a7`); the test is unchanged.
+- `e2e/m3a-feedback.spec.ts:94` failed once in one setup, 6.26 px against a limit of 6, because it read the head while it slid into place. Settled, the gap is 0.59 px on main and on the branch in 80 runs. The builder approved making it wait until History stops moving (`b7d4776`); the 6 px limit is unchanged.
+
+On staging, signed in as the builder, a private test steelman got context with a Wikipedia address with brackets. The board showed only the chevron, which opened the text with the whole address as a link (`rel="noopener noreferrer nofollow ugc"`). At 1280 px Settings showed the Context field beside two sides. The test steelman was deleted afterwards and can still be restored. The new revision logged no server error.
+
+**Not checked:** reporting and resolving between two people, a hidden wording, and a real phone.
 
 ## Limits
 
