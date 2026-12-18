@@ -285,7 +285,9 @@ body { margin:0; }
 #steelman-study .sm-question-context-text a { color:inherit; text-decoration:underline; text-underline-offset:2px; text-decoration-thickness:1px; }
 @media(min-width:1600px) { #steelman-study .sm-question-context-text { font-size:18px; } }
 /* In Settings the context field grows with its text, so all of it shows while the Owner writes. */
-#steelman-study .sm-settings-drawer #sm-question-context { field-sizing:content; min-height:4.7lh; }
+/* Found by class, not by ID: the closing drawer's copy drops every ID (drawer.ts useExit), so a rule by ID left the copy's
+   field shorter than the panel's (board-polish's exit test). */
+#steelman-study .sm-settings-drawer .sm-question-context-field { field-sizing:content; min-height:4.7lh; }
 /* New steelman's Add context and its field (I-09) sit inside the question's card, in the board's type for them. */
 #steelman-study .sm-create-add-context { display:inline-flex; align-items:center; gap:5px; margin:10px 0 0 -2px; padding:3px 4px 3px 2px; border:0; border-radius:4px; background:transparent; font:500 12px/1.4 var(--sm-sans); letter-spacing:.02em; color:#ffffffa6; cursor:pointer; }
 #steelman-study .sm-create-add-context:hover { color:#fff; }

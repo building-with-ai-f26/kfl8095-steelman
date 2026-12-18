@@ -198,7 +198,7 @@ function ContextField({ context, closed, session }: { context: string; closed: b
       <textarea
         ref={field}
         id="sm-question-context"
-        className="ph-no-capture"
+        className="sm-question-context-field ph-no-capture"
         rows={4}
         maxLength={QUESTION_CONTEXT_MAX}
         placeholder="Add background, or a link to read first."
