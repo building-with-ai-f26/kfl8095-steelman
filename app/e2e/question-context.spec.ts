@@ -229,6 +229,11 @@ test("I-09, M-04: on a touch screen the chevron is 44 px", async ({ board }) => 
   await board.api("maya.chen").put("context", { context: TEXT });
   const page = await board.open("tess.b", { width: 375, touch: true });
 
-  const box = (await toggle(page).boundingBox())!;
-  expect([box.width, box.height]).toEqual([44, 44]);
+  // Measured once it has settled, as the board may still be laying out.
+  await expect
+    .poll(async () => {
+      const box = await toggle(page).boundingBox();
+      return box ? [box.width, box.height] : null;
+    })
+    .toEqual([44, 44]);
 });
