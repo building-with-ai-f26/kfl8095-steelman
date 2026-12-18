@@ -96,6 +96,14 @@ for (const width of [1280, 375]) {
     const history = page.getByRole("button", { name: "History" });
     const access = page.locator(".sm-head .sm-meta-pill");
     const question = page.locator(".sm-head h1");
+    // The head slides into place as the board opens: read it once History has stopped moving.
+    let last = Number.NaN;
+    await expect.poll(async () => {
+      const y = (await history.boundingBox())!.y;
+      const still = Math.abs(y - last) < 0.5;
+      last = y;
+      return still;
+    }, { intervals: [150] }).toBe(true);
     const [h, a, q] = [(await history.boundingBox())!, (await access.boundingBox())!, (await question.boundingBox())!];
     // Below the question, on the access chip's line, at the head's right.
     expect(h.y).toBeGreaterThan(q.y + q.height - 1);
