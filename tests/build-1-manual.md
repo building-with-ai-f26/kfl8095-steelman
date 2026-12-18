@@ -5974,6 +5974,27 @@ On a loaded machine, a Google sign-up sometimes ended at "unable to create user"
 | Tests | The starter-board, sign-in, and Google sign-in vitest files: 131 passed. The sign-in, sign-in-methods, starter-board, ai-hidden, ai-hidden-again, first-page, and the two new specs at 4 workers, with the load average between 4 and 23: 75 passed, and no "wasn't given" line was logged. Typecheck, ESLint, and `git diff --check` are clean |
 | Not checked | Staging, real Google, and a real double click on a phone. Whether a cold Cloud Run instance makes the starter rows slowly, since its CPU may be slowed between requests, wasn't measured. `sign-in-methods.spec.ts` still has its loose `"Continue"` locator, which AGENTS.md rule 9 leaves to the builder. With this change it waits for the username screen's Continue instead of pressing Continue with Google twice |
 
+## December 17 — Fixes from the class simulation (M7-12 to M7-21; D-01, J-01, J-02, M-03, H-02, A-02, I-05, B-10, G-03)
+
+A simulated class of students and a professor used the app on December 17 and found these. The builder approved the batch the same day. Every item's new tests failed before its change and pass after it. Screenshots before and after, at 1280 and 375 px, were taken on a test board and looked at.
+
+| Item | What changed | Tests |
+|---|---|---|
+| M7-12 Who resolves a thread (D-01, J-02) | A new `resolve` row in the policy table: the thread's author, the author of the wording it's on, an Editor, or the Owner. Anyone else gets `not_author`, and the button isn't shown. It still works on a closed board. GitHub lets only the author, the author of what's commented on, and people with write access resolve a conversation (read live) | `policy-resolve.test.ts`, `comment-resolve-who.test.ts`, `comment-resolve-who.spec.ts` |
+| M7-13 Report a comment (J-01, D-01) | Report, with Spam, Abusive, Off-topic, and Something else, under someone else's comment, for anyone who can't hide it. It becomes "Withdraw your report". An Editor or the Owner sees a flag with the count and the reasons. Hiding the comment clears its reports. Migration 0039 adds `comment_report`; the data export and account deletion include it. GitHub's "Report content" and Slack's and Padlet's report menus were compared (GitHub live, the others from memory) | `comment-reports.test.ts` (9), `comment-reports.spec.ts` (7) |
+| M7-14 A reported thread stays in view (J-01, J-02) | A resolved thread with an open report stays among the open threads, and in the bubble's count, for an Editor or the Owner | `comments-reported.test.ts`, `comment-reports.spec.ts` |
+| M7-15 A hidden wording's text on request (J-02) | On a moderator's screen a hidden wording shows only "Removed by a moderator · reason". Pressing it shows the text struck through, and pressing again hides it. History's Restore still works. GitHub's hidden comments open the same way with "Show comment" (read live) | `hidden-wording-reveal.spec.ts` (5) |
+| M7-16 A drawer over three sides (M-03) | At 1200 px and up, Settings, Comments, and History make room only when each side keeps about 340 px. Otherwise the drawer lies over the board, as it does below 1200 px | `drawer-room.test.ts` (4), `drawer-room.spec.ts` |
+| M7-17 Share inside its edge (H-02) | A long space name in General access pushed Remove and the link 37 px past the panel at 1280. The panel's columns now shrink to fit | `share-fits.spec.ts` (2) |
+| M7-18 A long address in Context (A-02) | It wraps inside the card and stays plain text, since the app makes no links in what people write | `context-long-link.spec.ts` (2) |
+| M7-19 No old closing date (I-05) | While the board is closed, Timing shows only "Closed" and Reopen. A closing time still ahead comes back with Reopen | `closed-settings-date.spec.ts` (2) |
+| M7-20 Whole side names on a phone (M-03, B-10) | A long name wraps onto up to three lines in the side tabs, at the same size. The page's scroll padding follows the bar's measured height. The thumbs-up and hexagon already had names and hints on a phone, and a test now holds them | `side-tabs-names.spec.ts` (2) |
+| M7-21 About's characters left (G-03) | "You have 20 characters remaining." shows under a space's About from 96 of its 120 characters on, and the field names it as its description. This follows GOV.UK's character count (read live) | `space-about-counter.spec.ts` (2) |
+
+Existing tests changed: none. Nine existing test files expect the old behavior: anyone resolving a thread, no Report button, a hidden wording's text shown at once, and no `comment_report` table. The edits are proposed to the builder in a patch, and each patched file passed when run against the branch. `shared/src/policy.ts` and this plan's M7 rows are protected, so the batch needs the builder's label.
+
+Not checked: the screens on a real phone or a real projector, and staging.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
