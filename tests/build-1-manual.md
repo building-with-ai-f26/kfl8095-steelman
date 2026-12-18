@@ -6109,6 +6109,19 @@ On the same day the agent compared Gemini 4 Helium with Gemini 4 Hydrogen for dr
 | Where the results are | `.worktrees/helium-eval/app/reports/` on the builder's laptop, which git leaves out |
 | Decision | None: Gemini 4 Hydrogen still writes every draft, and no switch has been decided |
 
+## December 18 — Staging: the builder's Stripe sandbox tests of a dispute, an inquiry, a dashboard refund, and a paid draft (K-04)
+
+The builder ran these on staging in Stripe's sandbox and looked at the results. The earlier sandbox tests, two purchases with their refunds and a resent event, are in the December 15 and 16 entries.
+
+| Check | Observed result |
+|---|---|
+| The dispute card | The purchase `iO_s7d9…`, paid at 21:33:43 UTC, was taken back in full (−90), and its Refund button went away |
+| A $5 refund made in Stripe's dashboard on a $10 pack | The purchase `FVjxRVU…` lost 45 credits. History shows "Bought · $10" with "Refunded · $5" and "Refund −45" |
+| An AI draft with sources | It posted with its sources attached as evidence, and the balance went from 233 to 227 |
+| The inquiry card | Not settled yet. The purchase `oBCD29…` was paid at 21:34:30. Its `charge.dispute.created` arrived about 0.3 s before the payment and was answered 503 `payment_not_seen`. The builder closed the inquiry, and its `charge.dispute.closed` came at 21:37:17 and was answered 503 `dispute_not_seen`. Both wait for Stripe's retries, so the purchase still shows +90 |
+| Record 008's open question | Stripe does send `charge.dispute.closed` when an inquiry closes |
+| Still to check | Whether Stripe's retries of the two inquiry events settle the purchase, and what History then shows |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
