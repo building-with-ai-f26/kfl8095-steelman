@@ -65,13 +65,18 @@ export const spaceAboutInput = optional(SPACE_LIMITS.about);
 /** Most characters in a steelman's context (I-09, M7-2): as many as a wording. Not in LIMITS, as COMMENT_MAX isn't. */
 export const QUESTION_CONTEXT_MAX = 500;
 
+/** The bidirectional control characters: embeddings, overrides, isolates, and the direction marks. */
+const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g;
+
 /**
  * Tidies a steelman's context (I-09): unlike a wording, its line breaks are kept, so a reading's link can have a
  * line of its own. Within each line, runs of spaces become one and the line's ends are trimmed; more than one empty
- * line in a row becomes one; and the ends of the whole text are trimmed.
+ * line in a row becomes one; and the ends of the whole text are trimmed. The characters that reorder how text is drawn
+ * are removed, so a link's text can't show another address than its own (the second reader, Dec 17).
  */
 export function cleanQuestionContext(text: string): string {
   return text
+    .replace(BIDI_CONTROLS, "")
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((line) => line.replace(/\s+/g, " ").trim())

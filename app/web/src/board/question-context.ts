@@ -33,6 +33,9 @@ export function contextParts(text: string): ContextPart[] {
   for (const match of text.matchAll(ADDRESS)) {
     const href = trimmed(match[0]);
     if (!/^https?:\/\/[^/]/.test(href)) continue;
+    // A name and an "@" before the host can show one site while going to another ("https://google.com@evil.test"),
+    // so such an address stays plain text (the second reader, Dec 17).
+    if (/^https?:\/\/[^/?#]*@/.test(href)) continue;
     if (match.index > from) parts.push({ text: text.slice(from, match.index) });
     parts.push({ text: href.replace(/^https?:\/\//, ""), href });
     from = match.index + href.length;
