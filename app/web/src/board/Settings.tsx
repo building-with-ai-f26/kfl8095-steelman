@@ -239,7 +239,7 @@ function aWeekAhead(): string {
 /**
  * The Owner's closing controls (M3b-6, I-05), the prototype's Timing group: "Closes", with Add a date, which becomes
  * the browser's own date and time inputs with the zone named beside them and Remove; and "Open" with Close now, or
- * "Closed Nov 7" with Reopen. Each is sent at once, with no confirmation, as the prototype and GitHub's issues have
+ * "Closed Nov 7" with Reopen, when "Closes" isn't shown. Each is sent at once, with no confirmation, as the prototype and GitHub's issues have
  * none. A time that has passed is the service's to refuse, and the panel says so under the field.
  */
 function Timing({ closing, session }: { closing: Closing | null; session: BoardSession }) {
@@ -318,57 +318,61 @@ function Timing({ closing, session }: { closing: Closing | null; session: BoardS
   return (
     <section ref={group} className="sm-rgroup sm-timing" aria-labelledby="sm-timing-title">
       <h3 id="sm-timing-title">Timing</h3>
-      <div className="sm-rrow">
-        <span className="sm-rrow-label">Closes</span>
-        <span className="sm-rrow-control">
-          {inputs ? (
-            <>
-              <input
-                type="date"
-                className="sm-rdate"
-                max="9999-12-31"
-                aria-label="Closing date"
-                aria-describedby={past ? "sm-closing-past" : undefined}
-                aria-invalid={past || undefined}
-                value={inputs.date}
-                onChange={(event) => setInputs({ ...inputs, date: event.target.value })}
-                onBlur={(event) => leaving(event.relatedTarget) && commit()}
-                onKeyDown={(event) => event.key === "Enter" && commit()}
-              />
-              <input
-                type="time"
-                className="sm-rdate"
-                aria-label="Closing time"
-                aria-describedby={past ? "sm-closing-past" : undefined}
-                aria-invalid={past || undefined}
-                value={inputs.time}
-                onChange={(event) => setInputs({ ...inputs, time: event.target.value })}
-                onBlur={(event) => leaving(event.relatedTarget) && commit()}
-                onKeyDown={(event) => event.key === "Enter" && commit()}
-              />
-              {shownAt && !Number.isNaN(shownAt.getTime()) ? <span className="sm-zone">{zoneName(shownAt)}</span> : null}
-              <button
-                type="button"
-                className="sm-icon-button cursor-interaction"
-                aria-label="Remove the closing time"
-                data-tooltip="Remove"
-                disabled={busy}
-                onClick={() => {
-                  setPast(false);
-                  void saveTime(null, "add-date");
-                }}
-              >
-                <Icon name="x" />
+      {/* While the board is closed, its closing time has no say, so only "Closed" and Reopen show; a time still ahead
+          comes back with Reopen (the class simulation, Dec 17). */}
+      {closing?.closed ? null : (
+        <div className="sm-rrow">
+          <span className="sm-rrow-label">Closes</span>
+          <span className="sm-rrow-control">
+            {inputs ? (
+              <>
+                <input
+                  type="date"
+                  className="sm-rdate"
+                  max="9999-12-31"
+                  aria-label="Closing date"
+                  aria-describedby={past ? "sm-closing-past" : undefined}
+                  aria-invalid={past || undefined}
+                  value={inputs.date}
+                  onChange={(event) => setInputs({ ...inputs, date: event.target.value })}
+                  onBlur={(event) => leaving(event.relatedTarget) && commit()}
+                  onKeyDown={(event) => event.key === "Enter" && commit()}
+                />
+                <input
+                  type="time"
+                  className="sm-rdate"
+                  aria-label="Closing time"
+                  aria-describedby={past ? "sm-closing-past" : undefined}
+                  aria-invalid={past || undefined}
+                  value={inputs.time}
+                  onChange={(event) => setInputs({ ...inputs, time: event.target.value })}
+                  onBlur={(event) => leaving(event.relatedTarget) && commit()}
+                  onKeyDown={(event) => event.key === "Enter" && commit()}
+                />
+                {shownAt && !Number.isNaN(shownAt.getTime()) ? <span className="sm-zone">{zoneName(shownAt)}</span> : null}
+                <button
+                  type="button"
+                  className="sm-icon-button cursor-interaction"
+                  aria-label="Remove the closing time"
+                  data-tooltip="Remove"
+                  disabled={busy}
+                  onClick={() => {
+                    setPast(false);
+                    void saveTime(null, "add-date");
+                  }}
+                >
+                  <Icon name="x" />
+                </button>
+              </>
+            ) : (
+              <button type="button" className="sm-link-button cursor-interaction" data-focus="add-date" disabled={busy} onClick={() => void saveTime(aWeekAhead(), null)}>
+                Add a date
               </button>
-            </>
-          ) : (
-            <button type="button" className="sm-link-button cursor-interaction" data-focus="add-date" disabled={busy} onClick={() => void saveTime(aWeekAhead(), null)}>
-              Add a date
-            </button>
-          )}
-        </span>
-      </div>
-      {past ? (
+            )}
+          </span>
+        </div>
+      )}
+      {past && !closing?.closed ? (
         <p className="sm-field-error" id="sm-closing-past" role="alert">
           Choose a time that hasn’t passed.
         </p>
