@@ -51,6 +51,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PUBLIC_SPACES_MOST, SPACE_CANVASES, SPACE_LIMITS, canInSpace, cleanText, peopleIn, tooManyMessage } from "@steelman/shared";
 import type { BoardListing, MakePublicCounts, SpaceAi, SpaceCanvas, SpaceMember, SpaceSummary } from "@steelman/shared";
+import { CharactersLeft, nearLimit } from "./CharactersLeft.tsx";
 import { createSpace, inviteToSpace, listBoards, listSpaces, readMakePublicCounts, readSpaceAi, readSpacePeople, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpace } from "./api.ts";
 import { AiHeading } from "./AiHeading.tsx";
 import { useAiHere } from "./ai-here.ts";
@@ -318,6 +319,7 @@ function SpaceForm({ space, justMade = false, onMade, onSaved, onCanvas }: Space
                 id="sm-space-about"
                 rows={2}
                 maxLength={SPACE_LIMITS.about}
+                aria-describedby={nearLimit(about.length, SPACE_LIMITS.about) ? "sm-space-about-count" : undefined}
                 value={about}
                 onChange={(event) => setAbout(event.target.value)}
                 onBlur={() => {
@@ -326,6 +328,8 @@ function SpaceForm({ space, justMade = false, onMade, onSaved, onCanvas }: Space
                 }}
               />
             </label>
+            {/* Outside the label, so the count isn't part of the field's name. */}
+            <CharactersLeft id="sm-space-about-count" length={about.length} limit={SPACE_LIMITS.about} />
             <section className="sm-rgroup">
               <h3>Canvas</h3>
               <CanvasPicker
