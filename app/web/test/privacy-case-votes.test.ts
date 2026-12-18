@@ -41,6 +41,6 @@ test("M5-4, B-10, M-07: the Product Page's privacy page says the same", async ()
 
 test("M5-4, B-10, M-07: both copies carry the same date", async () => {
   const date = (text: string) => /Updated (\w+ \d{1,2}, \d{4})/.exec(text)?.[1];
-  expect(date(app())).toBe("December 17, 2026");
-  expect(date(await productPage())).toBe("December 17, 2026");
+  expect(date(app())).toBe("December 18, 2026");
+  expect(date(await productPage())).toBe("December 18, 2026");
 });

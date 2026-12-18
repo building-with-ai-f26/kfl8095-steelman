@@ -51,7 +51,7 @@ export function Privacy() {
       <TitleBar here="/privacy">
         <h1>Privacy</h1>
       </TitleBar>
-      <p className="sm-privacy-date">Updated December 17, 2026</p>
+      <p className="sm-privacy-date">Updated December 18, 2026</p>
       <p className="sm-privacy-lede">This page says what Steelman keeps about you, who can see it, how long Steelman keeps it, and what you can do about it.</p>
 
       <h2>What we collect</h2>
@@ -219,7 +219,7 @@ export function Privacy() {
         </li>
         <li>Google Cloud keeps request logs, which hold your IP address, your browser, and the address of each page you visit, for 30 days. It keeps Steelman’s own log for 30 days too.</li>
         <li>We keep what you write for as long as the steelman exists.</li>
-        {/* I-08: deleting a steelman. A draft for the builder to approve before it reaches production. */}
+        {/* I-08: deleting a steelman. The builder approved the sentence as written on December 18. */}
         <li>
           The owner of a steelman can delete it, and then nobody can open it. We keep a deleted steelman for 30 days so that its owner can restore it, and then we erase what everyone wrote on
           it. After that, we keep only a record of who did what on it and when, and of what the AI jobs on it cost, with none of its words. If you delete your account, we erase your deleted
@@ -238,6 +238,11 @@ export function Privacy() {
           sent and the invitations to your email.
         </li>
         <li>We hold a deleted account’s username for 30 days so that no one can take it straight away. After that, anyone can choose it.</li>
+        {/* K-04, the builder's decision of December 18: the free credits go to each email address once (migration 0041). The builder approved the sentence as written on December 18. */}
+        <li>
+          When your account gets its free credits, Steelman keeps a scrambled form of your email address that can’t be turned back into the address. Steelman keeps it after you delete your
+          account too, only so that the same address doesn’t get the free credits twice.
+        </li>
         <li>When you change your username, Steelman keeps your old one for 30 days so that no one else takes it and links to it still work.</li>
         <li>
           The block that keeps you out of a space ends when an admin invites you back or when you delete your account. The space’s record of changes keeps the removal, even after the space is

@@ -99,6 +99,12 @@ export interface Database {
     at: Date;
   };
   /**
+   * An email address that has had its free credits (K-04, M-07; migration 0041), as a keyed one-way hash
+   * (startCreditAddress in credits.ts), and the day, written as YYYY-MM-DD. It names no account, and it is never
+   * changed or deleted, Delete account included.
+   */
+  start_credit_address: { address_hash: string; given_on: ColumnType<Date, string, never> };
+  /**
    * One time a person started to buy a pack of credits (K-04, M4d-3; migration 0025). The buyer, the pack, its credits
    * and cents, the list's version, and the start time are written once and never changed. The state is one of
    * PurchaseState (payments/purchases.ts). Stripe's session and payment IDs are each unique.
