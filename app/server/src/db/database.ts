@@ -261,6 +261,8 @@ export interface Database {
   board: {
     id: string;
     question: string;
+    /** The Owner's context under the question, or null for none (I-09, M7-2; migration 0039). Emptied when the steelman is erased. */
+    question_context: ColumnType<string | null, string | null | undefined, string | null>;
     created_by: string;
     created_at: Date;
     closed_at: Date | null;
@@ -364,6 +366,19 @@ export interface Database {
     reporter_id: string;
     reason: string;
     note: string;
+    reported_at: Date;
+    withdrawn_at: Date | null;
+    resolved_at: Date | null;
+    resolved_by: string | null;
+    resolved_how: string | null;
+    changed_seq: BigIntColumn;
+  };
+  /** A report on a comment (J-01, D-01; migration 0040), one per person per comment. */
+  comment_report: {
+    board_id: string;
+    comment_id: string;
+    reporter_id: string;
+    reason: string;
     reported_at: Date;
     withdrawn_at: Date | null;
     resolved_at: Date | null;

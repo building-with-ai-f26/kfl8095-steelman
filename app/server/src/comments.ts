@@ -1,6 +1,8 @@
 // Comments (D-01, M3b-8 and M3b-9): anyone who can read a board adds a
-// comment on its question, an option, or a wording, replies to a thread, and
-// resolves or reopens one, on a closed board too; and deletes their own. All
+// comment on its question, an option, or a wording, and replies to a thread,
+// on a closed board too; and deletes their own. A thread is resolved or
+// reopened by its author, the author of the wording it's on, or a moderator
+// (the class simulation, Dec 17). All
 // go through the write path. None adds a row to the change log, as the
 // prototype logs none: the comment table is the only place that holds one
 // (invariant 7 keeps what people write out of the log anyway). Hiding and
@@ -133,26 +135,58 @@ export function deleteComment({ db, clock }: Services, boardId: string, person: 
     authorOf: (comment) => comment.author_id,
     async change(trx, comment, seq) {
       if (comment.deleted_at) return "already_done";
-      await trx.updateTable("comment").set({ body: null, deleted_at: clock.now(), changed_seq: seq }).where("id", "=", commentId).execute();
+      const now = clock.now();
+      await trx.updateTable("comment").set({ body: null, deleted_at: now, changed_seq: seq }).where("id", "=", commentId).execute();
+      // Its open reports are resolved with it, as hiding resolves them, since no one can hide or resolve a deleted
+      // comment afterwards (J-01; the second reader, Dec 17).
+      await trx
+        .updateTable("comment_report")
+        .set({ resolved_at: now, resolved_by: person!, resolved_how: "deleted", changed_seq: seq })
+        .where("board_id", "=", boardId)
+        .where("comment_id", "=", commentId)
+        .where("withdrawn_at", "is", null)
+        .where("resolved_at", "is", null)
+        .execute();
       return "done";
     },
   });
 }
 
-/** Loads a thread's first comment for resolve or reopen: null when it isn't on this board. */
+/**
+ * Loads a thread's first comment for resolve or reopen, with who counts as its author there: the person who wrote it
+ * and, on a wording, the wording's author (the class simulation, Dec 17). Null when it isn't on this board.
+ */
 async function loadThread(trx: Trx, boardId: string, commentId: string) {
-  return (await trx.selectFrom("comment").select(["parent_id", "resolved_at", "deleted_at", "hidden_at"]).where("id", "=", commentId).where("board_id", "=", boardId).executeTakeFirst()) ?? null;
+  return (
+    (await trx
+      .selectFrom("comment as c")
+      .leftJoin("version as v", (join) => join.onRef("v.board_id", "=", "c.board_id").onRef("v.id", "=", "c.version_id"))
+      // A reply names its thread: whoever may resolve that thread is told the reply isn't one, rather than refused.
+      .leftJoin("comment as p", (join) => join.onRef("p.board_id", "=", "c.board_id").onRef("p.id", "=", "c.parent_id"))
+      .select(["c.parent_id", "c.resolved_at", "c.deleted_at", "c.hidden_at", "c.author_id", "p.author_id as thread_author", "v.author_id as subject_author"])
+      .where("c.id", "=", commentId)
+      .where("c.board_id", "=", boardId)
+      .executeTakeFirst()) ?? null
+  );
 }
 
+/** Who may resolve or reopen a thread without being a moderator: its first comment's author, and its wording's author. */
+const threadAuthors = <T extends { author_id: string; thread_author: string | null; subject_author: string | null }>(thread: T): string[] => {
+  const started = thread.thread_author ?? thread.author_id;
+  return thread.subject_author ? [started, thread.subject_author] : [started];
+};
+
 /**
- * Resolves a thread: anyone who can comment, on any thread, as in the prototype and Google Docs. Its wording or
+ * Resolves a thread: its author, the author of the wording it's on, or an Editor or the Owner (the `resolve` rule), so
+ * a student can't tuck someone's rude comment away under "1 resolved" (the class simulation, Dec 17). Its wording or
  * option being gone doesn't stop it, since resolving only tidies what's there. Its first comment being deleted or
  * hidden does, as the prototype draws no Resolve on such a comment.
  */
 export function resolveThread({ db, clock }: Services, boardId: string, person: string | null, commentId: string): Promise<WriteResult> {
   return writeToBoard(db, clock, boardId, person, {
-    action: "comment",
+    action: "resolve",
     load: (trx) => loadThread(trx, boardId, commentId),
+    authorOf: threadAuthors,
     async change(trx, thread, seq) {
       if (thread.parent_id !== null) return { refused: "not_a_thread" };
       // Resolved already: it keeps the time it was first resolved. Sent again after the first comment went, it's
@@ -165,11 +199,12 @@ export function resolveThread({ db, clock }: Services, boardId: string, person: 
   });
 }
 
-/** Reopens a resolved thread: anyone who can comment, on any thread whose first comment is still there. */
+/** Reopens a resolved thread whose first comment is still there: whoever may resolve it. */
 export function reopenThread({ db, clock }: Services, boardId: string, person: string | null, commentId: string): Promise<WriteResult> {
   return writeToBoard(db, clock, boardId, person, {
-    action: "comment",
+    action: "resolve",
     load: (trx) => loadThread(trx, boardId, commentId),
+    authorOf: threadAuthors,
     async change(trx, thread, seq) {
       if (thread.parent_id !== null) return { refused: "not_a_thread" };
       if (!thread.resolved_at) return "already_done";

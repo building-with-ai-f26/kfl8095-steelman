@@ -82,7 +82,9 @@ for (const width of [1280, 375]) {
 
     await poll(reader);
     await expect(seen.locator("p").first()).toHaveText(TEXT);
-    await expect(buttons(seen)).toHaveText(["Reply", "Resolve", "Link"]);
+    // Resolve is only for the thread's author, the author of what it's on, and a moderator (the `resolve` rule), and
+    // someone else's comment offers Report last (J-01).
+    await expect(buttons(seen)).toHaveText(["Reply", "Link", "Report"]);
   });
 }
 
@@ -211,7 +213,7 @@ test("D-01, J-02, H-03: the reasons are put away when the board closes meanwhile
 
 test("D-01, J-02: Hide on a resolved thread's comment keeps the thread under the resolved toggle, with the cursor on Cancel and then on Restore", async ({ board }) => {
   const id = await commentOnQuestion(board, "omar_h");
-  await board.api("lin.zhao").put(`comments/${id}/resolved`, {});
+  await board.api("omar_h").put(`comments/${id}/resolved`, {});
   await board.setRole("jordan_w", "editor");
   const page = await board.open("jordan_w");
   await openQuestion(page);

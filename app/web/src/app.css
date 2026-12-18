@@ -36,6 +36,12 @@ body { margin:0; }
 /* A person's row keeps its name and role on one line, and so does General access (below). */
 #steelman-study .sm-head .sm-share .sm-person { flex-wrap:nowrap; }
 #steelman-study .sm-head .sm-share .sm-people .sm-person > span:nth-child(2) { flex:1 1 0; }
+/* At every width the panel's one column is the panel's own width, so a long choice, such as a space's name in General
+   access, gives way inside its row rather than pushing Remove and the link past the panel's edge (H-02; the class
+   simulation, Dec 17). */
+#steelman-study .sm-head .sm-share, #steelman-study .sm-head .sm-share-body { grid-template-columns:minmax(0, 1fr); }
+#steelman-study .sm-head .sm-share .sm-person > span:nth-child(2) { min-width:0; }
+#steelman-study .sm-head .sm-share .sm-person > span:nth-child(2) select { max-width:100%; }
 @media(max-width:640px) {
   #steelman-study .sm-head .sm-share { left:0; right:0; width:auto; max-width:none; grid-template-columns:minmax(0, 1fr); }
   #steelman-study .sm-head .sm-share-body { grid-template-columns:minmax(0, 1fr); }
@@ -267,6 +273,25 @@ body { margin:0; }
 #steelman-study .sm-head > .sm-question-meta { grid-column:1; grid-row:2; }
 #steelman-study .sm-head .sm-head-tools { position:static; grid-column:2; grid-row:2; align-self:end; margin:0 -8px -6px 0; }
 #steelman-study .sm-head > .sm-link-note { grid-column:1 / -1; }
+/* The steelman's context (I-09, M7-2) between the question and the line that says who can open it: a chevron alone,
+   an icon button like the card's others, on a line of its own where the question's text starts. Its 17 px chevron is
+   pulled left so it lines up with the question's first letter. 44 px on a touch screen, as the app's small controls are. */
+#steelman-study .sm-head > .sm-question-context { grid-column:1 / -1; grid-row:2; margin:4px 0 0; }
+#steelman-study .sm-head:has(> .sm-question-context) > .sm-question-meta, #steelman-study .sm-head:has(> .sm-question-context) .sm-head-tools { grid-row:3; }
+#steelman-study .sm-head:has(> .sm-question-context) > .sm-question-meta { margin-top:8px; }
+#steelman-study .sm-question-context-toggle { margin-left:-8px; }
+@media(pointer:coarse) { #steelman-study .sm-question-context-toggle { width:44px; height:44px; margin-left:-13px; } }
+#steelman-study .sm-question-context-text { max-width:78ch; margin:6px 0 0; font:400 15px/1.55 var(--sm-sans); color:#ffffffd9; white-space:pre-line; overflow-wrap:anywhere; }
+#steelman-study .sm-question-context-text a { color:inherit; text-decoration:underline; text-underline-offset:2px; text-decoration-thickness:1px; }
+@media(min-width:1600px) { #steelman-study .sm-question-context-text { font-size:18px; } }
+/* In Settings the context field grows with its text, so all of it shows while the Owner writes. */
+/* Found by class, not by ID: the closing drawer's copy drops every ID (drawer.ts useExit), so a rule by ID left the copy's
+   field shorter than the panel's (board-polish's exit test). */
+#steelman-study .sm-settings-drawer .sm-question-context-field { field-sizing:content; min-height:4.7lh; }
+/* New steelman's Add context and its field (I-09) sit inside the question's card, in the board's type for them. */
+#steelman-study .sm-create-add-context { display:inline-flex; align-items:center; gap:5px; margin:10px 0 0 -2px; padding:3px 4px 3px 2px; border:0; border-radius:4px; background:transparent; font:500 12px/1.4 var(--sm-sans); letter-spacing:.02em; color:#ffffffa6; cursor:pointer; }
+#steelman-study .sm-create-add-context:hover { color:#fff; }
+#steelman-study .sm-create-q textarea.sm-create-context { margin:10px 0 0; padding:8px 0 0; border-top:1px solid #ffffff2e; color:#ffffffd9; font:400 15px/1.55 var(--sm-sans); letter-spacing:0; field-sizing:content; min-height:4.7lh; }
 /* At 640 px and narrower the tools (now with the question's speech bubble, M3b-11) sit on the sharing pill's line,
    the first, and a closing pill below it may run on under them, so "Closes Nov 16 at 8 AM EST" stays on one line. */
 @media(max-width:640px) {
@@ -732,7 +757,15 @@ body { margin:0; }
    to on focus, or a card scrolled into view, stops below the pinned tabs instead of under them (WCAG 2.4.11). It's
    set here rather than measured, so it's in place before anything scrolls. */
 @media(max-width:860px) {
-  html:has(#steelman-study .sm-board > .sm-sides) { scroll-padding-top:59px; }
+  html:has(#steelman-study .sm-board > .sm-sides) { scroll-padding-top:calc(var(--sm-sides-h, 51px) + 8px); }
+}
+/* A side tab shows its whole name on a phone (the class simulation, Dec 17): a long one wraps onto up to three lines at
+   the same size, rather than being cut to "Ban cars dow…", as Material's tabs let a label wrap. The tabs keep one
+   height, with each count at the foot. useSidesPin measures the bar into --sm-sides-h, so the scroll padding above
+   grows with it; 51 px is the bar with one line. */
+@media(max-width:860px) {
+  #steelman-study .sm-sides button { grid-template-rows:1fr auto; align-items:center; }
+  #steelman-study .sm-sides button span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; white-space:normal; text-wrap:balance; }
 }
 /* The tour's opening sentence (L-02, the builder, Nov 29): above the first step's heading, in ink rather than the
    steps' muted grey, so it reads as what the board is for before the three votes. */
@@ -924,3 +957,13 @@ body { margin:0; }
 #steelman-study .sm-share .sm-people .sm-person > select, #steelman-study .sm-share .sm-people .sm-person > .sm-person-remove { flex:none; }
 /* Share's columns hold their width, so one long line inside is cut short rather than widening the panel. */
 #steelman-study .sm-share .sm-people { grid-template-columns:minmax(0, 1fr); }
+
+/* A hidden wording's note is a button for an Editor or the Owner (J-02; the class simulation, Dec 17): it shows what the
+   wording said, struck through, only when pressed, so a teacher's projector doesn't keep it on the wall. It reads as
+   the note it replaces, with a chevron that turns. */
+#steelman-study .sm-removed-note .sm-removed-show { display:flex; align-items:center; gap:6px; width:100%; margin:-4px -6px; padding:4px 6px; border:0; border-radius:6px; background:transparent; color:inherit; font:inherit; text-align:left; }
+#steelman-study .sm-removed-note .sm-removed-show:hover { background:var(--sm-soft); color:var(--sm-ink); }
+#steelman-study .sm-removed-note .sm-removed-show svg:last-child { margin-left:auto; }
+/* A long address in a wording's Context breaks onto the next line rather than running past the card (the class
+   simulation, Dec 17). It stays plain text, as everything people write does. */
+#steelman-study .sm-card-context .sm-brief { overflow-wrap:anywhere; }

@@ -34,7 +34,7 @@
 import { Activity, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { OPTIONS_PER_BOARD, can, cleanText, isExamplePerson, leaveOut, openCount } from "@steelman/shared";
-import type { ArgumentRow, CaseItem, CommentLinkState, CommentTarget, OptionRow, ReaderView, VersionRow } from "@steelman/shared";
+import type { ArgumentRow, CaseItem, CommentLinkState, CommentRow, CommentTarget, OptionRow, ReaderView, VersionRow } from "@steelman/shared";
 import { Icon } from "../icons.tsx";
 import type { IconName } from "../icons.tsx";
 import { NoAccess } from "../NoAccess.tsx";
@@ -47,6 +47,7 @@ import { Card } from "./Card.tsx";
 import type { CardMenu, Opening } from "./Card.tsx";
 import { ArgumentSlot, EMPTY_DRAFT, cleanDraft } from "./Forms.tsx";
 import { Sharing } from "./Sharing.tsx";
+import { QuestionContext } from "./QuestionContext.tsx";
 import { StrongestCase } from "./StrongestCase.tsx";
 import { CaseVoteControls } from "./CaseVotes.tsx";
 import { Tour } from "./Tour.tsx";
@@ -68,7 +69,7 @@ import { Settings } from "./Settings.tsx";
 import { CommentBubble, Comments, targetKey, targetStands } from "./Comments.tsx";
 import { commentLanding } from "./comment-link.ts";
 import type { CommentBubbles } from "./Comments.tsx";
-import { useDrawerTop, useLinger } from "./drawer.ts";
+import { drawerMakesRoom, useDrawerTop, useLinger, useWindowWidth } from "./drawer.ts";
 import { NARROW_QUERY, isNarrow, useSidesPin } from "./narrow.ts";
 import { paintInk } from "./ink.ts";
 import { captureRects, drawnRect, duration, flip, startDrift, stopMoves } from "./motion.ts";
@@ -1155,6 +1156,9 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
     if (inside) question.current?.focus();
   }, [view.rows, commentsOn, state.leftOut, state.optionsLeftOut]);
   const drawerOpen = historyOpen || settingsOpen || commentsOn !== null;
+  // The board moves aside for the drawer only where each side keeps a readable width (M-03).
+  const windowWidth = useWindowWidth();
+  const drawerRoom = drawerMakesRoom(windowWidth, options.length - hidden.size, hidden.size, addColumn);
   useDrawerTop(scene, drawerOpen);
   // On a narrow screen the side tabs stay at the top of the window while their side scrolls (M3d-48).
   useSidesPin(scene);
@@ -1175,7 +1179,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
     if (!view.rows.versions[versionId]) return;
     const shown = showVersion(versionId);
     // Where the panel covers the board, it closes, so the wording, or the note that says how to see it, can be seen.
-    if (!window.matchMedia("(max-width: 1199px)").matches) return;
+    if (drawerRoom) return;
     setHistoryOpen(false);
     if (!shown) setFocusTo(".sm-link-note button");
   };
@@ -1217,7 +1221,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
           {why}
         </span>
       ))}
-      <div ref={scene} className={`sm-scene${drawerOpen ? " sm-with-drawer" : ""}`}>
+      <div ref={scene} className={`sm-scene${drawerOpen && drawerRoom ? " sm-with-drawer" : ""}`}>
         <Wires view={view} mine={state.mine} />
         <section className={`sm-head${commentKey === "question" ? " sm-commenting" : ""}`} aria-label="The question">
           <div className="sm-head-tools">
@@ -1258,6 +1262,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
           <h1 ref={question} tabIndex={-1}>
             {state.question}
           </h1>
+          <QuestionContext text={state.context} />
           {state.access && state.role ? <Sharing access={state.access} role={state.role} space={state.space} me={reader} session={session} asked={shareAsked} closing={state.closing} onSettings={openSettings} settingsOpen={settingsOpen} spaceClosed={state.spaceClosed} example={Object.values(view.rows.versions).some((version) => isExamplePerson(version.authorId))} /> : null}
           {note ? (
             <p className="sm-link-note" role="status">
@@ -1305,8 +1310,11 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
             onResolve={(thread, resolved) => session.setResolved(thread, resolved)}
             onDelete={(id) => session.deleteComment(id)}
             onCopyLink={(id) => copyLink(commentPath(boardId, id))}
+            mayResolve={(thread) => can(reader, state.role, "resolve", { closed }, threadAuthors(view, thread)) === null}
             mayHide={can(reader, state.role, "hide", { closed }) === null}
             onHide={(id, reason) => session.setCommentHidden(id, reason)}
+            mayReport={can(reader, state.role, "report", { closed }) === null}
+            onReport={(id, reason) => session.setCommentReport(id, reason)}
             arrive={onLinkedThread ? linkedThread.id : null}
             announce={(text) => session.announce(text)}
             onClose={closeComments}
@@ -1316,6 +1324,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
           <Settings
             board={boardId}
             question={state.question}
+            context={state.context}
             closed={closed}
             closing={state.closing}
             ai={state.ai}
@@ -1545,6 +1554,15 @@ function boardColumns(options: OptionRow[], wide: string | undefined, extra: "ad
   const columns = options.map((option) => (hidden.has(option.id) ? "44px" : option.id === wide ? "minmax(0,2.6fr)" : rest)).join(" 32px ");
   // After the last option, the prototype's dashed "Add an option", or the new option being named (M3a-2).
   return extra === "add" ? `${columns} 20px max-content` : extra === "naming" ? `${columns} 32px ${rest}` : columns;
+}
+
+/**
+ * Who may resolve or reopen a thread without being a moderator (the `resolve` rule): the person who started it and, on
+ * a wording, the wording's author, as the service decides it (comments.ts).
+ */
+function threadAuthors(view: ReaderView, thread: CommentRow): string[] {
+  const subject = thread.versionId !== null ? view.rows.versions[thread.versionId]?.authorId : undefined;
+  return subject ? [thread.authorId, subject] : [thread.authorId];
 }
 
 /** The row Update keeps in place: the unfolded one, else the first at least partly in view. */

@@ -463,7 +463,7 @@ describe("AI jobs on a steelman that is deleted", () => {
 /** Words a person or an AI job left on the steelman, each planted once, in every place that holds some. */
 const PLANTED = ["question", "option", "wording", "context", "source-name", "source-link", "source-finding", "source-backs", "source-limits", "comment", "report", "invited", "focus", "asked-address", "final-address", "page-text", "quote", "basis", "result-limits"].map((what) => `zq-${what}-zq`);
 /** The tables whose rows go with the steelman, and those whose rows stay, with their words taken out (invariant 6). */
-const ERASED = ["ai_result", "ai_result_source", "source_snapshot", "importance_vote", "combine_vote", "articulation_vote", "assessment", "case_vote", "report", "board_member", "invite"];
+const ERASED = ["ai_result", "ai_result_source", "source_snapshot", "importance_vote", "combine_vote", "articulation_vote", "assessment", "case_vote", "report", "comment_report", "board_member", "invite"];
 const ROWS_STAY = ["option", "argument", "version", "version_revision", "source", "revision_source", "comment", "published_order", "change", "ai_job"];
 
 /** Ben's marks on the steelman, and planted words, in every table that names one. */
@@ -478,6 +478,10 @@ async function fill(): Promise<void> {
   await ok(api.put(`${at}/versions/${b.version}/assessment`, { as: b.ben, body: { rev: 1, supported: true } }));
   await ok(api.put(`${at}/options/${b.yes}/agreement`, { as: b.ben, body: { agree: true } }));
   await ok(api.post(`${at}/comments`, { as: b.ben, body: { id: ids.itemId(), body: "zq-comment-zq" } }));
+  // Ben reports Ana's comment (J-01, migration 0040): a comment report holds no words, only a reason.
+  const anas = ids.itemId();
+  await ok(api.post(`${at}/comments`, { as: b.ana, body: { id: anas, body: "zq-comment-zq" } }));
+  await ok(api.put(`${at}/comments/${anas}/report`, { as: b.ben, body: { reason: "spam" } }));
   await ok(api.put(`${at}/versions/${b.version}/report`, { as: b.ben, body: { reason: "other", note: "zq-report-zq" } }));
   await ok(api.post(`${at}/invites`, { as: b.ana, body: { email: `zq-invited-zq@${ids.itemId().toLowerCase().replace(/[^a-z0-9]/g, "x")}.test`, role: "voter" } }));
   const job = ids.itemId();

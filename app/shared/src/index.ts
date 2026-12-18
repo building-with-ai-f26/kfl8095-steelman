@@ -20,6 +20,9 @@ export {
   USERNAME,
   boardIdInput,
   cleanText,
+  cleanQuestionContext,
+  QUESTION_CONTEXT_MAX,
+  questionContextInput,
   commentBodyInput,
   contextInput,
   emailAddress,
@@ -44,7 +47,7 @@ export type { SpaceAction, SpaceRole } from "./policy.ts";
 export { GRADIENT_CANVASES, NEW_SPACE_VISIBILITIES, PALE_CANVASES, PUBLIC_SPACES, SPACE_CANVASES, SPACE_MEMBER_ROLES, SPACE_VISIBILITIES, newSpaceInput, spaceInviteInput, spaceRoleInput, spaceSettingsInput, spaceVisibilityInput } from "./api.ts";
 export type { BoardSpace, FoundSpace, FoundSpaces, MakePublicCounts, PaleCanvas, SpaceCanvas, SpaceList, SpaceMember, SpaceSummary, SpaceVisibility, SpaceWriteAnswer } from "./api.ts";
 export { PUBLIC_SPACES_MOST, SPACE_ADMINS_POST, peopleIn, postingIn, posthogAssetsHost, tooManyMessage } from "./api.ts";
-export { MEMBER_ROLES, REPORT_REASONS, accessInput, agreementInput, assessmentInput, strongestInput, boardSpaceInput, changesQuery, deleteAccountInput, usernameChangeInput, editInput, hideInput, memberRoleInput, newArgumentInput, newBoardInput, newCommentInput, newOptionInput, newSourceInput, newWordingInput, renameOptionInput, renameQuestionInput, closingInput, inviteInput, emailInviteInput, inviteRoleInput, emailNotificationsInput, isEmailAddress, EMAIL_MAX, reportInput, voteInput, combineInput, separateInput, checkInput, draftInput, DRAFT_FOCUS_MAX } from "./api.ts";
+export { MEMBER_ROLES, REPORT_REASONS, accessInput, agreementInput, assessmentInput, strongestInput, boardSpaceInput, changesQuery, deleteAccountInput, usernameChangeInput, editInput, hideInput, memberRoleInput, newArgumentInput, newBoardInput, newCommentInput, newOptionInput, newSourceInput, newWordingInput, renameOptionInput, renameQuestionInput, questionContextBody, closingInput, inviteInput, emailInviteInput, inviteRoleInput, emailNotificationsInput, isEmailAddress, EMAIL_MAX, reportInput, commentReportInput, voteInput, combineInput, separateInput, checkInput, draftInput, DRAFT_FOCUS_MAX } from "./api.ts";
 // The AI mark (M4f-5).
 export { HIDE_REASONS, hideWordingInput } from "./api.ts";
 export type { DraftCounts, HideReason, VersionAi } from "./api.ts";
@@ -101,7 +104,7 @@ export type {
 } from "./api.ts";
 export { leaveOut, openView, pillCount, pressUpdate, putBack, receive, showMoved } from "./sync.ts";
 export type { BoardRows, ReaderView } from "./sync.ts";
-export { openCount, subjectStands, threadsOn } from "./comments.ts";
+export { openCount, reportedThread, subjectStands, threadsOn } from "./comments.ts";
 export type { CommentTarget, Thread } from "./comments.ts";
 export { CASE_SIZE, rankLive, strongestCase } from "./strongest.ts";
 export { closedSince, closingOf } from "./closing.ts";

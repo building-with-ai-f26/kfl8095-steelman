@@ -53,10 +53,23 @@ export function threadsOn(rows: BoardRows, target: CommentTarget): Thread[] {
   return threads;
 }
 
-/** The number on a target's speech bubble: each open thread's first comment, unless deleted, and each of its replies. */
+/**
+ * Whether a thread has an open report on its first comment or a reply (J-01). Only an Editor or the Owner is sent a
+ * comment's reports, so for them a resolved thread with one stays open, in the panel and in the count, and a rude
+ * comment can't be tucked under "1 resolved" out of their sight (the class simulation, Dec 17).
+ */
+export function reportedThread(thread: Thread): boolean {
+  // A deleted comment's reports don't count: its deletion resolves them (the second reader, Dec 17).
+  return [thread.comment, ...thread.replies].some((comment) => !comment.deleted && (comment.reports?.count ?? 0) > 0);
+}
+
+/**
+ * The number on a target's speech bubble: each open thread's first comment, unless deleted, and each of its replies.
+ * A resolved thread with an open report counts as open (reportedThread).
+ */
 export function openCount(rows: BoardRows, target: CommentTarget): number {
   return threadsOn(rows, target)
-    .filter((thread) => !thread.comment.resolved)
+    .filter((thread) => !thread.comment.resolved || reportedThread(thread))
     .reduce((count, thread) => count + (thread.comment.deleted ? 0 : 1) + thread.replies.length, 0);
 }
 

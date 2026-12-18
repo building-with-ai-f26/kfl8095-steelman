@@ -141,6 +141,8 @@ for (const width of [1280, 375]) {
   test(`D-01: at ${width} px, Resolve folds the thread and lowers the count for both, the toggle shows it, and Reopen brings it back`, async ({ board }) => {
     await commentOnQuestion(board, "omar_h", "Do other libraries open on Sundays?");
     await commentOnQuestion(board, "tess.b", "What would the staff cost be?");
+    // Resolving someone else's thread is a moderator's (the `resolve` rule), so Jordan is an Editor here.
+    await board.setRole("jordan_w", "editor");
     const page = await board.open("jordan_w", { width });
     const reader = await board.open("lin.zhao", { width });
     await openQuestion(reader);
@@ -183,7 +185,7 @@ for (const width of [1280, 375]) {
 
 test("D-01: with every thread resolved, the panel says so above the toggle, not the empty line", async ({ board }) => {
   const id = await commentOnQuestion(board, "omar_h", "Do other libraries open on Sundays?");
-  await board.api("tess.b").put(`comments/${id}/resolved`, {});
+  await board.api("omar_h").put(`comments/${id}/resolved`, {});
   const page = await board.open("jordan_w");
   await openQuestion(page);
 
@@ -204,7 +206,9 @@ test("D-01, M-06: only your own comments offer Delete, in the prototype's order 
   await openQuestion(page);
 
   const names = (item: Locator) => item.locator(".sm-comment-actions").getByRole("button").allInnerTexts();
-  expect(await names(comment(page, "omar_h", "Sundays"))).toEqual(["Reply", "Resolve", "Link"]);
+  // Resolve is only for the thread's author, the author of what it's on, and a moderator (the `resolve` rule), and
+  // someone else's comment offers Report last (J-01).
+  expect(await names(comment(page, "omar_h", "Sundays"))).toEqual(["Reply", "Link", "Report"]);
   expect(await names(comment(page, "You", "Two of the four"))).toEqual(["Link", "Delete"]);
   expect(await names(comment(page, "You", "Who would staff it?"))).toEqual(["Reply", "Resolve", "Link", "Delete"]);
 });
@@ -239,12 +243,14 @@ for (const width of [1280, 375]) {
 test("D-01: when someone resolves a thread meanwhile, an open Delete question stays with the cursor, and a focused Resolve hands the cursor to the comment box", async ({ board }) => {
   const mine = await commentOnQuestion(board, "jordan_w", "Who would staff it?");
   const theirs = await commentOnQuestion(board, "omar_h", "Do other libraries open on Sundays?");
+  // Resolving someone else's thread is a moderator's (the `resolve` rule), so Jordan is an Editor here.
+  await board.setRole("jordan_w", "editor");
   const page = await board.open("jordan_w");
   await openQuestion(page);
 
   await action(comment(page, "You", "Who would staff it?"), "Delete").click();
   await expect(confirmation(page).getByRole("button", { name: "Cancel" })).toBeFocused();
-  await board.api("lin.zhao").put(`comments/${mine}/resolved`, {});
+  await board.api("maya.chen").put(`comments/${mine}/resolved`, {});
   await poll(page);
   await expect(toggle(page)).toHaveCount(0);
   await expect(confirmation(page).getByRole("button", { name: "Cancel" })).toBeFocused();
@@ -255,7 +261,7 @@ test("D-01: when someone resolves a thread meanwhile, an open Delete question st
   await expect(toggle(page)).toHaveText("1 resolved");
 
   await action(comment(page, "omar_h", "Sundays"), "Resolve").focus();
-  await board.api("lin.zhao").put(`comments/${theirs}/resolved`, {});
+  await board.api("maya.chen").put(`comments/${theirs}/resolved`, {});
   await poll(page);
   await expect(comment(page, "omar_h", "Sundays")).toHaveCount(0);
   await expect(mainBox(page)).toBeFocused();
@@ -327,13 +333,15 @@ test("D-01: deleting a first comment with no replies removes its thread, and the
 
 test("D-01: a reply to a thread someone just resolved isn't added, says why, and the draft stays", async ({ board }) => {
   const id = await commentOnQuestion(board, "omar_h", "Do other libraries open on Sundays?");
+  // Resolving someone else's thread is a moderator's (the `resolve` rule), so Jordan is an Editor here.
+  await board.setRole("jordan_w", "editor");
   const page = await board.open("jordan_w");
   await openQuestion(page);
   await action(comment(page, "omar_h", "Sundays"), "Reply").click();
   await replyBox(page).fill("Two of the four in the county do.");
   // No poll runs until the reply is sent, so the form is still open when Reply is pressed.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
-  await board.api("lin.zhao").put(`comments/${id}/resolved`, {});
+  await board.api("omar_h").put(`comments/${id}/resolved`, {});
   await sendReply(page).click();
 
   await expect(replyForm(page).getByText("This thread was resolved, so your reply wasn’t added.")).toBeVisible();
@@ -409,6 +417,8 @@ test("D-01, M-08: the reply box and a reply's text are kept out of PostHog's aut
 test("D-01, I-05: on a closed board, replying, resolving, and deleting your own comment still work, unfaded", async ({ board }) => {
   await commentOnQuestion(board, "omar_h", "Do other libraries open on Sundays?");
   await board.api("maya.chen").put("closed", {});
+  // Resolving someone else's thread is a moderator's (the `resolve` rule), so Jordan is an Editor here.
+  await board.setRole("jordan_w", "editor");
   const page = await board.open("jordan_w");
   await openQuestion(page);
   const theirs = comment(page, "omar_h", "Sundays");
@@ -429,6 +439,8 @@ test("D-01, I-05: on a closed board, replying, resolving, and deleting your own 
 
 test("D-01, M-04: by keyboard only, by name: Reply, Ctrl + Enter, Resolve, the toggle, Reopen, and Delete with its confirmation", async ({ board }) => {
   await commentOnQuestion(board, "omar_h", "Do other libraries open on Sundays?");
+  // Resolving someone else's thread is a moderator's (the `resolve` rule), so Jordan is an Editor here.
+  await board.setRole("jordan_w", "editor");
   const page = await board.open("jordan_w");
   const bubble = page.getByRole("button", { name: "1 comment on this question", exact: true });
   await tabTo(page, bubble);
@@ -485,6 +497,8 @@ async function watchFolding(page: Page): Promise<() => Promise<{ seen: { hidden:
 test("D-01: a resolved thread folds away as a copy hidden from screen readers that then goes, and with reduced motion it just goes", async ({ board }) => {
   await commentOnQuestion(board, "omar_h", "Do other libraries open on Sundays?");
   await commentOnQuestion(board, "tess.b", "What would the staff cost be?");
+  // Resolving someone else's thread is a moderator's (the `resolve` rule), so Jordan is an Editor here.
+  await board.setRole("jordan_w", "editor");
   const page = await board.open("jordan_w");
   await openQuestion(page);
   let folding = await watchFolding(page);
