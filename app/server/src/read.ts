@@ -52,12 +52,12 @@ export async function readSnapshot(db: Db, boardId: string, person: string | nul
     .transaction()
     .setIsolationLevel("repeatable read")
     .execute(async (trx) => {
-      const board = await trx.selectFrom("board").select(["id", "question", "closed_at", "closes_at", "last_seq"]).where("id", "=", boardId).executeTakeFirst();
+      const board = await trx.selectFrom("board").select(["id", "question", "instructions", "closed_at", "closes_at", "last_seq"]).where("id", "=", boardId).executeTakeFirst();
       if (!board) return null;
       const order = await trx.selectFrom("published_order").select(["arguments", "versions"]).where("board_id", "=", boardId).executeTakeFirst();
       const comments = await commentRows(trx, boardId, 0, [], moderator);
       return {
-        board: { id: board.id, question: board.question, closed: now ? closedSince({ closedAt: board.closed_at, closesAt: board.closes_at }, now) !== null : board.closed_at !== null, seq: Number(board.last_seq) },
+        board: { id: board.id, question: board.question, closed: now ? closedSince({ closedAt: board.closed_at, closesAt: board.closes_at }, now) !== null : board.closed_at !== null, seq: Number(board.last_seq), ...(board.instructions !== null ? { instructions: board.instructions } : {}) },
         options: await optionRows(trx, boardId, person, 0),
         arguments: await argumentRows(trx, boardId, person, 0),
         versions: await versionRows(trx, boardId, person, { after: 0 }, moderator, checks),
@@ -74,7 +74,7 @@ export async function readChanges(db: Db, boardId: string, person: string | null
     .transaction()
     .setIsolationLevel("repeatable read")
     .execute(async (trx) => {
-      const board = await trx.selectFrom("board").select(["last_seq", "question"]).where("id", "=", boardId).executeTakeFirst();
+      const board = await trx.selectFrom("board").select(["last_seq", "question", "instructions"]).where("id", "=", boardId).executeTakeFirst();
       if (!board) return null;
       const seq = Number(board.last_seq);
       if (seq <= after) return { seq, options: [], arguments: [], versions: [], sources: [], order: null, log: [] };
@@ -99,6 +99,8 @@ export async function readChanges(db: Db, boardId: string, person: string | null
         log,
         // The question rides along only when it was renamed after S (M3b-2), so an ordinary answer keeps its shape.
         ...(log.some((row) => row.kind === "question_renamed") ? { question: board.question } : {}),
+        // The instructions likewise (I-09), as an empty string once they were removed.
+        ...(log.some((row) => row.kind === "instructions_changed") ? { instructions: board.instructions ?? "" } : {}),
         ...(comments.length > 0 ? { comments } : {}),
       };
     });
