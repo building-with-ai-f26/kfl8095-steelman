@@ -1308,6 +1308,8 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
             mayResolve={(thread) => can(reader, state.role, "resolve", { closed }, threadAuthors(view, thread)) === null}
             mayHide={can(reader, state.role, "hide", { closed }) === null}
             onHide={(id, reason) => session.setCommentHidden(id, reason)}
+            mayReport={can(reader, state.role, "report", { closed }) === null}
+            onReport={(id, reason) => session.setCommentReport(id, reason)}
             arrive={onLinkedThread ? linkedThread.id : null}
             announce={(text) => session.announce(text)}
             onClose={closeComments}

@@ -92,6 +92,14 @@ export function hideComment({ db, clock }: Services, boardId: string, person: st
       if (comment.hidden_at) return "already_done";
       const now = clock.now();
       await trx.updateTable("comment").set({ hidden_at: now, hidden_by: person!, hidden_reason: reason, changed_seq: seq }).where("id", "=", commentId).execute();
+      // As hiding a wording does, hiding a comment resolves its open reports (J-01; the class simulation, Dec 17).
+      await trx
+        .updateTable("comment_report")
+        .set({ resolved_at: now, resolved_by: person!, resolved_how: "hidden", changed_seq: seq })
+        .where("comment_id", "=", commentId)
+        .where("withdrawn_at", "is", null)
+        .where("resolved_at", "is", null)
+        .execute();
       await trx
         .insertInto("change")
         .values({ board_id: boardId, seq, at: now, actor_id: person!, kind: "comment_hidden", subject_kind: "comment", subject_id: commentId, reason })

@@ -175,6 +175,14 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     .orderBy("reported_at")
     .orderBy("version_id")
     .execute();
+  // Their reports on comments (J-01, the class simulation of Dec 17): reason and when, and whether withdrawn.
+  const commentReports = await db
+    .selectFrom("comment_report")
+    .select(["board_id", "comment_id", "reason", "reported_at", "withdrawn_at"])
+    .where("reporter_id", "=", person)
+    .orderBy("reported_at")
+    .orderBy("comment_id")
+    .execute();
 
   // Their own words: the revisions they wrote of their own wordings. (A revision made because a cited source changed is the source editor's.)
   const wrote = await db
@@ -398,6 +406,7 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     },
     comments: comments.map((c) => ({ board: c.board_id, comment: c.id, version: c.version_id, option: c.option_id, body: c.body, at: c.created_at.toISOString() })),
     reports: reports.map((r) => ({ board: r.board_id, version: r.version_id, reason: r.reason, note: r.note, at: r.reported_at.toISOString(), withdrawn: r.withdrawn_at?.toISOString() ?? null })),
+    commentReports: commentReports.map((r) => ({ board: r.board_id, comment: r.comment_id, reason: r.reason, at: r.reported_at.toISOString(), withdrawn: r.withdrawn_at?.toISOString() ?? null })),
     sourceReports: sourceReports.map((r) => ({
       board: r.board_id,
       source: r.subject_id,
@@ -485,6 +494,7 @@ export async function deleteAccount(db: Db, clock: Clock, person: string, typed:
       union select board_id from source where added_by = ${person} or unavailable_by = ${person}
       union select id from board where created_by = ${person}
       union select board_id from report where reporter_id = ${person} or resolved_by = ${person}
+      union select board_id from comment_report where reporter_id = ${person} or resolved_by = ${person}
       union select board_id from comment where author_id = ${person} or hidden_by = ${person}
       union select board_id from ai_job where asked_by = ${person} and state in ('queued', 'running')
       order by 1`.execute(trx);
@@ -623,6 +633,10 @@ async function deleteReports(trx: Trx, boardId: string, person: string, seq: num
   const versionIds = (await trx.deleteFrom("report").where("board_id", "=", boardId).where("reporter_id", "=", person).returning("version_id").execute()).map((row) => row.version_id);
   if (versionIds.length > 0) await trx.updateTable("version").set({ changed_seq: seq }).where("id", "in", versionIds).execute();
   await trx.updateTable("report").set({ resolved_by: DELETED_ACCOUNT }).where("board_id", "=", boardId).where("resolved_by", "=", person).execute();
+  // The same for their reports on comments (J-01, the class simulation of Dec 17).
+  const commentIds = (await trx.deleteFrom("comment_report").where("board_id", "=", boardId).where("reporter_id", "=", person).returning("comment_id").execute()).map((row) => row.comment_id);
+  if (commentIds.length > 0) await trx.updateTable("comment").set({ changed_seq: seq }).where("id", "in", commentIds).execute();
+  await trx.updateTable("comment_report").set({ resolved_by: DELETED_ACCOUNT }).where("board_id", "=", boardId).where("resolved_by", "=", person).execute();
 }
 
 /**

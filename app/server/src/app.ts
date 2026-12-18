@@ -4,6 +4,7 @@ import {
   accessInput,
   boardSpaceInput,
   reportInput,
+  commentReportInput,
   hideInput,
   hideWordingInput,
   memberRoleInput,
@@ -73,7 +74,7 @@ import { takeInviteEmail } from "./email-limits.ts";
 import { cancelInvite, inviteByEmail, listInvites, setInviteRole, takeUpInvite } from "./invites.ts";
 import { createSpace, findSpaces, inviteToSpace, joinSpace, listSpacePeople, listSpaces, readMakePublicCounts, readSpace, removeFromSpace, setSpaceAi, setSpaceRole, setSpaceVisibility, updateSpaceSettings } from "./spaces.ts";
 import type { SpaceWriteResult } from "./spaces.ts";
-import { setReport, withdrawReport } from "./reports.ts";
+import { setCommentReport, setReport, withdrawCommentReport, withdrawReport } from "./reports.ts";
 import { addComment, commentLink, deleteComment, reopenThread, resolveThread } from "./comments.ts";
 import { hideComment, hideWording, restoreComment, restoreWording } from "./moderation.ts";
 import { addOption, deleteOption, renameOption, restoreOption } from "./options.ts";
@@ -1262,6 +1263,17 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   );
   app.delete<{ Params: { board: string; id: string } }>("/api/boards/:board/comments/:id/resolved", async (request, reply) =>
     answer(reply, await reopenThread(services, request.params.board, request.person, request.params.id)),
+  );
+
+  // Reporting a comment (J-01, D-01; the class simulation, Dec 17): anyone who can read, on someone else's comment, or
+  // withdrawing their report. Counted against the same limit as a wording's report.
+  app.put<{ Params: { board: string; id: string } }>("/api/boards/:board/comments/:id/report", { config: { limit: "report" } }, async (request, reply) => {
+    const body = commentReportInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
+    return answer(reply, await setCommentReport(services, request.params.board, request.person, request.params.id, body.data.reason));
+  });
+  app.delete<{ Params: { board: string; id: string } }>("/api/boards/:board/comments/:id/report", async (request, reply) =>
+    answer(reply, await withdrawCommentReport(services, request.params.board, request.person, request.params.id)),
   );
 
   // Hiding and restoring a comment (M3b-14, D-01, J-02): an Editor or the Owner, on someone else's comment, as for a

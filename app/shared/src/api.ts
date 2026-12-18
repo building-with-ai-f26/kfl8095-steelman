@@ -95,6 +95,9 @@ export const reportInput = z
 /** A moderator hides a wording (J-02, M2-4), giving one of the report reasons. */
 export const hideInput = z.strictObject({ reason: z.enum(REPORT_REASONS) });
 
+/** A report on a comment (J-01, D-01; the class simulation, Dec 17): a reason and nothing else, since the comment is in view. */
+export const commentReportInput = z.strictObject({ reason: z.enum(REPORT_REASONS) });
+
 // --- The AI mark (K-01, K-03, J-02, M4f-5) ---
 
 /** Why a moderator hid a wording: a report reason, or "ai_draft" (J-02, M4f-5), which only a wording with the AI mark takes. */
@@ -547,6 +550,10 @@ export interface CommentRow {
   hidden: boolean;
   /** Why it was hidden, one of the report reasons; left out when it isn't hidden, or was hidden without one. */
   hiddenReason?: ReportReason;
+  /** The reader's own open report on it (J-01), so they can withdraw it; left out when they have none. */
+  myReport?: ReportReason;
+  /** Its open reports, by reason: only for an Editor or the Owner, and left out when there are none. Never who made them. */
+  reports?: { count: number; reasons: Partial<Record<ReportReason, number>> };
   changedSeq: number;
 }
 

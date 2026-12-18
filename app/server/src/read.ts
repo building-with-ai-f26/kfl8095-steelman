@@ -55,7 +55,7 @@ export async function readSnapshot(db: Db, boardId: string, person: string | nul
       const board = await trx.selectFrom("board").select(["id", "question", "closed_at", "closes_at", "last_seq"]).where("id", "=", boardId).executeTakeFirst();
       if (!board) return null;
       const order = await trx.selectFrom("published_order").select(["arguments", "versions"]).where("board_id", "=", boardId).executeTakeFirst();
-      const comments = await commentRows(trx, boardId, 0, [], moderator);
+      const comments = await commentRows(trx, boardId, 0, [], moderator, person);
       return {
         board: { id: board.id, question: board.question, closed: now ? closedSince({ closedAt: board.closed_at, closesAt: board.closes_at }, now) !== null : board.closed_at !== null, seq: Number(board.last_seq) },
         options: await optionRows(trx, boardId, person, 0),
@@ -88,7 +88,7 @@ export async function readChanges(db: Db, boardId: string, person: string | null
       const log = await logRows(trx, boardId, after);
       // Brought back by History's Restore after S, so their comments go again (M3b-10). Deleting a wording is final.
       const restored = log.filter((row) => row.kind === "version_restored" || row.kind === "option_restored").map((row) => row.subjectId);
-      const comments = await commentRows(trx, boardId, after, restored, moderator);
+      const comments = await commentRows(trx, boardId, after, restored, moderator, person);
       return {
         seq,
         options: await optionRows(trx, boardId, person, after),
@@ -348,9 +348,14 @@ async function sourceRows(db: Reader, boardId: string, after: number): Promise<S
 /**
  * Comments stamped after `after`, and every comment on a subject in `restored`, oldest first: only those whose subject
  * stands, a wording neither deleted nor hidden and an option not deleted (M3b-10).
- * @param moderator Whether the reader is an Editor or the Owner, who read a hidden comment's text (M3b-14).
+ * @param moderator Whether the reader is an Editor or the Owner, who read a hidden comment's text (M3b-14) and its open
+ *   reports (J-01, the class simulation of Dec 17).
+ * @param person The reader, who is sent their own open report on a comment. A report stamps itself, not its comment
+ *   (reports.ts), so a comment whose reports changed after `after` comes again for a moderator, and for its reporter.
  */
-async function commentRows(db: Reader, boardId: string, after: number, restored: string[], moderator = false): Promise<CommentRow[]> {
+async function commentRows(db: Reader, boardId: string, after: number, restored: string[], moderator = false, person: string | null = null): Promise<CommentRow[]> {
+  const me = person ?? "";
+  const reported = moderator ? sql`true` : sql`r.reporter_id = ${me}`;
   const result = await sql<{
     id: string;
     option_id: string | null;
@@ -364,17 +369,26 @@ async function commentRows(db: Reader, boardId: string, after: number, restored:
     deleted: boolean;
     hidden: boolean;
     hidden_reason: string | null;
+    my_report: string | null;
+    report_reasons: Record<string, number> | null;
     changed_seq: string;
   }>`
     select c.id, c.option_id, c.version_id, c.parent_id, c.author_id, author.username as author_name, c.body, c.created_at,
            c.resolved_at is not null as resolved, c.deleted_at is not null as deleted, c.hidden_at is not null as hidden,
-           c.hidden_reason, c.changed_seq
+           c.hidden_reason, c.changed_seq,
+           (select r.reason from comment_report r where r.comment_id = c.id and r.reporter_id = ${me} and r.withdrawn_at is null and r.resolved_at is null) as my_report,
+           -- Open reports by reason, for an Editor or the Owner only, and never who made them.
+           case when ${moderator} then (select jsonb_object_agg(reason, n) from (
+             select r.reason, count(*)::int as n from comment_report r
+             where r.comment_id = c.id and r.withdrawn_at is null and r.resolved_at is null group by r.reason) open_reports)
+           end as report_reasons
     from comment c
     join account author on author.id = c.author_id
     left join version v on v.board_id = c.board_id and v.id = c.version_id
     left join option o on o.board_id = c.board_id and o.id = c.option_id
     where c.board_id = ${boardId}
-      and (c.changed_seq > ${after} or c.version_id = any(${restored}) or c.option_id = any(${restored}))
+      and (c.changed_seq > ${after} or c.version_id = any(${restored}) or c.option_id = any(${restored})
+           or exists (select 1 from comment_report r where r.board_id = c.board_id and r.comment_id = c.id and r.changed_seq > ${after} and ${reported}))
       and (c.version_id is null or (v.deleted_at is null and v.hidden_at is null))
       and (c.option_id is null or o.deleted_at is null)
     order by c.created_at, c.id`.execute(db);
@@ -395,8 +409,18 @@ async function commentRows(db: Reader, boardId: string, after: number, restored:
     hidden: row.hidden,
     // Only while hidden, so a comment that isn't keeps its shape.
     ...(row.hidden && (REPORT_REASONS as readonly string[]).includes(row.hidden_reason ?? "") ? { hiddenReason: row.hidden_reason as ReportReason } : {}),
+    // Each only when there is one, so a comment nobody reported keeps its shape.
+    ...((REPORT_REASONS as readonly string[]).includes(row.my_report ?? "") ? { myReport: row.my_report as ReportReason } : {}),
+    ...(row.report_reasons ? { reports: commentReportTally(row.report_reasons) } : {}),
     changedSeq: Number(row.changed_seq),
   }));
+}
+
+/** A comment's open reports by reason, as a moderator sees them: only reasons the service knows. */
+function commentReportTally(byReason: Record<string, number>): NonNullable<CommentRow["reports"]> {
+  const reasons: Partial<Record<ReportReason, number>> = {};
+  for (const reason of REPORT_REASONS) if (byReason[reason]) reasons[reason] = byReason[reason];
+  return { count: Object.values(reasons).reduce((sum, n) => sum + n, 0), reasons };
 }
 
 async function logRows(db: Reader, boardId: string, after: number): Promise<LogRow[]> {

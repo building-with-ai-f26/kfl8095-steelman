@@ -27,7 +27,7 @@ test("D-01, J-02: on Maya's wording, Omar's thread offers Resolve to Omar and Ma
 
   const tess = await board.open("tess.b");
   await openOn(tess, version);
-  await expect(buttons(comment(tess, "omar_h"))).toHaveText(["Reply", "Link"]);
+  await expect(buttons(comment(tess, "omar_h"))).toHaveText(["Reply", "Link", "Report"]);
 
   const omar = await board.open("omar_h");
   await openOn(omar, version);

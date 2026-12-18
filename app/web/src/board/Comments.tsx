@@ -33,16 +33,28 @@
 // moderator removed this comment as spam."; Editors and the Owner read the
 // sentence and the text struck through, with Restore, its only button.
 //
+// Report (J-01; the class simulation of December 17) comes after Delete on
+// someone else's comment, as in the prototype's commentItem, for a reader who
+// can't hide it: an Editor or the Owner gets Hide instead, since their report
+// would only go to themselves.
+// It puts the report reasons and Cancel in place of the buttons, under "Report
+// it as", as Hide does; once reported, the button reads "Withdraw your
+// report", the wording menu's words. GitHub's "Report content" asks for a
+// reason the same way (docs.github.com, read live Dec 17). An Editor or the
+// Owner sees a flag on a reported comment with how many reports and why, as a
+// wording's flag shows them, and a resolved thread with an open report stays
+// among the open threads for them (reportedThread).
+//
 // The speech bubble that opens it is here too: on each card, each option's
 // header, and the question's header, named as the prototype names it.
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { REPORT_REASONS, threadsOn } from "@steelman/shared";
+import { REPORT_REASONS, reportedThread, threadsOn } from "@steelman/shared";
 import type { CommentRow, CommentTarget, ReaderView, ReportReason, Thread } from "@steelman/shared";
 import { Icon } from "../icons.tsx";
 import { browserIds } from "../system.ts";
 import { fullDate } from "../when.ts";
-import { REASONS } from "./Card.tsx";
+import { REASONS, reasonsSaid } from "./Card.tsx";
 import { initials } from "./Sharing.tsx";
 import { useDrawerExit } from "./drawer.ts";
 import { duration, reducedMotion } from "./motion.ts";
@@ -129,6 +141,10 @@ interface CommentsProps {
   mayHide?: boolean;
   /** Hides a comment with a reason, or with `null` restores it (M3b-14): null once it's done, or why it wasn't. */
   onHide?(id: string, reason: ReportReason | null): Promise<string | null>;
+  /** Whether the reader may report someone else's comment (J-01): anyone who can read, on an open board. */
+  mayReport?: boolean;
+  /** Reports a comment with a reason, or with `null` withdraws the reader's report (J-01): null once it's done, or why it wasn't. */
+  onReport?(id: string, reason: ReportReason | null): Promise<string | null>;
   /** The comment a link opened the panel on (M3b-13), read once, when the panel opens; null when it opened otherwise. */
   arrive?: string | null;
   /** Says a sentence on the status line. */
@@ -157,7 +173,7 @@ interface Folding {
   reply: CommentRow | null;
 }
 
-export function Comments({ target, view, question, reader, draft, onDraft, onSend, onReply, onResolve, mayResolve = () => true, onDelete, onCopyLink, mayHide = false, onHide, arrive = null, announce, onClose }: CommentsProps) {
+export function Comments({ target, view, question, reader, draft, onDraft, onSend, onReply, onResolve, mayResolve = () => true, onDelete, onCopyLink, mayHide = false, onHide, mayReport = false, onReport, arrive = null, announce, onClose }: CommentsProps) {
   const drawer = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const replyField = useRef<HTMLTextAreaElement>(null);
@@ -184,8 +200,9 @@ export function Comments({ target, view, question, reader, draft, onDraft, onSen
   const [ringed, setRinged] = useState(arrive);
   /** The comment whose Delete is asking first. */
   const [confirming, setConfirming] = useState<string | null>(null);
-  /** The comment whose Hide is showing the reasons (M3b-14). */
+  /** The comment whose Hide or Report is showing the reasons (M3b-14, J-01), and which of the two. */
   const [picking, setPicking] = useState<string | null>(null);
+  const [pickKind, setPickKind] = useState<"hide" | "report">("hide");
   /** The comment whose Delete question or Hide's reasons opened while its thread was open, which keeps the thread in place. */
   const [holding, setHolding] = useState<string | null>(null);
   /** Why Resolve, Reopen, or Delete didn't happen, under that comment. */
@@ -200,8 +217,10 @@ export function Comments({ target, view, question, reader, draft, onDraft, onSen
   const asking = holding !== null && (holding === confirming || holding === picking) ? holding : null;
   const held = (thread: Thread) =>
     thread.comment.id === replyTo || (asking !== null && (thread.comment.id === asking || thread.replies.some((reply) => reply.id === asking)));
-  const threads = all.filter((thread) => !thread.comment.resolved || held(thread));
-  const resolved = all.filter((thread) => thread.comment.resolved && !held(thread));
+  // A resolved thread with an open report stays open for a moderator, who alone is sent reports (J-01).
+  const stays = (thread: Thread) => !thread.comment.resolved || held(thread) || reportedThread(thread);
+  const threads = all.filter(stays);
+  const resolved = all.filter((thread) => !stays(thread));
 
   // The comments here when it opened are drawn as they are; one that arrives later rises in, and so does a thread
   // that's reopened.
@@ -276,7 +295,7 @@ export function Comments({ target, view, question, reader, draft, onDraft, onSen
   const live = new Set(all.flatMap((thread) => [thread.comment, ...thread.replies]).filter((c) => !c.deleted && !c.hidden && c.body !== null).map((c) => c.id));
   const threadIds = new Set(all.map((thread) => thread.comment.id));
   const staleConfirm = confirming !== null && !live.has(confirming);
-  const stalePick = picking !== null && (!live.has(picking) || !mayHide);
+  const stalePick = picking !== null && (!live.has(picking) || !(pickKind === "hide" ? mayHide : mayReport));
   const staleReply = replyTo !== null && !threadIds.has(replyTo);
   useEffect(() => {
     if (staleConfirm) setConfirming(null);
@@ -438,18 +457,36 @@ export function Comments({ target, view, question, reader, draft, onDraft, onSen
     }
   };
 
-  // Hide (M3b-14): the reasons open in place of the buttons, with the focus on Cancel, as Delete's question does.
-  const askHide = (id: string, open: boolean) => {
+  // Hide (M3b-14) and Report (J-01): the reasons open in place of the buttons, with the focus on Cancel, as Delete's
+  // question does.
+  const askHide = (id: string, open: boolean, kind: "hide" | "report" = "hide") => {
     setConfirming(null);
     setPicking(id);
+    setPickKind(kind);
     setHolding(open ? id : null);
     setActionProblem(null);
     setFocus({ selector: `[data-reasons="${CSS.escape(id)}"] [data-cancel]` });
   };
   function cancelHide(id: string) {
     setPicking(null);
-    setFocus({ selector: `[data-hide="${CSS.escape(id)}"]` });
+    setFocus({ selector: `[data-${pickKind}="${CSS.escape(id)}"]` });
   }
+  /** Reports a comment with a reason, or with `null` withdraws the report; the focus goes to the button that undoes it. */
+  const setReported = async (id: string, reason: ReportReason | null) => {
+    if (busy.current || !onReport) return;
+    busy.current = true;
+    try {
+      const why = await onReport(id, reason);
+      setPicking(null);
+      if (why !== null) {
+        setActionProblem({ id, text: why });
+        announce(why);
+      } else setActionProblem(null);
+      setFocus({ selector: `[data-report="${CSS.escape(id)}"]` });
+    } finally {
+      busy.current = false;
+    }
+  };
   /** Hides a comment with a reason, or with `null` restores it; the focus goes to the button that undoes it. */
   const setHidden = async (id: string, reason: ReportReason | null) => {
     if (busy.current || !onHide) return;
@@ -475,6 +512,9 @@ export function Comments({ target, view, question, reader, draft, onDraft, onSen
     const standing = !comment.deleted && !comment.hidden && comment.body !== null;
     // Hide and Restore are an Editor's or the Owner's, on someone else's comment; a hidden comment offers only Restore.
     const moderates = mayHide && comment.authorId !== reader && !comment.deleted;
+    // Report is for anyone who can read and can't hide it themselves, on someone else's standing comment, on an open
+    // board (J-01): a moderator's report would only go to the moderators, so they get Hide instead.
+    const reports = mayReport && !mayHide && comment.authorId !== reader;
     const actions: CommentActions | null = standing
       ? {
           reply: !reply && !thread.comment.resolved ? () => openReply(thread.comment.id) : undefined,
@@ -482,6 +522,8 @@ export function Comments({ target, view, question, reader, draft, onDraft, onSen
           resolved: thread.comment.resolved,
           link: () => onCopyLink(comment.id),
           delete: comment.authorId === reader ? () => askDelete(comment.id, !thread.comment.resolved) : undefined,
+          report: reports && !comment.myReport ? () => askHide(comment.id, !thread.comment.resolved, "report") : undefined,
+          withdraw: reports && comment.myReport ? () => void setReported(comment.id, null) : undefined,
           hide: moderates ? () => askHide(comment.id, !thread.comment.resolved) : undefined,
         }
       : comment.hidden && moderates
@@ -499,7 +541,12 @@ export function Comments({ target, view, question, reader, draft, onDraft, onSen
         ringed={!ghost && comment.id === ringed}
         actions={actions}
         asking={!ghost && confirming === comment.id ? { yes: () => void confirmDelete(comment.id), no: () => cancelDelete(comment.id) } : null}
-        picking={!ghost && standing && picking === comment.id ? { pick: (reason) => void setHidden(comment.id, reason), no: () => cancelHide(comment.id) } : null}
+        picking={
+          !ghost && standing && picking === comment.id
+            ? { kind: pickKind, pick: (reason) => void (pickKind === "hide" ? setHidden(comment.id, reason) : setReported(comment.id, reason)), no: () => cancelHide(comment.id) }
+            : null
+        }
+        flagged={!ghost && !comment.hidden && comment.reports ? comment.reports : null}
         problem={!ghost && actionProblem?.id === comment.id ? actionProblem.text : null}
       />
     );
@@ -657,6 +704,10 @@ interface CommentActions {
   /** Copies the comment's address (M3b-13): on every standing comment. */
   link?: () => void;
   delete?: () => void;
+  /** Opens the reasons to report it (J-01): anyone's who can read, on someone else's comment. */
+  report?: () => void;
+  /** Withdraws the reader's report on it (J-01), in Report's place. */
+  withdraw?: () => void;
   /** Opens the reasons to hide it (M3b-14): an Editor's or the Owner's, on someone else's comment. */
   hide?: () => void;
   /** Restores a hidden comment (M3b-14): its only button. */
@@ -678,6 +729,7 @@ function CommentItem({
   actions = null,
   asking = null,
   picking = null,
+  flagged = null,
   problem = null,
 }: {
   comment: CommentRow;
@@ -692,8 +744,10 @@ function CommentItem({
   ringed?: boolean;
   actions?: CommentActions | null;
   asking?: { yes(): void; no(): void } | null;
-  /** Hide's reasons, open in place of the buttons (M3b-14). */
-  picking?: { pick(reason: ReportReason): void; no(): void } | null;
+  /** Hide's or Report's reasons, open in place of the buttons (M3b-14, J-01). */
+  picking?: { kind: "hide" | "report"; pick(reason: ReportReason): void; no(): void } | null;
+  /** Its open reports, for an Editor or the Owner (J-01): a flag with how many and why, never who. */
+  flagged?: NonNullable<CommentRow["reports"]> | null;
   problem?: string | null;
 }) {
   const mine = comment.authorId === reader;
@@ -724,6 +778,7 @@ function CommentItem({
         <time dateTime={comment.createdAt} title={fullDate(comment.createdAt)}>
           {new Date(comment.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
         </time>
+        {flagged ? <CommentFlag reports={flagged} /> : null}
       </header>
       {/* ph-no-capture: a comment's text is what someone wrote (M-08). */}
       {comment.deleted ? (
@@ -741,7 +796,7 @@ function CommentItem({
       )}
       {picking ? (
         <div className="sm-comment-reasons" role="group" aria-labelledby={reasonsLabel} data-reasons={comment.id}>
-          <span id={reasonsLabel}>Hide it as</span>
+          <span id={reasonsLabel}>{picking.kind === "hide" ? "Hide it as" : "Report it as"}</span>
           {REPORT_REASONS.map((reason) => (
             <button key={reason} type="button" className="sm-link-button cursor-interaction" onClick={() => picking.pick(reason)}>
               {REASONS[reason].label}
@@ -762,7 +817,7 @@ function CommentItem({
             Cancel
           </button>
         </div>
-      ) : actions && (actions.reply || actions.resolve || actions.link || actions.delete || actions.hide || actions.restore) ? (
+      ) : actions && (actions.reply || actions.resolve || actions.link || actions.delete || actions.report || actions.withdraw || actions.hide || actions.restore) ? (
         <div className="sm-comment-actions">
           {actions.reply ? (
             <button type="button" className="sm-link-button cursor-interaction" data-reply={ghost ? undefined : comment.id} onClick={actions.reply}>
@@ -784,6 +839,16 @@ function CommentItem({
               Delete
             </button>
           ) : null}
+          {actions.report ? (
+            <button type="button" className="sm-link-button cursor-interaction" data-report={ghost ? undefined : comment.id} onClick={actions.report}>
+              Report
+            </button>
+          ) : null}
+          {actions.withdraw ? (
+            <button type="button" className="sm-link-button cursor-interaction" data-report={ghost ? undefined : comment.id} onClick={actions.withdraw}>
+              Withdraw your report
+            </button>
+          ) : null}
           {actions.hide ? (
             <button type="button" className="sm-link-button cursor-interaction" data-hide={ghost ? undefined : comment.id} onClick={actions.hide}>
               Hide
@@ -798,6 +863,20 @@ function CommentItem({
       ) : null}
       {problem ? <p className="sm-field-error sm-comment-problem">{problem}</p> : null}
     </article>
+  );
+}
+
+/**
+ * For an Editor or the Owner (J-01): a red flag with how many open reports a comment has, its reasons on hover or
+ * focus, as a wording's report flag shows them (Card.tsx). Never who.
+ */
+function CommentFlag({ reports }: { reports: NonNullable<CommentRow["reports"]> }) {
+  const why = reasonsSaid(reports.reasons);
+  return (
+    <span className="sm-comment-flag" role="img" tabIndex={0} aria-label={`${reports.count} ${reports.count === 1 ? "report" : "reports"}: ${why}`} data-tooltip={why}>
+      <Icon name="flag" />
+      {reports.count}
+    </span>
   );
 }
 

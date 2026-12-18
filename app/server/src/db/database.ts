@@ -371,6 +371,19 @@ export interface Database {
     resolved_how: string | null;
     changed_seq: BigIntColumn;
   };
+  /** A report on a comment (J-01, D-01; migration 0039), one per person per comment. */
+  comment_report: {
+    board_id: string;
+    comment_id: string;
+    reporter_id: string;
+    reason: string;
+    reported_at: Date;
+    withdrawn_at: Date | null;
+    resolved_at: Date | null;
+    resolved_by: string | null;
+    resolved_how: string | null;
+    changed_seq: BigIntColumn;
+  };
   source: {
     id: string;
     board_id: string;

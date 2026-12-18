@@ -6,7 +6,7 @@
 
 import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage, isEmailAddress } from "@steelman/shared";
 import type { EmailInviteDone, PendingInvite, CaseVotePress, Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
-import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, readSharing, invite, inviteByEmail, setInviteRole, cancelInvite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
+import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setCommentReport, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, readSharing, invite, inviteByEmail, setInviteRole, cancelInvite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
 import { browserIds } from "../system.ts";
 import { accessAnnouncement } from "./spaceAccess.ts";
@@ -997,6 +997,31 @@ export class BoardSession {
     if (answer.status === "not_found") return "This comment is no longer on the board.";
     if (answer.status === "refused" && answer.reason === "comment_deleted") return reason ? "This comment was deleted, so it wasn’t hidden." : "This comment was deleted, so it wasn’t restored.";
     if (answer.status === "refused" && answer.reason === "own_comment") return reason ? "You can’t hide your own comment." : "You can’t restore your own comment.";
+    return refusalNote(answer);
+  }
+
+  /**
+   * Reports someone else's comment with a reason (J-01, D-01; the class simulation, Dec 17), or with `null` withdraws
+   * the reader's report. Not queued, like reporting a wording. The board is read again before it answers, so the panel
+   * has drawn the new button by the time it puts the focus there. Answers null once it's done, or why it wasn't.
+   */
+  async setCommentReport(id: string, reason: ReportReason | null): Promise<string | null> {
+    let answer: Answer;
+    try {
+      answer = await setCommentReport(this.board, id, reason);
+    } catch (error) {
+      if (!(error instanceof Unreachable)) throw error;
+      return reason ? "You’re offline, so the comment wasn’t reported." : "You’re offline, so your report wasn’t withdrawn.";
+    }
+    if (answer.status === "done" || answer.status === "already_done") {
+      this.announce(reason ? "You reported this comment. Editors will see it." : "Your report was withdrawn.");
+      await this.refresh();
+      return null;
+    }
+    void this.refresh();
+    if (answer.status === "not_found") return "This comment is no longer on the board.";
+    if (answer.status === "refused" && answer.reason === "comment_deleted") return "This comment was removed, so it wasn’t reported.";
+    if (answer.status === "refused" && answer.reason === "own_comment") return "You can’t report your own comment.";
     return refusalNote(answer);
   }
 

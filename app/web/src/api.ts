@@ -323,6 +323,12 @@ export async function setCommentHidden(board: string, comment: string, reason: R
   return answerOf(reason ? await call("PUT", path, { reason }) : await call("DELETE", path));
 }
 
+/** Reports someone else's comment with a reason (J-01, D-01), or with `null` withdraws the reader's report. Not queued. */
+export async function setCommentReport(board: string, comment: string, reason: ReportReason | null): Promise<Answer> {
+  const path = `boards/${board}/comments/${encodeURIComponent(comment)}/report`;
+  return answerOf(reason ? await call("PUT", path, { reason }) : await call("DELETE", path));
+}
+
 /** Removes a member from the board (M3b-7, H-01): the Owner's. */
 export async function removeMember(board: string, account: string): Promise<Answer> {
   return answerOf(await call("DELETE", `boards/${board}/people/${encodeURIComponent(account)}`));

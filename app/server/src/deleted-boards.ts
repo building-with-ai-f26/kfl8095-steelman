@@ -195,6 +195,7 @@ export async function eraseBoard(trx: Trx, boardId: string, now: Date, seq: numb
   await trx.deleteFrom("case_vote").where("board_id", "=", boardId).execute();
   // A report's note is someone's words too (I-08).
   await trx.deleteFrom("report").where("board_id", "=", boardId).execute();
+  await trx.deleteFrom("comment_report").where("board_id", "=", boardId).execute();
   await trx.updateTable("argument").set({ importance: 0, importance_voters: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.updateTable("version").set({ articulation: 0, articulation_voters: 0, yes: 0, no: 0, changed_seq: seq }).where("board_id", "=", boardId).execute();
   await trx.deleteFrom("board_member").where("board_id", "=", boardId).execute();
