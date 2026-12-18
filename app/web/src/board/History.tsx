@@ -361,9 +361,9 @@ export function said(entry: HistoryEntry, view: ReaderView, boardId: string, onO
     case "question_renamed":
       // The log keeps no text (invariant 7); the heading says what the question is now.
       return "renamed the question.";
-    case "instructions_changed":
-      // The log keeps no text (invariant 7); the question's card shows the instructions as they are now (I-09).
-      return "changed the instructions.";
+    case "context_changed":
+      // The log keeps no text (invariant 7); the question's card shows the context as it is now (I-09).
+      return "changed the context.";
     case "option_renamed":
       // The log keeps no names (invariant 7), so this says what it's called now, which stays true after later renames.
       return optionName === undefined ? "renamed an option." : `renamed the option now called “${optionName}”.`;

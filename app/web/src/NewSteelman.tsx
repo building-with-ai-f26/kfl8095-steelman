@@ -24,14 +24,14 @@
 // sheet opened, reads why, as Slack tells someone in a channel where only
 // admins post (checked live, Nov 28).
 //
-// Add instructions (I-09, M7-2) opens a field inside the question's card, under
+// Add context (I-09, M7-2) opens a field inside the question's card, under
 // the question, where the board will show them, as Google Classroom asks for a
 // question's instructions under it (checked live, December 17). It appears once
 // the question has words, so an empty sheet stays as it was.
 
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { INSTRUCTIONS_MAX, LIMITS, OPTIONS_PER_BOARD, cleanInstructions, cleanText } from "@steelman/shared";
+import { QUESTION_CONTEXT_MAX, LIMITS, OPTIONS_PER_BOARD, cleanQuestionContext, cleanText } from "@steelman/shared";
 import type { Access, SpaceSummary } from "@steelman/shared";
 import { createBoard, listSpaces } from "./api.ts";
 import { questionHints } from "./questionHints.ts";
@@ -67,8 +67,8 @@ function problemWith(question: string, options: string[]): { message: string; fi
 export function NewSteelman() {
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
-  /** The instructions (I-09), or null until Add instructions is pressed. */
-  const [instructions, setInstructions] = useState<string | null>(null);
+  /** The context (I-09), or null until Add context is pressed. */
+  const [context, setContext] = useState<string | null>(null);
   const [access, setAccess] = useState<Access>(() => ({ general: spaceAsked() ? "space" : "link", linkRole: "contributor" }));
   /** Your spaces, for the Space menu; empty until they're read, or when they can't be. */
   const [spaces, setSpaces] = useState<SpaceSummary[]>([]);
@@ -131,8 +131,8 @@ export function NewSteelman() {
     setBusy(true);
     let answer: Awaited<ReturnType<typeof createBoard>>;
     try {
-      const told = cleanInstructions(instructions ?? "");
-      answer = await createBoard({ question: cleanText(question), ...(told ? { instructions: told } : {}), options: options.map(cleanText).filter(Boolean), access: chosen, ...(space ? { space: space.id } : {}) });
+      const told = cleanQuestionContext(context ?? "");
+      answer = await createBoard({ question: cleanText(question), ...(told ? { context: told } : {}), options: options.map(cleanText).filter(Boolean), access: chosen, ...(space ? { space: space.id } : {}) });
     } catch {
       // An answer the app can't read (a proxy's error page, say): never leave the button stuck.
       answer = { problem: "Steelman couldn’t make that board. Try again." };
@@ -177,28 +177,28 @@ export function NewSteelman() {
                 }
               }}
             />
-            {instructions !== null ? (
+            {context !== null ? (
               <textarea
-                data-field="instructions"
-                className="sm-create-instructions ph-no-capture"
+                data-field="context"
+                className="sm-create-context ph-no-capture"
                 rows={3}
-                maxLength={INSTRUCTIONS_MAX}
-                placeholder="Read chapter 3 before class, and back each argument with a source."
-                aria-label="Instructions"
-                value={instructions}
-                onChange={(event) => setInstructions(event.target.value)}
+                maxLength={QUESTION_CONTEXT_MAX}
+                placeholder="Add background, or a link to read first."
+                aria-label="Context"
+                value={context}
+                onChange={(event) => setContext(event.target.value)}
               />
             ) : question.trim() !== "" ? (
               <button
                 type="button"
-                className="sm-create-add-instructions cursor-interaction"
+                className="sm-create-add-context cursor-interaction"
                 onClick={() => {
-                  setInstructions("");
-                  setFocus("instructions");
+                  setContext("");
+                  setFocus("context");
                 }}
               >
                 <Icon name="plus" size={14} />
-                Add instructions
+                Add context
               </button>
             ) : null}
           </div>

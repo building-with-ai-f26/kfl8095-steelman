@@ -261,8 +261,8 @@ export interface Database {
   board: {
     id: string;
     question: string;
-    /** The Owner's instructions under the question, or null for none (I-09, M7-2; migration 0039). Emptied when the steelman is erased. */
-    instructions: ColumnType<string | null, string | null | undefined, string | null>;
+    /** The Owner's context under the question, or null for none (I-09, M7-2; migration 0039). Emptied when the steelman is erased. */
+    question_context: ColumnType<string | null, string | null | undefined, string | null>;
     created_by: string;
     created_at: Date;
     closed_at: Date | null;

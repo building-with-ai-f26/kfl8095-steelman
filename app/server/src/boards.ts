@@ -72,8 +72,8 @@ export async function createBoard(db: Db, clock: Clock, ids: IdSource, person: s
       .values({
         id,
         question: board.question,
-        // Its instructions (I-09), if New steelman was given some; empty means none.
-        ...(board.instructions ? { instructions: board.instructions } : {}),
+        // Its context (I-09), if New steelman was given some; empty means none.
+        ...(board.context ? { question_context: board.context } : {}),
         created_by: person,
         created_at: now,
         general_access: board.access?.general ?? "link",

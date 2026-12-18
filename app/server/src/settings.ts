@@ -1,5 +1,5 @@
 // Board settings (M3b-2, I-01): the Owner renames the board's question, and
-// writes its instructions (I-09, M7-2). One
+// writes its context (I-09, M7-2). One
 // write through the write path, safe to send twice (invariant 10): the
 // question it already has changes nothing. Its change row says only that the
 // question was renamed, never what to (invariant 7), so History says who and
@@ -22,18 +22,18 @@ export function renameQuestion({ db, clock }: Services, boardId: string, person:
 }
 
 /**
- * Writes the steelman's instructions (I-09, M7-2), or removes them with empty text: the Owner's, as renaming the
- * question is, and refused on a closed steelman. Its change row says only that they changed (invariant 7).
+ * Writes the steelman's context (I-09, M7-2), or removes it with empty text: the Owner's, as renaming the
+ * question is, and refused on a closed steelman. Its change row says only that it changed (invariant 7).
  */
-export function setInstructions({ db, clock }: Services, boardId: string, person: string | null, instructions: string): Promise<WriteResult> {
-  const next = instructions === "" ? null : instructions;
+export function setQuestionContext({ db, clock }: Services, boardId: string, person: string | null, context: string): Promise<WriteResult> {
+  const next = context === "" ? null : context;
   return writeToBoard(db, clock, boardId, person, {
     action: "settings",
-    load: async (trx) => (await trx.selectFrom("board").select("instructions").where("id", "=", boardId).executeTakeFirst()) ?? null,
+    load: async (trx) => (await trx.selectFrom("board").select("question_context").where("id", "=", boardId).executeTakeFirst()) ?? null,
     async change(trx, board, seq) {
-      if (board.instructions === next) return "already_done";
-      await trx.updateTable("board").set({ instructions: next }).where("id", "=", boardId).execute();
-      await trx.insertInto("change").values({ board_id: boardId, seq, at: clock.now(), actor_id: person!, kind: "instructions_changed", subject_kind: "board", subject_id: boardId }).execute();
+      if (board.question_context === next) return "already_done";
+      await trx.updateTable("board").set({ question_context: next }).where("id", "=", boardId).execute();
+      await trx.insertInto("change").values({ board_id: boardId, seq, at: clock.now(), actor_id: person!, kind: "context_changed", subject_kind: "board", subject_id: boardId }).execute();
       return "done";
     },
   });

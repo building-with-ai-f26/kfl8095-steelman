@@ -22,7 +22,7 @@ import {
   newOptionInput,
   renameOptionInput,
   renameQuestionInput,
-  instructionsBody,
+  questionContextBody,
   closingInput,
   inviteInput,
   emailInviteInput,
@@ -78,7 +78,7 @@ import { setReport, withdrawReport } from "./reports.ts";
 import { addComment, commentLink, deleteComment, reopenThread, resolveThread } from "./comments.ts";
 import { hideComment, hideWording, restoreComment, restoreWording } from "./moderation.ts";
 import { addOption, deleteOption, renameOption, restoreOption } from "./options.ts";
-import { renameQuestion, setInstructions } from "./settings.ts";
+import { renameQuestion, setQuestionContext } from "./settings.ts";
 import { deleteSteelman, deletedFor, eraseSteelman, listDeleted, restoreSteelman } from "./deleted-boards.ts";
 import { closeBoard, closingFor, reopenBoard, setClosingTime } from "./closing.ts";
 import { boardAiFor, readOwnAi, readSpaceAi, setBoardAi, setOwnAi } from "./ai-switches.ts";
@@ -1006,11 +1006,11 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
     return answer(reply, await renameQuestion(services, request.params.board, request.person, body.data.question));
   });
 
-  // The steelman's instructions (I-09, M7-2): the Owner writes them in Settings, or removes them with empty text.
-  app.put<{ Params: { board: string } }>("/api/boards/:board/instructions", { config: { limit: "writing" } }, async (request, reply) => {
-    const body = instructionsBody.safeParse(request.body);
+  // The steelman's context (I-09, M7-2): the Owner writes it in Settings, or removes it with empty text.
+  app.put<{ Params: { board: string } }>("/api/boards/:board/context", { config: { limit: "writing" } }, async (request, reply) => {
+    const body = questionContextBody.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ reason: "invalid", issues: body.error.issues });
-    return answer(reply, await setInstructions(services, request.params.board, request.person, body.data.instructions));
+    return answer(reply, await setQuestionContext(services, request.params.board, request.person, body.data.context));
   });
 
   // Closing (M3b-3, I-05): the Owner closes the board now, reopens it, or sets or clears the moment it closes.

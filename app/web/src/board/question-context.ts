@@ -1,8 +1,8 @@
-// A steelman's instructions (I-09, M7-2) are plain text. Each http or https address in them is drawn as a link, shown
+// A steelman's context (I-09, M7-2) is plain text. Each http or https address in it is drawn as a link, shown
 // without its "https://", as Slack and GitHub link the addresses in their plain fields (from memory). Brackets and
 // the punctuation that ends a sentence stay outside the link.
 
-export interface InstructionPart {
+export interface ContextPart {
   text: string;
   /** Present on an address: where the link goes. */
   href?: string;
@@ -11,8 +11,8 @@ export interface InstructionPart {
 const ADDRESS = /https?:\/\/[^\s()<>]+/g;
 const TRAILING = /[.,;:!?'"’”]+$/;
 
-export function instructionParts(text: string): InstructionPart[] {
-  const parts: InstructionPart[] = [];
+export function contextParts(text: string): ContextPart[] {
+  const parts: ContextPart[] = [];
   let from = 0;
   for (const match of text.matchAll(ADDRESS)) {
     const href = match[0].replace(TRAILING, "");

@@ -267,21 +267,23 @@ body { margin:0; }
 #steelman-study .sm-head > .sm-question-meta { grid-column:1; grid-row:2; }
 #steelman-study .sm-head .sm-head-tools { position:static; grid-column:2; grid-row:2; align-self:end; margin:0 -8px -6px 0; }
 #steelman-study .sm-head > .sm-link-note { grid-column:1 / -1; }
-/* The steelman's instructions (I-09, M7-2) between the question and the line that says who can open it, folded to
-   one quiet row in the card's small type, with the chevron before the word, as GitHub's collapsed sections put it. */
-#steelman-study .sm-head > .sm-instructions { grid-column:1 / -1; grid-row:2; margin:10px 0 0; }
-#steelman-study .sm-head:has(> .sm-instructions) > .sm-question-meta, #steelman-study .sm-head:has(> .sm-instructions) .sm-head-tools { grid-row:3; }
-#steelman-study .sm-instructions-toggle { display:inline-flex; align-items:center; gap:5px; margin:0 0 0 -2px; padding:3px 4px 3px 2px; border:0; border-radius:4px; background:transparent; font:500 12px/1.4 var(--sm-sans); letter-spacing:.02em; color:#ffffffa6; cursor:pointer; }
-#steelman-study .sm-instructions-toggle:hover, #steelman-study .sm-instructions-toggle[aria-expanded="true"] { color:#fff; }
-#steelman-study .sm-instructions-text { max-width:78ch; margin:6px 0 0; font:400 15px/1.55 var(--sm-sans); color:#ffffffd9; white-space:pre-line; overflow-wrap:anywhere; }
-#steelman-study .sm-instructions-text a { color:inherit; text-decoration:underline; text-underline-offset:2px; text-decoration-thickness:1px; }
-@media(min-width:1600px) { #steelman-study .sm-instructions-text { font-size:18px; } }
-/* In Settings the instructions' field grows with its text, so all of it shows while the Owner writes. */
-#steelman-study .sm-settings-drawer #sm-instructions { field-sizing:content; min-height:4.7lh; }
-/* New steelman's Add instructions and its field (I-09) sit inside the question's card, in the board's type for them. */
-#steelman-study .sm-create-add-instructions { display:inline-flex; align-items:center; gap:5px; margin:10px 0 0 -2px; padding:3px 4px 3px 2px; border:0; border-radius:4px; background:transparent; font:500 12px/1.4 var(--sm-sans); letter-spacing:.02em; color:#ffffffa6; cursor:pointer; }
-#steelman-study .sm-create-add-instructions:hover { color:#fff; }
-#steelman-study .sm-create-q textarea.sm-create-instructions { margin:10px 0 0; padding:8px 0 0; border-top:1px solid #ffffff2e; color:#ffffffd9; font:400 15px/1.55 var(--sm-sans); letter-spacing:0; field-sizing:content; min-height:4.7lh; }
+/* The steelman's context (I-09, M7-2) between the question and the line that says who can open it: a chevron alone,
+   an icon button like the card's others, on a line of its own where the question's text starts. Its 17 px chevron is
+   pulled left so it lines up with the question's first letter. 44 px on a touch screen, as the app's small controls are. */
+#steelman-study .sm-head > .sm-question-context { grid-column:1 / -1; grid-row:2; margin:4px 0 0; }
+#steelman-study .sm-head:has(> .sm-question-context) > .sm-question-meta, #steelman-study .sm-head:has(> .sm-question-context) .sm-head-tools { grid-row:3; }
+#steelman-study .sm-head:has(> .sm-question-context) > .sm-question-meta { margin-top:8px; }
+#steelman-study .sm-question-context-toggle { margin-left:-8px; }
+@media(pointer:coarse) { #steelman-study .sm-question-context-toggle { width:44px; height:44px; margin-left:-13px; } }
+#steelman-study .sm-question-context-text { max-width:78ch; margin:6px 0 0; font:400 15px/1.55 var(--sm-sans); color:#ffffffd9; white-space:pre-line; overflow-wrap:anywhere; }
+#steelman-study .sm-question-context-text a { color:inherit; text-decoration:underline; text-underline-offset:2px; text-decoration-thickness:1px; }
+@media(min-width:1600px) { #steelman-study .sm-question-context-text { font-size:18px; } }
+/* In Settings the context field grows with its text, so all of it shows while the Owner writes. */
+#steelman-study .sm-settings-drawer #sm-question-context { field-sizing:content; min-height:4.7lh; }
+/* New steelman's Add context and its field (I-09) sit inside the question's card, in the board's type for them. */
+#steelman-study .sm-create-add-context { display:inline-flex; align-items:center; gap:5px; margin:10px 0 0 -2px; padding:3px 4px 3px 2px; border:0; border-radius:4px; background:transparent; font:500 12px/1.4 var(--sm-sans); letter-spacing:.02em; color:#ffffffa6; cursor:pointer; }
+#steelman-study .sm-create-add-context:hover { color:#fff; }
+#steelman-study .sm-create-q textarea.sm-create-context { margin:10px 0 0; padding:8px 0 0; border-top:1px solid #ffffff2e; color:#ffffffd9; font:400 15px/1.55 var(--sm-sans); letter-spacing:0; field-sizing:content; min-height:4.7lh; }
 /* At 640 px and narrower the tools (now with the question's speech bubble, M3b-11) sit on the sharing pill's line,
    the first, and a closing pill below it may run on under them, so "Closes Nov 16 at 8 AM EST" stays on one line. */
 @media(max-width:640px) {
