@@ -63,7 +63,7 @@ export function withdrawReport({ db, clock }: Services, boardId: string, person:
   });
 }
 
-// Reports on comments (J-01, D-01; the class simulation, Dec 17), in their own table (migration 0039), as a wording's
+// Reports on comments (J-01, D-01; the class simulation, Dec 17), in their own table (migration 0040), as a wording's
 // are: anyone who can read reports someone else's comment with a reason, and can withdraw it. A comment deleted or
 // hidden is gone for anyone who could report it. Like a wording's, a report stamps itself, not the comment, so only a
 // moderator's poll and the reporter's own pick it up (read.ts).
