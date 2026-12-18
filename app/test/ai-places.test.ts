@@ -68,6 +68,7 @@ const PLACES: Record<string, Hidden> = {
 
   // About something else.
   "Privacy.tsx Privacy": { stays: "It says what Steelman keeps and sends, and the builder approves its words." },
+  "Terms.tsx Terms": { stays: "Its sections on AI and credits say they apply only where Steelman offers them, and the builder approves its words." },
   "firstPage/FirstPage.tsx FirstPage": { stays: "Its example question is about AI in the world, not about what Steelman does." },
 };
 

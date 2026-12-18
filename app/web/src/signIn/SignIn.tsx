@@ -262,8 +262,8 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           Email me a code
         </button>
         <p className="sm-field-hint sm-auth-hint sm-auth-terms">
-          {/* Plain text until there are pages to link to: the privacy page comes with M1-13, the terms with M-11. */}
-          By continuing, you agree to Steelman’s Terms and Privacy Policy.
+          {/* The terms (M-11) and the privacy page (M1-13), each in the same tab, as Account suspended's link is. */}
+          By continuing, you agree to Steelman’s <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.
         </p>
       </form>
     </AuthCard>
