@@ -47,6 +47,7 @@ import { Card } from "./Card.tsx";
 import type { CardMenu, Opening } from "./Card.tsx";
 import { ArgumentSlot, EMPTY_DRAFT, cleanDraft } from "./Forms.tsx";
 import { Sharing } from "./Sharing.tsx";
+import { Instructions } from "./Instructions.tsx";
 import { StrongestCase } from "./StrongestCase.tsx";
 import { CaseVoteControls } from "./CaseVotes.tsx";
 import { Tour } from "./Tour.tsx";
@@ -1258,6 +1259,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
           <h1 ref={question} tabIndex={-1}>
             {state.question}
           </h1>
+          <Instructions text={state.instructions} />
           {state.access && state.role ? <Sharing access={state.access} role={state.role} space={state.space} me={reader} session={session} asked={shareAsked} closing={state.closing} onSettings={openSettings} settingsOpen={settingsOpen} spaceClosed={state.spaceClosed} example={Object.values(view.rows.versions).some((version) => isExamplePerson(version.authorId))} /> : null}
           {note ? (
             <p className="sm-link-note" role="status">
@@ -1316,6 +1318,7 @@ function BoardView({ boardId, linked, linkedComment, view, state, session, zoom,
           <Settings
             board={boardId}
             question={state.question}
+            instructions={state.instructions}
             closed={closed}
             closing={state.closing}
             ai={state.ai}

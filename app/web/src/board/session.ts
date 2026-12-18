@@ -4,9 +4,9 @@
 // (`openView`, `receive`, `pressUpdate`, `pillCount`, `enqueue`); this only
 // runs them at the right moments and tells React when something changed.
 
-import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage, isEmailAddress } from "@steelman/shared";
+import { caseVotesShown, droppedQuietly, enqueue, leaveOut, openView, pillCount, pressCaseVote, pressUpdate, putBack, receive, showMoved, tooManyMessage, isEmailAddress, cleanInstructions } from "@steelman/shared";
 import type { EmailInviteDone, PendingInvite, CaseVotePress, Access, BoardAi, BoardChanges, BoardOrder, BoardSpace, CheckDetails, CheckStartAnswer, CommentLinkState, CommentTarget, BoardSnapshot, Closing, CombinePreview, HideReason, HistoryEntry, Person, QueuedAction, ReaderView, ReportReason, Role, Standing } from "@steelman/shared";
-import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, readSharing, invite, inviteByEmail, setInviteRole, cancelInvite, removeMember, renameOption, renameQuestion, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
+import { Unreachable, addComment, addOption, deleteComment, setCommentHidden, setResolved, citeSource, combineWording, deleteOption, readCombinePreview, separateWording, undoChange, readBoard, readChanges, readCommentLink, readHistory, readPeople, readSharing, invite, inviteByEmail, setInviteRole, cancelInvite, removeMember, renameOption, renameQuestion, setInstructions, restoreOption, setBoardAi, setClosed, setClosingTime, send, setAccess, setHidden, setReport, setRole, setUnavailable, startCheck, readCheck } from "../api.ts";
 import type { Answer, Closed } from "../api.ts";
 import { browserIds } from "../system.ts";
 import { accessAnnouncement } from "./spaceAccess.ts";
@@ -64,6 +64,8 @@ export interface SessionState {
   view: ReaderView | null;
   /** The board's question: as it was when the board opened, then as the Owner renames it (M3b-2). */
   question: string;
+  /** The steelman's instructions (I-09, M7-2), or "" for none: as they were when the board opened, then as the Owner changes them. */
+  instructions: string;
   /** Actions not yet accepted by the service. */
   waiting: number;
   offline: boolean;
@@ -129,6 +131,7 @@ export class BoardSession {
     phase: "loading",
     view: null,
     question: "",
+    instructions: "",
     waiting: 0,
     offline: false,
     tooMany: null,
@@ -278,7 +281,7 @@ export class BoardSession {
       this.closedAs(snapshot);
       return false;
     }
-    this.set({ phase: "ready", view: openView(snapshot), question: snapshot.board.question, access: snapshot.access, role: snapshot.role, space: snapshot.space ?? null, closing: snapshot.closing ?? null, spaceClosed: snapshot.spaceClosed === true, ai: snapshot.ai ?? null });
+    this.set({ phase: "ready", view: openView(snapshot), question: snapshot.board.question, instructions: snapshot.board.instructions ?? "", access: snapshot.access, role: snapshot.role, space: snapshot.space ?? null, closing: snapshot.closing ?? null, spaceClosed: snapshot.spaceClosed === true, ai: snapshot.ai ?? null });
     return true;
   }
 
@@ -575,6 +578,21 @@ export class BoardSession {
   }
 
   /**
+   * Writes the steelman's instructions (I-09, M7-2), or removes them with "": sent now, as renaming the question is,
+   * and shown once the service has them. Refused or unreachable, the old ones stay and the message says why.
+   */
+  async setInstructions(instructions: string): Promise<boolean> {
+    const answer = await this.ask(() => setInstructions(this.board, instructions), "Instructions can be at most 500 characters.");
+    if (!answer) return false;
+    const now = cleanInstructions(instructions);
+    this.set({ instructions: now });
+    // Already done means another tab made this same change first: nothing changed here, so nothing is said.
+    if (answer.status === "done") this.announce(now === "" ? "The instructions were removed." : "The instructions were saved.");
+    await this.refresh();
+    return true;
+  }
+
+  /**
    * Closes the board now, or reopens it (M3b-6, I-05): the Owner's, sent at once and not queued, with no confirmation.
    * Once the service has it, the board is read again and the status line says what happened.
    */
@@ -696,7 +714,8 @@ export class BoardSession {
   }
 
   /** Sends a write that isn't queued. Answers what the service said when it was taken; otherwise says why not, and answers null. */
-  private async ask(request: () => Promise<Answer>): Promise<Extract<Answer, { status: "done" | "already_done" }> | null> {
+  /** @param invalid What to say when the service finds the request invalid, where that has one plain cause (I-09). */
+  private async ask(request: () => Promise<Answer>, invalid?: string): Promise<Extract<Answer, { status: "done" | "already_done" }> | null> {
     let answer: Answer;
     try {
       answer = await request();
@@ -712,7 +731,7 @@ export class BoardSession {
       return null;
     }
     if (answer.status !== "done" && answer.status !== "already_done") {
-      this.fail(refusalNote(answer));
+      this.fail(answer.status === "invalid" && invalid ? invalid : refusalNote(answer));
       return null;
     }
     this.worked();
@@ -1245,7 +1264,7 @@ export class BoardSession {
         }
         const wasClosed = this.state.closing?.closed ?? false;
         const closing = changes.closing ?? null;
-        this.set({ phase: "ready", view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ai: changes.ai ?? null, ...(accessSettled ? { access: changes.access, spaceClosed: changes.spaceClosed === true } : {}), ...(changes.question === undefined ? {} : { question: changes.question }) });
+        this.set({ phase: "ready", view, recounted: { view, ids: recountedIds }, role: changes.role, space: changes.space ?? null, logSeq, closing, ai: changes.ai ?? null, ...(accessSettled ? { access: changes.access, spaceClosed: changes.spaceClosed === true } : {}), ...(changes.question === undefined ? {} : { question: changes.question }), ...(changes.instructions === undefined ? {} : { instructions: changes.instructions }) });
         if (back) this.cameBack();
         // Said once, when it changes: the board closed, by hand or by its time, or opened again (M3b-5).
         if ((closing?.closed ?? false) !== wasClosed && !this.closingOwn) this.announce(closing?.closed ? "This board is closed." : "This board is open again.");
