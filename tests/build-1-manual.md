@@ -6187,6 +6187,23 @@ The builder then approved six things: "Approve all six."
 
 With everything in, 4,494 vitest tests in 503 files and 170 browser tests in 16 files about AI, drafts, checks, credits, and the terms passed, with typecheck and ESLint. The rest of the browser suite runs on the pull request. Accepted for now: about ten accounts could use up the $5 a day, and the key's limit bounds the loss.
 
+## December 21 — A draft with Search on ends with an argument (K-03, K-04, K-02, K-01, C-01)
+
+On the live site a side's draft with Search on found 5 pages, read 2, and cited 1. The check said "partly", the rewrite's check didn't say "supports", and the draft posted nothing and gave 6 credits back after costing 5.24¢. The builder doesn't want people to try and get refunds a lot, and approved two changes. No prompt, button price, or migration changed. No model was called: every test uses recorded answers.
+
+| Check | Observed result |
+|---|---|
+| A page that partly supports it is enough | The one rewrite is still tried first. When it doesn't end with a page that supports it, the draft posts as it was first written, with every page its first check said partly supports it, for 6 credits. `server/test/runner/draft-partly-posts.test.ts` (23 tests, 22 seen failing first) covers each way the rewrite can end, the caps, a stop, and a steelman that closes |
+| No source at all | A side's or a row's draft that found, read, cited, or kept no page goes on to write one without sources. The model is given the steelman and the note, and nothing of the first draft or its pages. `server/test/runner/draft-without-sources-instead.test.ts` (39 tests, 34 seen failing first) |
+| The money | In the save's transaction the 6-credit spend is refunded and a 1-credit spend is made for the same job. `server/test/simulation/draft-costs-less.test.ts` (11 tests) covers which purchase the credits return to, a balance below zero, Stop, the sweep, a second delivery, and Delete account at the same moment, the job list, Download your data, and the 50¢ limit |
+| The margin report and the reprice | Both count such a draft's whole cost, and only the part of the price it paid. `server/test/payments/draft-costs-less.test.ts` (3 tests) |
+| Still a full refund | An outage or refusal, the cost cap, a stop, AI turned off, a deleted option or wording, a steelman that no longer takes it, an unusable draft, and a repeat. Also when the draft without sources doesn't fit the cost or the time left, or is switched off |
+| The browser | `e2e/draft-without-sources.spec.ts` (6 tests) at 1280 and 375 px: the card's steps leave out opening and checking pages, the finished card says "AI found no source that supports a new argument, so it added one without sources. It cost 1 credit, and 5 came back.", the balance is 11 of 12, and the AI mark's hover says that it found no source |
+| The live drafts' script | It says when a draft was written without sources, and keeps the first draft's evidence. `server/test/runner/live-drafts-without-sources.test.ts` (1 test) |
+| Existing tests | 52 existing tests in 10 files hold the old rule, that these drafts post nothing and refund everything. They fail on this branch and weren't changed. Their edits wait for the builder's approval |
+| With the held edits applied | 4,578 vitest tests in 509 files passed, and 164 browser tests in 19 files about AI, drafts, credits, and the account. Two of the 164 timed out once while the machine was busy with other work, and passed when run again. Typecheck and ESLint pass. Without the held edits, 49 vitest tests and 3 browser tests fail, all for the old rule |
+| Not checked | The real model, staging, and production. How often each ending happens isn't known, and each draft's log line now says it (`ending`). By calculation with the pricing rule, at 5.24¢ a draft the 6-credit price stays above 3 times its cost even if 8 in 10 drafts end without sources |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
