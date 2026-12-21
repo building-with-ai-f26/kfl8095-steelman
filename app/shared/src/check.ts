@@ -106,7 +106,19 @@ export interface CheckedSource {
 }
 
 /** How a source with no verdict ended, as a key of CHECK_ENDINGS. */
-const endingOf = ({ outcome, reason }: CheckedSource): string => (outcome === "not_read" ? (reason ?? outcome) : outcome);
+const endingOf = ({ outcome, reason }: Pick<CheckedSource, "outcome" | "reason">): string => (outcome === "not_read" ? (reason ?? outcome) : outcome);
+
+/** The one ending that every source of a check with no verdict shares, a key of CHECK_ENDINGS, and how many sources there were. */
+export interface SharedEnding {
+  ending: string;
+  sources: number;
+}
+
+/** The ending these sources share, or undefined when they ended for different causes. */
+export function sharedEnding(sources: readonly Pick<CheckedSource, "outcome" | "reason">[]): SharedEnding | undefined {
+  const [ending, ...others] = new Set(sources.map(endingOf));
+  return ending === undefined || others.length > 0 ? undefined : { ending, sources: sources.length };
+}
 
 /** How a wording's newest check stands now, for the board's answers and the start of the next check. */
 export interface CheckStanding {
@@ -116,21 +128,25 @@ export interface CheckStanding {
    * again can't help until the wording or its sources change. Left out when a check may be asked for now.
    */
   askAgain?: string | null;
+  /** Only for a current check with no verdict whose every source ended for one cause: that cause. */
+  why?: SharedEnding;
 }
 
 /**
- * How a check stands: whether it is out of date and, when it gave no verdict, whether and when asking again can help. It
- * can't while every source ended for a cause that stays, and it can an hour after the check when any cause may pass. A
- * source that the check skipped as unavailable, whose mark has been cleared since, is one AI has never tried, so it may be
- * asked for now. A reason that isn't sorted counts as one that may pass.
+ * How a check stands: whether it is out of date and, when it gave no verdict, why, and whether and when asking again
+ * can help. It can't while every source ended for a cause that stays, and it can an hour after the check when any
+ * cause may pass. A source that the check skipped as unavailable, whose mark has been cleared since, is one AI has
+ * never tried, so it may be asked for now. A reason that isn't sorted counts as one that may pass.
  */
 export function checkStanding({ verdict, checkedRev, currentRev, at, sources }: { verdict: CheckVerdict; checkedRev: number; currentRev: number; at: Date; sources: readonly CheckedSource[] }): CheckStanding {
   const outOfDate = checkOutOfDate({ checkedRev, currentRev, sources });
   if (outOfDate || verdict !== "unread") return { outOfDate };
-  if (sources.some((source) => source.outcome === "unavailable" && !source.unavailable && webLink(source.locator.trim()) !== null)) return { outOfDate };
+  const why = sharedEnding(sources);
+  const standing = { outOfDate, ...(why ? { why } : {}) };
+  if (sources.some((source) => source.outcome === "unavailable" && !source.unavailable && webLink(source.locator.trim()) !== null)) return standing;
   return sources.every((source) => CHECK_ENDINGS[endingOf(source)] === "stays")
-    ? { outOfDate, askAgain: null }
-    : { outOfDate, askAgain: new Date(at.getTime() + CHECK_AGAIN_AFTER_MS).toISOString() };
+    ? { ...standing, askAgain: null }
+    : { ...standing, askAgain: new Date(at.getTime() + CHECK_AGAIN_AFTER_MS).toISOString() };
 }
 
 /** A wording's newest check, as checkMayBeAsked asks about it: the board's answer carries the same fields. */

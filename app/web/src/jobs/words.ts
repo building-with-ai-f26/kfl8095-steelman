@@ -7,6 +7,7 @@
 
 import type { JobView, TestJobAnswer } from "@steelman/shared";
 import { WHY } from "../board/display.ts";
+import { noVerdictSentence } from "../ending-words.ts";
 
 const NAMES: Record<string, string> = { test: "Test job", check: "Evidence check", wording_draft: "AI wording", argument_draft: "AI argument", wording_sketch: "AI wording", argument_sketch: "AI argument" };
 const STEPS: Record<string, Record<string, string>> = {
@@ -87,8 +88,6 @@ export function cardLabel(job: JobView): string {
 
 /** How a check that failed ended (M4e-8): its own reasons, or AI couldn't check it. */
 const CHECK_FAILED: Record<string, string> = {
-  // AI may have read the sources and judged none of them, so "judge", and the cost is said once.
-  read_nothing: "AI couldn’t judge any source, so your credit came back.",
   wording_gone: "The wording was deleted, so the check wasn’t saved, and your credit came back.",
   // Asked again while it ran (server/src/runner/check.ts whyStop).
   ai_turned_off: "AI was turned off while the check ran, so it wasn’t saved, and your credit came back.",
@@ -167,6 +166,7 @@ export function outcomeSentence(job: JobView): string {
   if (job.kind === "argument_draft" || job.kind === "argument_sketch") return argumentOutcome(job);
   const name = jobNamed(job.kind);
   if (job.endedReason === DELETED) return job.kind === "check" ? "The steelman was deleted, so the check wasn’t saved, and your credit came back." : `The steelman was deleted, so ${name} stopped, and your credit came back.`;
+  if (job.kind === "check" && job.state === "failed" && job.endedReason === "read_nothing") return noVerdictSentence(job.why, "your credit came back");
   if (job.kind === "check" && job.state === "failed") return (job.endedReason !== null && Object.hasOwn(CHECK_FAILED, job.endedReason) ? CHECK_FAILED[job.endedReason] : undefined) ?? "AI couldn’t check this wording, and your credit came back.";
   if (job.state === "done") return `${name.charAt(0).toUpperCase() + name.slice(1)} finished.`;
   if (job.state === "stopped" && job.endedReason === "stopped_by_person") return `You stopped ${name}, and your credit came back.`;
@@ -262,7 +262,7 @@ const NOTES: Record<string, string> = {
   account_deleted: "The account was deleted.",
   steelman_deleted: "The steelman was deleted, so the AI job stopped.",
   // The evidence check's own reasons (M4e-8).
-  read_nothing: "AI couldn’t judge any source, so the check cost nothing.",
+  read_nothing: noVerdictSentence(undefined, "the check cost nothing"),
   wording_gone: "The wording was deleted, so the check wasn’t saved.",
   ai_turned_off: "AI was turned off while the check ran, so it wasn’t saved.",
   wording_hidden: "The wording was hidden while the check ran, so it wasn’t saved.",

@@ -91,10 +91,10 @@
 
 import { sql } from "kysely";
 import { can, checkMayBeAsked, closedSince, hasReadableSource } from "@steelman/shared";
-import type { Action, AiFeature, AiOffBy, IdSource, Refusal } from "@steelman/shared";
+import type { Action, AiFeature, AiOffBy, IdSource, Refusal, SharedEnding } from "@steelman/shared";
 import { entryTo, spaceShownTo } from "../access.ts";
 import { aiOn } from "../ai-switches.ts";
-import { newestCheckOf } from "../check-results.ts";
+import { newestCheckOf, sharedEndingsOf } from "../check-results.ts";
 import { lockCredits, refundSpend, spendCredits } from "../credits.ts";
 import { creditLots } from "../payments/lots.ts";
 import { argumentNow } from "../votes.ts";
@@ -181,6 +181,8 @@ export interface JobView {
   state: JobState;
   step: string | null;
   endedReason: string | null;
+  /** The one cause that every source of a check with no verdict shares. Left out for any other job. */
+  why?: SharedEnding;
   price: number;
   createdAt: string;
   endedAt: string | null;
@@ -797,5 +799,6 @@ export async function jobsOf(services: Services, person: string, log: AlertLog =
     .orderBy("id", "desc")
     .limit(10)
     .execute();
-  return { running: running.map(viewOf), ended: ended.map(viewOf) };
+  const why = await sharedEndingsOf(db, ended.filter((job) => job.ended_reason === "read_nothing").map((job) => job.id));
+  return { running: running.map(viewOf), ended: ended.map((job) => ({ ...viewOf(job), ...(why.has(job.id) ? { why: why.get(job.id)! } : {}) })) };
 }

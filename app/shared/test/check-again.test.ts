@@ -119,3 +119,19 @@ test("K-02: a check with a verdict stands as it did: it can't be asked for again
   }
   expect(checkMayBeAsked(undefined)).toBe(true);
 });
+
+describe("the cause every source shares", () => {
+  test("K-02: a check with no verdict names the cause and how many sources had it, with one source or several", () => {
+    expect(unread([notRead("blocked")]).why).toEqual({ ending: "blocked", sources: 1 });
+    expect(unread([notRead("timeout"), notRead("timeout"), notRead("timeout")]).why).toEqual({ ending: "timeout", sources: 3 });
+    expect(unread([source("dead_link", "status_404"), source("dead_link", "dead_link")]).why).toEqual({ ending: "dead_link", sources: 2 });
+    expect(unread([source("not_enough")]).why).toEqual({ ending: "not_enough", sources: 1 });
+  });
+
+  test("K-02: it names none when the causes differ, when the check is out of date, or when it has a verdict", () => {
+    expect(unread([notRead("blocked"), notRead("preview")])).not.toHaveProperty("why");
+    expect(unread([])).not.toHaveProperty("why");
+    expect(unread([notRead("blocked")], 2)).not.toHaveProperty("why");
+    expect(checkStanding({ verdict: "supports", checkedRev: 1, currentRev: 1, at: AT, sources: [source("supports")] })).not.toHaveProperty("why");
+  });
+});

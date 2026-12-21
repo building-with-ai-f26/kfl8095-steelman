@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { OPTIONS_PER_BOARD, commentBodyInput, emailAddress, contextInput, questionContextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
 import type { AiOffBy, BoardAi } from "./ai.ts";
-import type { CheckOutcome, CheckVerdict } from "./check.ts";
+import type { CheckOutcome, CheckVerdict, SharedEnding } from "./check.ts";
 import type { Closing } from "./closing.ts";
 import type { BoardOrder } from "./order.ts";
 import { LINK_ROLES } from "./policy.ts";
@@ -499,13 +499,15 @@ export interface CheckSummary {
    * with a verdict.
    */
   askAgain?: string | null;
+  /** Only for a current check with no verdict whose every source ended for one cause: that cause, so the robot says it. */
+  why?: SharedEnding;
 }
 
 /**
  * A wording's newest check in full, as GET /api/boards/:board/versions/:version/check answers it (K-02, M4e-7): to
  * anyone who may read the wording's text, while AI and the space's checks are on for them. Every field is plain text.
  */
-export interface CheckDetails extends Omit<CheckSummary, "askAgain"> {
+export interface CheckDetails extends Omit<CheckSummary, "askAgain" | "why"> {
   version: string;
   /** The revision it read. */
   rev: number;
@@ -777,6 +779,8 @@ export interface JobView {
   step: string | null;
   /** Why it ended, as a word such as "stopped_by_person", or null. */
   endedReason: string | null;
+  /** Only for a check that gave no verdict (read_nothing) and whose every source ended for one cause: that cause. */
+  why?: SharedEnding;
   price: number;
   createdAt: string;
   endedAt: string | null;

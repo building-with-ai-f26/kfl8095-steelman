@@ -2,7 +2,8 @@
 // decision of December 21). While asking again can't help, nobody is offered
 // Check again, and the service refuses a page that hasn't heard yet. It comes
 // back when the wording changes, or, when the cause may pass, an hour after
-// the check, on a page that stays open. The runner reads saved pages and the fake
+// the check, on a page that stays open. When every source ended for one cause,
+// the progress card, the status line, and the robot say it. The runner reads saved pages and the fake
 // model plays recorded answers: nothing opens a real page or calls a model.
 
 import AxeBuilder from "@axe-core/playwright";
@@ -17,8 +18,9 @@ const LEAD = "Sunday is the only free day for many people who work weekdays.";
 const PAYWALL = "https://example.org/paywall";
 
 const SLOW = "https://example.org/slow";
+const REFUSES = "https://example.org/refuses";
 
-const PAGES = { [PAYWALL]: notRead(PAYWALL, "preview"), [SLOW]: notRead(SLOW, "timeout") };
+const PAGES = { [PAYWALL]: notRead(PAYWALL, "preview"), [SLOW]: notRead(SLOW, "timeout"), [REFUSES]: notRead(REFUSES, "blocked", { status: 403 }) };
 const jobs: JobsOption = { environment: "staging", check: { pages: PAGES, answers: [] } };
 
 const card = (page: Page): Locator => page.locator(".sm-card").filter({ has: page.locator(".sm-claim", { hasText: LEAD }) });
@@ -126,5 +128,30 @@ for (const width of [1280, 375]) {
     await expect.poll(async () => (await tick(page), await board.inDatabase(async (db) => (await db.selectFrom("ai_job").select("id").where("state", "=", "failed").execute()).length))).toBe(2);
     await expect.poll(async () => (await tick(page), await checkButton(page).count())).toBe(0);
     await expect(robot(page)).toHaveAttribute("data-verdict", "unread");
+  });
+}
+
+for (const width of [1280, 375]) {
+  test(`K-02, K-04: at ${width} px, a site that turned AI away is named on the progress card, to a screen reader, and on the robots, and different causes aren't`, async ({ board }) => {
+    await ready(board, [REFUSES]);
+    const page = await board.open("jordan_w", { width });
+    const other = await board.open("maya.chen", { width });
+    await openCard(page, width);
+    await checkAndWait(page);
+    await expect(progress(page)).toContainText("The site turned AI’s reader away, so your credit came back.");
+    await expect(page.getByRole("status").filter({ hasText: "The site turned AI’s reader away, so your credit came back." })).toHaveCount(1);
+    await expect(robot(page)).toHaveAccessibleName("The site turned AI’s reader away, so the check cost nothing.");
+    await poll(other);
+    const face = card(other).locator(".sm-card-meta .sm-ai-glyph");
+    await expect(face).toHaveAccessibleName("The site turned AI’s reader away, so the check cost nothing.");
+    await expect(face).toHaveAttribute("data-tooltip", "The site turned AI’s reader away, so the check cost nothing.");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll").toBe(true);
+
+    // A second source with another cause is a new revision, and its check names neither cause.
+    const { version } = await find(board, LEAD);
+    await board.api("maya.chen").post(`versions/${version}/sources`, { id: board.ids.itemId(), name: "Source 2", locator: PAYWALL, finding: "", backsUp: "", limits: "" });
+    await poll(page);
+    await checkButton(page).click();
+    await expect.poll(async () => (await tick(page), await robot(page).getAttribute("aria-label"))).toBe("AI couldn’t judge any source, so the check cost nothing.");
   });
 }

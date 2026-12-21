@@ -12,6 +12,8 @@
 //   readCheckDetails  the newest check of a wording, in full, for its panel.
 //   newestCheckOf     the newest check of a wording, in brief, for the start
 //                     of the next one (M4e-6).
+//   sharedEndingsOf   why each of these checks gave no verdict, for the
+//                     asker's job list.
 //
 // The board's answers carry each wording's newest check in brief (read.ts).
 // Both ask checkOutOfDate (shared/src/check.ts), the one rule for "out of
@@ -20,8 +22,8 @@
 
 import { sql } from "kysely";
 import type { Kysely } from "kysely";
-import { checkOutOfDate, checkRead, checkStanding } from "@steelman/shared";
-import type { CheckDetails, CheckOutcome, CheckVerdict, NewestCheck } from "@steelman/shared";
+import { checkOutOfDate, checkRead, checkStanding, sharedEnding } from "@steelman/shared";
+import type { CheckDetails, CheckOutcome, CheckVerdict, NewestCheck, SharedEnding } from "@steelman/shared";
 import { DELETED_ACCOUNT } from "./account.ts";
 import type { Database } from "./db/database.ts";
 import type { Trx } from "./write-path.ts";
@@ -202,6 +204,18 @@ export async function newestCheckOf(db: Kysely<Database>, boardId: string, versi
       sources: sources.map((source) => ({ outcome: source.outcome, reason: source.not_read_reason, unavailable: source.unavailable_at !== null, locator: source.locator })),
     }),
   };
+}
+
+/** For each of these checks whose every source ended for one cause, that cause. A check whose result was erased with its wording has none. */
+export async function sharedEndingsOf(db: Kysely<Database>, jobs: readonly string[]): Promise<Map<string, SharedEnding>> {
+  const found = new Map<string, SharedEnding>();
+  if (jobs.length === 0) return found;
+  const sources = await db.selectFrom("ai_result_source").select(["job_id", "outcome", "not_read_reason as reason"]).where("job_id", "in", jobs).execute();
+  for (const job of jobs) {
+    const why = sharedEnding(sources.filter((source) => source.job_id === job));
+    if (why) found.set(job, why);
+  }
+  return found;
 }
 
 /**

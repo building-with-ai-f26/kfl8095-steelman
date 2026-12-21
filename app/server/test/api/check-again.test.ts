@@ -204,3 +204,35 @@ describe("when the cause may pass", () => {
     }
   });
 });
+
+describe("why a check gave no verdict", () => {
+  /** The check's job as this person's job list sends it. */
+  const listed = async (person: string, job: string) => ((await api.call("GET", "/api/account/jobs", person)).body.ended as { job: string; endedReason: string; why?: unknown }[]).find((each) => each.job === job)!;
+
+  test("K-02, K-04: when every source ended for one cause, the wording's row names it to everyone, and so does the asker's job list", async () => {
+    const one = await world();
+    const job = await unread(one, [cannot(1, "blocked")]);
+    expect((await shown(one))?.why).toEqual({ ending: "blocked", sources: 1 });
+    expect((await shown(one, one.ana))?.why).toEqual({ ending: "blocked", sources: 1 });
+    expect(await listed(one.ben, job)).toMatchObject({ endedReason: "read_nothing", why: { ending: "blocked", sources: 1 } });
+
+    const two = await world([link(1), link(2)]);
+    const both = await unread(two, two.links.map((page) => notRead(page, "dead_link", { status: 404 })));
+    expect((await shown(two))?.why).toEqual({ ending: "dead_link", sources: 2 });
+    expect((await listed(two.ben, both)).why).toEqual({ ending: "dead_link", sources: 2 });
+  });
+
+  test("K-02, K-04: when the causes differ, or the check has a verdict, neither names one", async () => {
+    const b = await world([link(1), link(2)]);
+    const job = await unread(b, b.links.map((page, index) => notRead(page, index === 0 ? "blocked" : "preview")));
+    expect(await shown(b)).not.toHaveProperty("why");
+    expect(await listed(b.ben, job)).not.toHaveProperty("why");
+
+    const good = await world();
+    const started = await ask(good);
+    await run(good, started.body.job.job, [readPage(link(1))], [said("supports")]);
+    expect(await shown(good)).toMatchObject({ verdict: "supports" });
+    expect(await shown(good)).not.toHaveProperty("why");
+    expect(await listed(good.ben, started.body.job.job)).not.toHaveProperty("why");
+  });
+});
