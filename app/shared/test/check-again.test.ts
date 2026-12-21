@@ -20,7 +20,7 @@ const unread = (sources: ReturnType<typeof source>[], currentRev = 1) => checkSt
 const STAYS = Object.keys(CHECK_ENDINGS).filter((ending) => CHECK_ENDINGS[ending] === "stays");
 
 describe("a cause that stays", () => {
-  test("K-02: a paywall, a site that refuses, a dead link, a file AI can't read, too little to judge, and a dropped quote stay however often AI asks", () => {
+  test("K-02: a paywall, a site that refuses, a dead link, a file AI can't read, and too little to judge stay however often AI asks", () => {
     expect([...STAYS].sort()).toEqual(
       [
         "address_refused",
@@ -33,7 +33,6 @@ describe("a cause that stays", () => {
         "not_a_web_address",
         "not_enough",
         "preview",
-        "quote_dropped",
         "sign_in",
         "too_big",
         "too_little_text",
@@ -45,7 +44,7 @@ describe("a cause that stays", () => {
   });
 
   test("K-02: a check whose every source ended that way can't be asked for again while the wording stands", () => {
-    const outcomes: readonly string[] = ["dead_link", "not_enough", "quote_dropped", "unavailable"];
+    const outcomes: readonly string[] = ["dead_link", "not_enough", "unavailable"];
     for (const ending of STAYS) {
       const one = outcomes.includes(ending) ? source(ending as CheckOutcome, null, { unavailable: ending === "unavailable" }) : notRead(ending);
       const standing = unread([one]);
@@ -79,13 +78,13 @@ describe("a cause that may pass", () => {
   const MINUTE = 60_000;
   const later = (minutes: number) => new Date(AT.getTime() + minutes * MINUTE);
 
-  test("K-02: a slow or failing site, a check that ran out of time, and a reader that didn't answer may pass", () => {
-    expect(Object.keys(CHECK_ENDINGS).filter((ending) => CHECK_ENDINGS[ending] === "may_pass").sort()).toEqual(["fetcher_failed", "server_error", "steelman_deleted", "timeout"]);
+  test("K-02: a slow or failing site, a check that ran out of time, a reader that didn't answer, and a model that misquoted may pass", () => {
+    expect(Object.keys(CHECK_ENDINGS).filter((ending) => CHECK_ENDINGS[ending] === "may_pass").sort()).toEqual(["fetcher_failed", "quote_dropped", "server_error", "steelman_deleted", "timeout"]);
   });
 
   test("K-02: such a check may be asked for again one hour after it, and not at 59 minutes", () => {
-    for (const reason of ["timeout", "server_error", "fetcher_failed"]) {
-      const standing = unread([notRead(reason)]);
+    for (const reason of ["timeout", "server_error", "fetcher_failed", "quote_dropped"]) {
+      const standing = unread([reason === "quote_dropped" ? source(reason) : notRead(reason)]);
       expect(standing, reason).toMatchObject({ outOfDate: false, askAgain: "2026-12-21T13:00:00.000Z" });
       const newest = { verdict: "unread" as const, ...standing };
       expect(checkMayBeAsked(newest, AT), reason).toBe(false);

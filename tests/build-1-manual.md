@@ -6222,9 +6222,10 @@ On December 21 the builder used checks on the live site and often got "AI couldn
 |---|---|---|
 | Stays | `no_link`, `not_a_web_address`, `address_refused`, `dead_link`, `too_many_redirects`, `too_big`, `unsupported_kind`, `no_text_layer`, `too_little_text` | The link or the file is what it is until someone changes it |
 | Stays | `blocked`, `http_error`, `sign_in`, `preview` | The site answers AI's reader the same way each time |
-| Stays | `unavailable`, `not_enough`, `quote_dropped` | A person marked it, or AI read the page and would read the same saved text again |
+| Stays | `unavailable`, `not_enough` | A person marked it, or AI read the page and would read the same saved text again |
 | Stays | `cost` | A page's worst cost is worked out from its length against a fixed cap, so the same page never fits |
 | May pass | `timeout`, `server_error`, `fetcher_failed` | A slow or failing site, a check out of time, or a reader that was down |
+| May pass | `quote_dropped` | The model misquoted the page, and another try can quote it correctly. It was in the first group until the second reader's findings, later on December 21 |
 | May pass | `steelman_deleted` | A deleted steelman can be restored. No saved check holds this reason |
 
 A reason that isn't sorted counts as one that may pass, and `server/test/runner/check-endings.test.ts` fails until it is sorted.

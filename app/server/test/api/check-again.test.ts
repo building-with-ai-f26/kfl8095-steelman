@@ -81,7 +81,7 @@ describe("when asking again can't help", () => {
   test("K-02: sources AI read and couldn't judge, with a dead link, are refused too", async () => {
     const b = await world([link(1), link(2), link(3)]);
     const pages = b.links.map((page, index) => (index === 1 ? notRead(page, "dead_link", { status: 404 }) : readPage(page)));
-    await unread(b, pages, [said("not enough to judge"), said("supports", { quote: "These words are nowhere on the page that the reader saved" })]);
+    await unread(b, pages, [said("not enough to judge"), said("not enough to judge")]);
     await refusedForEveryone(b, 409, "nothing_changed");
   });
 
@@ -162,6 +162,14 @@ describe("when the cause may pass", () => {
     await refusedForEveryone(b, 429, "too_soon");
     api.clock.advance(2 * MINUTE);
     expect((await ask(b)).status).toBe(200);
+  });
+
+  test("K-02: a quote that isn't on the page waits the hour, even beside a dead link, because the next check may quote it correctly", async () => {
+    const b = await world([link(1), link(2)]);
+    await unread(b, b.links.map((page, index) => (index === 0 ? readPage(page) : notRead(page, "dead_link", { status: 404 }))), [said("supports", { quote: "These words are nowhere on the page that the reader saved" })]);
+    await refusedForEveryone(b, 429, "too_soon");
+    api.clock.advance(61 * MINUTE);
+    expect((await ask(b, b.ana)).status).toBe(200);
   });
 
   test("K-02: the wait is one wording's: another wording can be checked at once, and an edit ends it", async () => {

@@ -83,9 +83,10 @@ export const CHECK_ENDINGS: Readonly<Record<string, "stays" | "may_pass">> = {
   unavailable: "stays",
   // AI read the page, and the next check would judge the same saved text.
   not_enough: "stays",
-  quote_dropped: "stays",
   // The page's worst-case cost against the check's cap, worked out from its length, so the same page never fits.
   cost: "stays",
+  // AI misquoted the page, so code dropped its verdict. Asked again, it may quote the page correctly.
+  quote_dropped: "may_pass",
   // A slow or failing site, a check that ran out of time (the pages it did read are kept), or a reader that was down.
   timeout: "may_pass",
   server_error: "may_pass",
