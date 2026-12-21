@@ -1,6 +1,6 @@
 // The `production` fixture (K-04, Dec 17): the service started as production
-// starts it today, as a process of its own from main.ts, with the settings
-// the container and Terraform give it there. It has no AI queue and no
+// starts it with AI turned off, as a process of its own from main.ts, with the
+// settings the container and Terraform give it then. It has no AI queue and no
 // Stripe, and its environment is production. Only its database, its address,
 // and its keys are the test's own.
 //

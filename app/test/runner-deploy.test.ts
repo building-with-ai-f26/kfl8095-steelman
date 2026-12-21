@@ -6,9 +6,9 @@ import { describe, expect, test } from "vitest";
 // plans/build-plan.md; K-02; plans/decisions/010-runner-and-fetcher.md).
 // Terraform creates the runner on Google's sample image and leaves its image,
 // command, and args to the deploy, so the staging deploy must set all three,
-// from the image the app is deployed from. Production's release doesn't deploy
-// the runner yet, because the runner refuses to start with the fake gateway in
-// production. Read from the workflows and the Terraform as written, so a change
+// from the image the app is deployed from. Production's release sets them too,
+// for the runner and the fetcher, since the builder put AI in production
+// (December 21). Read from the workflows and the Terraform as written, so a change
 // that drops one fails here. Nothing here proves what Google holds.
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -70,8 +70,19 @@ describe("the staging deploy deploys the runner", () => {
     expect(runner).toBeLessThan(position(STAGING, "gcloud run services update-traffic steelman "));
   });
 
-  test("M4c-6, K-02: the production release doesn't deploy the runner", () => {
-    expect(RELEASE).not.toMatch(/steelman-runner/);
+  test("M4c-6, K-02: the production release deploys the runner and the fetcher with the staging deploy's own commands, after its smoke test and before its traffic moves", () => {
+    for (const name of ["steelman-runner", "steelman-fetcher"]) {
+      const deploys = (source: string) => commandLines(source).filter((line) => line.includes(`gcloud run deploy ${name} `));
+      expect(deploys(RELEASE), `The release deploys ${name} exactly once`).toHaveLength(1);
+      expect(deploys(RELEASE), name).toEqual(deploys(STAGING));
+
+      const at = position(RELEASE, `gcloud run deploy ${name} `);
+      expect(at, name).toBeGreaterThan(position(RELEASE, "gcloud run jobs execute steelman-migrate"));
+      expect(at, name).toBeGreaterThan(position(RELEASE, "server/src/smoke-cli.ts"));
+      expect(at, name).toBeLessThan(position(RELEASE, "gcloud run services update-traffic steelman "));
+    }
+    // A failed step stops the release, so nothing may let it go on.
+    expect(RELEASE).not.toMatch(/continue-on-error|\|\| true/);
   });
 });
 

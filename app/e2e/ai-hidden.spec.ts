@@ -1,12 +1,14 @@
 // AI and credits show only where AI can be started (K-04, the builder's
 // decision of Dec 17: "Yes, hide them"). The service says what it can start
 // (GET /api/config), and the page draws AI's controls from that. These tests
-// hold both states: the service exactly as production runs it, where nothing
-// says AI or credits anywhere; a production that has AI's queue but no drafts
-// yet; and staging's, where nothing changed. They also hold what a person
+// hold each state: production with no AI queue, as it ran until December 21
+// and runs again when AI is turned off there, where nothing says AI or credits
+// anywhere; production with the queue, which shows every control, as staging
+// does; and a service that starts checks and no drafts, which is what the
+// version before December 21 says there after a rollback. They also hold what a person
 // already has: an earlier check can still be read, and a purchase refunded.
 
-import type { Locator, Page, Route } from "@playwright/test";
+import type { BrowserContext, Locator, Page, Route } from "@playwright/test";
 import { sql } from "kysely";
 import { grantCredits } from "../server/src/credits.ts";
 import { saveCheckResult, saveSnapshot } from "../server/src/check-results.ts";
@@ -35,7 +37,7 @@ async function openCard(page: Page, width: number, wording = LEAD): Promise<void
   await expect(card(page, wording).getByRole("region", { name: "Evidence and its assessment" })).toBeVisible();
 }
 
-deployed.describe("the service as production runs it, with no AI queue", () => {
+deployed.describe("the service as production runs it with AI turned off, with no AI queue", () => {
   deployed.describe.configure({ timeout: 90_000 });
 
   for (const width of WIDTHS) {
@@ -263,12 +265,34 @@ async function placesWithAi(board: TestBoard, page: Page): Promise<{ account: bo
   return { account: inAccount, switches, drawer: inDrawer, check, robot, hints: [...spaceHint, ...(await drawer(page).locator(".sm-ai-head [hidden]").allTextContents())].join(" ") };
 }
 
-test.describe("in production with AI's queue, while no draft can be started there", () => {
+/** Makes the service answer as the version before December 21 does in production: it starts checks and no drafts. */
+async function checksOnly(context: BrowserContext): Promise<void> {
+  await context.route("**/api/config", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), ai: { checks: true, drafts: false } } });
+  });
+  await context.route("**/api/account/jobs", async (route) => {
+    const response = await route.fetch();
+    // JSON leaves out what is undefined, so the list has no draft prices, as that version's has none.
+    await route.fulfill({ response, json: { ...(await response.json()), draftPrices: undefined, sketchPrices: undefined } });
+  });
+}
+
+test.describe("in production with AI's queue", () => {
   test.use({ jobs: withAi("production") });
 
-  test("K-04, K-02, K-03: checks and credits show, and nothing about drafts does", async ({ board }) => {
+  test("K-04, K-02, K-03: every place shows its controls, as on staging", async ({ board }) => {
     await boardWithSource(board);
     const page = await board.open("maya.chen");
+    const places = await placesWithAi(board, page);
+    expect(places).toMatchObject({ account: true, switches: ["AI", "Evidence checks", "AI drafts"], drawer: true, check: true, robot: true });
+    expect(places.hints).toContain("nobody can post an AI draft here");
+    expect(places.hints).toContain("nobody can post an AI draft in them");
+  });
+
+  test("K-04, K-02, K-03: where the service starts checks and no drafts, checks and credits show, and nothing about drafts does", async ({ board }) => {
+    await boardWithSource(board);
+    const page = await board.open("maya.chen", { prepare: checksOnly });
     const places = await placesWithAi(board, page);
     expect(places).toMatchObject({ account: true, switches: ["AI", "Evidence checks"], drawer: true, check: true, robot: false });
     expect(places.hints).toContain("Steelman runs no AI on this steelman.");

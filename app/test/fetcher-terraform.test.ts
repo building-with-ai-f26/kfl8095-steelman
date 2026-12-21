@@ -7,7 +7,7 @@ import { describe, expect, test } from "vitest";
 // ours that opens an address somebody else supplied, so its account holds no right anywhere, only the runner's
 // account may call it, and its container gets no secret, no database, and no network connector. The OpenRouter key
 // starts as Terraform's placeholder, only the runner's account reads it, and the runner gets it, with the openrouter
-// gateway, only when ai_model_on is on, which only staging turns on. Read from the Terraform as written: nothing here
+// gateway, only when ai_model_on is on, which staging and, since December 21, production turn on. Read from the Terraform as written: nothing here
 // proves what Google holds, which is checked on staging after the builder's apply.
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -367,15 +367,14 @@ resource "google_project_iam_member" "deploy_reads_everything" {
 });
 
 describe("the ai_model_on switch", () => {
-  test("M4e-9, K-02: ai_model_on is a bool that is off unless a root turns it on, and only staging does", () => {
+  test("M4e-9, K-02: ai_model_on is a bool that is off unless a root turns it on, and staging and production do", () => {
     const variable = block(VARIABLES, 'variable "ai_model_on"');
 
     expect(variable).toMatch(/^\s*type\s*=\s*bool\s*$/m);
     expect(variable).toMatch(/^\s*default\s*=\s*false\s*$/m);
     for (const root of ROOTS) {
-      const on = root.name === "staging";
-      expect(root.terraform, root.name).toMatch(on ? /^\s*ai_model_on\s*=\s*true\b/m : /^\s*ai_model_on\s*=\s*false\b/m);
-      expect(root.terraform, root.name).not.toMatch(on ? /ai_model_on\s*=\s*false/ : /ai_model_on\s*=\s*true/);
+      expect(root.terraform, root.name).toMatch(/^\s*ai_model_on\s*=\s*true\b/m);
+      expect(root.terraform, root.name).not.toMatch(/ai_model_on\s*=\s*false/);
     }
   });
 

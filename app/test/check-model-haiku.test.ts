@@ -16,7 +16,7 @@ import { readGateway } from "../server/src/runner/settings.ts";
 // for a check that reads the most sources one credit covers. Naming the model
 // sends nothing by itself: the service always uses the fake model, a runner
 // uses OpenRouter only when AI_GATEWAY says so, which staging's ai_model_on
-// does since December 17, and production's stays off.
+// does since December 17 and production's since December 21.
 
 const APP = join(import.meta.dirname, "..");
 const ROOT = join(APP, "..");
@@ -69,7 +69,7 @@ describe("the evidence check runs on Claude Haiku 5.5", () => {
     expect(checkPriceList(PACK_LIST.packs, PRICE_LIST)).toEqual([]);
   });
 
-  test("K-02: naming the model sends nothing by itself: locally and with AI_GATEWAY=fake the runner keeps the fake model, and only staging's Terraform turns ai_model_on on", () => {
+  test("K-02: naming the model sends nothing by itself: locally and with AI_GATEWAY=fake the runner keeps the fake model, and staging's and production's Terraform turn ai_model_on on", () => {
     const estimate = priceOf("check").measured?.estimate === true;
     expect(readGateway({}, "local", CHECK.model, estimate)).toEqual({ ok: true, value: "fake" });
     expect(readGateway({ AI_GATEWAY: "fake" }, "staging", CHECK.model, estimate)).toEqual({ ok: true, value: "fake" });
@@ -79,7 +79,7 @@ describe("the evidence check runs on Claude Haiku 5.5", () => {
     const service = readFileSync(join(APP, "server", "src", "main.ts"), "utf8");
     expect(service).toContain("fakeGateway()");
     expect(service).not.toContain("openrouter");
-    for (const [root, on] of [["staging", "true"], ["production", "false"]] as const) {
+    for (const [root, on] of [["staging", "true"], ["production", "true"]] as const) {
       expect(readFileSync(join(ROOT, "infra", root, "main.tf"), "utf8"), root).toMatch(new RegExp(`^\\s*ai_model_on\\s*=\\s*${on}\\b`, "m"));
     }
   });

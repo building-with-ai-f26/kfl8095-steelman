@@ -18,8 +18,8 @@ const clock = createFakeClock(new Date("2026-12-17T12:00:00Z"));
 
 /** Each way a service can be set up, and what it can start. */
 const SERVICES: { name: string; environment: Environment | null; ai: { checks: boolean; drafts: boolean } | undefined }[] = [
-  { name: "with no queue, as production runs today", environment: null, ai: undefined },
-  { name: "in production with a queue", environment: "production", ai: { checks: true, drafts: false } },
+  { name: "with no queue", environment: null, ai: undefined },
+  { name: "in production with a queue", environment: "production", ai: { checks: true, drafts: true } },
   { name: "on staging", environment: "staging", ai: { checks: true, drafts: true } },
   { name: "on a developer's computer", environment: "local", ai: { checks: true, drafts: true } },
 ];
@@ -28,8 +28,9 @@ const STARTS = [
   { feature: "checks", url: "/api/boards/aaaaaaaaaaaa/versions/bbbbbbbbbbbb/checks" },
   { feature: "drafts", url: "/api/boards/aaaaaaaaaaaa/arguments/bbbbbbbbbbbb/drafts" },
   { feature: "drafts", url: "/api/boards/aaaaaaaaaaaa/options/bbbbbbbbbbbb/drafts" },
-  { feature: "drafts", url: "/api/boards/aaaaaaaaaaaa/test-jobs" },
 ] as const;
+/** The test job runs a fake model, so the page isn't told about it here, and it starts only outside production. */
+const TEST_JOB = "/api/boards/aaaaaaaaaaaa/test-jobs";
 
 describe.each(SERVICES)("a service $name", ({ environment, ai }) => {
   let app: FastifyInstance;
@@ -51,5 +52,7 @@ describe.each(SERVICES)("a service $name", ({ environment, ai }) => {
       const response = await app.inject({ method: "POST", url, payload: {} });
       expect(response.statusCode, url).toBe(ai?.[feature] ? 401 : 404);
     }
+    const test = await app.inject({ method: "POST", url: TEST_JOB, payload: {} });
+    expect(test.statusCode, TEST_JOB).toBe(environment !== null && environment !== "production" ? 401 : 404);
   });
 });

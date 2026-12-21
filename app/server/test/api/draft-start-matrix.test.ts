@@ -225,10 +225,10 @@ describe("starting a side's argument draft", () => {
     expect(await jobsOf(b.ben)).toBe(0);
   });
 
-  test("M4g-1, K-03: in production the route isn't there until a draft's model is named", async () => {
+  test("M4g-1, K-03: in production the route takes a start, since record 007 names the draft's model", async () => {
     const b = await sideWorld();
-    expect(await production.sideDraft(b.board, b.yes, { focus: "" }, b.ben)).toEqual({ status: 404, body: { reason: "not_found" } });
-    expect(await jobsOf(b.ben)).toBe(0);
+    expect(await production.sideDraft(b.board, b.yes, { focus: "" }, b.ben)).toMatchObject({ status: 200, body: { job: { kind: "argument_draft" } } });
+    expect(await jobsOf(b.ben)).toBe(1);
   });
 });
 
