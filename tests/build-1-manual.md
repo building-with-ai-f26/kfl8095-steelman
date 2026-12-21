@@ -6146,6 +6146,25 @@ An agent drafted Steelman's terms as a page at `/terms` (`app/web/src/Terms.tsx`
 
 The builder read the draft and answered: the operator is Kieran LaMee, the terms are governed by the law of the State of New York, disputes go to the courts of Kings County, New York, and questions and legal notices go to kieranlamee@gmail.com, which the builder asked to put on the page. They approved the draft's four promises (a parent's permission to buy credits under 18, refunds of unused bought credits if Steelman closes or stops selling AI, 30 days' notice, and the liability cap), the one line added to `app/test/ai-places.test.ts` that lists the terms page beside the privacy page, and the `builder-approved` label ("Approve all."). The four blanks in `Terms.tsx` now hold those facts, and M-11 is built. It is still not legal advice, and a qualified read is still asked for before live payments.
 
+## December 21 — AI in production is prepared (K-02, K-03, K-04)
+
+The builder asked on December 21: "Okay let's deploy the AI material to prod." This covers evidence checks and AI drafts, and live payments stay off. Nothing has been applied, released, or run in Google Cloud, no secret was read, and no model was called. The steps are in `plans/production-release.md`.
+
+| Check | Observed result |
+|---|---|
+| Drafts | The code refused every draft in production because no draft's model was named. The builder named Gemini 4 Hydrogen on December 16 and accepted the evaluation on December 18, so drafts now start wherever checks can, which is wherever the service has AI's queue |
+| The test job | It runs a fake model that a person would pay for, so it has its own guard. Production still answers 404, and the job list says it can't start |
+| No queue | As before, nothing starts, `/api/config` says nothing about AI, and the page shows no AI and no credits |
+| Terraform | Production's `ai_model_on` is `true` and `payments_on` is `false`. `terraform fmt -check` passes. By reading, the plan should say `0 to add, 2 to change, 0 to destroy`: the app gains the queue's three settings, and the runner gets the real gateway and the key. No plan was run. Google's provider 8.11.0 holds a container's settings as a set, so the plan should list only the settings that change |
+| The release | Its edit deploys `steelman-runner` and `steelman-fetcher` with the staging deploy's own commands, after the smoke test and before the traffic moves. It is held for the builder's approval, with the edits to existing tests |
+| Found by reading: the key | Production's runner is on Google's sample image, which reads no key, so the apply can't catch a placeholder there. The steps ask OpenRouter about the stored key first |
+| Found by reading: turning AI off | Setting `ai_model_on` back to `false` would fail at the runner, leave AI showing, and stop later releases. The steps take the queue's settings off the service instead |
+| Found by reading: database connections | Three copies of the app and two of the runner, with 5 connections each, make 25, which is about all the smallest database takes. Nothing was changed |
+| Tests first | `server/test/api/production-ai.test.ts` (4 tests), `test/production-real-ai.test.ts` (3), and `e2e/ai-production.spec.ts` (3) were written first. Two, one, and two of them failed on the old code. All 10 pass |
+| Existing tests | Ten existing test files hold the old behaviour and fail until the builder approves their edits. An eleventh, `runner-deploy.test.ts`, fails once the release's edit is in. None is changed on the branch |
+| With the held edits applied | 4,469 vitest tests in 497 files passed, and 212 browser tests in 23 files about AI, drafts, checks, the account, credits, and the terms. Typecheck and ESLint pass |
+| Not checked | Production and staging: the plan, the apply, the release, a real check, and a real draft. Whether Cloud Tasks reaches production's runner, and the runner its fetcher |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
