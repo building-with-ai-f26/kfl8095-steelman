@@ -1416,6 +1416,7 @@ function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): Fastif
     case "no_readable_source":
     case "already_checking":
     case "already_checked":
+    case "nothing_changed":
       return reply.code(409).send({ status: "refused", reason: result.reason } satisfies CheckStartAnswer);
     case "argument_deleted":
     case "no_wording":

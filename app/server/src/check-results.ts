@@ -15,12 +15,13 @@
 //
 // The board's answers carry each wording's newest check in brief (read.ts).
 // Both ask checkOutOfDate (shared/src/check.ts), the one rule for "out of
-// date".
+// date", and the board's answers and newestCheckOf ask it through
+// checkStanding, which also says whether asking again can help.
 
 import { sql } from "kysely";
 import type { Kysely } from "kysely";
-import { checkOutOfDate, checkRead } from "@steelman/shared";
-import type { CheckDetails, CheckOutcome, CheckVerdict } from "@steelman/shared";
+import { checkOutOfDate, checkRead, checkStanding } from "@steelman/shared";
+import type { CheckDetails, CheckOutcome, CheckVerdict, NewestCheck } from "@steelman/shared";
 import { DELETED_ACCOUNT } from "./account.ts";
 import type { Database } from "./db/database.ts";
 import type { Trx } from "./write-path.ts";
@@ -170,14 +171,14 @@ export async function saveCheckResult(trx: Trx, result: NewCheckResult): Promise
 }
 
 /**
- * A wording's newest check in brief, its verdict and whether it is out of date, or undefined when it has none, whatever
- * the reader may see. The start of a check (runner/jobs.ts) asks checkMayBeAsked of it.
+ * A wording's newest check in brief, its verdict and how it stands, or undefined when it has none, whatever the reader
+ * may see. The start of a check (runner/jobs.ts) asks checkMayBeAsked of it.
  */
-export async function newestCheckOf(db: Kysely<Database>, boardId: string, versionId: string): Promise<{ verdict: CheckVerdict; outOfDate: boolean } | undefined> {
+export async function newestCheckOf(db: Kysely<Database>, boardId: string, versionId: string): Promise<NewestCheck | undefined> {
   const found = await db
     .selectFrom("ai_result as r")
     .innerJoin("version as v", (join) => join.onRef("v.id", "=", "r.version_id").onRef("v.board_id", "=", "r.board_id"))
-    .select(["r.job_id", "r.rev", "r.verdict", "v.current_rev"])
+    .select(["r.job_id", "r.rev", "r.verdict", "r.created_at", "v.current_rev"])
     .where("r.board_id", "=", boardId)
     .where("r.version_id", "=", versionId)
     .orderBy("r.changed_seq", "desc")
@@ -187,12 +188,19 @@ export async function newestCheckOf(db: Kysely<Database>, boardId: string, versi
   const sources = await db
     .selectFrom("ai_result_source as rs")
     .innerJoin("source as s", (join) => join.onRef("s.id", "=", "rs.source_id").onRef("s.board_id", "=", "rs.board_id"))
-    .select(["rs.outcome", "s.unavailable_at"])
+    .select(["rs.outcome", "rs.not_read_reason", "s.unavailable_at", "s.locator"])
     .where("rs.job_id", "=", found.job_id)
     .execute();
+  const verdict = found.verdict as CheckVerdict;
   return {
-    verdict: found.verdict as CheckVerdict,
-    outOfDate: checkOutOfDate({ checkedRev: found.rev, currentRev: found.current_rev, sources: sources.map((source) => ({ outcome: source.outcome, unavailable: source.unavailable_at !== null })) }),
+    verdict,
+    ...checkStanding({
+      verdict,
+      checkedRev: found.rev,
+      currentRev: found.current_rev,
+      at: found.created_at,
+      sources: sources.map((source) => ({ outcome: source.outcome, reason: source.not_read_reason, unavailable: source.unavailable_at !== null, locator: source.locator })),
+    }),
   };
 }
 

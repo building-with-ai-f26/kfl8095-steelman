@@ -218,7 +218,7 @@ export type StartRefusal =
   | { reason: "price_changed"; price: number };
 
 /** Why a check of a wording can't start, besides what any job is refused for. */
-export type CheckRefusal = "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked";
+export type CheckRefusal = "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" | "nothing_changed";
 
 /** Why a draft of a row can't start, besides what any job is refused for. */
 export type DraftRefusal = "argument_deleted" | "no_wording" | "already_drafting" | "option_deleted";
@@ -289,8 +289,8 @@ function startOfDay(now: Date): Date {
  * Whether a check of this revision may start (M4e-6), inside the start's transaction, which holds the board: first the
  * wording's row is held (step 3a of the lock order), then it must be there, not deleted, not hidden, and at this
  * revision; one of the first 10 sources it cites must be one AI can read (hasReadableSource); no check of it may be
- * queued or running, whoever asked; and its newest check may be asked for again (checkMayBeAsked). Answers null when
- * it may.
+ * queued or running, whoever asked; and its newest check may be asked for again (checkMayBeAsked), whoever asked for
+ * that one. Answers null when it may.
  */
 async function checkRefusal(trx: Trx, board: string, revision: Revision): Promise<StartRefusal | null> {
   const version = await trx.selectFrom("version").select(["current_rev", "deleted_at", "hidden_at"]).where("id", "=", revision.version).where("board_id", "=", board).forNoKeyUpdate().executeTakeFirst();
@@ -309,7 +309,8 @@ async function checkRefusal(trx: Trx, board: string, revision: Revision): Promis
   if (!hasReadableSource(cited.map((source) => ({ id: source.id, locator: source.locator, unavailable: source.unavailable_at !== null })))) return { reason: "no_readable_source" };
   const checking = await trx.selectFrom("ai_job").select("id").where("kind", "=", "check").where("board_id", "=", board).where("version_id", "=", revision.version).where("state", "in", ACTIVE).executeTakeFirst();
   if (checking) return { reason: "already_checking" };
-  if (!checkMayBeAsked(await newestCheckOf(trx, board, revision.version))) return { reason: "already_checked" };
+  const newest = await newestCheckOf(trx, board, revision.version);
+  if (newest && !checkMayBeAsked(newest)) return { reason: newest.verdict === "unread" ? "nothing_changed" : "already_checked" };
   return null;
 }
 

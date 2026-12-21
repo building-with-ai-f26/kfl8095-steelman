@@ -493,13 +493,18 @@ export interface CheckSummary {
   sourcesUnread: number;
   /** Whether the wording or a source it read has changed since (checkOutOfDate). */
   outOfDate: boolean;
+  /**
+   * Only for a current check with no verdict: null when asking again can't help until the wording or its sources change
+   * (checkStanding). Left out when a check may be asked for now, and for a check with a verdict.
+   */
+  askAgain?: null;
 }
 
 /**
  * A wording's newest check in full, as GET /api/boards/:board/versions/:version/check answers it (K-02, M4e-7): to
  * anyone who may read the wording's text, while AI and the space's checks are on for them. Every field is plain text.
  */
-export interface CheckDetails extends CheckSummary {
+export interface CheckDetails extends Omit<CheckSummary, "askAgain"> {
   version: string;
   /** The revision it read. */
   rev: number;
@@ -850,12 +855,12 @@ export const checkInput = z.strictObject({ rev: z.number().int().min(1), credits
  * The answer to asking for a check (POST /api/boards/:board/versions/:version/checks): the job, or a refusal with its
  * reason and numbers. Besides every refusal a test job can get, a check is refused when the reader saw an old revision
  * (revision_changed, so the browser refreshes), when the wording is deleted or hidden, when none of its first 10 sources
- * has a web link that isn't marked unavailable, when a check of it is already queued or running, and when its newest
- * check is current and has a verdict.
+ * has a web link that isn't marked unavailable, when a check of it is already queued or running, when its newest check
+ * is current and has a verdict, and when that check gave none and asking again can't help (nothing_changed).
  */
 export type CheckStartAnswer =
   | TestJobAnswer
-  | { status: "refused"; reason: "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" };
+  | { status: "refused"; reason: "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" | "nothing_changed" };
 
 /** The most characters in the note a person gives AI with a draft (M4f-1). */
 export const DRAFT_FOCUS_MAX = 200;

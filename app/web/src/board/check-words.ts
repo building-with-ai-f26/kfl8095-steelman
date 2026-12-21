@@ -138,6 +138,8 @@ export function checkRefusal(answer: Exclude<CheckStartAnswer, { status: "starte
       return "Someone is already checking this wording. Its result shows beside the evidence meter when it’s done.";
     case "already_checked":
       return "AI has already checked this wording as it stands.";
+    case "nothing_changed":
+      return "AI couldn’t judge any source, and nothing has changed since that check.";
     case "version_deleted":
       return "This wording was deleted, so it can’t be checked.";
     case "version_hidden":
