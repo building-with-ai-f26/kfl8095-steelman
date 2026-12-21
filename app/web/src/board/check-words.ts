@@ -140,6 +140,8 @@ export function checkRefusal(answer: Exclude<CheckStartAnswer, { status: "starte
       return "AI has already checked this wording as it stands.";
     case "nothing_changed":
       return "AI couldn’t judge any source, and nothing has changed since that check.";
+    case "too_soon":
+      return "You can check this wording again an hour after its last check.";
     case "version_deleted":
       return "This wording was deleted, so it can’t be checked.";
     case "version_hidden":

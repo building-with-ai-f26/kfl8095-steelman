@@ -218,7 +218,7 @@ export type StartRefusal =
   | { reason: "price_changed"; price: number };
 
 /** Why a check of a wording can't start, besides what any job is refused for. */
-export type CheckRefusal = "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" | "nothing_changed";
+export type CheckRefusal = "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" | "nothing_changed" | "too_soon";
 
 /** Why a draft of a row can't start, besides what any job is refused for. */
 export type DraftRefusal = "argument_deleted" | "no_wording" | "already_drafting" | "option_deleted";
@@ -292,7 +292,7 @@ function startOfDay(now: Date): Date {
  * queued or running, whoever asked; and its newest check may be asked for again (checkMayBeAsked), whoever asked for
  * that one. Answers null when it may.
  */
-async function checkRefusal(trx: Trx, board: string, revision: Revision): Promise<StartRefusal | null> {
+async function checkRefusal(trx: Trx, board: string, revision: Revision, now: Date): Promise<StartRefusal | null> {
   const version = await trx.selectFrom("version").select(["current_rev", "deleted_at", "hidden_at"]).where("id", "=", revision.version).where("board_id", "=", board).forNoKeyUpdate().executeTakeFirst();
   if (!version) return { reason: "not_found" };
   if (version.deleted_at) return { reason: "version_deleted" };
@@ -310,7 +310,7 @@ async function checkRefusal(trx: Trx, board: string, revision: Revision): Promis
   const checking = await trx.selectFrom("ai_job").select("id").where("kind", "=", "check").where("board_id", "=", board).where("version_id", "=", revision.version).where("state", "in", ACTIVE).executeTakeFirst();
   if (checking) return { reason: "already_checking" };
   const newest = await newestCheckOf(trx, board, revision.version);
-  if (newest && !checkMayBeAsked(newest)) return { reason: newest.verdict === "unread" ? "nothing_changed" : "already_checked" };
+  if (newest && !checkMayBeAsked(newest, now)) return { reason: newest.verdict !== "unread" ? "already_checked" : newest.askAgain === null ? "nothing_changed" : "too_soon" };
   return null;
 }
 
@@ -451,7 +451,7 @@ export async function startJob(
     if (request.credits !== undefined && request.credits !== price.credits) return { status: "refused", reason: "price_changed", price: price.credits };
     if (kind === "check") {
       // 3a. The wording, held for the rest of this start.
-      const refused = await checkRefusal(trx, board, revision!);
+      const refused = await checkRefusal(trx, board, revision!, now);
       if (refused) return { status: "refused", ...refused };
     } else if (revision) {
       const there = await trx.selectFrom("version_revision").select("rev").where("board_id", "=", board).where("version_id", "=", revision.version).where("rev", "=", revision.rev).executeTakeFirst();

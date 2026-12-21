@@ -1,7 +1,8 @@
 // Check again after a check that gave no verdict (K-02, K-04; the builder's
 // decision of December 21). While asking again can't help, nobody is offered
 // Check again, and the service refuses a page that hasn't heard yet. It comes
-// back when the wording changes. The runner reads saved pages and the fake
+// back when the wording changes, or, when the cause may pass, an hour after
+// the check, on a page that stays open. The runner reads saved pages and the fake
 // model plays recorded answers: nothing opens a real page or calls a model.
 
 import AxeBuilder from "@axe-core/playwright";
@@ -15,7 +16,9 @@ import { find, poll } from "./support/screen.ts";
 const LEAD = "Sunday is the only free day for many people who work weekdays.";
 const PAYWALL = "https://example.org/paywall";
 
-const PAGES = { [PAYWALL]: notRead(PAYWALL, "preview") };
+const SLOW = "https://example.org/slow";
+
+const PAGES = { [PAYWALL]: notRead(PAYWALL, "preview"), [SLOW]: notRead(SLOW, "timeout") };
 const jobs: JobsOption = { environment: "staging", check: { pages: PAGES, answers: [] } };
 
 const card = (page: Page): Locator => page.locator(".sm-card").filter({ has: page.locator(".sm-claim", { hasText: LEAD }) });
@@ -100,3 +103,28 @@ test("K-02, K-04: a second person whose page hasn't heard of the check is refuse
   expect(board.errors.splice(0)[0]).toContain("409");
   expect(await board.inDatabase(async (db) => (await db.selectFrom("ai_job").select("asked_by").execute()).map((job) => job.asked_by))).toEqual([board.demo.people.jordan_w]);
 });
+
+for (const width of [1280, 375]) {
+  test(`K-02, K-04: at ${width} px, after a check that met a slow site, Check again comes back on an open page an hour later, and works`, async ({ board }) => {
+    await ready(board, [SLOW]);
+    const page = await board.open("jordan_w", { width });
+    await openCard(page, width);
+    await checkAndWait(page);
+    await expect(checkButton(page)).toHaveCount(0);
+
+    // Both clocks move on together. Nothing on the board changes, and the page isn't loaded again.
+    const pass = async (minutes: number) => {
+      board.clock.advance(minutes * 60_000);
+      await page.clock.fastForward(minutes * 60_000);
+    };
+    await pass(58);
+    await tick(page);
+    await expect(checkButton(page)).toHaveCount(0);
+    await pass(3);
+    await expect(checkButton(page)).toHaveText("Check again · 1 credit");
+    await checkButton(page).click();
+    await expect.poll(async () => (await tick(page), await board.inDatabase(async (db) => (await db.selectFrom("ai_job").select("id").where("state", "=", "failed").execute()).length))).toBe(2);
+    await expect.poll(async () => (await tick(page), await checkButton(page).count())).toBe(0);
+    await expect(robot(page)).toHaveAttribute("data-verdict", "unread");
+  });
+}

@@ -135,3 +135,72 @@ describe("when asking again can't help", () => {
     expect((await ask(b, b.ana)).status).toBe(200);
   });
 });
+
+describe("when the cause may pass", () => {
+  test("K-02, K-04: after a check that met only a slow site, everyone is refused for an hour, and at 61 minutes anyone may ask", async () => {
+    const b = await world();
+    await unread(b, [cannot(1, "timeout")]);
+    const at = new Date((await shown(b))!.at).getTime();
+    expect((await shown(b))?.askAgain).toBe(new Date(at + 60 * MINUTE).toISOString());
+    expect((await shown(b, b.ana))?.askAgain).toBe(new Date(at + 60 * MINUTE).toISOString());
+    await refusedForEveryone(b, 429, "too_soon");
+    api.clock.advance(59 * MINUTE);
+    await refusedForEveryone(b, 429, "too_soon");
+    api.clock.advance(2 * MINUTE);
+    expect((await ask(b, b.ana)).status).toBe(200);
+  });
+
+  test("K-02: a reader that doesn't answer, and a slow site beside a paywall, wait the hour too, and the next check starts its own hour", async () => {
+    const b = await world([link(1), link(2)]);
+    const pages: ReaderAnswer[] = b.links.map((page, index) => (index === 0 ? { answered: false } : notRead(page, "preview")));
+    await unread(b, pages);
+    await refusedForEveryone(b, 429, "too_soon");
+    api.clock.advance(61 * MINUTE);
+    await unread(b, b.links.map((page, index) => notRead(page, index === 0 ? "server_error" : "preview")));
+    await refusedForEveryone(b, 429, "too_soon");
+    api.clock.advance(59 * MINUTE);
+    await refusedForEveryone(b, 429, "too_soon");
+    api.clock.advance(2 * MINUTE);
+    expect((await ask(b)).status).toBe(200);
+  });
+
+  test("K-02: the wait is one wording's: another wording can be checked at once, and an edit ends it", async () => {
+    const b = await world();
+    await unread(b, [cannot(1, "server_error")]);
+    await write(db.client, b.board, async (seq) => {
+      await db.client.query("insert into revision_source (version_id, rev, source_id, board_id) values ($1, 1, $2, $3) on conflict do nothing", [b.otherVersion, b.source, b.board]);
+      await db.client.query("update version set changed_seq = $2 where id = $1", [b.otherVersion, seq]);
+    });
+    expect((await ask(b, b.ana, { version: b.otherVersion })).status).toBe(200);
+    await refusedForEveryone(b, 429, "too_soon");
+    expect(await editWording(api.services, b.board, b.ana, b.version, { baseRev: 1, wording: "Sunday is the only free day for most working parents.", context: "" })).toMatchObject({ status: "done" });
+    expect((await ask(b, b.ben, { rev: 2 })).status).toBe(200);
+  });
+
+  test("K-02, K-04: when the hour ends and two people ask at the same moment, one check starts and one credit is spent", async () => {
+    const b = await world();
+    await unread(b, [cannot(1, "timeout")]);
+    api.clock.advance(61 * MINUTE);
+    const answers = await Promise.all([ask(b, b.ben), ask(b, b.ana), ask(b, b.ben), ask(b, b.ana)]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409, 409, 409]);
+    for (const refused of answers.filter((answer) => answer.status === 409)) expect(refused.body.reason).toBe("already_checking");
+    expect((await read.balance(b.ben)) + (await read.balance(b.ana))).toBe(9);
+  });
+
+  test("K-02, K-04: people who press as a check ends with no verdict are told it is running or to wait, and none starts another", async () => {
+    for (const [reason, waits] of [["timeout", "too_soon"], ["preview", "nothing_changed"]] as const) {
+      const b = await world();
+      const started = await ask(b);
+      const running = run(b, started.body.job.job, [cannot(1, reason)]);
+      const answers: { status: number; body: { reason?: string } }[] = [];
+      let over = false;
+      void running.then(() => (over = true));
+      while (!over) answers.push(...(await Promise.all([ask(b, b.ana), ask(b, b.ben)])));
+      await running;
+      answers.push(await ask(b, b.ana));
+      for (const answer of answers) expect(["already_checking", waits]).toContain(answer.body.reason);
+      expect(answers.at(-1)!.body.reason).toBe(waits);
+      expect((await db.client.query("select count(*)::int as n from ai_job where board_id = $1", [b.board])).rows[0].n).toBe(1);
+    }
+  });
+});

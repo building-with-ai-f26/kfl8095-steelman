@@ -4,7 +4,8 @@ import type { CheckOutcome } from "../src/index.ts";
 
 // When a wording's check may be asked for again after one that gave no
 // verdict (K-02; the builder's decision of December 21). A source's ending
-// either stays the same however often AI asks, or may pass with time.
+// either stays the same however often AI asks, or may pass with time, and then
+// the check may be asked for again an hour later.
 // checkStanding works out how a check stands from its sources, and
 // checkMayBeAsked is the one rule that the start of a check and the page's
 // button both ask.
@@ -49,7 +50,7 @@ describe("a cause that stays", () => {
       const one = outcomes.includes(ending) ? source(ending as CheckOutcome, null, { unavailable: ending === "unavailable" }) : notRead(ending);
       const standing = unread([one]);
       expect(standing, ending).toMatchObject({ outOfDate: false, askAgain: null });
-      expect(checkMayBeAsked({ verdict: "unread", ...standing }), ending).toBe(false);
+      expect(checkMayBeAsked({ verdict: "unread", ...standing }, new Date("2030-01-01T00:00:00.000Z")), ending).toBe(false);
     }
     expect(unread([notRead("preview"), source("dead_link", "dead_link"), source("not_enough")]).askAgain).toBeNull();
   });
@@ -74,11 +75,45 @@ describe("a cause that stays", () => {
   });
 });
 
+describe("a cause that may pass", () => {
+  const MINUTE = 60_000;
+  const later = (minutes: number) => new Date(AT.getTime() + minutes * MINUTE);
+
+  test("K-02: a slow or failing site, a check that ran out of time, and a reader that didn't answer may pass", () => {
+    expect(Object.keys(CHECK_ENDINGS).filter((ending) => CHECK_ENDINGS[ending] === "may_pass").sort()).toEqual(["fetcher_failed", "server_error", "steelman_deleted", "timeout"]);
+  });
+
+  test("K-02: such a check may be asked for again one hour after it, and not at 59 minutes", () => {
+    for (const reason of ["timeout", "server_error", "fetcher_failed"]) {
+      const standing = unread([notRead(reason)]);
+      expect(standing, reason).toMatchObject({ outOfDate: false, askAgain: "2026-12-21T13:00:00.000Z" });
+      const newest = { verdict: "unread" as const, ...standing };
+      expect(checkMayBeAsked(newest, AT), reason).toBe(false);
+      expect(checkMayBeAsked(newest, later(59)), reason).toBe(false);
+      expect(checkMayBeAsked(newest, later(60)), reason).toBe(true);
+      expect(checkMayBeAsked(newest, later(61)), reason).toBe(true);
+      // Asked without a time, the wait isn't over.
+      expect(checkMayBeAsked(newest), reason).toBe(false);
+    }
+  });
+
+  test("K-02: one source whose cause may pass is enough, and a reason that isn't sorted counts as one", () => {
+    expect(unread([notRead("preview"), notRead("timeout"), source("dead_link", "dead_link")]).askAgain).toBe("2026-12-21T13:00:00.000Z");
+    expect(unread([notRead("something_new")]).askAgain).toBe("2026-12-21T13:00:00.000Z");
+    expect(unread([notRead(null)]).askAgain).toBe("2026-12-21T13:00:00.000Z");
+  });
+
+  test("K-02, C-02: an edit, or a cleared unavailable mark, ends the wait at once", () => {
+    expect(unread([notRead("timeout")], 2)).toEqual({ outOfDate: true });
+    expect("askAgain" in unread([notRead("timeout"), source("unavailable")])).toBe(false);
+  });
+});
+
 test("K-02: a check with a verdict stands as it did: it can't be asked for again until it is out of date, whatever its sources", () => {
   for (const verdict of ["supports", "partly", "doesnt"] as const) {
     const current = checkStanding({ verdict, checkedRev: 1, currentRev: 1, at: AT, sources: [source(verdict), notRead("timeout"), source("unavailable")] });
     expect(current, verdict).toEqual({ outOfDate: false });
-    expect(checkMayBeAsked({ verdict, ...current }), verdict).toBe(false);
+    expect(checkMayBeAsked({ verdict, ...current }, new Date("2030-01-01T00:00:00.000Z")), verdict).toBe(false);
     const edited = checkStanding({ verdict, checkedRev: 1, currentRev: 2, at: AT, sources: [source(verdict)] });
     expect(checkMayBeAsked({ verdict, ...edited }), verdict).toBe(true);
   }

@@ -21,15 +21,19 @@ export interface JobStore {
   subscribe(listener: () => void): () => void;
   /** Asks now, and again in 3 seconds if a job is still going. */
   refresh(): Promise<void>;
+  /** The service's time, counted on from the last answer, whatever the browser's clock says, or null before the first. */
+  now(): Date | null;
 }
 
 /**
  * A store over `read`, which `schedule` runs again after a wait; schedule answers a way to cancel. `read` answers the
- * list, "signed_out", or null when the service can't be reached.
+ * list, "signed_out", or null when the service can't be reached. `clock` is the browser's.
  */
-export function createJobStore({ read, schedule }: { read: () => Promise<AccountJobs | "signed_out" | null>; schedule: (run: () => void, ms: number) => () => void }): JobStore {
+export function createJobStore({ read, schedule, clock = Date.now }: { read: () => Promise<AccountJobs | "signed_out" | null>; schedule: (run: () => void, ms: number) => () => void; clock?: () => number }): JobStore {
   let current: AccountJobs | null = null;
   let cancel: (() => void) | null = null;
+  /** How far the service's clock was ahead of the browser's at the last answer, in milliseconds. */
+  let ahead: number | null = null;
   /** Each read's number, so an older answer that arrives late is dropped. */
   let asked = 0;
   const listeners = new Set<() => void>();
@@ -52,6 +56,7 @@ export function createJobStore({ read, schedule }: { read: () => Promise<Account
     // A list that couldn't be read keeps the last one, and asks again only if a job was going.
     if (answer !== null) {
       current = answer;
+      ahead = Date.parse(answer.now) - clock();
       for (const listener of listeners) listener();
     }
     if (going(answer ?? current) && cancel === null) cancel = schedule(() => void refresh(), JOBS_POLL_MS);
@@ -64,6 +69,7 @@ export function createJobStore({ read, schedule }: { read: () => Promise<Account
       return () => listeners.delete(listener);
     },
     refresh,
+    now: () => (ahead === null ? null : new Date(clock() + ahead)),
   };
 }
 

@@ -1382,7 +1382,7 @@ function answer(reply: FastifyReply, result: WriteResult | SpaceWriteResult, onS
  * follow the app's: a role that may not is 403 and a closed board 409 (STATUS_FOR); AI off, too few credits, a check's
  * refusals for the wording's state, and a draft's for the row's and for a draft of it already running are conflicts
  * with how things stand, 409; the hourly limit, the drafts' hourly limit, the jobs at once, the daily ceiling, the unpaid jobs' limit,
- * and the new buyer's limit are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
+ * the hour's wait after a check with no verdict, and the new buyer's limit are 429, as the rate limits are; and a queue that refused is 503, since the job couldn't be handed on and its
  * credit came back.
  */
 function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): FastifyReply {
@@ -1418,6 +1418,8 @@ function jobStartReply(reply: FastifyReply, result: StartAndQueueResult): Fastif
     case "already_checked":
     case "nothing_changed":
       return reply.code(409).send({ status: "refused", reason: result.reason } satisfies CheckStartAnswer);
+    case "too_soon":
+      return reply.code(429).send({ status: "refused", reason: "too_soon" } satisfies CheckStartAnswer);
     case "argument_deleted":
     case "no_wording":
     case "already_drafting":

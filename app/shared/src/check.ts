@@ -94,6 +94,9 @@ export const CHECK_ENDINGS: Readonly<Record<string, "stays" | "may_pass">> = {
   steelman_deleted: "may_pass",
 };
 
+/** How long after a check whose cause may pass another may be asked for (the builder's decision of December 21). */
+export const CHECK_AGAIN_AFTER_MS = 60 * 60_000;
+
 /** One source a check was given: its outcome, the reason word of one that wasn't read, and the source as it stands now. */
 export interface CheckedSource {
   outcome: string;
@@ -109,23 +112,25 @@ const endingOf = ({ outcome, reason }: CheckedSource): string => (outcome === "n
 export interface CheckStanding {
   outOfDate: boolean;
   /**
-   * Only for a current check with no verdict: null when asking again can't help until the wording or its sources change.
-   * Left out when a check may be asked for now.
+   * Only for a current check with no verdict: from when another may be asked for, as an ISO string, or null when asking
+   * again can't help until the wording or its sources change. Left out when a check may be asked for now.
    */
-  askAgain?: null;
+  askAgain?: string | null;
 }
 
 /**
- * How a check stands: whether it is out of date and, when it gave no verdict, whether asking again can help. It can't
- * while every source ended for a cause that stays. A source that the check skipped as unavailable, whose mark has been
- * cleared since, is one AI has never tried, so it may be asked for now. A reason that isn't sorted counts as one that
- * may pass.
+ * How a check stands: whether it is out of date and, when it gave no verdict, whether and when asking again can help. It
+ * can't while every source ended for a cause that stays, and it can an hour after the check when any cause may pass. A
+ * source that the check skipped as unavailable, whose mark has been cleared since, is one AI has never tried, so it may be
+ * asked for now. A reason that isn't sorted counts as one that may pass.
  */
-export function checkStanding({ verdict, checkedRev, currentRev, sources }: { verdict: CheckVerdict; checkedRev: number; currentRev: number; at: Date; sources: readonly CheckedSource[] }): CheckStanding {
+export function checkStanding({ verdict, checkedRev, currentRev, at, sources }: { verdict: CheckVerdict; checkedRev: number; currentRev: number; at: Date; sources: readonly CheckedSource[] }): CheckStanding {
   const outOfDate = checkOutOfDate({ checkedRev, currentRev, sources });
   if (outOfDate || verdict !== "unread") return { outOfDate };
   if (sources.some((source) => source.outcome === "unavailable" && !source.unavailable && webLink(source.locator.trim()) !== null)) return { outOfDate };
-  return sources.every((source) => CHECK_ENDINGS[endingOf(source)] === "stays") ? { outOfDate, askAgain: null } : { outOfDate };
+  return sources.every((source) => CHECK_ENDINGS[endingOf(source)] === "stays")
+    ? { outOfDate, askAgain: null }
+    : { outOfDate, askAgain: new Date(at.getTime() + CHECK_AGAIN_AFTER_MS).toISOString() };
 }
 
 /** A wording's newest check, as checkMayBeAsked asks about it: the board's answer carries the same fields. */
@@ -135,9 +140,11 @@ export type NewestCheck = { verdict: CheckVerdict } & CheckStanding;
  * Whether a check of a wording may be asked for, given its newest check: when it has none, when that one is out of date,
  * or when it gave no verdict and asking again can help (checkStanding). A current check with a verdict isn't asked for
  * again, so nobody pays twice for the same reading, and neither is one whose every source would end the same way. A
- * check that failed saves no result, so the newest check is the one before it.
+ * check that failed saves no result, so the newest check is the one before it. `now` is the service's time. Without it, a
+ * wait isn't over.
  */
-export function checkMayBeAsked(newest: NewestCheck | undefined): boolean {
+export function checkMayBeAsked(newest: NewestCheck | undefined, now?: Date): boolean {
   if (newest === undefined || newest.outOfDate) return true;
-  return newest.verdict === "unread" && newest.askAgain === undefined;
+  if (newest.verdict !== "unread" || newest.askAgain === null) return false;
+  return newest.askAgain === undefined || (now !== undefined && now.getTime() >= Date.parse(newest.askAgain));
 }

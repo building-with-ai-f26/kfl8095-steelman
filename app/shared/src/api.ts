@@ -494,10 +494,11 @@ export interface CheckSummary {
   /** Whether the wording or a source it read has changed since (checkOutOfDate). */
   outOfDate: boolean;
   /**
-   * Only for a current check with no verdict: null when asking again can't help until the wording or its sources change
-   * (checkStanding). Left out when a check may be asked for now, and for a check with a verdict.
+   * Only for a current check with no verdict: from when another may be asked for, or null when asking again can't help
+   * until the wording or its sources change (checkStanding). Left out when a check may be asked for now, and for a check
+   * with a verdict.
    */
-  askAgain?: null;
+  askAgain?: string | null;
 }
 
 /**
@@ -856,11 +857,12 @@ export const checkInput = z.strictObject({ rev: z.number().int().min(1), credits
  * reason and numbers. Besides every refusal a test job can get, a check is refused when the reader saw an old revision
  * (revision_changed, so the browser refreshes), when the wording is deleted or hidden, when none of its first 10 sources
  * has a web link that isn't marked unavailable, when a check of it is already queued or running, when its newest check
- * is current and has a verdict, and when that check gave none and asking again can't help (nothing_changed).
+ * is current and has a verdict, and when that check gave none and asking again can't help (nothing_changed) or can't until an hour after it
+ * (too_soon).
  */
 export type CheckStartAnswer =
   | TestJobAnswer
-  | { status: "refused"; reason: "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" | "nothing_changed" };
+  | { status: "refused"; reason: "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" | "nothing_changed" | "too_soon" };
 
 /** The most characters in the note a person gives AI with a draft (M4f-1). */
 export const DRAFT_FOCUS_MAX = 200;
