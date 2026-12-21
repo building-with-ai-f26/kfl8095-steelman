@@ -28,6 +28,24 @@ export interface Reader {
   read(link: string): Promise<ReaderAnswer>;
 }
 
+/**
+ * The same reader for one draft, which also says whether it was down: something was asked of it, and it answered for
+ * nothing. That is Steelman's own outage. A page it answered for and couldn't read is the page's ending, not the reader's.
+ */
+export function watchedReader(reader: Reader): Reader & { down(): boolean } {
+  let asked = 0;
+  let answered = 0;
+  return {
+    async read(link) {
+      asked++;
+      const reading = await reader.read(link);
+      if (reading.answered) answered++;
+      return reading;
+    },
+    down: () => asked > 0 && answered === 0,
+  };
+}
+
 /** The part of fetch the reader uses. The real one is the global fetch; tests hand in a fake, such as a `new Response(…)`. */
 export type ReaderFetch = (
   url: string,

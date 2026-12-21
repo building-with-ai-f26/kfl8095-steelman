@@ -16,7 +16,8 @@
 //            snapshot), and cut to 20,000 characters. A source marked
 //            unavailable, or with no web link, isn't fetched. The search's
 //            new pages are opened too (M4f-8). With none of either read, the
-//            job goes on without sources before the write. The sources read then pass
+//            job goes on without sources before the write, or ends as failed
+//            when Steelman's own reader answered for none. The sources read then pass
 //            through fitSources (source-budget.ts, M4f-7): the first wording's
 //            first, then the other top wordings', each kept whole while all
 //            of them stay within 120,000 characters. A source that doesn't
@@ -89,6 +90,7 @@ import { priceOf } from "./prices.ts";
 import { draftWithoutSources } from "./sketch.ts";
 import type { NoSource } from "./sketch.ts";
 import { fitSources } from "./source-budget.ts";
+import { watchedReader } from "./reader.ts";
 import type { Reader } from "./reader.ts";
 import { failRun, plus } from "./run.ts";
 import type { KindRun, RunFailure, RunResult } from "./run.ts";
@@ -394,17 +396,18 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
   const given = read.cited.slice(0, MAX_DRAFT_SOURCES);
   tally.given = given.length;
   if (!(await stillRunning("open"))) return endedMeanwhile();
+  const watched = watchedReader(reader);
   for (const source of given) {
     const link = webLink(source.locator.trim());
     if (source.unavailable_at !== null || link === null || !readFits()) continue;
     if (!(await stillRunning("open"))) return endedMeanwhile();
-    const slot = await readSource(services, reader, board, source.id, link, tally);
+    const slot = await readSource(services, watched, board, source.id, link, tally);
     if (slot.page === null) continue;
     if (slot.page.text.length > MAX_DRAFT_SOURCE_CHARS) tally.cut++;
     pages.push({ id: source.id, text: slot.page.text.slice(0, MAX_DRAFT_SOURCE_CHARS), first: source.first });
   }
   let stopReason: RunFailure | null = null;
-  const opened = await openCandidates(services, reader, addresses, readFits, async () => (stopReason = await stopNow()) === null);
+  const opened = await openCandidates(services, watched, addresses, readFits, async () => (stopReason = await stopNow()) === null);
   if (stopReason) return await fail(stopReason);
   tally.newPagesRead = opened.length;
   type Fitted = { row: { id: string; text: string } } | { found: OpenedPage };
@@ -435,8 +438,12 @@ async function runDraft(services: Services, gateway: Gateway, reader: Reader, id
     draftWithoutSources(services, gateway, ids, job, { why, otherwise: "no_citation", counts: { ...countsWith({ citations, citationsKept: 0 }) }, fits }, tally);
 
   // With nothing read, the draft could cite nothing, so it goes on without sources before the write is paid for (the
-  // builder's decision of December 21). A search that broke is named as the fault it is, and gives every credit back.
-  if (readIds.length === 0 && newPages.length === 0) return searched.status === "answered" ? await withoutSources("nothing_found", 0) : await fail(searched.status);
+  // builder's decision of December 21). A search that broke is named as the fault it is, and gives every credit back. So
+  // does Steelman's own reader when it is down: it answered for none of the row's sources or the new pages it was asked for.
+  if (readIds.length === 0 && newPages.length === 0) {
+    if (searched.status !== "answered") return await fail(searched.status);
+    return watched.down() ? await fail("failed") : await withoutSources("nothing_found", 0);
+  }
 
   // Write: one call, after a look for a stop, with the new pages numbered after the row's sources.
   if (!(await stillRunning("write"))) return endedMeanwhile();

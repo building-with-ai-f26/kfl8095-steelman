@@ -39,6 +39,7 @@ import type { Gateway } from "./gateway.ts";
 import { finishJobIn, setStep } from "./jobs.ts";
 import type { CheckInput } from "./openrouter.ts";
 import { priceOf } from "./prices.ts";
+import { watchedReader } from "./reader.ts";
 import type { Reader } from "./reader.ts";
 import { failRun, plus } from "./run.ts";
 import type { KindRun, RunFailure, RunResult } from "./run.ts";
@@ -119,7 +120,8 @@ export function cutAtWord(text: string, max: number): string {
 //   open    The reader opens them, 3 at a time (openCandidates). A page the
 //           fetcher couldn't read, a preview among them, is left out. With no
 //           page read the job goes on without sources, and this write is never
-//           called.
+//           called. When the reader answered for no page at all, Steelman's
+//           own reader is down, and the job ends as failed.
 //   write   One call with the side's arguments and their contexts, the other
 //           sides' names, the search's sentence, the note, and the pages, which
 //           pass through fitSources first (at most about 120,000 characters).
@@ -549,10 +551,12 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
 
   // Open, 3 at a time, while a read and the write still fit before the deadline.
   if (!(await stillRunning("open"))) return endedMeanwhile();
-  const opened = await openCandidates(services, reader, addresses, () => fits(READ_STEP_MS + MODEL_STEP_MS), async () => (stopReason = await stopNow()) === null);
+  const watched = watchedReader(reader);
+  const opened = await openCandidates(services, watched, addresses, () => fits(READ_STEP_MS + MODEL_STEP_MS), async () => (stopReason = await stopNow()) === null);
   if (stopReason) return await fail(stopReason);
   tally.pagesRead = opened.length;
-  if (opened.length === 0) return await withoutSources("nothing_found");
+  // With Steelman's own reader down, no page was tried, so it ends as an outage does, with every credit back.
+  if (opened.length === 0) return watched.down() ? await fail("failed") : await withoutSources("nothing_found");
   const fitted = fitSources([opened]);
   tally.pagesLeftOut = fitted.leftOut;
   const pages = fitted.kept;
