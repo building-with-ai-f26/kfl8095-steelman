@@ -264,13 +264,13 @@ Everything else AI needs has been in place since December 18: the queue, the fet
 
 **The terms.** Two approved sentences read oddly once AI is on in production. "This section applies only where Steelman offers AI, which it doesn't do everywhere yet" will be true nowhere. The section with the 25 free credits says that it applies only where Steelman sells credits, which production doesn't. New wording waits for the builder.
 
-**The Product Page.** `docs/index.html` says that the app calls no paid AI service and that the AI check comes later. Both stop being true for production with this release.
+**The Product Page.** `docs/index.html` now says that the AI evidence check and AI drafts run in the app. GitHub Pages publishes it when the pull request merges, so the page is ahead of production until you release. It also still says that the terms are unwritten, which stopped being true with pull request 256.
 
 **Security.** Before access widens beyond the class, the reviews ask for a load balancer with Cloud Armor, full holds on new members, a privacy review by someone qualified or your written waiver, names that can't pose as Steelman (F23), a narrower GitHub token for agents and a stricter protected-files check (F27), and no administrator bypass on releases (F28).
 
 **Other gaps:**
 
-- Three copies of the app and two of the runner can hold 25 database connections, which is about all the smallest database takes. That needs far more traffic than the class makes. During a release the old and new versions both hold some.
+- Three copies of the app and two of the runner hold at most 19 database connections, of about 22 that the smallest database leaves usable. During a release the old and new versions both hold some, so a busy moment could still run out.
 - There is no switch that keeps AI off in production across Terraform applies ("Turn AI off fast").
 - The daily job's log after December 18's release wasn't recorded.
 - Restoring a database backup would bring back steelmen that were deleted forever after it was made, and a restore has never been tested (M1-14d).
