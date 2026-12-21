@@ -42,6 +42,8 @@ import { priceOf } from "./prices.ts";
 import type { Reader } from "./reader.ts";
 import { failRun, plus } from "./run.ts";
 import type { KindRun, RunFailure, RunResult } from "./run.ts";
+import { draftWithoutSources } from "./sketch.ts";
+import type { NoSource } from "./sketch.ts";
 import { fitSources } from "./source-budget.ts";
 import { MAX_DRAFT_SOURCE_CHARS, cleanDraft, sameKey, unusableDraft, unusableText } from "./wording-draft.ts";
 
@@ -115,8 +117,9 @@ export function cutAtWord(text: string, max: number): string {
 //           which only the fake model reads). Its citations become at most 6
 //           pages to open (candidates.ts).
 //   open    The reader opens them, 3 at a time (openCandidates). A page the
-//           fetcher couldn't read, a preview among them, is left out. No page
-//           read ends the job with nothing_found, and the write is never called.
+//           fetcher couldn't read, a preview among them, is left out. With no
+//           page read the job goes on without sources, and this write is never
+//           called.
 //   write   One call with the side's arguments and their contexts, the other
 //           sides' names, the search's sentence, the note, and the pages, which
 //           pass through fitSources first (at most about 120,000 characters).
@@ -129,8 +132,11 @@ export function cutAtWord(text: string, max: number): string {
 //           page it says "supports" or "partly" supports the wording, with its
 //           quote found word for word, is kept, and each keeps its own verdict
 //           (the builder's decision of December 17). One of either is enough
-//           (the builder's decision of December 21). With none the job ends
-//           no_citation.
+//           (the builder's decision of December 21).
+//
+// When no source backs the draft (no page found, none read, none cited, or
+// none kept), the job goes on to write one without sources, for 1 credit
+// (sketch.ts draftWithoutSources; the builder's decision of December 21).
 //
 // One rewrite (the builder's decision of December 17; plans/build-plan.md,
 // M4g). When every citation was checked, none supports the draft, and a check
@@ -157,7 +163,9 @@ export function cutAtWord(text: string, max: number): string {
 //
 // Every ending without an argument fails the job and refunds it: nothing_found,
 // draft_unusable, not_new, no_citation, option_gone, no_longer_allowed,
-// ai_turned_off, refused, failed, and over_cap. No transaction is open while
+// ai_turned_off, refused, failed, and over_cap. nothing_found and no_citation
+// now fail a job only when the draft without sources can't be asked for: it
+// doesn't fit the cost cap or the time left, or it is switched off. No transaction is open while
 // the reader or the gateway is called. The job keeps its own deadline, 30 s
 // before its time cap. Each job logs one line of counts and never a wording, a
 // note, an address, a query, or a page's text.
@@ -289,7 +297,7 @@ export async function checkCitations(
 }
 
 /** Whether a kept page supports the wording whole. A side's draft with none is rewritten once before it posts. */
-const supported = (kept: readonly KeptCitation[]): boolean => kept.some((one) => one.outcome === "supports");
+export const supported = (kept: readonly KeptCitation[]): boolean => kept.some((one) => one.outcome === "supports");
 
 /** How many of the kept pages support the wording only partly, as a count a job records, or nothing when none does. */
 export function partlyCount(kept: readonly KeptCitation[]): { citationsPartly?: number } {
@@ -393,8 +401,8 @@ export interface ArgumentDraftCounts {
   rewriteCostUsd?: number;
 }
 
-/** How a draft that posted did so: with a page that supports it whole, once rewritten, or with pages that only partly support it. */
-export type PostedEnding = "supported" | "rewritten" | "partly";
+/** How a draft that posted did so: with a page that supports it whole, once rewritten, with pages that only partly support it, or without sources. */
+export type PostedEnding = "supported" | "rewritten" | "partly" | "without_sources";
 
 /**
  * How a draft's rewrite ended: posted with its page (kept), refused by code, not kept by its check, a rewrite call that was
@@ -411,6 +419,9 @@ export interface ArgumentDraftLine extends ArgumentDraftCounts {
   reason?: RunFailure;
   /** The draft's one ending, so a count by this word says how often each happens: how it posted, why it failed, or that it was ended meanwhile. */
   ending: PostedEnding | RunFailure | "ended_meanwhile";
+  /** Why no source backed the draft, and 1, when the job went on to write one without sources, whatever became of it. */
+  noSource?: NoSource;
+  withoutSources?: 1;
   modelCalls: number;
   checkCalls: number;
   costUsd: number;
@@ -430,6 +441,8 @@ interface Tally extends ArgumentDraftCounts {
   rewriteEnded?: RewriteEnding;
   /** How it posts, set just before its save. */
   ending?: PostedEnding;
+  /** Why no source backed it, once a draft without sources was asked for in its place. */
+  noSource?: NoSource;
 }
 
 const COUNTS = ["searches", "pagesFound", "pagesRead", "pagesLeftOut", "citations", "citationsKept", "citationsPartly", "rewrites", "rewriteInputTokens", "rewriteOutputTokens", "rewriteCostUsd"] as const satisfies readonly (keyof ArgumentDraftCounts)[];
@@ -530,14 +543,16 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
   const reason = typeof searchOutput?.reason === "string" ? cleanDraft(searchOutput.reason) : "";
   const addresses = candidates(citedAddresses, SIDE_MOST_PAGES);
   tally.pagesFound = addresses.length;
-  if (addresses.length === 0) return await fail("nothing_found");
+  /** No source backs the draft, so the job goes on to write one without sources, and never shows it this draft or a page. */
+  const withoutSources = (why: NoSource) => draftWithoutSources(services, gateway, ids, job, { why, otherwise: why, counts: { ...countsOf(tally) }, fits }, tally);
+  if (addresses.length === 0) return await withoutSources("nothing_found");
 
   // Open, 3 at a time, while a read and the write still fit before the deadline.
   if (!(await stillRunning("open"))) return endedMeanwhile();
   const opened = await openCandidates(services, reader, addresses, () => fits(READ_STEP_MS + MODEL_STEP_MS), async () => (stopReason = await stopNow()) === null);
   if (stopReason) return await fail(stopReason);
   tally.pagesRead = opened.length;
-  if (opened.length === 0) return await fail("nothing_found");
+  if (opened.length === 0) return await withoutSources("nothing_found");
   const fitted = fitSources([opened]);
   tally.pagesLeftOut = fitted.leftOut;
   const pages = fitted.kept;
@@ -580,7 +595,7 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
   // The new-idea check comes before the checks, so a repeat costs none.
   const sideWordings = steelman.versions.filter((one) => !one.deleted && !one.hidden && one.wording !== null && steelman.arguments.some((a) => a.id === one.argumentId && a.optionId === option && !a.deleted)).map((one) => one.wording!);
   if (notNew(wording, sideWordings)) return await fail("not_new");
-  if (cited.length === 0) return await fail("no_citation");
+  if (cited.length === 0) return await withoutSources("no_citation");
 
   // Check each citation.
   const question = steelman.board.question;
@@ -609,7 +624,7 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
 
   // Rewrite once, when no page backs the draft whole and one backs it partly. Nothing below runs twice.
   const partly = checked.kept[0];
-  if (!partly) return await fail("no_citation");
+  if (!partly) return await withoutSources("no_citation");
   // Unless the rewrite ends in a page that supports it whole, `final` stays the draft and the pages its own check kept
   // (the builder's decision of December 21). Its room: both calls must fit the time, and its worst case the cost cap,
   // once its check's worst case is set aside. The gateway sends nothing otherwise.
@@ -719,7 +734,7 @@ export function argumentDraftRunner({ reader, ids, log = printArgumentDraftLine 
       }
     }
     const reason = result.status === "failed" ? result.reason : undefined;
-    const { modelCalls, checkCalls, costUsd, rewriteEnded } = tally;
+    const { modelCalls, checkCalls, costUsd, rewriteEnded, noSource } = tally;
     const fault = (reason !== undefined && !QUIET_REASONS.includes(reason)) || (rewriteEnded !== undefined && REWRITE_FAULTS.includes(rewriteEnded));
     log({
       severity: fault ? "WARNING" : "INFO",
@@ -727,7 +742,8 @@ export function argumentDraftRunner({ reader, ids, log = printArgumentDraftLine 
       job,
       status: result.status,
       ...(reason === undefined ? {} : { reason }),
-      ending: reason ?? (result.status === "done" ? tally.ending! : "ended_meanwhile"),
+      ending: reason ?? (result.status !== "done" ? "ended_meanwhile" : noSource ? "without_sources" : tally.ending!),
+      ...(noSource ? { noSource, withoutSources: 1 as const } : {}),
       ...countsOf(tally),
       modelCalls,
       checkCalls,

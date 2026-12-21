@@ -28,12 +28,11 @@
 // under them.
 
 import { useEffect, useId, useRef, useState } from "react";
-import { JOB_STEPS } from "@steelman/shared";
 import type { JobView } from "@steelman/shared";
 import { stopMyJob } from "../api.ts";
 import { Icon } from "../icons.tsx";
 import { jobStore, runningJobs, useJobs, useStepsInRows } from "./store.ts";
-import { cardLabel, closeAllNotesLabel, hideNotesLabel, jobName, jobNamed, notesHeading, outcomeSentence, showNotesLabel, stepWords, stopFailedSentence, waitingSentence } from "./words.ts";
+import { cardLabel, closeAllNotesLabel, hideNotesLabel, jobName, jobNamed, notesHeading, outcomeSentence, showNotesLabel, stepWords, stepsOfJob, stopFailedSentence, waitingSentence } from "./words.ts";
 
 /** How long an ended job stays on the card, unless it's closed first. */
 export const ENDED_SHOWN_MS = 10 * 60_000;
@@ -75,11 +74,9 @@ function usePhone(): boolean {
   return phone;
 }
 
-const stepsOf = (kind: string): readonly string[] => (Object.hasOwn(JOB_STEPS, kind) ? JOB_STEPS[kind as keyof typeof JOB_STEPS] : []);
-
 /** A job's steps with the one running marked, done ones ticked; a running job not yet on a step is on its first. */
 export function JobSteps({ job }: { job: JobView }) {
-  const steps = stepsOf(job.kind);
+  const steps = stepsOfJob(job);
   const at = job.step === null ? (job.state === "running" ? 0 : -1) : steps.indexOf(job.step);
   return (
     <ol className="sm-research-steps">

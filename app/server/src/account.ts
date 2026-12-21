@@ -30,7 +30,7 @@ import { exportCredits, writeOffCredits } from "./credits.ts";
 import { eraseBoard, erasedAfter, isRestorable } from "./deleted-boards.ts";
 import { exportInvitations } from "./invites.ts";
 import type { Db } from "./db/database.ts";
-import { stopJobsOfDeletedAccount } from "./runner/jobs.ts";
+import { paidLess, stopJobsOfDeletedAccount } from "./runner/jobs.ts";
 import type { Trx } from "./write-path.ts";
 import { STARTER_PEOPLE } from "./starter-content.ts";
 import { heldUsername } from "./username.ts";
@@ -322,6 +322,8 @@ export async function exportData(db: Db, clock: Clock, person: string) {
     .orderBy("ai_job.created_at")
     .orderBy("ai_job.id")
     .execute();
+  // What a draft that was written without sources after its search cost in the end, which is less than its price.
+  const paid = await paidLess(db, jobs);
   const results = jobs.length
     ? await db.selectFrom("ai_result").select(["job_id", "verdict"]).where("job_id", "in", jobs.map((job) => job.id)).execute()
     : [];
@@ -368,6 +370,7 @@ export async function exportData(db: Db, clock: Clock, person: string) {
         rev: job.rev,
         state: job.state,
         price: job.price,
+        ...(paid.has(job.id) ? { paid: paid.get(job.id)! } : {}),
         started: job.created_at.toISOString(),
         claimed: job.claimed_at?.toISOString() ?? null,
         ended: job.ended_at?.toISOString() ?? null,

@@ -8,7 +8,9 @@
 //
 //   * its cost is the higher of the jobs' mean measured cost and the mean of
 //     their counts priced at OpenRouter's list on the day (a job with no counts,
-//     or whose model the list leaves out, counts its measured cost);
+//     or whose model the list leaves out, counts its measured cost). A draft
+//     with Search on that was written without sources in the end counts its
+//     whole cost, and as charged only for the part of the price it paid;
 //   * its loaded cost and the multiple its price today brings in follow the
 //     pricing rule (pricing.ts), with the cheapest credit's net value;
 //   * it writes one ai_price row: a raise by one step under 3 times, taking
@@ -44,7 +46,7 @@ import type { PriceReason } from "./current-price.ts";
 import { kindName } from "./margin.ts";
 import { PACK_LIST } from "./packs.ts";
 import { readList } from "./price-watch.ts";
-import { MULTIPLIER, cheapestCreditNetValueUsd, loadedCostUsd } from "./pricing.ts";
+import { MULTIPLIER, cheapestCreditNetValueUsd, loadedCostUsd, notChargedShareOf } from "./pricing.ts";
 import { printAlert } from "../runner/jobs.ts";
 import type { AlertLog } from "../runner/jobs.ts";
 
@@ -153,17 +155,22 @@ export async function reprice(db: Db, { now, fetch, log = printAlert }: { now: D
       const from = resumed && resumed.created_at > since ? resumed.created_at : since;
       const jobs = await trx
         .selectFrom("ai_job")
-        .select(["spend_entry", "cost_usd", "model", "input_tokens", "output_tokens", "searches"])
+        .select(["id", "spend_entry", "cost_usd", "model", "input_tokens", "output_tokens", "searches"])
         .where("kind", "=", kind)
         .where("created_at", ">", from)
         .where("created_at", "<=", now)
         .where("state", "not in", ["queued", "running"])
         .execute();
       const spends = jobs.map((job) => job.spend_entry).filter((entry): entry is string => entry !== null);
+      // A draft that was written without sources gave its spend back and kept a smaller one, which names the job
+      // (jobs.ts finishForLessIn). It was charged for, at that price.
+      const smaller = spends.length === 0 ? [] : await trx.selectFrom("credit_ledger").select("amount").where("reason", "=", "spend").where("job_id", "in", jobs.map((job) => job.id)).where("id", "not in", spends).execute();
+      const lessCredits = smaller.reduce((sum, row) => sum - row.amount, 0);
       const refunded = new Set(
         spends.length === 0 ? [] : (await trx.selectFrom("credit_ledger").select("refund_of").where("reason", "=", "refund").where("refund_of", "in", spends).execute()).map((row) => String(row.refund_of)),
       );
-      const charged = jobs.filter((job) => job.spend_entry !== null && !refunded.has(String(job.spend_entry))).length;
+      const whole = jobs.filter((job) => job.spend_entry !== null && !refunded.has(String(job.spend_entry))).length;
+      const charged = whole + smaller.length;
 
       let multiple: number | null = null;
       let loadedUsd: number | null = null;
@@ -179,7 +186,7 @@ export async function reprice(db: Db, { now, fetch, log = printAlert }: { now: D
               return sum + job.input_tokens * price.prompt + job.output_tokens * price.completion + (job.searches ?? 0) * price.search;
             }, 0) / jobs.length
           : measured;
-        const loaded = loadedCostUsd({ meanUsd: Math.max(measured, listed), notChargedShare: 1 - charged / jobs.length });
+        const loaded = loadedCostUsd({ meanUsd: Math.max(measured, listed), notChargedShare: notChargedShareOf({ jobs: jobs.length, whole, lessCredits, price: today.credits }) });
         loadedUsd = loaded;
         multiple = loaded > 0 ? (today.credits * netUsd) / loaded : null;
       }

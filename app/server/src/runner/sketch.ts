@@ -23,6 +23,20 @@
 // new to the side (not_new) still apply. An argument sketch's answer names its
 // option first, and one that names another option is unusable (Dec 16). Every ending without a post fails
 // the job and gives the credit back. The log line holds counts only.
+//
+// A draft with Search on that no source backs goes on here, in the same job
+// (draftWithoutSources; the builder's decision of December 21). It reads the
+// steelman afresh and asks with these same prompts and rules, and it never
+// sees the draft that was thrown away or a page that was read. What it posts
+// has no source. The job is then done for the price of a draft without
+// sources, and the rest of its credits come back in the save's transaction
+// (jobs.ts finishForLessIn).
+//
+// Its model call names its own kind, argument_sketch or wording_sketch, with
+// that kind's own prompt version, as a draft's evidence check names the kind
+// "check". So the gateway's guard is the same for it as for a draft that
+// started without sources: the version it is asked for must be the prompt,
+// model, and effort this code holds for that kind.
 
 import { can, closedSince } from "@steelman/shared";
 import type { BoardSnapshot, IdSource } from "@steelman/shared";
@@ -34,12 +48,15 @@ import { writeToBoard } from "../write-path.ts";
 import type { Services } from "../write-path.ts";
 import { insertVersion } from "../writing.ts";
 import { inSharedOrder, notNew, sideArguments } from "./argument-draft.ts";
-import { SKETCH_CONTEXT_MAX, sameOption, sketchSideName, type SketchRequestInput } from "./draft-model.ts";
+import { MODELS } from "../ai/model.ts";
+import { currentPrice } from "../payments/current-price.ts";
+import { MODEL_STEP_MS } from "./check.ts";
+import { DRAFTS, SKETCH_CONTEXT_MAX, buildSketchRequest, draftPromptVersion, draftWorstCaseCost, sameOption, sketchSideName, type SketchRequestInput } from "./draft-model.ts";
 
 // sameOption lives in draft-model.ts, where the drafts' evaluation reads it too.
 export { sameOption } from "./draft-model.ts";
 import type { Gateway } from "./gateway.ts";
-import { finishJobIn, setStep } from "./jobs.ts";
+import { finishForLessIn, finishJobIn, setStep } from "./jobs.ts";
 import { failRun, plus } from "./run.ts";
 import type { KindRun, RunFailure, RunResult } from "./run.ts";
 import { activeAccount, cleanDraft, rowWordings, sameKey, unusableDraft, unusableText } from "./wording-draft.ts";
@@ -86,6 +103,17 @@ export function sketchView(steelman: BoardSnapshot, target: SketchTarget, note: 
   return view;
 }
 
+/**
+ * The most this draft without sources could cost: the gateway's own worst case for the same request, whose random tag is
+ * 18 characters long. With no price for the model it is 0, and the gateway then sends nothing anyway.
+ */
+export function sketchRoomUsd(kind: SketchKind, view: SketchRequestInput): number {
+  const { model, effort, maxTokens } = DRAFTS[kind];
+  const priced = MODELS.find((one) => one.id === model);
+  if (!priced) return 0;
+  return draftWorstCaseCost(priced.price, Buffer.byteLength(JSON.stringify(buildSketchRequest(kind, view, { model, effort, tag: "a".repeat(18) })), "utf8"), maxTokens);
+}
+
 /** The one line each draft without sources logs: counts only, and never a wording, a note, or the steelman's text. */
 export interface SketchLine {
   severity: "INFO" | "WARNING";
@@ -125,19 +153,74 @@ async function whyStop({ db, clock }: Services, board: string, asker: string): P
   return null;
 }
 
-async function runSketch(services: Services, gateway: Gateway, ids: IdSource, job: string, tally: Tally): Promise<RunResult> {
+/** Why no source backed a draft with Search on: nothing could be read, or no page it cited was kept. */
+export type NoSource = "nothing_found" | "no_citation";
+
+/** What a researched draft hands over when no source backs it. */
+export interface Handover {
+  why: NoSource;
+  /** How the job ends, with every credit back, when a draft without sources can't be asked for. */
+  otherwise: RunFailure;
+  /** The job's counts so far, which the finished draft keeps for the AI mark's hover. */
+  counts: Record<string, number>;
+  /** Whether a call that takes this long still fits before the job's deadline. */
+  fits(worstMs: number): boolean;
+}
+
+/** The part of a researched draft's tally a draft without sources adds to. The object is shared, so a cost is never lost to an error. */
+export interface HandoverTally {
+  modelCalls: number;
+  costUsd: number;
+  /** Why no source backed the draft, once one without sources was asked for. */
+  noSource?: NoSource;
+}
+
+/**
+ * Goes on with a draft with Search on that no source backs, by writing one without sources in the same job (K-03, K-04;
+ * the builder's decision of December 21). It costs what a draft without sources cost when the job started, and never
+ * more than the job's own price. It isn't asked for, and the job ends as `handover.otherwise`, when its worst case
+ * doesn't fit what the job may still spend, its call doesn't fit the time left, or drafts without sources are switched
+ * off because they lose money.
+ */
+export async function draftWithoutSources(services: Services, gateway: Gateway, ids: IdSource, job: string, handover: Handover, tally: HandoverTally): Promise<RunResult> {
+  const { db, clock } = services;
+  const row = await db.selectFrom("ai_job").select(["kind", "price", "created_at"]).where("id", "=", job).executeTakeFirstOrThrow();
+  const kind: SketchKind = row.kind === "argument_draft" ? "argument_sketch" : "wording_sketch";
+  if ((await currentPrice(db, kind, clock.now())).paused) return await failRun(services, job, handover.otherwise, tally.costUsd);
+  const credits = Math.min(row.price, (await currentPrice(db, kind, row.created_at)).credits);
+  return await runSketch(services, gateway, ids, job, kind, tally, { ...handover, credits, ask: () => (tally.noSource = handover.why) });
+}
+
+/**
+ * Marks a running job as going on without sources and puts its card back on the write step, before the call is made.
+ * False when the job ended meanwhile, so this is also the look for a stop.
+ */
+async function markWithoutSources({ db }: Services, job: string, counts: Record<string, number>): Promise<boolean> {
+  const marked = await db.updateTable("ai_job").set({ step: "write", draft_counts: JSON.stringify(counts) }).where("id", "=", job).where("state", "=", "running").executeTakeFirst();
+  return Number(marked.numUpdatedRows) === 1;
+}
+
+/** Writes and posts one draft without sources. `instead`, when given, is the researched draft it takes the place of. */
+async function runSketch(
+  services: Services,
+  gateway: Gateway,
+  ids: IdSource,
+  job: string,
+  kind: SketchKind,
+  tally: { modelCalls: number; costUsd: number; wordingsSent?: number },
+  instead?: Handover & { credits: number; ask(): void },
+): Promise<RunResult> {
   const { db, clock } = services;
   const fail = (reason: RunFailure) => failRun(services, job, reason, tally.costUsd);
   const endedMeanwhile = (): RunResult => ({ status: "ended_meanwhile", costUsd: tally.costUsd });
 
-  const row = await db.selectFrom("ai_job").select(["kind", "board_id", "argument_id", "option_id", "asked_by", "focus", "cost_cap_usd", "prompt_version"]).where("id", "=", job).executeTakeFirstOrThrow();
-  const kind = row.kind as SketchKind;
+  const row = await db.selectFrom("ai_job").select(["board_id", "argument_id", "option_id", "asked_by", "focus", "cost_cap_usd", "prompt_version"]).where("id", "=", job).executeTakeFirstOrThrow();
   const { board_id: board, asked_by: asker } = row;
   const gone: RunFailure = kind === "wording_sketch" ? "argument_gone" : "option_gone";
   const capUsd = Number(row.cost_cap_usd);
 
   // Read: the steelman as the asker sees it, with no transaction left open.
-  if ((await setStep(services, job, "write")) !== "set") return endedMeanwhile();
+  if (!instead && (await setStep(services, job, "write")) !== "set") return endedMeanwhile();
   let target: SketchTarget;
   if (kind === "wording_sketch") {
     const argument = row.argument_id === null ? null : await db.transaction().execute((trx) => argumentNow(trx, board, row.argument_id!));
@@ -152,14 +235,23 @@ async function runSketch(services: Services, gateway: Gateway, ids: IdSource, jo
   if ("option" in target && !steelman.options.some((one) => one.id === row.option_id && !one.deleted)) return await fail(gone);
   if ("argument" in target && !steelman.arguments.some((one) => one.id === (target as { argument: string }).argument && !one.deleted)) return await fail(gone);
   const view = sketchView(steelman, target, row.focus);
-  tally.wordingsSent = view.options.reduce((sum, option) => sum + option.arguments.length, 0) + (view.row?.length ?? 0);
+  const wordingsSent = view.options.reduce((sum, option) => sum + option.arguments.length, 0) + (view.row?.length ?? 0);
+  if (!instead) tally.wordingsSent = wordingsSent;
   if (view.row !== undefined && view.row.length === 0) return await fail(gone);
 
   // Write, once the draft has asked again whether it may still post (the second reader, Dec 15): the steelman closed,
   // the asker's role or account, or AI or drafts turned off stop it before the model call is paid for.
   const stop = await whyStop(services, board, asker);
   if (stop) return await fail(stop);
-  const answer = await gateway.call({ job, kind, step: "write", promptVersion: row.prompt_version ?? "none", input: view, maxCostUsd: capUsd });
+  const leftUsd = plus(capUsd, -tally.costUsd);
+  const counts: Record<string, number> = instead ? { ...instead.counts, withoutSources: 1 } : { wordings: wordingsSent, sources: 0, sourcesRead: 0 };
+  if (instead) {
+    if (!instead.fits(MODEL_STEP_MS) || sketchRoomUsd(kind, view) > leftUsd) return await fail(instead.otherwise);
+    if (!(await markWithoutSources(services, job, counts))) return endedMeanwhile();
+    instead.ask();
+  }
+  const promptVersion = instead ? draftPromptVersion(kind) : (row.prompt_version ?? "none");
+  const answer = await gateway.call({ job, kind, step: "write", promptVersion, input: view, maxCostUsd: leftUsd });
   tally.modelCalls++;
   tally.costUsd = plus(tally.costUsd, answer.costUsd);
   if (answer.status !== "answered") return await fail(answer.status);
@@ -178,7 +270,6 @@ async function runSketch(services: Services, gateway: Gateway, ids: IdSource, jo
 
   // Save, as the asker's own write, ending the job in the same transaction.
   const { model, costUsd } = { model: answer.model, costUsd: tally.costUsd };
-  const counts = { wordings: tally.wordingsSent, sources: 0, sourcesRead: 0 };
   const version = ids.itemId();
   const argumentId = ids.itemId();
   try {
@@ -201,7 +292,9 @@ async function runSketch(services: Services, gateway: Gateway, ids: IdSource, jo
       },
       change: async (trx, found, seq) => {
         const at = clock.now();
-        if ((await finishJobIn(trx, job, { costUsd, model }, at)) !== "done") throw new EndedMeanwhile();
+        const done = { costUsd, model };
+        const finished = instead ? await finishForLessIn(trx, job, done, { credits: instead.credits, reason: instead.why }, at) : await finishJobIn(trx, job, done, at);
+        if (finished !== "done") throw new EndedMeanwhile();
         let argument = found.id;
         if (kind === "argument_sketch") {
           argument = argumentId;
@@ -233,7 +326,7 @@ export function sketchRunner({ ids, log = (line) => console.log(JSON.stringify(l
     let result: RunResult;
     try {
       kind = (await services.db.selectFrom("ai_job").select("kind").where("id", "=", job).executeTakeFirstOrThrow()).kind as SketchKind;
-      result = await runSketch(services, gateway, ids, job, tally);
+      result = await runSketch(services, gateway, ids, job, kind, tally);
     } catch {
       try {
         result = await failRun(services, job, "error", tally.costUsd);

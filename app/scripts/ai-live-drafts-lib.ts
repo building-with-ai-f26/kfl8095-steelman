@@ -35,6 +35,7 @@ import { CHECK } from "../server/src/runner/check-model.ts";
 import { quoteOnPage } from "../server/src/runner/check.ts";
 import { readCallCounts } from "../server/src/runner/counts.ts";
 import { DRAFTS, REWRITE_SPEC, SEARCH_WORST_USD, draftFingerprint, draftPromptVersion, draftWorstCaseCost, isDraftKind, searchWorstCaseCost, type DraftRequest } from "../server/src/runner/draft-model.ts";
+import type { NoSource } from "../server/src/runner/sketch.ts";
 import { REWRITE_STEP, type Gateway } from "../server/src/runner/gateway.ts";
 import { startJob, type JobServices } from "../server/src/runner/jobs.ts";
 import { openRouterDraftsGateway, draftRoutes, routedGateway } from "../server/src/runner/openrouter-drafts.ts";
@@ -313,6 +314,8 @@ const asText = (value: unknown) => (typeof value === "string" ? value : "");
 /** Adds what one answered call said to the draft's evidence. */
 function keep(evidence: LiveEvidence, request: Parameters<Gateway["call"]>[0], answer: Awaited<ReturnType<Gateway["call"]>>): void {
   if (answer.status !== "answered" || answer.output === null || typeof answer.output !== "object") return;
+  // The draft without sources that takes the place of one no source backs (Dec 21) isn't this draft's evidence.
+  if (request.kind === "wording_sketch" || request.kind === "argument_sketch") return;
   const said = answer.output as Record<string, unknown>;
   if (request.kind === "check") {
     const { address, sourceText } = request.input as CheckInput;
@@ -339,6 +342,8 @@ export interface LiveRow {
   status: string;
   reason: string | null;
   posted: boolean;
+  /** Why no source backed the draft, when the app went on to write one without sources (Dec 21). `draft` is then that one. */
+  withoutSources?: NoSource;
   searches: number;
   pagesRead: number;
   checks: number;
@@ -425,9 +430,10 @@ export async function runLiveDrafts({ steelmen, admin, services, reader, key, se
       let pagesRead = 0;
       let citationsKept = 0;
       let rewriteEnded: RewriteEnding | null = null;
+      let noSource: NoSource | undefined;
       const result = await runJob(services, gateway, job, {
-        wording_draft: wordingDraftRunner({ reader, ids: services.ids, log: (line) => ((pagesRead = line.sourcesRead + line.newPagesRead), (citationsKept = line.citationsKept)) }),
-        argument_draft: argumentDraftRunner({ reader, ids: services.ids, log: (line) => ((pagesRead = line.pagesRead), (citationsKept = line.citationsKept), (rewriteEnded = line.rewriteEnded ?? null)) }),
+        wording_draft: wordingDraftRunner({ reader, ids: services.ids, log: (line) => ((pagesRead = line.sourcesRead + line.newPagesRead), (citationsKept = line.citationsKept), (noSource = line.noSource)) }),
+        argument_draft: argumentDraftRunner({ reader, ids: services.ids, log: (line) => ((pagesRead = line.pagesRead), (citationsKept = line.citationsKept), (rewriteEnded = line.rewriteEnded ?? null), (noSource = line.noSource)) }),
       });
       if (result.status === "failed" && result.reason === "over_cap") state.stopped ??= `A draft passed the app's own cap of ${Math.round(state.capUsd * 100)}¢, so the run stopped.`;
       const posted = (await admin.query<{ wording: string }>("select wording from version_revision where origin_job = $1 and rev = 1", [job])).rows[0];
@@ -442,6 +448,7 @@ export async function runLiveDrafts({ steelmen, admin, services, reader, key, se
         status: result.status,
         reason: result.status === "failed" ? result.reason : null,
         posted: posted !== undefined,
+        ...(noSource ? { withoutSources: noSource } : {}),
         searches: sum((call) => call.searches),
         pagesRead,
         checks: checks.length,
@@ -481,7 +488,7 @@ export interface LiveSummary {
   /** One verdict for the run: the searches' own when they all agree, and unclear otherwise. */
   fee: Fee;
   meanFeeUsd: number | null;
-  kinds: { kind: LiveKind; drafts: number; posted: number; meanUsd: number; p95Usd: number; maxUsd: number; meanInputTokens: number; meanOutputTokens: number; meanChecksUsd: number; rewritten: number; rewrittenPosted: number; rewriteEndings: Record<string, number>; reasons: Record<string, number> }[];
+  kinds: { kind: LiveKind; drafts: number; posted: number; meanUsd: number; p95Usd: number; maxUsd: number; meanInputTokens: number; meanOutputTokens: number; meanChecksUsd: number; rewritten: number; rewrittenPosted: number; rewriteEndings: Record<string, number>; reasons: Record<string, number>; withoutSources: number }[];
 }
 
 const mean = (values: readonly number[]) => (values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length);
@@ -528,6 +535,7 @@ export function summarizeLive(run: LiveRun): LiveSummary {
         rewrittenPosted: rewritten.filter((row) => row.posted).length,
         rewriteEndings,
         reasons,
+        withoutSources: rows.filter((row) => row.withoutSources !== undefined).length,
       };
     }),
   };
@@ -591,6 +599,7 @@ export function summaryText(summary: LiveSummary): string {
   for (const one of summary.kinds) {
     lines.push("", `## ${KIND_NAMES[one.kind]}`, "", `${one.posted} of ${one.drafts} drafts were posted.`);
     for (const [reason, count] of Object.entries(one.reasons)) lines.push(`${count} of ${one.drafts} ended with the reason ${reason}.`);
+    if (one.withoutSources > 0) lines.push(`For ${one.withoutSources} of ${one.drafts}, no source backed the draft, so the app asked for one without sources.`);
     if (one.rewritten > 0) {
       lines.push(`The app rewrote ${one.rewritten} of them once, and ${one.rewrittenPosted} of those ${one.rewrittenPosted === 1 ? "was" : "were"} posted.`);
       for (const [ending, count] of Object.entries(one.rewriteEndings)) lines.push(`${count} of ${one.rewritten} rewrites ended with ${ending}.`);

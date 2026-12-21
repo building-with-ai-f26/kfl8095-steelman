@@ -220,6 +220,24 @@ export async function refundSpend(trx: Trx, refund: { spend: string; causedBy?: 
 }
 
 /**
+ * Makes a job cost less than its spend took (K-04; the builder's decision of December 21), once: the whole spend comes
+ * back, and a second spend, which names the job, takes the smaller price. A refund always gives back exactly what its
+ * spend took (migration 0023), and it returns the credits to the grant or the purchase they came from (payments/lots.ts),
+ * so the person keeps the credits they would have kept had the button shown the smaller price. The two rows only ever
+ * leave the balance higher, so the second is added whatever the balance is, below zero after a chargeback included.
+ * Throws when the spend was already given back, or the new price isn't smaller, so the caller's whole write rolls back.
+ */
+export async function chargeLess(trx: Trx, less: { spend: string; credits: number; note: string; job: string; at: Date }): Promise<Movement> {
+  wholeAboveZero(less.credits, "price");
+  const spend = await trx.selectFrom("credit_ledger").select(["account_id", "amount"]).where("id", "=", less.spend).where("reason", "=", "spend").executeTakeFirstOrThrow();
+  if (less.credits >= -spend.amount) throw new Error("A job's smaller price must be less than its spend took");
+  const back = await refundSpend(trx, { spend: less.spend, note: less.note, job: less.job, at: less.at });
+  if (back.status !== "refunded") throw new Error("This job's spend was already given back");
+  const entry = await addRow(trx, { account: spend.account_id, amount: -less.credits, reason: "spend", causedBy: spend.account_id, note: null, refundOf: null, job: less.job, at: less.at });
+  return { entry, balance: back.balance - less.credits };
+}
+
+/**
  * Moves a purchase's credits (K-04, M4d-4): a `purchase` row adds a paid pack's credits, caused by the buyer; a
  * `reversal` takes credits back for money Stripe returned, and may leave the balance below zero; an `adjustment` gives
  * a reversal's credits back (a dispute won). Each row names its purchase. The caller holds the buyer's credit account
