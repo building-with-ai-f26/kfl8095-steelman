@@ -2,6 +2,7 @@
 // Readable signed out, at /terms, drawn as the privacy page is. A draft by an
 // agent, reviewed and approved by the builder on December 18, 2026, with the
 // operator, the governing law, the courts, and the contact address they gave.
+// They approved the sentences on where AI and credits apply on December 21.
 //
 // Its order and plain-language approach follow GitHub's Terms of Service
 // (sections from accounts to changes, with plain words throughout), Wikimedia's
@@ -14,8 +15,9 @@
 //
 // What it says about credits follows plans/ai-buildout.md §7 and record 008,
 // and its numbers are checked against the code (test/terms-numbers.test.ts).
-// The sections on AI and credits say that they apply only where Steelman
-// offers them, because production sells no credits yet.
+// The section on AI applies only where Steelman offers it, and the parts about
+// buying and refunds only where it sells credits, because production runs AI
+// on free credits and sells none yet.
 
 import { TitleBar } from "./BackLink.tsx";
 
@@ -27,7 +29,7 @@ export function Terms() {
       <TitleBar here="/terms">
         <h1>Terms</h1>
       </TitleBar>
-      <p className="sm-legal-date">Updated December 18, 2026</p>
+      <p className="sm-legal-date">Updated December 21, 2026</p>
       <p className="sm-legal-lede">
         These terms are the agreement between you and Steelman. They say what you may do on Steelman, what we may do with what you post, how credits work, and what we are and aren’t responsible for.
       </p>
@@ -105,7 +107,7 @@ export function Terms() {
 
       <h2>AI</h2>
       <p>
-        This section applies only where Steelman offers AI, which it doesn’t do everywhere yet. The owner of a steelman or a space can turn AI off there, and you can turn it off for yourself
+        This section applies only where Steelman offers AI. The owner of a steelman or a space can turn AI off there, and you can turn it off for yourself
         in <a href="/account">Your account</a>.
       </p>
       <ul>
@@ -129,7 +131,7 @@ export function Terms() {
       </ul>
 
       <h2>Credits and payments</h2>
-      <p>This section applies only where Steelman sells credits, which it doesn’t do everywhere yet.</p>
+      <p>The parts about buying and refunds apply only where Steelman sells credits.</p>
       <ul>
         <li>Credits pay for AI. Each AI button shows its price in credits before you start, and you pay the price it shows.</li>
         <li>Every new account gets 25 free credits once. Free credits are spent before credits you buy, they don’t expire, and they are never paid out as money.</li>

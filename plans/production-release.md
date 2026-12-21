@@ -233,7 +233,7 @@ At the measured costs, one person's 25 credits cost about 32¢ if they all go to
 | What a person notices | Pull requests |
 |---|---|
 | Check on a wording with a web source, AI drafts of a wording and of an argument, the AI switches, and credits on Your account. | This one, and the parts of 208 to 251 that were hidden |
-| Terms at `/terms`, linked from the sign-in card and the first page. | 256 |
+| Terms at `/terms`, linked from the sign-in card and the first page, with the sentences on where AI and credits apply as you approved them on December 21. | 256, and this one |
 | An email address gets the 25 free credits once, even after its account is deleted and made again. The privacy page says so. | 255 |
 
 Pull request 254 only records the last release. People who joined before now already have their 25 credits, which show for the first time. AI is off on every steelman and space until its Owner turns it on, so nothing is sent to a model before that.
@@ -262,8 +262,6 @@ Everything else AI needs has been in place since December 18: the queue, the fet
 ## Still open
 
 **Decision records.** 010 (the runner and the fetcher) is a draft, and this release depends on it ("Decide first"). 008 (payments), 009 (agents), and 011 (seats) are drafts that this release doesn't need.
-
-**The terms.** Two approved sentences read oddly once AI is on in production. "This section applies only where Steelman offers AI, which it doesn't do everywhere yet" will be true nowhere. The section with the 25 free credits says that it applies only where Steelman sells credits, which production doesn't. New wording waits for the builder.
 
 **The Product Page.** `docs/index.html` now says that the AI evidence check and AI drafts run in the app. GitHub Pages publishes it when the pull request merges, so the page is ahead of production until you release. It also still says that the terms are unwritten, which stopped being true with pull request 256.
 
