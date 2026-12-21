@@ -543,8 +543,8 @@ refuses, so the apply fails at the runner. Terraform updates the service only af
 its queue settings and AI would still show. Every release after that would stop at the runner's step too. Keeping AI off
 for longer needs a pull request that also changes the release.
 
-**To replace production's key,** run steps 5 to 7 with `steelman-production` in place of `steelman-staging`, and then run
-the release again, since the runner reads the key when it starts. The release also brings production to the image that
+**To replace production's key,** run steps 5 to 7 with `steelman-production` in place of `steelman-staging`, a limit of
+$20, and no reset, since a limit that resets allows another $20 each time. Then run the release again, since the runner reads the key when it starts. The release also brings production to the image that
 staging serves.
 
 ## Taking something down

@@ -10,7 +10,7 @@ Every step is the builder's, and the commands run from the repository's root. Th
 
 ## Decide first
 
-1. **The key's limit.** It is the only hard cap on what AI can spend. The app allows up to $5 a day, so a $10 key could be used up in two busy days, and a $25 key in five. $10 is enough to start, and you can raise it on OpenRouter's page at any time without changing the key.
+1. **The key's limit (decided: $20).** It is the only hard cap on what AI can spend, and it protects only if it never resets. The app allows about $5 a day, so $20 could be used up in four busy days. You can raise it on OpenRouter's page at any time without changing the key.
 2. **Record 010 is still a draft.** The build plan's gate for the real model (M4e) asks for it to be decided before production. It describes the private runner and fetcher that staging has used since December 14. If you accept it, say so, and the agent records your words.
 3. **Who can reach AI.** Anyone can sign up, and each email address gets 25 free credits once. One person with many addresses can still use up the $5 a day for everyone.
 
@@ -37,9 +37,11 @@ grep -c 'gcloud run deploy steelman-\(runner\|fetcher\)' .github/workflows/relea
 
 You should see `2`. **Stop** if you see anything else, because the merge left out the release's edit. A release without it turns green while the runner stays on Google's sample image, so AI shows and no job runs.
 
-**2. Make production's OpenRouter key.** On <https://openrouter.ai/settings/keys>, create a key named `steelman-production` with the limit you chose. Check that the account holds at least that much credit, because staging's key spends from the same account. This costs money. Copy the key, and keep the page open, because OpenRouter shows it once.
+**2. Make production's OpenRouter key.** You did this on December 21: the key is `steelman-production`, with a limit of $20. One thing is left. On <https://openrouter.ai/settings/keys>, open the key and check that its limit never resets. A limit that resets each day, week, or month allows another $20 every time. Also check that the account holds at least $20 of credit, because staging's key spends from the same account.
 
-**3. Put the key in its secret.** Run the command, paste the key at its prompt, and press Return. The prompt shows nothing as you paste.
+For a new key later, use the same name and limit, leave the reset off, and copy the key before you close the page, because OpenRouter shows it once.
+
+**3. Put the key in its secret.** You did this on December 21, so skip it unless you make a new key. Run the command, paste the key at its prompt, and press Return. The prompt shows nothing as you paste.
 
 ```bash
 read -rs "k?Paste the key, then press Return: "; printf %s "$k" | tr -d '[:space:]' | gcloud secrets versions add openrouter-api-key --project=steelman-production --data-file=-; unset k
@@ -47,13 +49,13 @@ read -rs "k?Paste the key, then press Return: "; printf %s "$k" | tr -d '[:space
 
 You should see `Created version [2] of the secret [openrouter-api-key].`, or a higher number.
 
-**4. Ask OpenRouter whether the stored key works.** This prints the key's limits and never the key, and it costs nothing.
+**4. Ask OpenRouter whether the stored key works, and whether its limit resets.** On December 21 the key worked, with a limit of $20 and $20 left. That check didn't show the reset, so run this one. It prints the key's limits and never the key, and it costs nothing.
 
 ```bash
-gcloud secrets versions access latest --secret=openrouter-api-key --project=steelman-production | sed 's/^/Authorization: Bearer /' | curl -s -H @- https://openrouter.ai/api/v1/key | python3 -c 'import json,sys; d=json.load(sys.stdin).get("data"); print("The key works. Its limit is $%s, and $%s is left." % (d["limit"], d["limit_remaining"]) if d else "OpenRouter refused the key.")'
+gcloud secrets versions access latest --secret=openrouter-api-key --project=steelman-production | sed 's/^/Authorization: Bearer /' | curl -s -H @- https://openrouter.ai/api/v1/key | python3 -c 'import json,sys; d=json.load(sys.stdin).get("data"); print("The key works. Its limit is $%s, $%s is left, and its reset is %s." % (d["limit"], d["limit_remaining"], d.get("limit_reset", "not given")) if d else "OpenRouter refused the key.")'
 ```
 
-Go on only when it prints `The key works.` with the limit you set. **Stop** if the limit is `$None`, which means the key has no limit. The apply can't catch a bad key in production, because the runner there is still Google's sample image and reads no key.
+Go on only when it prints `The key works. Its limit is $20, $20 is left, and its reset is None.` **Stop** unless the reset is `None`, and turn the reset off on OpenRouter's page first. If it is `not given`, look on that page instead. **Stop** too if the limit is `$None`, which means the key has no limit. The apply can't catch a bad key in production, because the runner there is still Google's sample image and reads no key.
 
 **5. Check that PostHog's key is in your production settings file.** An apply with an empty key would turn analytics off.
 
@@ -212,7 +214,7 @@ gcloud run jobs update steelman-operator --project steelman-production --region 
 
 | Limit | Amount |
 |---|---|
-| The key's own limit on OpenRouter | What you set in step 2. It is the hard one |
+| The key's own limit on OpenRouter | $20 in all, as long as it never resets (steps 2 and 4). It is the hard one |
 | Everyone together | $5 a day (UTC), counting each queued or running job at its cap: 9.5¢ for a check, 9¢ for a draft with Search off, and 54¢ with Search on. The next start is refused, and you get an email |
 | One person's starts | 20 jobs an hour, 5 of them drafts |
 | One person's unpaid jobs | 50¢ a day of jobs that failed or were stopped, and then no more starts that day |
