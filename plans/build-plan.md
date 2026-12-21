@@ -770,9 +770,11 @@ The answer is a fixed schema: whether it gives up, the option's name, the wordin
 
 **The money.** In the change that saves the argument, the whole 6-credit spend is refunded, and then 1 credit is spent for the same job. The ledger still refunds a spend whole and once, and each credit goes back to the purchase it came from. A job never costs more than its button said.
 
-**What is still refunded in full.** An outage or a refusal in the search or the write, the cost cap, a stop, AI turned off, a deleted option or wording, a steelman that no longer takes the draft, an unusable draft, and a draft that repeats one already there. The write without sources starts only when its worst case fits what the job has left in cost and time. When it doesn't fit, or that kind of draft is paused, the job ends as before.
+**What is still refunded in full.** An outage or a refusal in the search or the write, Steelman's own page reader being down (it answered for none of the pages it was asked for), the cost cap, a stop, AI turned off, a deleted option or wording, a steelman that no longer takes the draft, an unusable draft, and a draft that repeats one already there. The write without sources starts only when its worst case fits what the job has left in cost and time. When it doesn't fit, or that kind of draft is paused, the job ends as before.
 
 **What it costs us.** Such a draft pays for its search and its pages and brings in 1 credit. A bought credit brings in at least 9.5¢ after Stripe's fee, so a draft that cost 5¢ still covers its cost, at under 3 times it, and a free credit brings in nothing. The weekly margin report and the reprice count the credits that came back. By the pricing rule, at 5.24¢ a draft the 6-credit price stays above 3 times its cost even if 8 in 10 drafts end this way. Each draft's log line says how it ended (`ending`), so how often this happens can be counted.
+
+**After a rollback.** The weekly reprice and margin report of the version before this read only the spend a job started with. They would count these drafts as not charged, so the action would look more costly than it is, and the reprice could raise its price or switch it off. If the operator job goes back to that version, read its next report with that in mind.
 
 ### M4j. AI: prices that follow costs
 

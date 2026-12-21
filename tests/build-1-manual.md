@@ -6251,12 +6251,20 @@ On the live site a side's draft with Search on found 5 pages, read 2, and cited 
 | No source at all | A side's or a row's draft that found, read, cited, or kept no page goes on to write one without sources. The model is given the steelman and the note, and nothing of the first draft or its pages. `server/test/runner/draft-without-sources-instead.test.ts` (39 tests, 34 seen failing first) |
 | The money | In the save's transaction the 6-credit spend is refunded and a 1-credit spend is made for the same job. `server/test/simulation/draft-costs-less.test.ts` (11 tests) covers which purchase the credits return to, a balance below zero, Stop, the sweep, a second delivery, and Delete account at the same moment, the job list, Download your data, and the 50¢ limit |
 | The margin report and the reprice | Both count such a draft's whole cost, and only the part of the price it paid. `server/test/payments/draft-costs-less.test.ts` (3 tests) |
-| Still a full refund | An outage or refusal, the cost cap, a stop, AI turned off, a deleted option or wording, a steelman that no longer takes it, an unusable draft, and a repeat. Also when the draft without sources doesn't fit the cost or the time left, or is switched off |
+| Still a full refund | An outage or refusal, Steelman's own page reader being down, the cost cap, a stop, AI turned off, a deleted option or wording, a steelman that no longer takes it, an unusable draft, and a repeat. Also when the draft without sources doesn't fit the cost or the time left, or is switched off |
 | The browser | `e2e/draft-without-sources.spec.ts` (6 tests) at 1280 and 375 px: the card's steps leave out opening and checking pages, the finished card says "AI found no source that supports a new argument, so it added one without sources. It cost 1 credit, and 5 came back.", the balance is 11 of 12, and the AI mark's hover says that it found no source |
 | The live drafts' script | It says when a draft was written without sources, and keeps the first draft's evidence. `server/test/runner/live-drafts-without-sources.test.ts` (1 test) |
 | Existing tests | 52 existing tests in 10 files hold the old rule, that these drafts post nothing and refund everything. They fail on this branch and weren't changed. Their edits wait for the builder's approval |
 | With the held edits applied | 4,578 vitest tests in 509 files passed, and 164 browser tests in 19 files about AI, drafts, credits, and the account. Two of the 164 timed out once while the machine was busy with other work, and passed when run again. Typecheck and ESLint pass. Without the held edits, 49 vitest tests and 3 browser tests fail, all for the old rule |
 | Not checked | The real model, staging, and production. How often each ending happens isn't known, and each draft's log line now says it (`ending`). By calculation with the pricing rule, at 5.24¢ a draft the 6-credit price stays above 3 times its cost even if 8 in 10 drafts end without sources |
+
+**The second reader** found the credits sound, and three things to fix or note.
+
+| Finding | Fix |
+|---|---|
+| With Steelman's own page reader down, a draft said "AI found no page it could read" and cost 1 credit | When nothing was read and the reader answered for none of the pages it was asked for, a row's own sources included, the draft ends as failed, with 6 credits back and a warning in the log. When it answered for at least one, nothing changes. `server/test/runner/draft-reader-down.test.ts` (8 tests, 3 seen failing first) covers a side and a row, with the credits |
+| A dropped quote counted as a cause that stays, so Check again never came back | `quote_dropped` moves to the causes that may pass. Four tests in `shared/test/check-again.test.ts` and `server/test/api/check-again.test.ts` failed first |
+| After a rollback, the older weekly reprice and margin report would count drafts written without sources as not charged | A note in `plans/build-plan.md` (M4g) |
 
 ## Limits
 
