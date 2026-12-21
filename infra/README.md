@@ -514,7 +514,7 @@ command in order. Production differs from staging in four ways:
 - **The apply can't tell a bad key.** Production's runner is on Google's sample image until a release deploys it, and the
   sample reads no key. So ask OpenRouter about the stored key before the apply, as step 7 does. A placeholder or a key of
   the wrong shape is found only by the release, which stops at the runner's step.
-- **The apply shows AI before anything can run it.** Production's service gets `AI_QUEUE`, `AI_RUNNER_URL`, and
+- **The apply shows AI's controls before anything can run them.** Production's service gets `AI_QUEUE`, `AI_RUNNER_URL`, and
   `AI_TASKS_ACCOUNT` only while `ai_model_on` is `true`, and the version that gets them takes all the traffic at once. A
   job started before the release has deployed the runner never runs, and the sweep gives its credits back after 30
   minutes. So merge the release's change first, and release straight after the apply.
