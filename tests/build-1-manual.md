@@ -6146,7 +6146,7 @@ An agent drafted Steelman's terms as a page at `/terms` (`app/web/src/Terms.tsx`
 
 The builder read the draft and answered: the operator is Kieran LaMee, the terms are governed by the law of the State of New York, disputes go to the courts of Kings County, New York, and questions and legal notices go to kieranlamee@gmail.com, which the builder asked to put on the page. They approved the draft's four promises (a parent's permission to buy credits under 18, refunds of unused bought credits if Steelman closes or stops selling AI, 30 days' notice, and the liability cap), the one line added to `app/test/ai-places.test.ts` that lists the terms page beside the privacy page, and the `builder-approved` label ("Approve all."). The four blanks in `Terms.tsx` now hold those facts, and M-11 is built. It is still not legal advice, and a qualified read is still asked for before live payments.
 
-## December 21 — AI in production is prepared (K-02, K-03, K-04)
+## December 21 — AI in production is prepared (K-02, K-03, K-04, M-11)
 
 The builder asked on December 21: "Okay let's deploy the AI material to prod." This covers evidence checks and AI drafts, and live payments stay off. Nothing has been applied, released, or run in Google Cloud, no secret was read, and no model was called. The steps are in `plans/production-release.md`.
 
@@ -6156,11 +6156,11 @@ The builder asked on December 21: "Okay let's deploy the AI material to prod." T
 | The test job | It runs a fake model that a person would pay for, so it has its own guard. Production still answers 404, and the job list says it can't start |
 | No queue | As before, nothing starts, `/api/config` says nothing about AI, and the page shows no AI and no credits |
 | Terraform | Production's `ai_model_on` is `true` and `payments_on` is `false`. `terraform fmt -check` passes. By reading, the plan should say `0 to add, 2 to change, 0 to destroy`: the app gains the queue's three settings, and the runner gets the real gateway and the key. No plan was run. Google's provider 8.11.0 holds a container's settings as a set, so the plan should list only the settings that change |
-| The release | Its edit deploys `steelman-runner` and `steelman-fetcher` with the staging deploy's own commands, after the smoke test and before the traffic moves. It is held for the builder's approval, with the edits to existing tests |
+| The release | Its edit deploys `steelman-runner` and `steelman-fetcher` with the staging deploy's own commands, after the smoke test and before the traffic moves. It was held for the builder's approval, with the edits to existing tests |
 | Found by reading: the key | Production's runner is on Google's sample image, which reads no key, so the apply can't catch a placeholder there. The steps ask OpenRouter about the stored key first |
 | Found by reading: turning AI off | Setting `ai_model_on` back to `false` would fail at the runner, leave AI showing, and stop later releases. The steps take the queue's settings off the service instead |
 | Tests first | `server/test/api/production-ai.test.ts` (4 tests), `test/production-real-ai.test.ts` (3), and `e2e/ai-production.spec.ts` (3) were written first. Two, one, and two of them failed on the old code. All 10 pass |
-| Existing tests | Ten existing test files hold the old behaviour and fail until the builder approves their edits. An eleventh, `runner-deploy.test.ts`, fails once the release's edit is in. None is changed on the branch |
+| Existing tests | Ten existing test files held the old behaviour, and an eleventh, `runner-deploy.test.ts`, failed once the release's edit was in. Their edits waited for the builder's approval |
 | With the held edits applied | 4,469 vitest tests in 497 files passed, and 212 browser tests in 23 files about AI, drafts, checks, the account, credits, and the terms. Typecheck and ESLint pass |
 | Not checked | Production and staging: the plan, the apply, the release, a real check, and a real draft. Whether Cloud Tasks reaches production's runner, and the runner its fetcher |
 
@@ -6174,7 +6174,18 @@ The builder asked on December 21: "Okay let's deploy the AI material to prod." T
 | Three copies of the app and two of the runner could hold 25 connections, against about 22 usable | The runner's pool is 2, so the most is 19. `test/connection-budget.test.ts` (2 tests) and `server/test/database/pool-size.test.ts` (2) failed first and pass now. No run needs two connections at once: the 531 runner tests also passed with every pool cut to 1 |
 | The Product Page said that the app calls no paid AI service, or that AI comes later | Seven passages in `docs/index.html` now say that checks and drafts run in the app |
 
-The terms, the limits on jobs, and the free credits weren't changed, because they are the builder's to decide.
+The builder then approved six things: "Approve all six."
+
+| Approved | What was done |
+|---|---|
+| The release's edit | Committed as it was held |
+| The edits to 11 existing test files, and a comment in `e2e/support/production.ts` | Committed as they were held. No other existing test was changed |
+| 3 AI jobs at once for one person (K-04) | A fourth start of any kind is refused with `running_limit` while 3 are queued or running, on any steelman. Nothing is spent, and a job that ends frees its place. The page says "You can have 3 AI jobs running at once. Try again when one finishes." `server/test/api/jobs-at-once.test.ts`, `server/test/simulation/jobs-at-once-races.test.ts`, `web/test/jobs-at-once.test.ts`, and `e2e/jobs-at-once.spec.ts` cover it, with starts pressed together and with Check at 1280 and 375 px |
+| Two sentences of the terms (M-11) | "This section applies only where Steelman offers AI." and "The parts about buying and refunds apply only where Steelman sells credits." The page says it was updated on December 21. The Product Page no longer says that the terms are unwritten |
+| Decision record 010 | Accepted |
+| The approval label, and merging to staging | On the pull request |
+
+With everything in, 4,494 vitest tests in 503 files and 170 browser tests in 16 files about AI, drafts, checks, credits, and the terms passed, with typecheck and ESLint. The rest of the browser suite runs on the pull request. Accepted for now: about ten accounts could use up the $5 a day, and the key's limit bounds the loss.
 
 ## Limits
 
