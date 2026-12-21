@@ -263,7 +263,7 @@ Everything else AI needs has been in place since December 18: the queue, the fet
 
 **Decision records.** 010 (the runner and the fetcher) is a draft, and this release depends on it ("Decide first"). 008 (payments), 009 (agents), and 011 (seats) are drafts that this release doesn't need.
 
-**The Product Page.** `docs/index.html` now says that the AI evidence check and AI drafts run in the app. GitHub Pages publishes it when the pull request merges, so the page is ahead of production until you release. It also still says that the terms are unwritten, which stopped being true with pull request 256.
+**The Product Page.** `docs/index.html` now says that the AI evidence check and AI drafts run in the app. GitHub Pages publishes it when the pull request merges, so the page is ahead of production until you release. It no longer says that the terms are unwritten.
 
 **Security.** Before access widens beyond the class, the reviews ask for a load balancer with Cloud Armor, full holds on new members, a privacy review by someone qualified or your written waiver, names that can't pose as Steelman (F23), a narrower GitHub token for agents and a stricter protected-files check (F27), and no administrator bypass on releases (F28).
 
