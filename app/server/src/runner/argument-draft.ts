@@ -128,16 +128,18 @@ export function cutAtWord(text: string, max: number): string {
 //           and model (kind "check" through the gateway, checkCitations). A
 //           page it says "supports" or "partly" supports the wording, with its
 //           quote found word for word, is kept, and each keeps its own verdict
-//           (the builder's decision of December 17). The argument still needs
-//           one that says "supports". With none the job ends no_citation.
+//           (the builder's decision of December 17). One of either is enough
+//           (the builder's decision of December 21). With none the job ends
+//           no_citation.
 //
 // One rewrite (the builder's decision of December 17; plans/build-plan.md,
 // M4g). When every citation was checked, none supports the draft, and a check
 // said "partly" with its quote on the page, the draft's model gets one call to
 // narrow the claim to what the first such page says, or to give up. Code
 // judges the answer (judgeRewrite), and one more evidence check of that page
-// must say "supports" with its quote. Anything else ends no_citation, as the
-// draft would have ended without it, except a cost over the cap, a stop, or
+// must say "supports" with its quote. Anything else posts the draft as it was
+// first written, with the pages its own first check kept as "partly" (the
+// builder's decision of December 21), except a cost over the cap, a stop, or
 // a steelman that no longer takes the draft. There is never a second rewrite:
 // the job is marked before the call, only while it runs and holds no mark, so
 // a runner that died, or a second one, can't start another. The mark, with
@@ -286,7 +288,7 @@ export async function checkCitations(
   return { status: "checked", kept, allChecked, costUsd, model, calls };
 }
 
-/** Whether a kept page supports the wording whole, which a side's draft needs one of to be posted. */
+/** Whether a kept page supports the wording whole. A side's draft with none is rewritten once before it posts. */
 const supported = (kept: readonly KeptCitation[]): boolean => kept.some((one) => one.outcome === "supports");
 
 /** How many of the kept pages support the wording only partly, as a count a job records, or nothing when none does. */
@@ -391,6 +393,9 @@ export interface ArgumentDraftCounts {
   rewriteCostUsd?: number;
 }
 
+/** How a draft that posted did so: with a page that supports it whole, once rewritten, or with pages that only partly support it. */
+export type PostedEnding = "supported" | "rewritten" | "partly";
+
 /**
  * How a draft's rewrite ended: posted with its page (kept), refused by code, not kept by its check, a rewrite call that was
  * refused or failed, or a check of it that was refused, failed, or wasn't sent (check_failed).
@@ -404,6 +409,8 @@ export interface ArgumentDraftLine extends ArgumentDraftCounts {
   job: string;
   status: RunResult["status"];
   reason?: RunFailure;
+  /** The draft's one ending, so a count by this word says how often each happens: how it posted, why it failed, or that it was ended meanwhile. */
+  ending: PostedEnding | RunFailure | "ended_meanwhile";
   modelCalls: number;
   checkCalls: number;
   costUsd: number;
@@ -421,6 +428,8 @@ interface Tally extends ArgumentDraftCounts {
   checkCalls: number;
   costUsd: number;
   rewriteEnded?: RewriteEnding;
+  /** How it posts, set just before its save. */
+  ending?: PostedEnding;
 }
 
 const COUNTS = ["searches", "pagesFound", "pagesRead", "pagesLeftOut", "citations", "citationsKept", "citationsPartly", "rewrites", "rewriteInputTokens", "rewriteOutputTokens", "rewriteCostUsd"] as const satisfies readonly (keyof ArgumentDraftCounts)[];
@@ -599,10 +608,12 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
   let final = { wording, context, model, kept: checked.kept, checkModel: checked.model };
 
   // Rewrite once, when no page backs the draft whole and one backs it partly. Nothing below runs twice.
-  if (!supported(checked.kept)) {
-    const partly = checked.kept[0];
-    if (!partly || !checked.allChecked || !fits(2 * MODEL_STEP_MS)) return await fail("no_citation");
-    // The rewrite's worst case must fit what is left once its check's is set aside. The gateway sends nothing otherwise.
+  const partly = checked.kept[0];
+  if (!partly) return await fail("no_citation");
+  // Unless the rewrite ends in a page that supports it whole, `final` stays the draft and the pages its own check kept
+  // (the builder's decision of December 21). Its room: both calls must fit the time, and its worst case the cost cap,
+  // once its check's worst case is set aside. The gateway sends nothing otherwise.
+  if (!supported(checked.kept) && checked.allChecked && fits(2 * MODEL_STEP_MS)) {
     const roomUsd = plus(plus(capUsd, -tally.costUsd), -checkRoomUsd({ question, side: side.name, sourceText: partly.page.text, address: partly.page.finalUrl }));
     stopReason = await stopNow();
     if (stopReason) return await fail(stopReason);
@@ -619,32 +630,33 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
       // that was sent keeps the mark, even when OpenRouter turned it away at no cost (openrouter-failures.ts).
       delete tally.rewrites;
       await record(null);
-      return await fail("no_citation");
+    } else {
+      tally.modelCalls++;
+      tally.rewriteCostUsd = rewrote.costUsd;
+      if (rewrote.counts) Object.assign(tally, { rewriteInputTokens: rewrote.counts.inputTokens, rewriteOutputTokens: rewrote.counts.outputTokens });
+      const rewriteFailure = spent(rewrote);
+      await record(countsOf(tally));
+      if (rewriteFailure === "over_cap") return await fail("over_cap");
+      const judged = rewrote.status === "answered" ? judgeRewrite(rewrote.output, { side: side.name, draft: wording, sideWordings }) : rewrote.status;
+      if (typeof judged === "string" || rewrote.status !== "answered") tally.rewriteEnded = judged as RewriteEnding;
+      else {
+        const second = await check(judged.wording, [{ page: partly.page, title: partly.title }]);
+        // Stopped, or no longer allowed. A check that only ran out of time leaves the draft to post.
+        if (second.status === "ended_meanwhile" && (stopReason || fits(MODEL_STEP_MS))) return await endedEarly();
+        if (second.status === "failed" && second.reason === "over_cap") return await fail("over_cap");
+        if (second.status === "checked" && supported(second.kept)) {
+          tally.rewriteEnded = "kept";
+          final = { ...judged, model: rewrote.model, kept: second.kept, checkModel: second.model };
+        } else {
+          // A check that failed, or wasn't sent, says nothing about the page.
+          tally.rewriteEnded = second.status !== "checked" || second.calls === 0 ? "check_failed" : "not_kept";
+        }
+      }
     }
-    tally.modelCalls++;
-    tally.rewriteCostUsd = rewrote.costUsd;
-    if (rewrote.counts) Object.assign(tally, { rewriteInputTokens: rewrote.counts.inputTokens, rewriteOutputTokens: rewrote.counts.outputTokens });
-    const rewriteFailure = spent(rewrote);
-    await record(countsOf(tally));
-    if (rewriteFailure === "over_cap") return await fail("over_cap");
-    const judged = rewrote.status === "answered" ? judgeRewrite(rewrote.output, { side: side.name, draft: wording, sideWordings }) : rewrote.status;
-    if (typeof judged === "string" || rewrote.status !== "answered") {
-      tally.rewriteEnded = judged as RewriteEnding;
-      return await fail("no_citation");
-    }
-    const second = await check(judged.wording, [{ page: partly.page, title: partly.title }]);
-    if (second.status === "ended_meanwhile") return await endedEarly();
-    if (second.status === "failed" && second.reason === "over_cap") return await fail("over_cap");
-    if (second.status === "failed" || !supported(second.kept)) {
-      // A check that failed, or wasn't sent, says nothing about the page.
-      tally.rewriteEnded = second.status === "failed" || second.calls === 0 ? "check_failed" : "not_kept";
-      return await fail("no_citation");
-    }
-    tally.rewriteEnded = "kept";
-    final = { ...judged, model: rewrote.model, kept: second.kept, checkModel: second.model };
   }
   tally.citationsKept = final.kept.length;
   Object.assign(tally, partlyCount(final.kept));
+  tally.ending = tally.rewriteEnded === "kept" ? "rewritten" : supported(final.kept) ? "supported" : "partly";
 
   // Save, as the asker's own write, and end the job in the same transaction.
   const costUsd = tally.costUsd;
@@ -689,7 +701,7 @@ async function runArgumentDraft(services: Services, gateway: Gateway, reader: Re
 
 /** The reasons a draft ends that are no fault: the log calls them INFO, and every other failure a WARNING. */
 const QUIET_REASONS: readonly RunFailure[] = ["nothing_found", "not_new", "no_citation", "option_gone", "ai_turned_off", "no_longer_allowed"];
-/** The rewrite's endings that are a fault, as in an outage, or a refusal, which the search and the write warn of too. The person reads no_citation, so only the log's WARNING says it. */
+/** The rewrite's endings that are a fault, as in an outage, or a refusal, which the search and the write warn of too. The draft still posts, so only the log's WARNING says it. */
 const REWRITE_FAULTS: readonly RewriteEnding[] = ["refused", "failed", "check_failed"];
 
 /** The side's argument draft, for the runner (runJob's `kinds.argument_draft`). */
@@ -708,12 +720,14 @@ export function argumentDraftRunner({ reader, ids, log = printArgumentDraftLine 
     }
     const reason = result.status === "failed" ? result.reason : undefined;
     const { modelCalls, checkCalls, costUsd, rewriteEnded } = tally;
+    const fault = (reason !== undefined && !QUIET_REASONS.includes(reason)) || (rewriteEnded !== undefined && REWRITE_FAULTS.includes(rewriteEnded));
     log({
-      severity: reason !== undefined && (!QUIET_REASONS.includes(reason) || (rewriteEnded !== undefined && REWRITE_FAULTS.includes(rewriteEnded))) ? "WARNING" : "INFO",
+      severity: fault ? "WARNING" : "INFO",
       message: "The runner finished an argument draft.",
       job,
       status: result.status,
       ...(reason === undefined ? {} : { reason }),
+      ending: reason ?? (result.status === "done" ? tally.ending! : "ended_meanwhile"),
       ...countsOf(tally),
       modelCalls,
       checkCalls,
