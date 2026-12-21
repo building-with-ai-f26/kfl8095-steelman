@@ -27,6 +27,12 @@
 export type Environment = "local" | "staging" | "production";
 export type GatewayName = "fake" | "openrouter";
 
+/**
+ * The most database connections one copy of the runner holds. A run asks for one at a time and holds none while a model
+ * or a page answers, so the 4 jobs a copy runs at once share 2 with only short waits.
+ */
+export const RUNNER_CONNECTIONS = 2;
+
 /** A setting that passed, with what it means, or the sentence that refuses it. */
 export type Checked<T> = { ok: true; value: T } | { ok: false; sentence: string };
 
