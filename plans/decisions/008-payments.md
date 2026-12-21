@@ -46,7 +46,7 @@ The audit of December 16 also limited one person's unpaid AI jobs to 50¢ a day,
 
 - **It counts as nothing** when OpenRouter turned the call away before any work (400, 401, 402, 403, 404, and 429), or when no connection was made. If such an answer does report a cost, that cost counts.
 - **It still counts its worst case** when the call may have run: a timeout, a connection dropped after sending, a 408, a 5xx, and an error inside a 200. So an outage that answers with a 5xx still uses up a person's 50¢.
-- **Someone who makes calls fail on purpose is still limited.** A person may start 20 jobs an hour, 5 of them drafts, whatever becomes of them. Each start needs the credits, and each running job counts at its cap toward the $5 a day. A draft that fails after a paid search still counts the search.
+- **Someone who makes calls fail on purpose is still limited.** A person may start 20 jobs an hour, 5 of them drafts, whatever becomes of them, and since December 21 may have at most 3 at once. Each start needs the credits, and each running job counts at its cap toward the $5 a day. A draft that fails after a paid search still counts the search.
 - **The builder hears when the key fails.** A 401, or a 403 about the key, and a key or account out of money each print one line with a fixed sentence, the job, and the status. An alert on each emails the builder at most once a day. A moderation flag or a guardrail, which a person's own text can cause, prints nothing.
 
 *Read on December 17:* OpenRouter's page says that requests that fail before processing return a status other than 200, and that a model that writes nothing may still be billed for its prompt ([errors](https://openrouter.ai/docs/api/reference/errors-and-debugging)). *Not confirmed:* the page doesn't say in so many words that each of these six statuses is free, so compare the key's usage with the jobs' costs after the first one.
@@ -86,7 +86,7 @@ Jobs that fail or are stopped give their credits back, so they aren't in that ta
 
 - Each account needs an address that receives a code, or a Google account. One address has one account, but Gmail's dotted and plus-tagged forms count as different addresses.
 - One network may ask for 30 codes an hour on each running copy of the service, and Resend's free plan sends 100 emails a day. Google sign-ups have no such limit.
-- An account may start 20 jobs an hour, 5 of them drafts.
+- An account may start 20 jobs an hour, 5 of them drafts, and since December 21 it may have at most 3 queued or running at once.
 - All models together may cost $5 a day, about $158 a month with OpenRouter's fee. This is the real limit on the money. Two accounts at the caps, or ten accounts failing on purpose, could use up a day, and then AI stops until the next day for everyone, people who paid included.
 
 **Deleting an account and signing up again gives 25 more,** because deletion erases the address and nothing remembers it. The simplest fix is to keep a keyed hash of a deleted account's address and give that address no second grant. It changes what is kept about people, so the builder decides, and the privacy page would have to say it.

@@ -822,6 +822,8 @@ export type TestJobAnswer =
   | { status: "refused"; reason: "ai_off"; offBy: AiOffBy }
   | { status: "refused"; reason: "short"; price: number; balance: number }
   | { status: "refused"; reason: "hourly_limit"; limit: number }
+  /** The person already has the most jobs one person may have queued or running at once. */
+  | { status: "refused"; reason: "running_limit"; limit: number }
   | { status: "refused"; reason: "daily_ceiling" }
   /** The person's stopped and failed jobs, which cost them nothing, have cost Steelman the most a day allows. */
   | { status: "refused"; reason: "unpaid_limit" }

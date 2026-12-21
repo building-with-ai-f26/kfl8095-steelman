@@ -222,6 +222,7 @@ gcloud run jobs update steelman-operator --project steelman-production --region 
 | The key's own limit on OpenRouter | $20 in all, as long as it never resets (steps 2 and 4). It is the hard one |
 | Everyone together | $5 a day (UTC), counting each queued or running job at its cap: 9.5¢ for a check, 9¢ for a draft with Search off, and 54¢ with Search on. The next start is refused, and you get an email. One UTC day can reach about $10, because jobs started before midnight stop counting toward the new day when they end |
 | One person's starts | 20 jobs an hour, 5 of them drafts |
+| One person's jobs at once | 3 queued or running, on every steelman together. Three drafts with Search on hold $1.62 of the day's $5 while they run |
 | One person's unpaid jobs | 50¢ a day of jobs that failed or were stopped, and then no more starts that day. It starts again every day, so about ten accounts could use up the $5 for everyone, every day, and keep their credits |
 | Free credits | 25 for each email address, once ever. Nobody can buy more while payments are off |
 

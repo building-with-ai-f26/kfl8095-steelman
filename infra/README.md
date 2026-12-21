@@ -487,8 +487,8 @@ request, and apply it. The fake model posts its made-up checks and drafts to ste
 
 **What limits the spending.** The key's own limit is the hard one. In the app, all jobs together may cost $5 a day
 (UTC), counting each running job at its cap: 9.5¢ for a check, 9¢ for a draft with Search off, and 54¢ for one with
-Search on. One person may start 20 jobs an hour, 5 of them drafts, and is refused for the day once their failed and
-stopped jobs have cost 50¢. Staging's credits cost nothing, because Stripe's test cards buy them, so anyone who can
+Search on. One person may start 20 jobs an hour, 5 of them drafts, and may have 3 queued or running at once. They are
+refused for the day once their failed and stopped jobs have cost 50¢. Staging's credits cost nothing, because Stripe's test cards buy them, so anyone who can
 sign in to staging can spend the key's money up to these limits.
 
 **When the key is refused or out of money,** each job fails, its credits come back, and the person reads a sentence
