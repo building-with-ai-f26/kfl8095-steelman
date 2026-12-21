@@ -189,7 +189,7 @@ gcloud run services update steelman --project steelman-staging --region us-centr
 
 ## The AI job runner (M4c-6)
 
-This apply adds what AI jobs run on (decision record 010). It isn't applied yet, and staging comes first:
+This apply adds what AI jobs run on (decision record 010). Staging has it since December 14 and production since December 18:
 
 - **Cloud Tasks' API and one queue,** `steelman-ai-jobs`. It tries a task at most 3 times, about 10 and then 20
   seconds apart, and sends at most 8 at once. Its retries have no time limit (`max_retry_duration = "0s"`), since
@@ -228,8 +228,8 @@ Between the apply and 207's deploy, the service already has its queue settings a
 to anything, so a test job started then is counted as delivered and stays queued until the sweep refunds it 30
 minutes later.
 
-Production's apply can wait for M4e. The runner refuses to start with the fake gateway in production, so the
-release doesn't deploy it yet.
+Production's apply made the same parts on December 18, with AI off. The release deploys the runner since the change of
+December 21 ("Real AI in production", below).
 
 ## Stripe for buying credits (M4d-9)
 
@@ -327,7 +327,7 @@ while `ai_model_on` is off, so production can't sell credits that nothing spends
 ## The fetcher and the OpenRouter key (M4e-9)
 
 This apply adds what the evidence check reads sources and calls the model with (decision record 010). Staging's
-apply ran on December 14, with `ai_model_on` off, and production's hasn't run.
+apply ran on December 14 and production's on December 18, both with `ai_model_on` off.
 
 - **One account with no rights.** `steelman-fetcher` holds no role on the project, no secret, and no right on any
   other resource. The fetcher opens addresses that somebody else supplied, so a trick address that reaches the
@@ -343,7 +343,7 @@ apply ran on December 14, with `ai_model_on` off, and production's hasn't run.
   runner on the image it already runs.
 - **A secret,** `openrouter-api-key`, which starts as the placeholder `not-set-yet`. Only `steelman-runner` may
   read it: the service, the tasks account, the migrations, the deploy account, and the fetcher can't.
-- **A switch,** `ai_model_on`, which staging sets to `true` and production to `false`. Only when it is `true` does the runner get the key
+- **A switch,** `ai_model_on`, which staging sets to `true` since December 17 and production since December 21. Only when it is `true` does the runner get the key
   as `OPENROUTER_API_KEY` and `AI_GATEWAY=openrouter`. Until then it keeps the fake gateway.
 
 Pull request 207 (branch `m4c-deploy-runner`) carries the deploy edits for both the runner and the fetcher, as the
@@ -351,7 +351,7 @@ builder approved on December 14. Its staging deploy deploys `steelman-runner` an
 same digest, after the new version's smoke test and before the traffic moves, and the deploy account may act as
 both services' accounts. No invoker grant in the Terraform names the deploy account, so neither deploy step calls
 its service: each step's smoke test is that `gcloud run deploy` fails when the new version doesn't become ready.
-The release doesn't change (see "Production waits" below). Pull request 206, which carries the runner's code, and
+The release didn't change then (see "Real AI in production" below). Pull request 206, which carries the runner's code, and
 pull request 210, which carries M4e's code and this Terraform, have merged. Every step below is the builder's, in
 this order.
 
@@ -487,9 +487,9 @@ request, and apply it. The fake model posts its made-up checks and drafts to ste
 
 **What limits the spending.** The key's own limit is the hard one. In the app, all jobs together may cost $5 a day
 (UTC), counting each running job at its cap: 9.5¢ for a check, 9¢ for a draft with Search off, and 54¢ for one with
-Search on. One person may start 20 jobs an hour, 5 of them drafts, and is refused for the day once their failed and
-stopped jobs have cost 50¢. Staging's credits cost nothing, because Stripe's test cards buy them, so anyone who can
-sign in to staging can spend the key's money up to these limits.
+Search on. One person may start 20 jobs an hour, 5 of them drafts, and may have 3 queued or running at once. They are
+refused for the day once their failed and stopped jobs have cost 50¢. Staging's credits cost nothing, because Stripe's
+test cards buy them, so anyone who can sign in to staging can spend the key's money up to these limits.
 
 **When the key is refused or out of money,** each job fails, its credits come back, and the person reads a sentence
 such as "AI couldn’t check this wording, and your credit came back." You get one email, "OpenRouter refused the key, so
@@ -507,18 +507,46 @@ gh workflow run deploy-staging.yml --repo building-with-ai-f26/kfl8095-steelman
 that timed out or answered with a 5xx, counts at its worst case, about 10¢ for a search. So after five failed drafts
 with Search on, that person can't start another job until the next day (UTC). Record 008 says what counts.
 
-**Production waits for the build plan's gate for the real model.** The release doesn't deploy the runner or the
-fetcher yet. The runner refuses the fake gateway in production, so a release that deployed it while production's
-gateway is still the fake would fail at that step every time. The release learns to deploy `steelman-runner` and
-`steelman-fetcher` at the production gate, as its own change, once production's apply has run with a real key in
-its `openrouter-api-key` and `ai_model_on` set to `true`. For production's apply, follow steps 2 and 5 to 9 with
-`production` and `steelman-production` in place of `staging` and `steelman-staging`, and skip the database start,
-since production's database is always on.
+**Real AI in production.** `infra/production/main.tf` sets `ai_model_on` to `true` since December 21, when the builder
+asked for it. Nothing changes in Google Cloud until the builder applies it, and `plans/production-release.md` has every
+command in order. Production differs from staging in four ways:
 
-Production's service gets `AI_QUEUE`, `AI_RUNNER_URL`, and `AI_TASKS_ACCOUNT` only when `ai_model_on` is `true`, so AI
-stays off there until then. The apply that turns it on leaves the runner on Google's sample image until a release
-deploys it. A job started in between never runs, and the sweep gives its credits back after 30 minutes. So merge the
-release's change first, and release straight after the apply. Turn `payments_on` on only once a check has finished.
+- **The apply can't tell a bad key.** Production's runner is on Google's sample image until a release deploys it, and the
+  sample reads no key. So ask OpenRouter about the stored key before the apply, as step 7 does. A placeholder or a key of
+  the wrong shape is found only by the release, which stops at the runner's step.
+- **The apply shows AI's controls before anything can run them.** Production's service gets `AI_QUEUE`, `AI_RUNNER_URL`, and
+  `AI_TASKS_ACCOUNT` only while `ai_model_on` is `true`, and the version that gets them takes all the traffic at once. A
+  job started before the release has deployed the runner never runs, and the sweep gives its credits back after 30
+  minutes. So merge the release's change first, and release straight after the apply.
+- **The release deploys the runner and the fetcher,** as the staging deploy does: the same digest and start commands,
+  after the new version's smoke test and before the traffic moves. The runner refuses the fake gateway, the placeholder,
+  and a key of the wrong shape, so each of them stops the release before anyone is sent to the new version.
+- **`AI_GATEWAY=fake` doesn't work there.** The runner refuses it in production, so staging's command for going back to
+  the fake model fails, and the runner keeps the real one.
+
+Turn `payments_on` on only once a check has finished in production.
+
+**Turning real AI off in production.** To stop all spending at once, disable production's key on
+<https://openrouter.ai/settings/keys>. The page still shows AI, and every job then fails and gives its credits back. To
+hide AI and refuse every new job, take the queue's settings off the service, which takes about a minute:
+
+```bash
+gcloud run services update steelman --project steelman-production --region us-central1 --remove-env-vars AI_QUEUE,AI_RUNNER_URL,AI_TASKS_ACCOUNT
+```
+
+This starts a new version on the image that already serves, and it takes the traffic unless a rollback or a failed
+release has pinned the traffic to an older one. Jobs that were already queued still run. One that dies is refunded by the
+daily job, and not after 30 minutes, because with AI hidden nothing else looks for dead jobs. A later release keeps AI hidden,
+and the next Terraform apply in production shows it again.
+
+Don't turn it off by setting `ai_model_on` to `false` and applying. That gives the runner the fake gateway, which it
+refuses, so the apply fails at the runner. Terraform updates the service only after the runner, so the service would keep
+its queue settings and AI would still show. Every release after that would stop at the runner's step too. Keeping AI off
+for longer needs a pull request that also changes the release.
+
+**To replace production's key,** run steps 5 to 7 with `steelman-production` in place of `steelman-staging`, a limit of
+$20, and no reset, since a limit that resets allows another $20 each time. Then run the release again, since the runner reads the key when it starts. The release also brings production to the image that
+staging serves.
 
 ## Taking something down
 

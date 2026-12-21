@@ -230,6 +230,8 @@ export function refusalSentence(answer: Exclude<TestJobAnswer, { status: "starte
       return shortSentence(answer.price, answer.balance, canBuy);
     case "hourly_limit":
       return `You’ve started ${answer.limit} AI jobs in the last hour. Try again later.`;
+    case "running_limit":
+      return `You can have ${answer.limit} AI jobs running at once. Try again when one finishes.`;
     case "daily_ceiling":
       return "Steelman has reached its AI limit for today. Try again tomorrow.";
     case "unpaid_limit":

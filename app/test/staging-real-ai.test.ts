@@ -8,15 +8,15 @@ import { MODELS } from "../server/src/ai/model.ts";
 import { priceOf } from "../server/src/runner/prices.ts";
 
 // Real AI on staging (K-02, K-03, K-04; infra/README.md, "The fetcher and the OpenRouter key"). Staging's root turns
-// ai_model_on on, and production's leaves it off. Read from the Terraform as written: nothing here proves what Google
+// ai_model_on on, and so does production's since December 21, with payments off there. Read from the Terraform as written: nothing here proves what Google
 // holds, which the builder checks after the apply.
 
 const root = (name: string) => readFileSync(join(import.meta.dirname, "..", "..", "infra", name, "main.tf"), "utf8");
 
 describe("real AI on staging", () => {
-  test("K-02, K-04: staging turns ai_model_on on, and production leaves it and payments off", () => {
+  test("K-02, K-04: staging and production turn ai_model_on on, and production leaves payments off", () => {
     expect(root("staging").match(/^\s*ai_model_on\s*=.*$/gm)).toEqual([expect.stringMatching(/=\s*true\b/)]);
-    expect(root("production").match(/^\s*ai_model_on\s*=.*$/gm)).toEqual([expect.stringMatching(/=\s*false\b/)]);
+    expect(root("production").match(/^\s*ai_model_on\s*=.*$/gm)).toEqual([expect.stringMatching(/=\s*true\b/)]);
     expect(root("production")).toMatch(/^\s*payments_on\s*=\s*false\b/m);
   });
 

@@ -10,8 +10,8 @@ import { useTestDatabase } from "../support/database.ts";
 // What each AI draft costs on the job list (K-04, M4f-4): GET
 // /api/account/jobs carries `draftPrices`, by kind, only where drafts are
 // offered, so the row's form draws its toggle and Start's face carries the
-// price. Production leaves it out until record 007 names a draft's model, and
-// so does a service with no queue. Where it's sent, each price is the one a
+// price. Production offers drafts since December 21, and a service with no
+// queue leaves the prices out. Where they're sent, each price is the one a
 // start of that kind charges.
 
 const db = useTestDatabase({ migrated: true });
@@ -49,11 +49,12 @@ describe("the job list's draft prices", () => {
     expect(side.body.balance).toBe(20 - prices.wording_draft - prices.argument_draft);
   });
 
-  test("M4f-4, K-04: in production, the job list leaves the draft prices out", async () => {
+  test("M4f-4, K-04: in production, the job list carries the same draft prices as staging's", async () => {
     const b = await draftBoard(db.client, production, ids);
     const list = await production.call("GET", "/api/account/jobs", b.ben);
     expect(list.status).toBe(200);
-    expect(list.body).not.toHaveProperty("draftPrices");
+    expect(list.body.draftPrices).toEqual((await staging.call("GET", "/api/account/jobs", b.ben)).body.draftPrices);
+    expect(Object.keys(list.body.draftPrices).sort()).toEqual(["argument_draft", "wording_draft"]);
     expect(list.body).toHaveProperty("checkPrice");
   });
 

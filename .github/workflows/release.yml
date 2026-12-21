@@ -5,7 +5,8 @@
 #
 # It copies staging's serving image into production's registry, runs
 # production's migrations, deploys the new version with no traffic at a test
-# address of its own, smoke-tests it there, and only then sends everyone to it.
+# address of its own, smoke-tests it there, deploys the AI job runner and the
+# fetcher from the same image, and only then sends everyone to it.
 #
 # Start it from the Actions tab (Run workflow, on main), or:
 #   gh workflow run release.yml --repo building-with-ai-f26/kfl8095-steelman
@@ -93,6 +94,18 @@ jobs:
       - name: Smoke test the new version, before anyone is sent to it
         working-directory: app
         run: npx tsx server/src/smoke-cli.ts "$CANDIDATE"
+
+      # The AI job runner and the fetcher (K-02; plans/decisions/010-runner-and-fetcher.md) run the same image, each with
+      # its own start command, as in deploy-staging.yml. They go here, after the new version passed its smoke test and
+      # before anyone is sent to it. Both are private and the deploy account may call neither, so each step is its own
+      # smoke test: `gcloud run deploy` fails when the new version doesn't become ready. The runner refuses to start on
+      # the fake gateway, on the placeholder key, or on a key of the wrong shape, so production's Terraform must have
+      # ai_model_on on and a real key in openrouter-api-key before a release (infra/README.md).
+      - name: Deploy the AI job runner from the same image, before anyone is sent to the new version
+        run: gcloud run deploy steelman-runner --project "$PROJECT" --region "$REGION" --image "$DIGEST" --command=node --args=server/dist/runner.mjs --quiet
+
+      - name: Deploy the fetcher from the same image, before anyone is sent to the new version
+        run: gcloud run deploy steelman-fetcher --project "$PROJECT" --region "$REGION" --image "$DIGEST" --command=node --args=server/dist/fetcher.mjs --quiet
 
       - name: Send everyone to the new version, and give the daily and operator jobs their image
         run: |

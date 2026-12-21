@@ -8,9 +8,9 @@
 //
 //   APP_ENVIRONMENT  local when the process isn't deployed. A deployed
 //                    service without AI's queue settings starts without it,
-//                    as production and staging do today, until the builder's
-//                    Terraform apply adds it. A deployed runner, and a
-//                    deployed service with the queue settings, must have it.
+//                    with AI off. A deployed runner, and a deployed service
+//                    with the queue settings, must have it. Terraform sets it
+//                    on both.
 //   AI_GATEWAY       fake when the environment is local. Anywhere else it
 //                    must be set (Terraform sets it on the runner).
 //   OPENROUTER_API_KEY  needed only when AI_GATEWAY is openrouter.
@@ -26,6 +26,12 @@
 
 export type Environment = "local" | "staging" | "production";
 export type GatewayName = "fake" | "openrouter";
+
+/**
+ * The most database connections one copy of the runner holds. A run asks for one at a time and holds none while a model
+ * or a page answers, so the 4 jobs a copy runs at once share 2 with only short waits.
+ */
+export const RUNNER_CONNECTIONS = 2;
 
 /** A setting that passed, with what it means, or the sentence that refuses it. */
 export type Checked<T> = { ok: true; value: T } | { ok: false; sentence: string };

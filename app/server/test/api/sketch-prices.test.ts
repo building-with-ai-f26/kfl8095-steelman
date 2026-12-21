@@ -30,9 +30,9 @@ describe("the job list's prices of drafts without sources", () => {
     expect(side.body.balance).toBe(20 - prices.wording_sketch - prices.argument_sketch);
   });
 
-  test("M4g-8, K-04: in production, the job list leaves them out", async () => {
+  test("M4g-8, K-04: in production, the job list carries them too", async () => {
     const b = await draftBoard(db.client, production, ids);
     const list = await production.call("GET", "/api/account/jobs", b.ben);
-    expect(list.body).not.toHaveProperty("sketchPrices");
+    expect(list.body.sketchPrices).toEqual({ wording_sketch: 1, argument_sketch: 1 });
   });
 });

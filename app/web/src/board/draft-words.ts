@@ -99,6 +99,7 @@ export function draftRefusal(answer: Exclude<DraftStartAnswer, { status: "starte
     case "signed_out":
     case "ai_off":
     case "hourly_limit":
+    case "running_limit":
     case "daily_ceiling":
     case "unpaid_limit":
       return refusalSentence(answer, canBuy);

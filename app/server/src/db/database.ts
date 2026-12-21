@@ -455,11 +455,15 @@ export function inTransaction<T>(db: Db, work: (trx: Transaction<Database>) => P
 }
 
 /**
- * Opens a pool of connections. At most 5 per service instance, so three
- * instances stay well inside the smallest Cloud SQL's limit (architecture §4).
+ * The most connections one copy of the service holds. The smallest Cloud SQL takes about 25, of which about 22 can be
+ * used. Three copies of the service hold at most 15, and two of the AI job runner at most 4 (RUNNER_CONNECTIONS,
+ * runner/settings.ts), so the daily job and a migration have room (app/test/connection-budget.test.ts).
  */
-export function createDatabase(url: string): Db {
-  const pool = new pg.Pool({ connectionString: url, max: 5 });
+export const SERVICE_CONNECTIONS = 5;
+
+/** Opens a pool of at most `connections` connections, the service's number unless the caller names another. A query past it waits for one to be free. */
+export function createDatabase(url: string, { connections = SERVICE_CONNECTIONS }: { connections?: number } = {}): Db {
+  const pool = new pg.Pool({ connectionString: url, max: connections });
   // The database can end a connection while it sits idle in the pool: Cloud SQL's maintenance does, and so does
   // dropping a test's database. The pool drops it and opens another when next needed; without this listener, Node
   // would treat it as an uncaught error and stop the process. The line names no person: only Postgres's reason.

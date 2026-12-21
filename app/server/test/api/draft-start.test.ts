@@ -110,10 +110,10 @@ describe("starting a wording draft", () => {
     expect((await ask(b, { body: { focus: ` ${"x".repeat(200)} ` } })).status).toBe(200);
   });
 
-  test("M4f-1, K-03: in production the route isn't there until a draft's model is named", async () => {
+  test("M4f-1, K-03: in production the route takes a start, since record 007 names the draft's model", async () => {
     const b = await world();
-    expect(await production.draft(b.board, b.argument, { focus: "" }, b.ben)).toEqual({ status: 404, body: { reason: "not_found" } });
-    expect(await jobCount(b.ben)).toBe(0);
+    expect(await production.draft(b.board, b.argument, { focus: "" }, b.ben)).toMatchObject({ status: 200, body: { job: { kind: "wording_draft" } } });
+    expect(await jobCount(b.ben)).toBe(1);
   });
 });
 

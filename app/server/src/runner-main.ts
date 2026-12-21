@@ -13,7 +13,7 @@ import { CHECK } from "./runner/check-model.ts";
 import { fakeGateway, type Gateway } from "./runner/gateway.ts";
 import { openRouterGateway } from "./runner/openrouter.ts";
 import { buildRunner } from "./runner/server.ts";
-import { readEnvironment, readGateway } from "./runner/settings.ts";
+import { RUNNER_CONNECTIONS, readEnvironment, readGateway } from "./runner/settings.ts";
 import { systemClock, systemIds } from "./system.ts";
 import { checkRunner } from "./runner/check.ts";
 import { priceOf } from "./runner/prices.ts";
@@ -71,7 +71,7 @@ const chosen = chosenGateway(gateway.value);
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) refuse("DATABASE_URL isn't set, so the runner can't reach the job table and doesn't start.");
 
-const db = createDatabase(databaseUrl);
+const db = createDatabase(databaseUrl, { connections: RUNNER_CONNECTIONS });
 const runner = buildRunner({
   services: { db, clock: systemClock },
   gateway: chosen,

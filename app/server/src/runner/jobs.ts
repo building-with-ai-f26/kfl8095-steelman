@@ -10,7 +10,8 @@
 //           in the last hour (M4f-1), for an argument draft the same for
 //           its side (M4g-1), that their credits cover the price, that a new buyer stays under the first
 //           week's limit, that they have started fewer than 20 jobs in the
-//           last hour, and that today's dollars stay under the daily
+//           last hour, that fewer than 3 of their jobs are queued or
+//           running, and that today's dollars stay under the daily
 //           ceiling; then writes the spend and the queued job.
 //   claim   moves a queued job to running, which only one caller can do.
 //   step    names the step a running job is on.
@@ -25,8 +26,9 @@
 // A refusal is an answer, not a thrown error. Time always comes from the
 // app's clock.
 //
-// Both limits are counted from this table. A stopped, failed, or cancelled
-// job still counts toward the person's hourly limit. The daily ceiling adds
+// The limits are counted from this table. A stopped, failed, or cancelled
+// job still counts toward the person's hourly limit, and frees its place
+// among the 3 jobs a person may have at once. The daily ceiling adds
 // the dollars of the jobs started today (UTC) that have ended to the caps of
 // the jobs still queued or running, which may have started on another day.
 // A job that was claimed and ended with no cost recorded (stopped, swept, or
@@ -104,6 +106,12 @@ import type { JobKind } from "./prices.ts";
 
 /** How many jobs one person may start in an hour, whatever became of them. */
 export const HOURLY_JOBS = 20;
+/**
+ * How many jobs one person may have queued or running at once, of every kind and on every steelman (the builder's
+ * decision of December 21). A running job counts at its cap toward the day's ceiling, so without this one person could
+ * hold much of the day's room for everyone at once. A job that ends for any reason frees its place.
+ */
+export const JOBS_AT_ONCE = 3;
 /** The most the whole service may spend on models in one day (UTC), in dollars. */
 export const DAILY_CEILING_USD = 5;
 /** How long a job may wait in the queue before the sweep calls it dead. */
@@ -193,6 +201,8 @@ export type StartRefusal =
   | { reason: "not_found" }
   | { reason: "short"; price: number; balance: number }
   | { reason: "hourly_limit"; limit: number }
+  /** The person already has JOBS_AT_ONCE jobs queued or running. */
+  | { reason: "running_limit"; limit: number }
   | { reason: "daily_ceiling" }
   /** The person's stopped and failed jobs have cost DAILY_UNPAID_USD today. */
   | { reason: "unpaid_limit" }
@@ -382,8 +392,8 @@ async function pastNewBuyerLimit(trx: Trx, person: string, price: number, now: D
  * action on the steelman (ACTION_OF: `vote` for the test job, `check` for a check, `add` for a draft) and it isn't
  * closed, AI is on (with the kind's feature, FEATURE_OF), the revision is on the board (for a check, checkRefusal's
  * checks), for a wording draft the row (rowForDraft), for an argument draft the side (sideForDraft), the credits are held, for a draft its running draft and the
- * drafts' hourly limit (draftLimits), then the credits cover the price, the new buyer's limit, the hourly limit, and the
- * daily ceiling. A start that names `credits`, the price its button showed, is refused with price_changed, after
+ * drafts' hourly limit (draftLimits), then the credits cover the price, the new buyer's limit, the hourly limit, the
+ * unpaid jobs' limit, the jobs at once, and the daily ceiling. A start that names `credits`, the price its button showed, is refused with price_changed, after
  * kind_paused, when that isn't the price now (M4j-5). `promptVersion` is recorded on the job, for a check the version of the check's prompt and model it was
  * started for (runner/check-model.ts). A wording draft takes its argument, and an argument draft its option, with the
  * asker's note, `focus`, which is kept only when it isn't empty.
@@ -481,6 +491,16 @@ export async function startJob(
     if (Number(lastHour.n) >= HOURLY_JOBS) return { status: "refused", reason: "hourly_limit", limit: HOURLY_JOBS };
 
     if (await pastUnpaidLimit(trx, person, now)) return { status: "refused", reason: "unpaid_limit" };
+
+    // The jobs at once, counted under the same hold as the hourly limit, so the person's starts take turns here. It
+    // comes after the limits that a job finishing wouldn't lift, since its answer says to wait for one to finish.
+    const active = await trx
+      .selectFrom("ai_job")
+      .select((eb) => eb.fn.countAll<string>().as("n"))
+      .where("asked_by", "=", person)
+      .where("state", "in", ACTIVE)
+      .executeTakeFirstOrThrow();
+    if (Number(active.n) >= JOBS_AT_ONCE) return { status: "refused", reason: "running_limit", limit: JOBS_AT_ONCE };
 
     // 6. The daily ceiling, counted under its own lock, so two people's starts take turns here.
     await sql`select pg_advisory_xact_lock(${DAILY_CEILING_LOCK})`.execute(trx);

@@ -793,8 +793,8 @@ export interface AccountJobs {
   /** What an evidence check costs (M4e-8), for the Check button's face. The service always sends it. */
   checkPrice?: number;
   /**
-   * What each AI draft costs (M4f-4), by kind, only where drafts are offered: outside production, until record 007 names
-   * a draft's model. The form's toggle is drawn only for a kind listed here, and Start's face carries its price.
+   * What each AI draft costs (M4f-4), by kind, only where drafts are offered: wherever the service has AI's queue. The
+   * form's toggle is drawn only for a kind listed here, and Start's face carries its price.
    */
   draftPrices?: { wording_draft: number; argument_draft: number };
   /** The prices of the drafts without sources where drafts are offered (M4g-8), which the forms start when Search is off. */
@@ -822,6 +822,8 @@ export type TestJobAnswer =
   | { status: "refused"; reason: "ai_off"; offBy: AiOffBy }
   | { status: "refused"; reason: "short"; price: number; balance: number }
   | { status: "refused"; reason: "hourly_limit"; limit: number }
+  /** The person already has the most jobs one person may have queued or running at once. */
+  | { status: "refused"; reason: "running_limit"; limit: number }
   | { status: "refused"; reason: "daily_ceiling" }
   /** The person's stopped and failed jobs, which cost them nothing, have cost Steelman the most a day allows. */
   | { status: "refused"; reason: "unpaid_limit" }
@@ -1074,12 +1076,15 @@ export interface PublicConfig {
   analytics: { key: string; host: string } | null;
   /**
    * Which AI actions this service would accept a start of (K-04, Dec 17), so the web app shows AI's controls only where
-   * they work. Left out where it would accept none, as in production until AI's queue is set up there.
+   * they work. Left out where it would accept none, which is a service with no queue.
    */
   ai?: AiStarts;
 }
 
-/** The AI a service can start: evidence checks wherever it has a queue, and drafts wherever it also has a model for them. */
+/**
+ * The AI a service can start: evidence checks and drafts, each wherever it has a queue. They are told apart because a
+ * version from before December 21 starts checks and no drafts in production, and a rollback can bring one back.
+ */
 export interface AiStarts {
   checks: boolean;
   drafts: boolean;
