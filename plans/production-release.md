@@ -11,8 +11,7 @@ Every step is the builder's, and the commands run from the repository's root. Th
 ## Decide first
 
 1. **The key's limit (decided: $20).** It is the only hard cap on what AI can spend, and it protects only if it never resets. The app allows about $5 a day, so $20 could be used up in four busy days. You can raise it on OpenRouter's page at any time without changing the key.
-2. **Record 010 is still a draft.** The build plan's gate for the real model (M4e) asks for it to be decided before production. It describes the private runner and fetcher that staging has used since December 14. If you accept it, say so, and the agent records your words.
-3. **Who can reach AI.** Anyone can sign up, and each email address gets 25 free credits once. One person with many addresses can still use up the $5 a day for everyone.
+2. **Who can reach AI.** Anyone can sign up, and each email address gets 25 free credits once. One person with many addresses can still use up the $5 a day for everyone.
 
 ## The steps
 
@@ -261,7 +260,7 @@ Everything else AI needs has been in place since December 18: the queue, the fet
 
 ## Still open
 
-**Decision records.** 010 (the runner and the fetcher) is a draft, and this release depends on it ("Decide first"). 008 (payments), 009 (agents), and 011 (seats) are drafts that this release doesn't need.
+**Decision records.** You accepted 010 (the runner and the fetcher), which this release depends on, on December 21. 008 (payments), 009 (agents), and 011 (seats) are drafts that this release doesn't need.
 
 **The Product Page.** `docs/index.html` now says that the AI evidence check and AI drafts run in the app. GitHub Pages publishes it when the pull request merges, so the page is ahead of production until you release. It no longer says that the terms are unwritten.
 

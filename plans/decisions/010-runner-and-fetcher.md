@@ -1,8 +1,10 @@
 # 010. The job runner's and the fetcher's shape
 
-**Status:** proposed. This is a draft that waits for a test job and real checks on staging, and the builder decides. · **Date:** 2026-12-10 (draft), with the fetcher's half rewritten on 2026-12-11 (M4e-1) · **Details:** [ai-buildout.md §4, "The pieces"](../ai-buildout.md#the-pieces), ["How it runs on what we have"](../ai-buildout.md#how-it-runs-on-what-we-have), [§12](../ai-buildout.md#12-what-stays-with-the-builder)
+**Status:** accepted on December 21, 2026: the private runner and the private fetcher, as proposed. · **Date:** 2026-12-10 (draft), with the fetcher's half rewritten on 2026-12-11 (M4e-1), 2026-12-21 (accepted) · **Details:** [ai-buildout.md §4, "The pieces"](../ai-buildout.md#the-pieces), ["How it runs on what we have"](../ai-buildout.md#how-it-runs-on-what-we-have), [§12](../ai-buildout.md#12-what-stays-with-the-builder)
 
-> **This record is a draft.** The agent wrote what can be known before anything is deployed: the context, the options, and what Google's documentation said on December 10. Nothing here was tried on Google Cloud, because the agent applies no Terraform. The sections marked *for the builder* stay open until the builder applies M4c-6 on staging and runs a test job. The fetcher's half was rewritten on December 11 from M4e's backlog, and it stays open until the builder applies M4e-9 on staging and runs real checks.
+> **December 21, 2026: the builder accepted this record.** The builder was asked for six approvals before AI goes to production, and this record was one of them. The builder wrote: "Approve all six." Staging has used this runner and this fetcher since December 14. The decision is written under "Decision", below.
+
+> **The rest of this record was written before the decision,** and it is kept as it was. The agent wrote what could be known before anything was deployed: the context, the options, and what Google's documentation said on December 10. Nothing here was tried on Google Cloud, because the agent applies no Terraform. The fetcher's half was rewritten on December 11 from M4e's backlog. Where a sentence below says that something waits for the builder, the acceptance settles it as proposed, unless "Open questions" lists it.
 
 ## Context
 Every AI action is a job: it takes minutes, it costs money, and the person may close the tab before it ends. The app has no place for one. It is a single Cloud Run service that anyone on the internet may call, where a request ends at 300 seconds and the CPU stops between requests. Its only background work is three Cloud Run jobs (migrate, daily, and operator), which are the service's image started with another command. Nothing uses Cloud Tasks, and no route checks a Google-signed token.
@@ -89,22 +91,30 @@ The tests run the fetcher on a pretend network and never on Cloud Run, so three 
 - **That the fetcher reaches the public web with no connector.** No page the agent opened says in so many words that a Cloud Run service with no VPC setting reaches the internet. The connector page says that with the default setting, traffic to any address that isn't private goes from Cloud Run to the internet without passing through a VPC ([connectors](https://docs.cloud.google.com/run/docs/configuring/vpc-connectors), opened December 11). A real check that reads a public page shows it.
 - **The share of class sources read from a data centre.** Phase 0 measured it on a laptop, which is an upper bound, because a site may serve a home address more readily than a data centre (§6, finding 1). `check-report` (M4e-7) prints the share read on staging, by kind and by reason, and the price rests on it.
 
-## Smoke-testing a private service (*for the builder*)
+## Smoke-testing a private service
 The deploy's account may deploy and may not call. Two ways, and M4c takes the first:
 
 1. **Don't call the runner from the deploy.** The service's health route says whether the queue is set up, and the smoke test prints it. The real check is a test job on staging after a deploy that touches the runner (AGENTS.md rule 14). No account gains a right.
 2. **Give the deploy's account the right to call the runner, and only the runner.** The smoke test then asks the runner's health route with a token for its address. This lets a role do more than before, so it is the builder's to approve.
 
-## Decision (*for the builder*)
-*The builder writes the decision here after a test job has run on staging: the private runner as proposed, or another option, and which way the runner is smoke-tested. The fetcher's half is decided after real checks on staging ("What the builder decides", at the end).*
+## Decision
+The builder accepted the record on December 21, 2026, as proposed and with no changes:
+
+- **The runner** is the private second service. The deploy doesn't call it, which is the first of the two ways to smoke-test it, so no account gains a right.
+- **The fetcher** is the private third service. Its account has no roles, only the runner calls it, and its ceilings stay as written, 8 requests at a time on 1 GiB included.
+- **The package** is `pdfjs-dist` 6.5.438, loaded only by the fetcher.
+- **No network-layer guard** is added (finding 8).
+- **Text that a browser doesn't show** is read, and the check's panel says so (finding 5). Since December 17 a PDF's text that a reader can't see is left out, except on a page that looks like a scan.
+
+The open questions below stay open. None of them stops the release.
 
 ## Why
 The service is open to everyone, so the question is who checks that a job's request really came from our queue. A private service gives that check to Cloud Run. The runner then has no token code, no key of its own to call with, and no new package, and it can't be reached by a person at all. The same reasoning puts the fetcher in its own service with no rights.
 
-## The order on staging (*for the builder*)
+## The order on staging
 The apply gives the service its queue settings at once, while the runner stays on Google's sample image until a deploy sets its image and start command. The sample answers 200 to anything, so a test job started in between would be handed to it, counted as delivered, and left queued until the sweep refunds it 30 minutes later. So the order is: merge the pull request that carries M4b and M4c, apply the Terraform on staging, merge the pull request with the deploy's edits straight away, and start a test job only after its deploy has finished. Since December 14 that pull request is 207, which carries the deploy's edits for the runner and for the fetcher, so one apply covers both (`infra/README.md`, "The fetcher and the OpenRouter key").
 
-**Production waits.** The Terraform gives the runner the fake gateway everywhere, and the runner refuses to start with it in production. So pull request 207 changes the staging deploy only. The release learns to deploy the runner in M4e, when a real gateway exists, and production's apply can wait until then. *(December 21: the builder asked for AI in production, so the release's deploy steps for the runner and the fetcher are written and wait for the builder's approval, with the order in `plans/production-release.md`.)*
+**Production waits.** The Terraform gives the runner the fake gateway everywhere, and the runner refuses to start with it in production. So pull request 207 changes the staging deploy only. The release learns to deploy the runner in M4e, when a real gateway exists, and production's apply can wait until then. *(December 21: the builder asked for AI in production, so the release's deploy steps for the runner and the fetcher are written, and the builder approved them the same day. The order is in `plans/production-release.md`.)*
 
 ## Open questions
 - **How many jobs at once.** 4 on an instance and 2 instances are guesses, sized so the runner's database connections stay well under what a small Cloud SQL instance allows. M4e measures a real check's memory and time.
@@ -121,7 +131,9 @@ The apply gives the service its queue settings at once, while the runner stays o
 - staging shows that the fetcher can't reach the web without a connector, or that Cloud Run lets a call without the runner's token reach it;
 - the evaluation shows that text a browser doesn't show moves verdicts (finding 5).
 
-## What the builder decides
+## What the builder decided
+*These are the questions as they were put. The builder accepted what the record proposes for each on December 21 ("Decision", above).*
+
 1. **The runner,** after a test job on staging: the private runner as proposed or another option, and which way it is smoke-tested.
 2. **The fetcher,** after real checks on staging: a private third service whose account has no roles, called only by the runner until M4h, with the ceilings above.
 3. **The package:** `pdfjs-dist` 6.5.438 as a run-time package of `server`, loaded only by the fetcher, in a child process with no environment. M4a's hand-written HTML reader stays, so no other package is added.

@@ -155,7 +155,7 @@ This keeps the promise that the gateway can swap providers for everything except
 
 The second audit found that the app has no place for a job to run. Today there is one Cloud Run service. Anyone on the internet may call it, a request ends at 300 seconds, and its CPU stops between requests. The app's only background work runs as three Cloud Run jobs (migrate, daily, and operator), which are the same image started with a different command. Nothing uses Cloud Tasks, and no route checks a Google-signed token.
 
-**Proposed, and confirmed in decision record 010 before the runner is built:**
+**Proposed here, and accepted by the builder in decision record 010 on December 21:**
 
 | What | How | Why |
 |---|---|---|
