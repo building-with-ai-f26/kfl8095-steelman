@@ -125,6 +125,8 @@ export interface DraftCounts {
   citationsKept?: number;
   /** How many of the kept ones support the wording only partly (Dec 17). Left out when none does. */
   citationsPartly?: number;
+  /** 1 when no source backed the draft, so AI wrote this one without sources (Dec 21). Left out otherwise. */
+  withoutSources?: number;
 }
 
 /**
@@ -777,11 +779,15 @@ export interface JobView {
   state: JobState;
   /** The step a running job is on, a key of JOB_STEPS, or null before its first. */
   step: string | null;
-  /** Why it ended, as a word such as "stopped_by_person", or null. */
+  /** Why it ended, as a word such as "stopped_by_person", or null. A done job has one only when it cost less than its price. */
   endedReason: string | null;
   /** Only for a check that gave no verdict (read_nothing) and whose every source ended for one cause: that cause. */
   why?: SharedEnding;
   price: number;
+  /** What it cost in the end, in credits. Left out when that is its price, or when it ended with every credit given back. */
+  paid?: number;
+  /** Set once a draft with Search on found no source and goes on to write one without (K-03, K-04). Left out otherwise. */
+  withoutSources?: true;
   createdAt: string;
   endedAt: string | null;
 }

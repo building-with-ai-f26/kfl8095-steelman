@@ -15,7 +15,10 @@
 //           ceiling; then writes the spend and the queued job.
 //   claim   moves a queued job to running, which only one caller can do.
 //   step    names the step a running job is on.
-//   finish  records what a running job cost and which model ran it.
+//   finish  records what a running job cost and which model ran it. A
+//           draft with Search on that found no source and was written
+//           without one finishes for less (finishForLessIn), with the rest
+//           of its credits given back.
 //   fail, stop, and cancel (a switch, or the steelman's deletion) end a job that is still queued or running and give
 //           its credit back through refundSpend, which refunds a spend once.
 //   sweep   fails and refunds a job that ran past its kind's time cap or
@@ -90,12 +93,14 @@
 // passing the ceiling.
 
 import { sql } from "kysely";
+import type { Kysely } from "kysely";
 import { can, checkMayBeAsked, closedSince, hasReadableSource } from "@steelman/shared";
 import type { Action, AiFeature, AiOffBy, IdSource, Refusal, SharedEnding } from "@steelman/shared";
 import { entryTo, spaceShownTo } from "../access.ts";
 import { aiOn } from "../ai-switches.ts";
 import { newestCheckOf, sharedEndingsOf } from "../check-results.ts";
-import { lockCredits, refundSpend, spendCredits } from "../credits.ts";
+import { chargeLess, lockCredits, refundSpend, spendCredits } from "../credits.ts";
+import type { Database } from "../db/database.ts";
 import { creditLots } from "../payments/lots.ts";
 import { argumentNow } from "../votes.ts";
 import type { Services, Trx } from "../write-path.ts";
@@ -135,6 +140,8 @@ export const NEW_BUYER_DAILY_CREDITS = 235;
  * one job can start the next at once.
  */
 export const DAILY_UNPAID_USD = 0.5;
+/** The note on the refund of a draft that was written without sources, which then cost less (finishForLessIn). */
+export const WITHOUT_SOURCES = "without_sources";
 /** Why a job ended when its steelman was deleted (I-08). */
 const STEELMAN_DELETED = "steelman_deleted";
 /** How many drafts one person may start in an hour, whatever became of them, counted inside HOURLY_JOBS (M4f-1). */
@@ -184,6 +191,10 @@ export interface JobView {
   /** The one cause that every source of a check with no verdict shares. Left out for any other job. */
   why?: SharedEnding;
   price: number;
+  /** What the job cost in the end, in credits, when that is less than its price: it found no source and was written without one. */
+  paid?: number;
+  /** Set once a draft with Search on goes on to write one without sources (K-03, K-04). */
+  withoutSources?: true;
   createdAt: string;
   endedAt: string | null;
 }
@@ -258,10 +269,11 @@ type JobRow = {
   step: string | null;
   ended_reason: string | null;
   price: number;
+  draft_counts: Record<string, number> | null;
   created_at: Date;
   ended_at: Date | null;
 };
-const VIEW_COLUMNS = ["id", "kind", "board_id", "version_id", "rev", "argument_id", "option_id", "state", "step", "ended_reason", "price", "created_at", "ended_at"] as const;
+const VIEW_COLUMNS = ["id", "kind", "board_id", "version_id", "rev", "argument_id", "option_id", "state", "step", "ended_reason", "price", "draft_counts", "created_at", "ended_at"] as const;
 
 function viewOf(row: JobRow): JobView {
   return {
@@ -275,6 +287,7 @@ function viewOf(row: JobRow): JobView {
     step: row.step,
     endedReason: row.ended_reason,
     price: row.price,
+    ...(row.draft_counts?.withoutSources ? { withoutSources: true as const } : {}),
     createdAt: row.created_at.toISOString(),
     endedAt: row.ended_at?.toISOString() ?? null,
   };
@@ -584,6 +597,37 @@ export async function finishJobIn(trx: Trx, job: string, done: { costUsd: number
 }
 
 /**
+ * A running job finished for less than its price, inside the caller's transaction (K-04; the builder's decision of
+ * December 21): as finishJobIn, and in the same transaction the job's whole spend comes back and `credits` are spent
+ * for it (credits.ts chargeLess), so the job, its post, and its credits commit together or not at all. The job row's
+ * lock and its state let only one end reach a job, so Stop, the sweep, Delete account, and a task delivered again never
+ * give the credits back a second time. `reason` stays on the job, which is done, as why it cost less.
+ */
+export async function finishForLessIn(trx: Trx, job: string, done: { costUsd: number; model: string }, less: { credits: number; reason: string }, at: Date): Promise<"done" | "not_running"> {
+  if ((await finishJobIn(trx, job, done, at)) !== "done") return "not_running";
+  const row = await trx.updateTable("ai_job").set({ ended_reason: less.reason }).where("id", "=", job).returning(["spend_entry", "price"]).executeTakeFirstOrThrow();
+  if (row.spend_entry !== null && less.credits < row.price) await chargeLess(trx, { spend: row.spend_entry, credits: less.credits, note: WITHOUT_SOURCES, job, at });
+  return "done";
+}
+
+/**
+ * What each of these done jobs cost in the end, by job, where that is less than its price: its ledger rows added up
+ * (finishForLessIn). A job that paid its whole price isn't listed.
+ */
+export async function paidLess(db: Kysely<Database>, jobs: readonly { id: string; state: string; price: number; ended_reason: string | null }[]): Promise<Map<string, number>> {
+  // Only a done job that says why has cost less: every other done job has no reason.
+  const less = jobs.filter((job) => job.state === ("done" satisfies JobState) && job.ended_reason !== null);
+  if (less.length === 0) return new Map();
+  const rows = await db.selectFrom("credit_ledger").select(["job_id", "amount"]).where("job_id", "in", less.map((job) => job.id)).execute();
+  const paid = new Map<string, number>();
+  for (const job of less) {
+    const spent = -rows.filter((row) => row.job_id === job.id).reduce((sum, row) => sum + row.amount, 0);
+    if (spent < job.price) paid.set(job.id, spent);
+  }
+  return paid;
+}
+
+/**
  * Whether the person's unpaid jobs that ended today (UTC) have cost DAILY_UNPAID_USD. The caller holds their credit
  * account row. Jobs that ended because someone else deleted the steelman aren't their doing, so the first such deletion
  * in a day is excused, with every job of theirs it ended, whatever the steelman. Every later one counts, or two people,
@@ -800,5 +844,9 @@ export async function jobsOf(services: Services, person: string, log: AlertLog =
     .limit(10)
     .execute();
   const why = await sharedEndingsOf(db, ended.filter((job) => job.ended_reason === "read_nothing").map((job) => job.id));
-  return { running: running.map(viewOf), ended: ended.map((job) => ({ ...viewOf(job), ...(why.has(job.id) ? { why: why.get(job.id)! } : {}) })) };
+  const paid = await paidLess(db, ended);
+  return {
+    running: running.map(viewOf),
+    ended: ended.map((job) => ({ ...viewOf(job), ...(why.has(job.id) ? { why: why.get(job.id)! } : {}), ...(paid.has(job.id) ? { paid: paid.get(job.id)! } : {}) })),
+  };
 }

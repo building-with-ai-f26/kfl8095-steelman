@@ -69,6 +69,7 @@ export function aiMarkOf(job: { kind: string; model: string | null; createdAt: D
             ...("citations" in job.counts ? { citations: count(job.counts, "citations") } : {}),
             citationsKept: count(job.counts, "citationsKept"),
             ...("citationsPartly" in job.counts ? { citationsPartly: count(job.counts, "citationsPartly") } : {}),
+            ...("withoutSources" in job.counts ? { withoutSources: count(job.counts, "withoutSources") } : {}),
           }
         : {}),
     },

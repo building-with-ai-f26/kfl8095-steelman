@@ -6187,6 +6187,25 @@ The builder then approved six things: "Approve all six."
 
 With everything in, 4,494 vitest tests in 503 files and 170 browser tests in 16 files about AI, drafts, checks, credits, and the terms passed, with typecheck and ESLint. The rest of the browser suite runs on the pull request. Accepted for now: about ten accounts could use up the $5 a day, and the key's limit bounds the loss.
 
+## December 21 — The production release that turned AI on (K-02, K-03, K-04, M-11)
+
+The builder ran `plans/production-release.md` on December 21. Production had served commit `c3fb914` since December 18.
+
+| Step | Observed result |
+|---|---|
+| Checkout and staging | `main` at `1a11652` (pull request 257). Its staging deploy had succeeded, and the release's two deploy lines were counted (`2`). |
+| The key | It works, with a limit of $20 and $20 left. **Its limit resets each month,** which the steps told the builder to stop on. The builder was told, and applied. So AI can cost at most $20 a month there, and not $20 in all, unless the reset is turned off. |
+| PostHog key in the settings file | Present (`1`). |
+| Version to go back to | `steelman-00018-fad`, which has no AI settings. |
+| Terraform plan and apply | `0 to add, 2 to change, 0 to destroy`, as foreseen: the app gained `AI_QUEUE`, `AI_RUNNER_URL`, and `AI_TASKS_ACCOUNT`, and the runner went from `fake` to `openrouter` and gained a reference to the key's secret. Nothing else changed. |
+| Release run 50903608030 | Every step passed, with the two new ones that deploy the runner and the fetcher. |
+| After the release | `/api/config` says `"ai":{"checks":true,"drafts":true}` and has the PostHog key. `/`, `/terms`, and `/privacy` answer 200. The runner's `AI_GATEWAY` is `openrouter`. |
+| A draft with Search off | It posted, as the builder reported. |
+| A draft with Search on | "AI found no source that supports a new argument, so it wrote none, and your 6 credits came back." The log says 5 pages found, 2 read, 1 cited, 2 checks answered, the rewrite not kept, and 5.24¢. So the model, the fetcher, and the check's model all answer in production. |
+| Check | Two checks ended with no verdict. Each had one source that couldn't be read, and cost nothing. No check from the button has given a verdict in production yet. |
+
+**Not checked:** a verdict from the Check button, the list of what jobs cost, and the daily job's log.
+
 ## December 21 — Check again only when it can help, and why a check gave no verdict (K-02, K-04)
 
 On December 21 the builder used checks on the live site and often got "AI couldn’t judge any source, so your credit came back." Check again was offered at once and usually gave the same answer. They approved three changes: "Build all three." No model was called, and there is no migration.
@@ -6220,6 +6239,23 @@ A reason that isn't sorted counts as one that may pass, and `server/test/runner/
 | The whole vitest suite | 4,524 of 4,526 tests in 507 files passed. The other two are the held ones, and they pass with their edits. Typecheck and ESLint pass |
 | Browser tests about checks, jobs, prices, drafts, and AI on the card | With the held edits applied, 167 of 168 passed. The other, the paywall test at 1280 px in `check-again.spec.ts`, failed once on a busy computer: the page got the panel's answer, but the panel still said it was loading 5 seconds later. The cause isn't known. The paywall test then passed 52 times in 52, over both widths |
 | Not checked | Staging, production, a real model, a real site, a real phone, and a screen reader. The rest of the browser suite, which GitHub runs |
+
+## December 21 — A draft with Search on ends with an argument (K-03, K-04, K-02, K-01, C-01)
+
+On the live site a side's draft with Search on found 5 pages, read 2, and cited 1. The check said "partly", the rewrite's check didn't say "supports", and the draft posted nothing and gave 6 credits back after costing 5.24¢. The builder doesn't want people to try and get refunds a lot, and approved two changes. No prompt, button price, or migration changed. No model was called: every test uses recorded answers.
+
+| Check | Observed result |
+|---|---|
+| A page that partly supports it is enough | The one rewrite is still tried first. When it doesn't end with a page that supports it, the draft posts as it was first written, with every page its first check said partly supports it, for 6 credits. `server/test/runner/draft-partly-posts.test.ts` (23 tests, 22 seen failing first) covers each way the rewrite can end, the caps, a stop, and a steelman that closes |
+| No source at all | A side's or a row's draft that found, read, cited, or kept no page goes on to write one without sources. The model is given the steelman and the note, and nothing of the first draft or its pages. `server/test/runner/draft-without-sources-instead.test.ts` (39 tests, 34 seen failing first) |
+| The money | In the save's transaction the 6-credit spend is refunded and a 1-credit spend is made for the same job. `server/test/simulation/draft-costs-less.test.ts` (11 tests) covers which purchase the credits return to, a balance below zero, Stop, the sweep, a second delivery, and Delete account at the same moment, the job list, Download your data, and the 50¢ limit |
+| The margin report and the reprice | Both count such a draft's whole cost, and only the part of the price it paid. `server/test/payments/draft-costs-less.test.ts` (3 tests) |
+| Still a full refund | An outage or refusal, the cost cap, a stop, AI turned off, a deleted option or wording, a steelman that no longer takes it, an unusable draft, and a repeat. Also when the draft without sources doesn't fit the cost or the time left, or is switched off |
+| The browser | `e2e/draft-without-sources.spec.ts` (6 tests) at 1280 and 375 px: the card's steps leave out opening and checking pages, the finished card says "AI found no source that supports a new argument, so it added one without sources. It cost 1 credit, and 5 came back.", the balance is 11 of 12, and the AI mark's hover says that it found no source |
+| The live drafts' script | It says when a draft was written without sources, and keeps the first draft's evidence. `server/test/runner/live-drafts-without-sources.test.ts` (1 test) |
+| Existing tests | 52 existing tests in 10 files hold the old rule, that these drafts post nothing and refund everything. They fail on this branch and weren't changed. Their edits wait for the builder's approval |
+| With the held edits applied | 4,578 vitest tests in 509 files passed, and 164 browser tests in 19 files about AI, drafts, credits, and the account. Two of the 164 timed out once while the machine was busy with other work, and passed when run again. Typecheck and ESLint pass. Without the held edits, 49 vitest tests and 3 browser tests fail, all for the old rule |
+| Not checked | The real model, staging, and production. How often each ending happens isn't known, and each draft's log line now says it (`ending`). By calculation with the pricing rule, at 5.24¢ a draft the 6-credit price stays above 3 times its cost even if 8 in 10 drafts end without sources |
 
 ## Limits
 

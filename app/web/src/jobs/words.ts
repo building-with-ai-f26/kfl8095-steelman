@@ -5,6 +5,7 @@
 // such as "stopped_by_person"; each is turned into a whole plain sentence here
 // (AGENTS.md rule 13), so no prose is stored.
 
+import { JOB_STEPS } from "@steelman/shared";
 import type { JobView, TestJobAnswer } from "@steelman/shared";
 import { WHY } from "../board/display.ts";
 import { noVerdictSentence } from "../ending-words.ts";
@@ -61,6 +62,12 @@ export function stepWords(kind: string, step: string): string {
   return STEPS[kind]?.[step] ?? "Next step";
 }
 
+/** The keys of a job's steps, in order. A draft that found no source and is written without one reads and checks no page after its search. */
+export function stepsOfJob(job: JobView): readonly string[] {
+  const steps: readonly string[] = Object.hasOwn(JOB_STEPS, job.kind) ? JOB_STEPS[job.kind as keyof typeof JOB_STEPS] : [];
+  return job.withoutSources ? steps.filter((step) => step !== "open" && step !== "check") : steps;
+}
+
 const opening = (kind: string) => {
   const name = jobNamed(kind);
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -95,11 +102,18 @@ const CHECK_FAILED: Record<string, string> = {
   no_longer_allowed: "You can no longer ask for checks on this steelman, so the check wasn’t saved, and your credit came back.",
 };
 
+/** A draft with Search on that found no source, so AI added one without (K-04, Dec 21): `one` is what it looked to support. */
+function withoutSourcesOutcome(job: JobView, one: string, added: string): string {
+  const paid = job.paid ?? job.price;
+  const cost = `It cost ${credits(paid)}${paid < job.price ? `, and ${job.price - paid} came back` : ""}.`;
+  return job.endedReason === "nothing_found" ? `AI found no page it could read, so it added ${added} without sources. ${cost}` : `AI found no source that supports ${one}, so it added one without sources. ${cost}`;
+}
+
 /** How a row's wording draft ended (M4f-4), with the price it was started with: every ending but done gives it back. */
 function draftOutcome(job: JobView): string {
   const back = `your ${credits(job.price)} came back`;
   const notPosted = (why: string) => `${why}, so AI’s wording wasn’t posted, and ${back}.`;
-  if (job.state === "done") return "AI added a wording at the end of the row.";
+  if (job.state === "done") return job.withoutSources ? withoutSourcesOutcome(job, "a clearer wording", "a wording") : "AI added a wording at the end of the row.";
   if (job.endedReason === DELETED) return notPosted("The steelman was deleted");
   // A switch cancels only a queued draft (runner/jobs.ts cancelQueuedJobs): ai_off_reader is the asker's own switch.
   if (job.state === "cancelled") return job.endedReason === "ai_off_reader" ? `You turned your AI off before the draft started, and ${back}.` : `AI was turned off before the draft started, and ${back}.`;
@@ -132,7 +146,7 @@ function draftOutcome(job: JobView): string {
 function argumentOutcome(job: JobView): string {
   const back = `your ${credits(job.price)} came back`;
   const notPosted = (why: string) => `${why}, so AI’s argument wasn’t posted, and ${back}.`;
-  if (job.state === "done") return "AI added an argument at the bottom of the side.";
+  if (job.state === "done") return job.withoutSources ? withoutSourcesOutcome(job, "a new argument", "an argument") : "AI added an argument at the bottom of the side.";
   if (job.endedReason === DELETED) return notPosted("The steelman was deleted");
   if (job.state === "cancelled") return job.endedReason === "ai_off_reader" ? `You turned your AI off before the draft started, and ${back}.` : `AI was turned off before the draft started, and ${back}.`;
   if (job.state === "stopped") return `You stopped the AI draft, and ${back}.`;
@@ -248,6 +262,8 @@ export function refusalSentence(answer: Exclude<TestJobAnswer, { status: "starte
 }
 
 const NOTES: Record<string, string> = {
+  // A draft with Search on that was written without sources, whose spend came back and a smaller one was made (Dec 21).
+  without_sources: "AI found no source, so it wrote a draft without sources, which costs less.",
   stopped_by_person: "You stopped the AI job.",
   queue: "Steelman couldn’t start the AI job.",
   ai_off_steelman: "AI was turned off for this steelman before the job started.",

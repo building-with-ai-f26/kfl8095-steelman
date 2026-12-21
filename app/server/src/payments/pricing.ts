@@ -79,6 +79,16 @@ export function loadedCostUsd(measured: Pick<MeasuredCost, "meanUsd" | "notCharg
   return (measured.meanUsd * (1 + OPENROUTER_SHARE)) / chargedShare;
 }
 
+/**
+ * The share of a kind's jobs that weren't charged for, for loadedCostUsd: `whole` jobs paid the whole price, and
+ * `lessCredits` were paid by the drafts that cost less than their price because they were written without sources
+ * (jobs.ts finishForLessIn). Those count as the part of today's price they paid, so a draft of 6 credits that cost 1 is
+ * a sixth of a charged job, and its whole cost still counts.
+ */
+export function notChargedShareOf({ jobs, whole, lessCredits, price }: { jobs: number; whole: number; lessCredits: number; price: number }): number {
+  return 1 - (whole + lessCredits / price) / jobs;
+}
+
 /** Whether an action's credits bring in at least the multiplier times its loaded cost. */
 export function priceHolds(credits: number, creditNetUsd: number, loadedUsd: number): boolean {
   return credits * creditNetUsd >= MULTIPLIER * loadedUsd;
