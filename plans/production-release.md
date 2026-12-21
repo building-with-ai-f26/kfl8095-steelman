@@ -99,7 +99,7 @@ You should see `Plan: 0 to add, 2 to change, 0 to destroy.` The count is read fr
 terraform -chdir=infra/production apply plan.tfplan
 ```
 
-You should see `Apply complete! Resources: 0 added, 2 changed, 0 destroyed.` From this moment the version that already runs shows credits, AI's switches, and Check, and no drafts. AI starts off on every steelman, so a check can start only where an Owner has just turned it on. A check started now never runs, and its credit comes back after 30 minutes. If the apply stops with a 409 on the service, AI isn't showing yet: follow "The version-name line a plan shows after a deploy" in the README.
+You should see `Apply complete! Resources: 0 added, 2 changed, 0 destroyed.` From this moment the version that already runs shows credits, AI's switches, and Check, and no drafts. AI starts off on every steelman, so a check can start only where an Owner has just turned it on. A check started now never runs, and its credit comes back the next time the person's page asks about their jobs, once 30 minutes have passed. If the apply stops with a 409 on the service, AI isn't showing yet: follow "The version-name line a plan shows after a deploy" in the README.
 
 **9. Release.** Start the run, then approve it on the repository's Actions page.
 
@@ -109,7 +109,7 @@ gh workflow run release.yml --repo building-with-ai-f26/kfl8095-steelman
 
 You should see every step turn green, with two new ones that deploy the runner and the fetcher. The last release took a little over 2 minutes, and this one takes a little longer.
 
-**If the release stops at any step,** nobody is sent to the new version, but AI's controls show and nothing runs a check. Turn AI off at once by sending everyone to the version from step 6:
+**If the release stops before its last step,** nobody is sent to the new version, but AI's controls show and nothing runs a check. Turn AI off at once by sending everyone to the version from step 6:
 
 ```bash
 gcloud run services update-traffic steelman --project steelman-production --region us-central1 --to-revisions REVISION=100
@@ -122,6 +122,10 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 ```
 
 Fix what it names, and run the release again. A release that passes sends everyone to the newest version, with AI on.
+
+**If it stops at its last step,** "Send everyone to the new version, and give the daily and operator jobs their image", look at which command failed. That step moves everyone first and then updates the two jobs. If a job's update failed, the new version already serves with AI working, and only that job has the old image. Leave the traffic alone, and run the release again. If the first command failed, nobody was moved, so send everyone to the version from step 6 as above.
+
+A check that was started and never ran is refunded by the daily job at 3:30 in the morning Eastern once AI is hidden or rolled back. The 30 minutes in step 8 hold only while AI is on, when the page itself asks about the person's jobs.
 
 ## Check production afterwards
 
@@ -182,7 +186,7 @@ Then add a dated entry to `tests/build-1-manual.md` with the plan's count and wh
 gcloud run services update steelman --project steelman-production --region us-central1 --remove-env-vars AI_QUEUE,AI_RUNNER_URL,AI_TASKS_ACCOUNT
 ```
 
-Jobs that were already queued still finish. Later releases keep AI hidden, and the next Terraform apply shows it again. After a rollback or a failed release this command changes nothing people see, because the traffic is pinned to one version: send it to the version from step 6 instead.
+Jobs that were already queued still finish. A job that dies is refunded by the daily job, and not after 30 minutes, because with AI hidden nothing else looks for dead jobs. Later releases keep AI hidden, and the next Terraform apply shows it again. After a rollback or a failed release this command changes nothing people see, because the traffic is pinned to one version: send it to the version from step 6 instead.
 
 **Two ways that don't work.** The runner refuses `AI_GATEWAY=fake` in production. Applying `ai_model_on = false` fails at the runner for the same reason, leaves AI showing, and stops every later release. `infra/README.md` ("Real AI in production") says more.
 
@@ -206,6 +210,7 @@ gcloud run jobs update steelman-operator --project steelman-production --region 
 - **AI goes off with it.** The version from step 6 has no queue settings, so it shows no AI and starts no job. Results and drafts that people already have stay.
 - **The version that the apply made is different.** It has the same old code with AI's settings, and it would be listed as the one right after step 6's. Going back to that one keeps checks on and hides drafts, because the old code still refuses drafts in production. That is safe too, once the release has deployed the runner.
 - **The runner and the fetcher keep the new image,** and that is safe. The runner's code is the same in both versions, and jobs already queued finish and save as usual. **Never send the runner back to an earlier version.** Its earlier ones are Google's sample image, which answers every job and runs none.
+- **A job that dies during a rollback** is refunded by the daily job, and not after 30 minutes, because the version from step 6 doesn't look for dead jobs.
 - **A rollback doesn't stop spending** on jobs that are already queued or running. Disable the key for that.
 - The database stays as it is, because migrations only go forward. While the old version serves, a new account isn't added to the list of addresses that had free credits until it next signs in after the next release.
 - The next release sends everyone to the newest version again, with AI on.
@@ -215,9 +220,9 @@ gcloud run jobs update steelman-operator --project steelman-production --region 
 | Limit | Amount |
 |---|---|
 | The key's own limit on OpenRouter | $20 in all, as long as it never resets (steps 2 and 4). It is the hard one |
-| Everyone together | $5 a day (UTC), counting each queued or running job at its cap: 9.5¢ for a check, 9¢ for a draft with Search off, and 54¢ with Search on. The next start is refused, and you get an email |
+| Everyone together | $5 a day (UTC), counting each queued or running job at its cap: 9.5¢ for a check, 9¢ for a draft with Search off, and 54¢ with Search on. The next start is refused, and you get an email. One UTC day can reach about $10, because jobs started before midnight stop counting toward the new day when they end |
 | One person's starts | 20 jobs an hour, 5 of them drafts |
-| One person's unpaid jobs | 50¢ a day of jobs that failed or were stopped, and then no more starts that day |
+| One person's unpaid jobs | 50¢ a day of jobs that failed or were stopped, and then no more starts that day. It starts again every day, so about ten accounts could use up the $5 for everyone, every day, and keep their credits |
 | Free credits | 25 for each email address, once ever. Nobody can buy more while payments are off |
 
 At the measured costs, one person's 25 credits cost about 32¢ if they all go to checks of 10 sources, and about 20¢ if they go to drafts with Search on. The budget alert of $25 a month covers Google only, and not OpenRouter.

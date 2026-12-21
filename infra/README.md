@@ -535,7 +535,8 @@ gcloud run services update steelman --project steelman-production --region us-ce
 ```
 
 This starts a new version on the image that already serves, and it takes the traffic unless a rollback or a failed
-release has pinned the traffic to an older one. Jobs that were already queued still run. A later release keeps AI hidden,
+release has pinned the traffic to an older one. Jobs that were already queued still run. One that dies is refunded by the
+daily job, and not after 30 minutes, because with AI hidden nothing else looks for dead jobs. A later release keeps AI hidden,
 and the next Terraform apply in production shows it again.
 
 Don't turn it off by setting `ai_model_on` to `false` and applying. That gives the runner the fake gateway, which it
