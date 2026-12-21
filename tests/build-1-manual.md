@@ -6266,6 +6266,8 @@ On the live site a side's draft with Search on found 5 pages, read 2, and cited 
 | A dropped quote counted as a cause that stays, so Check again never came back | `quote_dropped` moves to the causes that may pass. Four tests in `shared/test/check-again.test.ts` and `server/test/api/check-again.test.ts` failed first |
 | After a rollback, the older weekly reprice and margin report would count drafts written without sources as not charged | A note in `plans/build-plan.md` (M4g) |
 
+With both changes together and every held edit applied, 4,623 vitest tests in 516 files passed, with typecheck and ESLint. Of 249 browser tests in 33 files about checks, drafts, credits, prices, the account, the terms, and privacy, 248 passed. The other, in `e2e/draft-without-sources.spec.ts`, was a race in the test: it let a held answer go because the page was a poll behind the job. It now reads the job, and that file passed 48 times in 48. Those held edits include four patches the builder hadn't decided on yet.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

@@ -61,15 +61,20 @@ async function started(board: TestBoard, where: Where, width: number): Promise<P
 }
 
 const step = (page: Page, where: Where) => running(page, where).locator('[data-state="now"]');
-/** Lets each held answer go until the running card shows only these steps. */
+/** Whether the job has gone on to write without sources, read from the job itself, because a page can be a poll behind it. */
+const withoutSources = (board: TestBoard) => board.inDatabase(async (db) => (await db.selectFrom("ai_job").select("draft_counts").executeTakeFirst())?.draft_counts?.withoutSources === 1);
+/** Lets each held answer go until the job writes without sources, holds that one, and waits for the running card to show only these steps. */
 async function untilSteps(board: TestBoard, page: Page, where: Where, steps: string[]): Promise<void> {
   await expect
     .poll(
       async () => {
         await tick(page);
-        const now = await running(page, where).locator(".sm-research-steps li").allTextContents();
-        if (now.length !== steps.length) board.releaseStep();
-        return now;
+        if (!(await withoutSources(board))) {
+          board.releaseStep();
+          // The runner's next look and its mark take a moment, so the draft without sources is seen before another is let go.
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+        return running(page, where).locator(".sm-research-steps li").allTextContents();
       },
       { timeout: 20_000 },
     )
