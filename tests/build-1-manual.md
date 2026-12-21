@@ -6187,6 +6187,40 @@ The builder then approved six things: "Approve all six."
 
 With everything in, 4,494 vitest tests in 503 files and 170 browser tests in 16 files about AI, drafts, checks, credits, and the terms passed, with typecheck and ESLint. The rest of the browser suite runs on the pull request. Accepted for now: about ten accounts could use up the $5 a day, and the key's limit bounds the loss.
 
+## December 21 — Check again only when it can help, and why a check gave no verdict (K-02, K-04)
+
+On December 21 the builder used checks on the live site and often got "AI couldn’t judge any source, so your credit came back." Check again was offered at once and usually gave the same answer. They approved three changes: "Build all three." No model was called, and there is no migration.
+
+| Change | What it does |
+|---|---|
+| Asking again can't help | When every source of the newest check ended for a cause that stays, nobody is offered Check again, and the service refuses a start with `nothing_changed`. An edit, a change of sources, or a check gone out of date brings it back at once. So does clearing the unavailable mark of a source the check skipped, if it has a web link, because AI never tried it |
+| The cause may pass | When any source ended for a cause that may pass, Check again comes back one hour after the check, and earlier starts are refused with `too_soon`. An open page brings the button back with one timer, counted by the service's clock, without a reload |
+| Saying why | When every source ended for one cause, the progress card, its screen-reader status, and the robots say it. With different causes the message is the old one. The words sit in one table with the panel's, `web/src/ending-words.ts` |
+
+**The causes, sorted once** in `CHECK_ENDINGS` (`shared/src/check.ts`):
+
+| Group | Reasons | Why |
+|---|---|---|
+| Stays | `no_link`, `not_a_web_address`, `address_refused`, `dead_link`, `too_many_redirects`, `too_big`, `unsupported_kind`, `no_text_layer`, `too_little_text` | The link or the file is what it is until someone changes it |
+| Stays | `blocked`, `http_error`, `sign_in`, `preview` | The site answers AI's reader the same way each time |
+| Stays | `unavailable`, `not_enough`, `quote_dropped` | A person marked it, or AI read the page and would read the same saved text again |
+| Stays | `cost` | A page's worst cost is worked out from its length against a fixed cap, so the same page never fits |
+| May pass | `timeout`, `server_error`, `fetcher_failed` | A slow or failing site, a check out of time, or a reader that was down |
+| May pass | `steelman_deleted` | A deleted steelman can be restored. No saved check holds this reason |
+
+A reason that isn't sorted counts as one that may pass, and `server/test/runner/check-endings.test.ts` fails until it is sorted.
+
+**Products compared.** Stripe's list of decline codes (read December 21) sorts each failure the same way: for some it says to attempt the payment again, and for others that retries won't succeed. The Wayback Machine's Save Page Now makes a person wait before it captures the same page again (from memory). Taken from them: the two groups, and a wait on the thing checked, not on the person.
+
+| Check | Observed result |
+|---|---|
+| Tests first | `shared/test/check-again.test.ts`, `server/test/runner/check-endings.test.ts`, `server/test/api/check-again.test.ts`, and `web/test/check-again.test.tsx` were written before each change, failed, and pass now. They cover two people, two wordings, 59 and 61 minutes, four starts pressed together as the hour ends, and starts pressed while a check ends |
+| `e2e/check-again.spec.ts` (new) | All 7 tests passed, at 1280 and 375 px, with an accessibility scan. They were not seen failing first, because each was first run with its code in place |
+| Existing tests | Three tests in two files held the old behaviour. They are unchanged and fail, and their edits wait for the builder's decision: two in `server/test/api/check-start.test.ts` and one in `e2e/evidence-check.spec.ts` |
+| The whole vitest suite | 4,524 of 4,526 tests in 507 files passed. The other two are the held ones, and they pass with their edits. Typecheck and ESLint pass |
+| Browser tests about checks, jobs, prices, drafts, and AI on the card | With the held edits applied, 167 of 168 passed. The other, the paywall test at 1280 px in `check-again.spec.ts`, failed once on a busy computer: the page got the panel's answer, but the panel still said it was loading 5 seconds later. The cause isn't known. The paywall test then passed 52 times in 52, over both widths |
+| Not checked | Staging, production, a real model, a real site, a real phone, and a screen reader. The rest of the browser suite, which GitHub runs |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

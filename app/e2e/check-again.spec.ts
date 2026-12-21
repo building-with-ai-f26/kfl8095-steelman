@@ -3,8 +3,9 @@
 // Check again, and the service refuses a page that hasn't heard yet. It comes
 // back when the wording changes, or, when the cause may pass, an hour after
 // the check, on a page that stays open. When every source ended for one cause,
-// the progress card, the status line, and the robot say it. The runner reads saved pages and the fake
-// model plays recorded answers: nothing opens a real page or calls a model.
+// the progress card, the status line, and the robot say it. The runner reads
+// saved pages and the fake model plays recorded answers: nothing opens a real
+// page or calls a model.
 
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
@@ -16,7 +17,6 @@ import { find, poll } from "./support/screen.ts";
 
 const LEAD = "Sunday is the only free day for many people who work weekdays.";
 const PAYWALL = "https://example.org/paywall";
-
 const SLOW = "https://example.org/slow";
 const REFUSES = "https://example.org/refuses";
 
