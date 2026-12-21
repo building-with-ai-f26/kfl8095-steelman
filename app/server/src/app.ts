@@ -284,10 +284,12 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   });
   const policy = contentSecurityPolicy(analytics);
   const saved = createEvents(analytics, sendEvent);
-  // What AI can be started here (K-04). Without a queue there is nothing to run a job, so none can. In production no
-  // draft's model is named yet (record 007), so drafts and the test job can't. The routes that start a job ask this, and
-  // so does what the page is told, so a control never shows where its start would be refused as not there.
-  const aiStarts: AiStarts | null = jobs ? { checks: true, drafts: jobs.environment !== "production" } : null;
+  // What AI can be started here (K-04). Without a queue there is nothing to run a job, so none can. With one, checks and
+  // drafts both can, in production too: record 007 names the model of each. The routes that start a check or a draft ask
+  // this, and so does what the page is told, so a control never shows where its start would be refused as not there.
+  const aiStarts: AiStarts | null = jobs ? { checks: true, drafts: true } : null;
+  // The test job runs a fake model that a person would pay for, so production never starts one. The job list says so.
+  const canTest = jobs !== undefined && jobs.environment !== "production";
   // When the site's address is https, every answer tells the browser to use https here for a year, so a later
   // visit typed as http:// never leaves the browser unencrypted (M-07, F20, M3d-29). A local run on http
   // sends none. It leaves out includeSubDomains and preload, because both are hard to undo and the other names
@@ -503,7 +505,6 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   // Your AI jobs (K-02, K-04, M4c-5; plans/ai-buildout.md §4, "Progress has its own endpoint"): those queued or
   // running and your last 10 that ended, after the sweep, with whether the test job can be started here, its price,
   // your balance, and the service's time. The request names no account: it is always the asker's.
-  const canTest = aiStarts?.drafts ?? false;
   app.get("/api/account/jobs", async (request, reply) => {
     const person = request.person;
     if (person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
@@ -574,8 +575,8 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   });
 
   // Asking AI for a clearer wording of a row (K-03, K-04, M4f-1): by whoever may add a wording, with an optional note
-  // for AI. Without a queue there is nothing to run it, and in production no draft's model is named yet (record 007),
-  // so the route isn't there. Each refusal carries its reason and its numbers (jobStartReply).
+  // for AI. Without a queue there is nothing to run it, so the route isn't there. Each refusal carries its reason and
+  // its numbers (jobStartReply).
   app.post<{ Params: { board: string; argument: string } }>("/api/boards/:board/arguments/:argument/drafts", async (request, reply) => {
     if (!jobs || !aiStarts?.drafts) return reply.code(404).send({ reason: "not_found" });
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });
@@ -590,8 +591,7 @@ export function buildApp({ clock, ids, database, mode = "production", signIn: si
   });
 
   // Asking AI for a new argument at the bottom of a side (K-03, K-04, M4g-1): as a row's draft, by whoever may add, with
-  // an optional note that steers AI's search. The same 404s as a row's draft: no queue, or production before a draft's
-  // model is named.
+  // an optional note that steers AI's search. As with a row's draft, the route isn't there without a queue.
   app.post<{ Params: { board: string; option: string } }>("/api/boards/:board/options/:option/drafts", async (request, reply) => {
     if (!jobs || !aiStarts?.drafts) return reply.code(404).send({ reason: "not_found" });
     if (request.person === null) return reply.code(401).send({ status: "refused", reason: "signed_out" });

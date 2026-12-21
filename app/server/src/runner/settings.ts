@@ -8,9 +8,9 @@
 //
 //   APP_ENVIRONMENT  local when the process isn't deployed. A deployed
 //                    service without AI's queue settings starts without it,
-//                    as production and staging do today, until the builder's
-//                    Terraform apply adds it. A deployed runner, and a
-//                    deployed service with the queue settings, must have it.
+//                    with AI off. A deployed runner, and a deployed service
+//                    with the queue settings, must have it. Terraform sets it
+//                    on both.
 //   AI_GATEWAY       fake when the environment is local. Anywhere else it
 //                    must be set (Terraform sets it on the runner).
 //   OPENROUTER_API_KEY  needed only when AI_GATEWAY is openrouter.

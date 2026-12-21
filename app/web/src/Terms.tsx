@@ -15,7 +15,7 @@
 // What it says about credits follows plans/ai-buildout.md §7 and record 008,
 // and its numbers are checked against the code (test/terms-numbers.test.ts).
 // The sections on AI and credits say that they apply only where Steelman
-// offers them, because production has neither yet.
+// offers them, because production sells no credits yet.
 
 import { TitleBar } from "./BackLink.tsx";
 
