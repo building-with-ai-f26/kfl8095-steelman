@@ -29,6 +29,14 @@ gh run list --workflow deploy-staging.yml --limit 1
 
 You should see `completed success` beside this merge. The release copies whatever image staging serves at that moment.
 
+Then check that the release deploys the runner and the fetcher **(new)**.
+
+```bash
+grep -c 'gcloud run deploy steelman-\(runner\|fetcher\)' .github/workflows/release.yml
+```
+
+You should see `2`. **Stop** if you see anything else, because the merge left out the release's edit. A release without it turns green while the runner stays on Google's sample image, so AI shows and no job runs.
+
 **2. Make production's OpenRouter key.** On <https://openrouter.ai/settings/keys>, create a key named `steelman-production` with the limit you chose. Check that the account holds at least that much credit, because staging's key spends from the same account. This costs money. Copy the key, and keep the page open, because OpenRouter shows it once.
 
 **3. Put the key in its secret.** Run the command, paste the key at its prompt, and press Return. The prompt shows nothing as you paste.
