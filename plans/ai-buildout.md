@@ -172,7 +172,7 @@ The second audit found that the app has no place for a job to run. Today there i
 
 **New infrastructure, all in Terraform:** the Cloud Tasks API and one queue; a service account for Cloud Tasks to call the runner as; the main service's right to add tasks and to act as that account; the runner's account (the database, the OpenRouter key, and the right to call the fetcher); the fetcher's account (nothing); and a ceiling on each new service's instances, with a test beside the existing one.
 
-**Staging's database stops every night.** A job queued while it is stopped fails to start and is refunded by the sweep, and a Stripe test webhook sent then is refused and has to be sent again from Stripe's dashboard. Only the builder and the agent use staging at night, so this is accepted. The nightly stop can be switched off for the days a phase is under test.
+**Staging's database is off from midnight to 9:00 in the morning, New York time.** A job queued while it is stopped fails to start and is refunded by the sweep, and a Stripe test webhook sent then is refused and has to be sent again from Stripe's dashboard. Only the builder and the agent use staging at night, so this is accepted. The nightly stop can be switched off for the days a phase is under test.
 
 **The fetcher's tests run with no network.** One of CI's two runs has the network cut. The fetcher takes its name lookup and its connection as parameters, so the trick-address suite runs against a local server with made-up names.
 

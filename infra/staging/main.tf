@@ -44,7 +44,8 @@ module "steelman" {
   domain                = "staging.steelman-argument.com"
   google_client_id      = "1072423828337-8lva9oad7kqnae9gbsahds99d2m9qr5h.apps.googleusercontent.com"
   monthly_budget_usd    = 10
-  stop_database_nightly = true # stopped every night; the deploy workflow starts it
+  stop_database_nightly = true    # on from 9:00 in the morning until midnight in New York; the deploy workflow starts it too
+  backup_start_time     = "02:00" # UTC: 9 or 10 in the evening in New York, before the stop at midnight
 
   billing_account = var.billing_account
   alert_email     = var.alert_email

@@ -80,9 +80,15 @@ variable "fetcher_max_instances" {
 }
 
 variable "stop_database_nightly" {
-  description = "Stop the database every night (staging: it bills for storage only while stopped; the deploy workflow starts it)."
+  description = "Stop the database at midnight and start it by 9:00 in the morning, New York time (staging: it bills for storage only while stopped; the deploy workflow starts it too)."
   type        = bool
   default     = false
+}
+
+variable "backup_start_time" {
+  description = "When the daily backup may start, in UTC. Cloud SQL takes no backup of a stopped database, so on staging it has to be an hour when the database is on."
+  type        = string
+  default     = "08:00" # 2 or 3 in the morning in the US Midwest
 }
 
 variable "export_bucket_project" {

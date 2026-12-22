@@ -6271,6 +6271,17 @@ On the live site a side's draft with Search on found 5 pages, read 2, and cited 
 
 With both changes together and every held edit applied, 4,623 vitest tests in 516 files passed, with typecheck and ESLint. Of 249 browser tests in 33 files about checks, drafts, credits, prices, the account, the terms, and privacy, 248 passed. The other, in `e2e/draft-without-sources.spec.ts`, was a race in the test: it let a held answer go because the page was a poll behind the job. It now reads the job, and that file passed 48 times in 48. On December 22 the builder approved the 56 edits to existing tests, the limit, the terms, the privacy sentence, and the `builder-approved` label ("Approve all five").
 
+## December 22 — Staging is on from 9:00 am to midnight in New York
+
+The builder found staging down at 10:25 in the morning. Its database was stopped at 4:00 am, and only a deploy started it. The builder asked for it to be on by 9:00 am and off at 12:00 am.
+
+| Check | Observed result |
+|---|---|
+| The hours | Cloud Scheduler stops the database at midnight and starts it at 8:40 am, both in New York time. The last two starts took 9 and 11 minutes |
+| The backup | Staging's backups started between 8:31 and 8:59 UTC, when the database would now be off, and Cloud SQL's list has none for the days it was off. Staging's backup now starts from 02:00 UTC, which is 9 or 10 in the evening. Production's hour is the variable's default, 08:00, as before |
+| Tests | `app/test/staging-hours.test.ts` (3 tests) failed first and passes. The 23 tests in the five files that read the same Terraform pass unchanged |
+| Not checked | The change on staging. It takes effect when the builder applies it with Terraform |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
