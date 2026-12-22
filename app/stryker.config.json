@@ -16,6 +16,7 @@
   "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
   "concurrency": 4,
   "timeoutMS": 30000,
+  "dryRunTimeoutMinutes": 15,
   "tempDirName": ".stryker-tmp",
   "cleanTempDir": "always"
 }

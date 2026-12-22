@@ -6187,6 +6187,22 @@ The builder then approved six things: "Approve all six."
 
 With everything in, 4,494 vitest tests in 503 files and 170 browser tests in 16 files about AI, drafts, checks, credits, and the terms passed, with typecheck and ESLint. The rest of the browser suite runs on the pull request. Accepted for now: about ten accounts could use up the $5 a day, and the key's limit bounds the loss.
 
+## December 22 — The nightly mutation run gets past its first test run again (M3f-2)
+
+The mutation job failed every night from December 17 to 22 (issue 241). Stryker first runs every test once, before it tries any break, and all 12 parts failed there. There were two separate causes.
+
+| Check | Observed result |
+|---|---|
+| Cause 1: a test that builds the web app | `server/test/api/link-preview.test.ts`, added on the evening of December 16, builds `web/` with Vite, which reads `docs/`. Stryker's copy of `app/` has no `docs/` beside it, so the test's three cases failed with `ENOENT`. `app-icon.test.ts` broke the run the same way from November 25 (issue 132) |
+| Cause 2: the 5-minute limit | Stryker stops a first run at 5 minutes unless told otherwise. The 12 first runs of December 16 took from 2:17 to 4:32, depending on the runner, with up to 2,448 tests. There are 2,939 now, without the link preview's. Parts timed out in each failed run read from December 18 on (18, 20, 21, and 22), and which parts did changed from night to night |
+| The fix | `vitest.mutation.config.ts` leaves out `link-preview.test.ts`, as it does `app-icon.test.ts`. It runs none of the code that the mutation run breaks, and it still runs in `npm run check`. `stryker.config.json` sets `dryRunTimeoutMinutes` to 15. What the run breaks is unchanged |
+| Timeout, before and after | On this Mac with Node 22 and Docker, parts 1 and 5 of 12 were run with `--dryRunOnly`. On the old settings both stopped with "Initial test run timed out!" at 5 minutes. On the new ones both passed, with 2,939 tests in 8:58 and 8:57. The four runs overlapped for the first five minutes, so these times are longer than one run alone would take |
+| Missing file, before and after | The old settings timed out here before they could show this error. So part 1 was run again with the server's tests narrowed to the two that build the web app and one other file. The old list failed with the nightly run's three `ENOENT` errors, and the new list passed |
+| A check on the pull request | `test/mutation-tests.test.ts` (new) reads the mutation run's own list of tests and fails if one of them imports Vite. It failed on `link-preview.test.ts` before the fix and passes now |
+| Tooling tests, typecheck of `app/`'s scripts and tests, ESLint | Passed: 306 tests in 53 files |
+
+**Not checked:** a nightly run on GitHub, any break being tried after the first run, the other ten parts, and the whole of `npm run check`, which CI runs. The slowest part took 39 of its 60 minutes on December 16. The tests have grown by about a fifth since, so that part may now take around 47 minutes, which is an estimate. The new check sees only a test file that imports Vite itself, not one that reaches `docs/` another way. Nothing warns before the first run nears 15 minutes.
+
 ## Limits
 
 - No participant comprehension study or retention evidence.
