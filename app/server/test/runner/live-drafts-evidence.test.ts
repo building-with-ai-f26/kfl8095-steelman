@@ -66,10 +66,10 @@ const run = (check: { verdict: string; quote: string }, { text = TEXT, steelman 
   runLiveDrafts({ steelmen: [steelman], admin: db.client, services: { db: appDb, clock, ids }, reader: savedPages({ [FOUND]: readPage(FOUND, text) }), key: "stand-in", send: sender(check), readUsage: async () => 1, wait: async () => {}, limitUsd: 2 });
 
 describe("what a run saves about each draft", () => {
-  test("K-03: a draft that isn't posted still keeps its wording, its context, the pages it cited, and what each check said", async () => {
+  test("K-03: a draft whose page only partly supports it keeps its wording, its context, the pages it cited, and what each check said", async () => {
     const result = await run({ verdict: "partly", quote: QUOTE });
     const side = result.rows[1]!;
-    expect(side).toMatchObject({ posted: false, reason: "no_citation", draft: "" });
+    expect(side).toMatchObject({ posted: true, reason: null, draft: WORDING });
     expect(side.evidence).toEqual({
       wording: WORDING,
       context: "The survey asked residents.",

@@ -354,15 +354,14 @@ test.describe("with a page AI can't read and a dead link", () => {
     await ready(board, [PAYWALL], 1);
     const page = await board.open("jordan_w");
     await openCard(page, 1280);
-    await checkAndWait(page, "AI couldn’t judge any source, so your credit came back.");
+    await checkAndWait(page, "AI could read only a preview, so your credit came back.");
     await expect(face(page)).toHaveAttribute("data-verdict", "unread");
-    await expect(face(page)).toHaveAccessibleName("AI couldn’t judge any source, so the check cost nothing.");
+    await expect(face(page)).toHaveAccessibleName("AI could read only a preview, so the check cost nothing.");
     await robot(page).click();
     await expect(panel(page)).toContainText("AI could read only a preview, which isn’t enough to judge. People with access can still assess it.");
     await expect(panel(page).getByRole("button")).toHaveCount(0);
-    // The credit came back, so Check again isn't locked.
-    await expect(checkButton(page)).toHaveText("Check again · 1 credit");
-    await expect(checkButton(page)).not.toHaveAttribute("data-locked");
+    // Asking again can't help with a preview, so Check again isn't offered (December 21).
+    await expect(checkButton(page)).toHaveCount(0);
     await expect.poll(() => board.inDatabase(async (db) => (await db.selectFrom("credit_account").select("balance").where("account_id", "=", board.demo.people.jordan_w).executeTakeFirstOrThrow()).balance)).toBe(1);
   });
 

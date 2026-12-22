@@ -78,7 +78,7 @@ async function rowDraft(cited: Cited[], reader: Reader, { search, write, check }
   const inner = counted(fakeGateway({ answers: { "wording_draft:search": [search], wording_draft: write ? [write] : [], check: check ?? [] }, wait: noSleep }));
   const result = await runJob(services, wrap(inner), job, { wording_draft: wordingDraftRunner({ reader, ids, log: (line) => lines.push(line) }) });
   const [posted] = await row.posted(b.board);
-  return { b, job, result, line: lines[0]!, steps: inner.calls.map((call) => call.step), version: posted?.id };
+  return { b, job, result, line: lines[0]!, steps: inner.calls.map((call) => call.step), kinds: inner.calls.map((call) => call.kind), version: posted?.id };
 }
 /** A side's draft. */
 async function sideDraft(reader: Reader, { search, write, rewrite, check }: Answers) {
@@ -97,6 +97,15 @@ async function expectNotPosted(draft: { b: { board: string; ben: string }; job: 
   expect(await read.job(draft.job)).toMatchObject({ state: "failed", ended_reason: reason, version_id: null, draft_counts: null });
   expect(await read.refunds(draft.job)).toBe(1);
   expect(await row.posted(draft.b.board)).toEqual([]);
+  expect(await read.resultOf(draft.job)).toBeUndefined();
+}
+
+/** No source backed it, so it was written without one, for 1 credit (the builder's decision of December 21). */
+async function expectWithoutSources(draft: { b: { board: string; ben: string }; job: string; version: string | undefined }, why: string) {
+  expect(await read.job(draft.job)).toMatchObject({ state: "done", ended_reason: why, version_id: draft.version, draft_counts: { withoutSources: 1 } });
+  expect(await linksOf(draft.version!)).toEqual([]);
+  expect((await row.posted(draft.b.board)).map((one) => one.wording)).not.toContain(ROW_WORDING);
+  expect(await row.balance(draft.b.ben)).toBe(11);
   expect(await read.resultOf(draft.job)).toBeUndefined();
 }
 
@@ -153,12 +162,11 @@ describe("a row's draft with Search on", () => {
     ["isn't cited", [], []],
   ];
   for (const [name, check, cites] of NONE) {
-    test(`K-03, K-04: when its only page ${name}, nothing is posted and the credits come back, and with a source carried over it still posts`, async () => {
+    test(`K-03, K-04: when its only page ${name}, one is written without sources for 1 credit, and with a source carried over it still posts`, async () => {
       const bare = await rowDraft([], savedPages(pagesFound([1])), { search: searchFound([found(1)]), write: wroteRow(cites), check });
-      expect(bare.result).toMatchObject({ status: "failed", reason: "no_citation" });
-      expect(bare.line).toMatchObject({ severity: "INFO", reason: "no_citation" });
-      await expectNotPosted(bare, "no_citation");
-      expect(await row.balance(bare.b.ben)).toBe(12);
+      expect(bare.result).toMatchObject({ status: "done" });
+      expect(bare.line).toMatchObject({ severity: "INFO", ending: "without_sources" });
+      await expectWithoutSources(bare, "no_citation");
 
       const carried = await rowDraft([link(1)], savedPages({ [link(1)]: readPage(link(1)), ...pagesFound([1]) }), { search: searchFound([found(1)]), write: wroteRow(cites.map((page) => page + 1)), check });
       expect(carried.result).toMatchObject({ status: "done" });
@@ -166,21 +174,21 @@ describe("a row's draft with Search on", () => {
     });
   }
 
-  test("K-03, K-04: a check that isn't sent, because it doesn't fit, attaches nothing, so a row with no source posts nothing", async () => {
+  test("K-03, K-04: a check that isn't sent, because it doesn't fit, attaches nothing, so a row with no source gets a wording without sources", async () => {
     const draft = await rowDraft([], savedPages(pagesFound([1])), { search: searchFound([found(1)]), write: wroteRow([1]) }, (inner) => ({
       call: (request) => (request.kind === "check" ? Promise.resolve({ status: "failed", reason: CHECK_DOES_NOT_FIT, costUsd: 0 }) : inner.call(request)),
     }));
-    expect(draft.result).toMatchObject({ status: "failed", reason: "no_citation" });
-    await expectNotPosted(draft, "no_citation");
+    expect(draft.result).toMatchObject({ status: "done" });
+    await expectWithoutSources(draft, "no_citation");
   });
 
-  test("K-03, K-04: with no source to carry over and no page it could read, it ends before the paid write", async () => {
+  test("K-03, K-04: with no source to carry over and no page it could read, the write with sources is never paid for", async () => {
     const reader = savedPages({ [found(1)]: notRead(found(1), "preview"), [link(1)]: notRead(link(1), "dead_link") });
     for (const [cited, citations] of [[[], []], [[], [found(1)]], [[link(1)], [found(1)]]] as const) {
       const draft = await rowDraft([...cited], reader, { search: searchFound([...citations]), write: wroteRow([]) });
-      expect(draft.result).toMatchObject({ status: "failed", reason: "no_citation", costUsd: 0.01 });
-      expect(draft.steps).toEqual(["search"]);
-      await expectNotPosted(draft, "no_citation");
+      expect(draft.result).toMatchObject({ status: "done" });
+      expect(draft.kinds).toEqual(["wording_draft", "wording_sketch"]);
+      await expectWithoutSources(draft, "nothing_found");
     }
   });
 
@@ -229,17 +237,18 @@ describe("a side's draft with Search on", () => {
     expect((await read.job(job)).draft_counts).not.toHaveProperty("citationsPartly");
   });
 
-  test("K-03, K-04: a rewrite whose page only partly supports it still posts nothing", async () => {
+  test("K-03, K-04: with a rewrite whose page only partly supports it, the draft posts with every page that partly supports it", async () => {
     const draft = await sideDraft(savedPages(pagesFound([1, 2, 3])), { search, write, rewrite, check: [judged("partly"), judged("partly"), judged("partly"), judged("partly")] });
-    expect(draft.result).toMatchObject({ status: "failed", reason: "no_citation" });
-    expect(draft.line).toMatchObject({ rewriteEnded: "not_kept", citationsKept: 0 });
-    expect(await read.posted(draft.b.board)).toEqual([]);
-    expect(await read.refunds(draft.job)).toBe(1);
+    expect(draft.result).toMatchObject({ status: "done" });
+    expect(draft.line).toMatchObject({ rewriteEnded: "not_kept", citationsKept: 3 });
+    expect(draft.wording).toBe(SIDE_WORDING);
+    expect(await linksOf(draft.version!)).toEqual([found(1), found(2), found(3)]);
+    expect(await read.refunds(draft.job)).toBe(0);
   });
 
   test("K-04: a rewrite the model refuses is a warning, as a refused search or write is", async () => {
     const { line, result } = await sideDraft(savedPages(pagesFound([1, 2, 3])), { search, write, rewrite: REFUSED, check: [judged("partly"), judged("doesn't support"), judged("doesn't support")] });
-    expect(result).toMatchObject({ status: "failed", reason: "no_citation" });
+    expect(result).toMatchObject({ status: "done" });
     expect(line).toMatchObject({ severity: "WARNING", rewriteEnded: "refused" });
   });
 });

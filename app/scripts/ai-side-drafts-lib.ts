@@ -15,6 +15,9 @@
 // the page. When none is kept and a check said partly, it asks for the one
 // rewrite with the app's own request and judges it with the app's own
 // judgeRewrite, then checks that page once more, as the runner does.
+// Since December 21 the app posts the draft itself when the rewrite isn't
+// kept, with its partly supporting pages. The counts here leave that out, so
+// they compare with earlier runs.
 //
 // The cases in evals/drafts-rewrite/ test the rewrite alone. Each gives the
 // draft and what its check said, so the run starts at the rewrite and spends

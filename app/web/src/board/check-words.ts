@@ -7,6 +7,7 @@
 
 import { MAX_CHECK_SOURCES } from "@steelman/shared";
 import type { CheckOutcome, CheckStartAnswer, CheckSummary } from "@steelman/shared";
+import { ENDING_WORDS, endingWords, noVerdictSentence } from "../ending-words.ts";
 import { priceChangedSentence, refusalSentence, shortSentence } from "../jobs/words.ts";
 import { shortDate } from "../when.ts";
 import { WHY } from "./display.ts";
@@ -16,13 +17,10 @@ export type CheckShown = CheckSummary["verdict"] | "stale";
 
 export const checkShown = (check: CheckSummary): CheckShown => (check.outOfDate ? "stale" : check.verdict);
 
-const VERDICT: Record<CheckShown, string> = {
+const VERDICT: Record<Exclude<CheckShown, "unread">, string> = {
   supports: "AI says the sources support this wording.",
   partly: "AI says the sources partly support this wording.",
   doesnt: "AI says the sources don’t support this wording.",
-  // "Judge", not "read": a check with no verdict may have read every source and found each not enough to judge, or had
-  // each quote dropped (shared/src/check.ts wordingVerdict's "unread").
-  unread: "AI couldn’t judge any source, so the check cost nothing.",
   // The row's "The sources changed" isn't the whole rule: a new revision of the wording makes it out of date too.
   stale: "The wording or its sources changed after this check, so it’s out of date.",
 };
@@ -31,14 +29,15 @@ const VERDICT: Record<CheckShown, string> = {
 export const STALE = VERDICT.stale;
 
 /**
- * The robot's name and hint: the verdict in one sentence, how many sources AI couldn't read when it read some, and how
- * many of the wording's `cited` sources it checked when a draft's check read only the pages the draft added.
+ * The robot's name and hint: the verdict in one sentence, or why there is none, how many sources AI couldn't read when it
+ * read some, and how many of the wording's `cited` sources it checked when a draft's check read only the pages the draft
+ * added.
  */
 export function verdictSentence(check: CheckSummary, cited = check.sourcesGiven): string {
   const shown = checkShown(check);
   const unread = shown !== "stale" && shown !== "unread" && check.sourcesUnread > 0 ? ` AI couldn’t read ${check.sourcesUnread} of ${check.sourcesGiven} sources.` : "";
   const some = shown !== "stale" && check.sourcesGiven < MAX_CHECK_SOURCES ? firstSourcesSentence(check.sourcesGiven, cited) : null;
-  return VERDICT[shown] + unread + (some === null ? "" : ` ${some}`);
+  return (shown === "unread" ? noVerdictSentence(check.why, "the check cost nothing") : VERDICT[shown]) + unread + (some === null ? "" : ` ${some}`);
 }
 
 /** What the busy robot says while the reader's own check runs. */
@@ -56,28 +55,6 @@ export function checkFace(price: number, again: boolean): string {
 
 const STILL = " People with access can still assess it.";
 
-/** Why AI couldn't read a source, by the fetcher's reason word (server/src/ai/limits.ts) or the runner's. */
-const NOT_READ: Record<string, string> = {
-  no_link: "It has no link, so AI couldn’t read it.",
-  not_a_web_address: "It has no web link, so AI couldn’t read it.",
-  address_refused: "Steelman doesn’t open this kind of address, so AI couldn’t read it.",
-  too_many_redirects: "The link redirects too many times, so AI couldn’t read it.",
-  blocked: "The site turned AI’s reader away.",
-  // A slow page, or a check that ran out of time before it could read or judge this source (server/src/runner/check.ts).
-  timeout: "The site took too long to answer, or the check ran out of time, so AI couldn’t judge it.",
-  server_error: "The site had an error, so AI couldn’t read it.",
-  http_error: "The site refused the request, so AI couldn’t read it.",
-  too_big: "The file is too big for AI to read.",
-  unsupported_kind: "AI can’t read this kind of file.",
-  no_text_layer: "The file holds no text AI can read. It may be a scanned page.",
-  sign_in: "The page asks readers to sign in or pay, so AI couldn’t read it.",
-  preview: "AI could read only a preview, which isn’t enough to judge.",
-  too_little_text: "The page holds too little text for AI to judge.",
-  // The check's cost cap left no room to judge this page (server/src/runner/check.ts).
-  cost: "The check reached its cost limit, so AI couldn’t judge it.",
-  fetcher_failed: "Steelman’s reader didn’t answer, so AI couldn’t read it.",
-};
-
 /** One source's outcome in the panel, in one sentence. */
 export function sourceSentence(outcome: CheckOutcome, reason: string | null): string {
   switch (outcome) {
@@ -88,15 +65,13 @@ export function sourceSentence(outcome: CheckOutcome, reason: string | null): st
     case "doesnt":
       return "AI says this source doesn’t support the wording.";
     case "dead_link":
-      return "The link is dead.";
     case "unavailable":
-      return "It’s marked unavailable, so AI didn’t read it.";
+      return ENDING_WORDS[outcome]!.inPanel;
     case "not_enough":
-      return `AI found too little in this source to judge it.${STILL}`;
     case "quote_dropped":
-      return `AI’s quote isn’t in this source’s text, so its verdict was dropped.${STILL}`;
+      return ENDING_WORDS[outcome]!.inPanel + STILL;
     default:
-      return (reason !== null && Object.hasOwn(NOT_READ, reason) ? NOT_READ[reason]! : "AI couldn’t read it.") + STILL;
+      return (endingWords(reason)?.inPanel ?? "AI couldn’t read it.") + STILL;
   }
 }
 
@@ -138,6 +113,10 @@ export function checkRefusal(answer: Exclude<CheckStartAnswer, { status: "starte
       return "Someone is already checking this wording. Its result shows beside the evidence meter when it’s done.";
     case "already_checked":
       return "AI has already checked this wording as it stands.";
+    case "nothing_changed":
+      return "AI couldn’t judge any source, and nothing has changed since that check.";
+    case "too_soon":
+      return "You can check this wording again an hour after its last check.";
     case "version_deleted":
       return "This wording was deleted, so it can’t be checked.";
     case "version_hidden":

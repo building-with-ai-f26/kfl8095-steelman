@@ -82,7 +82,7 @@ resource "google_sql_database_instance" "main" {
 
     backup_configuration {
       enabled                        = true
-      start_time                     = "08:00" # UTC: 2 or 3 in the morning in the US Midwest
+      start_time                     = var.backup_start_time
       point_in_time_recovery_enabled = true
       transaction_log_retention_days = 7 # the most this edition allows (architecture §6)
       backup_retention_settings {
@@ -104,7 +104,7 @@ resource "google_sql_database_instance" "main" {
   }
 
   lifecycle {
-    # On staging, the nightly stop and the deploy workflow's start change this; Terraform leaves it to them.
+    # On staging, the nightly stop, the morning start, and the deploy workflow's start change this; Terraform leaves it to them.
     ignore_changes = [settings[0].activation_policy]
   }
 
@@ -983,19 +983,41 @@ resource "google_project_iam_member" "scheduler_sql" {
   member  = "serviceAccount:${google_service_account.scheduler.email}"
 }
 
-# Staging: stopped every night, so it bills only for storage (about $2 a month); the deploy workflow starts it.
+# Staging: on from 9:00 in the morning until midnight in New York (the builder, December 22), so it bills only for
+# storage in between.
 resource "google_cloud_scheduler_job" "stop_database" {
   count     = var.stop_database_nightly ? 1 : 0
   project   = var.project_id
   region    = var.region
   name      = "${local.name}-stop-database"
-  schedule  = "0 9 * * *" # every night, 09:00 UTC
-  time_zone = "Etc/UTC"
+  schedule  = "0 0 * * *" # every midnight
+  time_zone = "America/New_York"
   http_target {
     http_method = "PATCH"
     uri         = "https://sqladmin.googleapis.com/v1/projects/${var.project_id}/instances/${google_sql_database_instance.main.name}"
     headers     = { "Content-Type" = "application/json" }
     body        = base64encode(jsonencode({ settings = { activationPolicy = "NEVER" } }))
+    oauth_token {
+      service_account_email = google_service_account.scheduler.email
+      scope                 = "https://www.googleapis.com/auth/cloud-platform"
+    }
+  }
+  depends_on = [google_project_iam_member.scheduler_sql]
+}
+
+# Staging: started every morning. A deploy at night starts it too, and it then stays on until the next midnight.
+resource "google_cloud_scheduler_job" "start_database" {
+  count     = var.stop_database_nightly ? 1 : 0
+  project   = var.project_id
+  region    = var.region
+  name      = "${local.name}-start-database"
+  schedule  = "40 8 * * *" # a start takes 9 to 12 minutes, so it is on by 9:00
+  time_zone = "America/New_York"
+  http_target {
+    http_method = "PATCH"
+    uri         = "https://sqladmin.googleapis.com/v1/projects/${var.project_id}/instances/${google_sql_database_instance.main.name}"
+    headers     = { "Content-Type" = "application/json" }
+    body        = base64encode(jsonencode({ settings = { activationPolicy = "ALWAYS" } }))
     oauth_token {
       service_account_email = google_service_account.scheduler.email
       scope                 = "https://www.googleapis.com/auth/cloud-platform"

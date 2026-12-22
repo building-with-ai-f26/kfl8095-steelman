@@ -51,7 +51,7 @@ export function Privacy() {
       <TitleBar here="/privacy">
         <h1>Privacy</h1>
       </TitleBar>
-      <p className="sm-privacy-date">Updated December 18, 2026</p>
+      <p className="sm-privacy-date">Updated December 21, 2026</p>
       <p className="sm-privacy-lede">This page says what Steelman keeps about you, who can see it, how long Steelman keeps it, and what you can do about it.</p>
 
       <h2>What we collect</h2>
@@ -172,6 +172,8 @@ export function Privacy() {
           When you ask AI for a new argument, Steelman sends OpenRouter the steelman’s question, every option’s name, that side’s arguments and their context, your note if you wrote one, and the text of up
           to 6 web pages the search finds. OpenRouter passes them to the company that makes the AI model. Neither receives your email or your account details. The search uses queries made from the
           steelman’s question, the option’s name, the first line of each argument on that side, and your note, so the search provider receives those queries.
+          {/* The builder's decision of December 21, 2026: a draft that finds no source is written without one. */} When a draft with Search on finds no source to use, Steelman also sends what it sends for a draft with
+          Search off.
         </li>
         {/* M4g-8's draft for a draft without sources. */}
         <li>

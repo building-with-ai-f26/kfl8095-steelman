@@ -25,8 +25,8 @@ import type { CheckBoard, Cited } from "../runner/check-world.ts";
 // can read, a wording whose check is already queued or running, a wording
 // whose check is current and has a verdict, and a new buyer past the first
 // week's limit. Each refusal answers its own reason word and spends
-// nothing. A check that read nothing, failed, or is out of date may be asked
-// for again.
+// nothing. A check that failed or is out of date may be asked for again, and
+// one that gave no verdict only when that can help (check-again.test.ts).
 
 const db = useTestDatabase({ migrated: true });
 const api = useCheckApi(db, 6611);
@@ -268,18 +268,18 @@ const mark = (b: CheckBoard, source: string, unavailable: boolean) =>
   );
 
 describe("asking again", () => {
-  test("M4e-6, K-02: a check that read nothing may be asked for again", async () => {
+  test("M4e-6, K-02: a check that read nothing because the link is dead may not be asked for again", async () => {
     const b = await world();
     const job = await checked(b, [], { [link(1)]: notRead(link(1), "dead_link", { status: 404 }) });
     expect(await read.job(job)).toMatchObject({ state: "failed", ended_reason: "read_nothing" });
-    expect((await ask(b)).status).toBe(200);
+    await refusedForNothing(b, await ask(b), 409, { reason: "nothing_changed" }, { balance: 5, jobs: 1 });
   });
 
-  test("M4e-6, K-02: a check whose every source was not enough to judge has no verdict, so it may be asked for again", async () => {
+  test("M4e-6, K-02: a check whose every source was not enough to judge has no verdict, and may not be asked for again", async () => {
     const b = await world([link(1), link(2)]);
     const job = await checked(b, [said("not enough to judge"), said("not enough to judge")]);
     expect(await read.result(job)).toMatchObject({ verdict: "unread", sources_unread: 0 });
-    expect((await ask(b)).status).toBe(200);
+    await refusedForNothing(b, await ask(b), 409, { reason: "nothing_changed" }, { balance: 5, jobs: 1 });
   });
 
   test("M4e-6, K-02: a check that failed may be asked for again", async () => {

@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { OPTIONS_PER_BOARD, commentBodyInput, emailAddress, contextInput, questionContextInput, itemIdInput, optionNameInput, questionInput, sourceInput, spaceAboutInput, spaceNameInput, wordingInput, USERNAME } from "./inputs.ts";
 import type { AiOffBy, BoardAi } from "./ai.ts";
-import type { CheckOutcome, CheckVerdict } from "./check.ts";
+import type { CheckOutcome, CheckVerdict, SharedEnding } from "./check.ts";
 import type { Closing } from "./closing.ts";
 import type { BoardOrder } from "./order.ts";
 import { LINK_ROLES } from "./policy.ts";
@@ -125,6 +125,8 @@ export interface DraftCounts {
   citationsKept?: number;
   /** How many of the kept ones support the wording only partly (Dec 17). Left out when none does. */
   citationsPartly?: number;
+  /** 1 when no source backed the draft, so AI wrote this one without sources (Dec 21). Left out otherwise. */
+  withoutSources?: number;
 }
 
 /**
@@ -493,13 +495,21 @@ export interface CheckSummary {
   sourcesUnread: number;
   /** Whether the wording or a source it read has changed since (checkOutOfDate). */
   outOfDate: boolean;
+  /**
+   * Only for a current check with no verdict: from when another may be asked for, or null when asking again can't help
+   * until the wording or its sources change (checkStanding). Left out when a check may be asked for now, and for a check
+   * with a verdict.
+   */
+  askAgain?: string | null;
+  /** Only for a current check with no verdict whose every source ended for one cause: that cause, so the robot says it. */
+  why?: SharedEnding;
 }
 
 /**
  * A wording's newest check in full, as GET /api/boards/:board/versions/:version/check answers it (K-02, M4e-7): to
  * anyone who may read the wording's text, while AI and the space's checks are on for them. Every field is plain text.
  */
-export interface CheckDetails extends CheckSummary {
+export interface CheckDetails extends Omit<CheckSummary, "askAgain" | "why"> {
   version: string;
   /** The revision it read. */
   rev: number;
@@ -769,9 +779,15 @@ export interface JobView {
   state: JobState;
   /** The step a running job is on, a key of JOB_STEPS, or null before its first. */
   step: string | null;
-  /** Why it ended, as a word such as "stopped_by_person", or null. */
+  /** Why it ended, as a word such as "stopped_by_person", or null. A done job has one only when it cost less than its price. */
   endedReason: string | null;
+  /** Only for a check that gave no verdict (read_nothing) and whose every source ended for one cause: that cause. */
+  why?: SharedEnding;
   price: number;
+  /** What it cost in the end, in credits. Left out when that is its price, or when it ended with every credit given back. */
+  paid?: number;
+  /** Set once a draft with Search on found no source and goes on to write one without (K-03, K-04). Left out otherwise. */
+  withoutSources?: true;
   createdAt: string;
   endedAt: string | null;
 }
@@ -850,12 +866,13 @@ export const checkInput = z.strictObject({ rev: z.number().int().min(1), credits
  * The answer to asking for a check (POST /api/boards/:board/versions/:version/checks): the job, or a refusal with its
  * reason and numbers. Besides every refusal a test job can get, a check is refused when the reader saw an old revision
  * (revision_changed, so the browser refreshes), when the wording is deleted or hidden, when none of its first 10 sources
- * has a web link that isn't marked unavailable, when a check of it is already queued or running, and when its newest
- * check is current and has a verdict.
+ * has a web link that isn't marked unavailable, when a check of it is already queued or running, when its newest check
+ * is current and has a verdict, and when that check gave none and asking again can't help (nothing_changed) or can't until an hour after it
+ * (too_soon).
  */
 export type CheckStartAnswer =
   | TestJobAnswer
-  | { status: "refused"; reason: "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" };
+  | { status: "refused"; reason: "version_deleted" | "version_hidden" | "revision_changed" | "no_readable_source" | "already_checking" | "already_checked" | "nothing_changed" | "too_soon" };
 
 /** The most characters in the note a person gives AI with a draft (M4f-1). */
 export const DRAFT_FOCUS_MAX = 200;

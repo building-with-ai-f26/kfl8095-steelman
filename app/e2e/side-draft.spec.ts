@@ -164,17 +164,17 @@ test.describe("with the fake model's answers held", () => {
 });
 
 test.describe("with a check that finds no support", () => {
-  test.use({ jobs: sideDrafts("partly") });
+  test.use({ jobs: sideDrafts("doesn't support") });
 
-  test("M4g-5, K-03, K-04: a draft whose check keeps no citation posts nothing, says so, and gives the credits back", async ({ board }) => {
+  test("M4g-5, K-03, K-04: a draft whose check supports no citation is replaced by one without sources, says so, and gives 5 credits back", async ({ board }) => {
     await ready(board);
     const page = await board.open("jordan_w");
     await openPlus(page, 1280);
     await toAi(page);
     await start(page).click();
-    await expect.poll(async () => (await tick(page), await progress(page).textContent()), { timeout: 20_000 }).toContain("AI found no source that supports a new argument, so it wrote none, and your 6 credits came back.");
+    await expect.poll(async () => (await tick(page), await progress(page).textContent()), { timeout: 20_000 }).toContain("AI found no source that supports a new argument, so it added one without sources. It cost 1 credit, and 5 came back.");
     await expect(drafted(page)).toHaveCount(0);
-    expect(await balanceOf(board)).toBe(12);
+    expect(await balanceOf(board)).toBe(11);
   });
 });
 

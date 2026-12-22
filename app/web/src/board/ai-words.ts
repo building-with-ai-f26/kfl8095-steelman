@@ -28,6 +28,8 @@ export function aiHint(asker: string, ai: VersionAi): string {
   const asked = `On ${when}, ${who} asked AI to write this.`;
   // A draft without sources read the steelman's wordings and nothing else (M4g-8).
   if (ai.kind === "wording_sketch" || ai.kind === "argument_sketch") return `${asked} It read this steelman and no sources. AI can be wrong, so check it before you vote.`;
+  // A draft with Search on that no source backed was written like one without (Dec 21), so no page is behind it.
+  if (ai.counts.withoutSources) return `${asked} It searched the web and found no source to use, so it wrote this from the steelman alone. AI can be wrong, so check it before you vote.`;
   // An argument draft read no row: it searched, and cites only what its evidence check kept (M4g-5).
   if (ai.kind === "argument_draft") return [asked, argumentSentence(ai), "AI can be wrong, so read the sources before you vote."].join(" ");
   const { wordings, sources, sourcesRead } = ai.counts;

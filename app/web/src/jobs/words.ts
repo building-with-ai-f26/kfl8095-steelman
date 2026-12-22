@@ -5,8 +5,10 @@
 // such as "stopped_by_person"; each is turned into a whole plain sentence here
 // (AGENTS.md rule 13), so no prose is stored.
 
+import { JOB_STEPS } from "@steelman/shared";
 import type { JobView, TestJobAnswer } from "@steelman/shared";
 import { WHY } from "../board/display.ts";
+import { noVerdictSentence } from "../ending-words.ts";
 
 const NAMES: Record<string, string> = { test: "Test job", check: "Evidence check", wording_draft: "AI wording", argument_draft: "AI argument", wording_sketch: "AI wording", argument_sketch: "AI argument" };
 const STEPS: Record<string, Record<string, string>> = {
@@ -60,6 +62,12 @@ export function stepWords(kind: string, step: string): string {
   return STEPS[kind]?.[step] ?? "Next step";
 }
 
+/** The keys of a job's steps, in order. A draft that found no source and is written without one reads and checks no page after its search. */
+export function stepsOfJob(job: JobView): readonly string[] {
+  const steps: readonly string[] = Object.hasOwn(JOB_STEPS, job.kind) ? JOB_STEPS[job.kind as keyof typeof JOB_STEPS] : [];
+  return job.withoutSources ? steps.filter((step) => step !== "open" && step !== "check") : steps;
+}
+
 const opening = (kind: string) => {
   const name = jobNamed(kind);
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -87,8 +95,6 @@ export function cardLabel(job: JobView): string {
 
 /** How a check that failed ended (M4e-8): its own reasons, or AI couldn't check it. */
 const CHECK_FAILED: Record<string, string> = {
-  // AI may have read the sources and judged none of them, so "judge", and the cost is said once.
-  read_nothing: "AI couldn’t judge any source, so your credit came back.",
   wording_gone: "The wording was deleted, so the check wasn’t saved, and your credit came back.",
   // Asked again while it ran (server/src/runner/check.ts whyStop).
   ai_turned_off: "AI was turned off while the check ran, so it wasn’t saved, and your credit came back.",
@@ -96,11 +102,18 @@ const CHECK_FAILED: Record<string, string> = {
   no_longer_allowed: "You can no longer ask for checks on this steelman, so the check wasn’t saved, and your credit came back.",
 };
 
+/** A draft with Search on that found no source, so AI added one without (K-04, Dec 21): `one` is what it looked to support. */
+function withoutSourcesOutcome(job: JobView, one: string, added: string): string {
+  const paid = job.paid ?? job.price;
+  const cost = `It cost ${credits(paid)}${paid < job.price ? `, and ${job.price - paid} came back` : ""}.`;
+  return job.endedReason === "nothing_found" ? `AI found no page it could read, so it added ${added} without sources. ${cost}` : `AI found no source that supports ${one}, so it added one without sources. ${cost}`;
+}
+
 /** How a row's wording draft ended (M4f-4), with the price it was started with: every ending but done gives it back. */
 function draftOutcome(job: JobView): string {
   const back = `your ${credits(job.price)} came back`;
   const notPosted = (why: string) => `${why}, so AI’s wording wasn’t posted, and ${back}.`;
-  if (job.state === "done") return "AI added a wording at the end of the row.";
+  if (job.state === "done") return job.withoutSources ? withoutSourcesOutcome(job, "a clearer wording", "a wording") : "AI added a wording at the end of the row.";
   if (job.endedReason === DELETED) return notPosted("The steelman was deleted");
   // A switch cancels only a queued draft (runner/jobs.ts cancelQueuedJobs): ai_off_reader is the asker's own switch.
   if (job.state === "cancelled") return job.endedReason === "ai_off_reader" ? `You turned your AI off before the draft started, and ${back}.` : `AI was turned off before the draft started, and ${back}.`;
@@ -133,7 +146,7 @@ function draftOutcome(job: JobView): string {
 function argumentOutcome(job: JobView): string {
   const back = `your ${credits(job.price)} came back`;
   const notPosted = (why: string) => `${why}, so AI’s argument wasn’t posted, and ${back}.`;
-  if (job.state === "done") return "AI added an argument at the bottom of the side.";
+  if (job.state === "done") return job.withoutSources ? withoutSourcesOutcome(job, "a new argument", "an argument") : "AI added an argument at the bottom of the side.";
   if (job.endedReason === DELETED) return notPosted("The steelman was deleted");
   if (job.state === "cancelled") return job.endedReason === "ai_off_reader" ? `You turned your AI off before the draft started, and ${back}.` : `AI was turned off before the draft started, and ${back}.`;
   if (job.state === "stopped") return `You stopped the AI draft, and ${back}.`;
@@ -167,6 +180,7 @@ export function outcomeSentence(job: JobView): string {
   if (job.kind === "argument_draft" || job.kind === "argument_sketch") return argumentOutcome(job);
   const name = jobNamed(job.kind);
   if (job.endedReason === DELETED) return job.kind === "check" ? "The steelman was deleted, so the check wasn’t saved, and your credit came back." : `The steelman was deleted, so ${name} stopped, and your credit came back.`;
+  if (job.kind === "check" && job.state === "failed" && job.endedReason === "read_nothing") return noVerdictSentence(job.why, "your credit came back");
   if (job.kind === "check" && job.state === "failed") return (job.endedReason !== null && Object.hasOwn(CHECK_FAILED, job.endedReason) ? CHECK_FAILED[job.endedReason] : undefined) ?? "AI couldn’t check this wording, and your credit came back.";
   if (job.state === "done") return `${name.charAt(0).toUpperCase() + name.slice(1)} finished.`;
   if (job.state === "stopped" && job.endedReason === "stopped_by_person") return `You stopped ${name}, and your credit came back.`;
@@ -248,6 +262,8 @@ export function refusalSentence(answer: Exclude<TestJobAnswer, { status: "starte
 }
 
 const NOTES: Record<string, string> = {
+  // A draft with Search on that was written without sources, whose spend came back and a smaller one was made (Dec 21).
+  without_sources: "AI found no source, so it wrote a draft without sources, which costs less.",
   stopped_by_person: "You stopped the AI job.",
   queue: "Steelman couldn’t start the AI job.",
   ai_off_steelman: "AI was turned off for this steelman before the job started.",
@@ -262,7 +278,7 @@ const NOTES: Record<string, string> = {
   account_deleted: "The account was deleted.",
   steelman_deleted: "The steelman was deleted, so the AI job stopped.",
   // The evidence check's own reasons (M4e-8).
-  read_nothing: "AI couldn’t judge any source, so the check cost nothing.",
+  read_nothing: noVerdictSentence(undefined, "the check cost nothing"),
   wording_gone: "The wording was deleted, so the check wasn’t saved.",
   ai_turned_off: "AI was turned off while the check ran, so it wasn’t saved.",
   wording_hidden: "The wording was hidden while the check ran, so it wasn’t saved.",

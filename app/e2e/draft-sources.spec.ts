@@ -130,12 +130,12 @@ test.describe("with pages that don't support the wording", () => {
   test.use({ jobs: jobs([judged("doesn't support"), judged("doesn't support")]) });
 
   for (const width of [1280, 375]) {
-    test(`K-03, K-04: at ${width} px, a row's draft that found no source posts nothing, says so, and gives the credits back`, async ({ board }) => {
+    test(`K-03, K-04: at ${width} px, a row's draft that found no source is replaced by one without sources, says so, and gives 5 credits back`, async ({ board }) => {
       const page = await ready(board, width);
-      await draft(page, "row", width, "AI found no source that supports a clearer wording, so it posted none, and your 6 credits came back.");
+      await draft(page, "row", width, "AI found no source that supports a clearer wording, so it added one without sources. It cost 1 credit, and 5 came back.");
       await tick(page);
       await expect(card(page, ROW_WORDING)).toHaveCount(0);
-      expect(((await board.api("jordan_w").get("../../account/jobs")) as { balance: number }).balance).toBe(12);
+      expect(((await board.api("jordan_w").get("../../account/jobs")) as { balance: number }).balance).toBe(11);
       await cleanScan(page);
     });
   }
