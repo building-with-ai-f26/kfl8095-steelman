@@ -6236,12 +6236,12 @@ A reason that isn't sorted counts as one that may pass, and `server/test/runner/
 |---|---|
 | Tests first | `shared/test/check-again.test.ts`, `server/test/runner/check-endings.test.ts`, `server/test/api/check-again.test.ts`, and `web/test/check-again.test.tsx` were written before each change, failed, and pass now. They cover two people, two wordings, 59 and 61 minutes, four starts pressed together as the hour ends, and starts pressed while a check ends |
 | `e2e/check-again.spec.ts` (new) | All 7 tests passed, at 1280 and 375 px, with an accessibility scan. They were not seen failing first, because each was first run with its code in place |
-| Existing tests | Three tests in two files held the old behaviour. They are unchanged and fail, and their edits wait for the builder's decision: two in `server/test/api/check-start.test.ts` and one in `e2e/evidence-check.spec.ts` |
+| Existing tests | Three tests in two files held the old behaviour. The builder approved their edits on December 22: two in `server/test/api/check-start.test.ts` and one in `e2e/evidence-check.spec.ts` |
 | The whole vitest suite | 4,524 of 4,526 tests in 507 files passed. The other two are the held ones, and they pass with their edits. Typecheck and ESLint pass |
 | Browser tests about checks, jobs, prices, drafts, and AI on the card | With the held edits applied, 167 of 168 passed. The other, the paywall test at 1280 px in `check-again.spec.ts`, failed once on a busy computer: the page got the panel's answer, but the panel still said it was loading 5 seconds later. The cause isn't known. The paywall test then passed 52 times in 52, over both widths |
 | Not checked | Staging, production, a real model, a real site, a real phone, and a screen reader. The rest of the browser suite, which GitHub runs |
 
-## December 21 — A draft with Search on ends with an argument (K-03, K-04, K-02, K-01, C-01)
+## December 21 — A draft with Search on ends with an argument (K-03, K-04, K-02, K-01, C-01, M-07, M-11)
 
 On the live site a side's draft with Search on found 5 pages, read 2, and cited 1. The check said "partly", the rewrite's check didn't say "supports", and the draft posted nothing and gave 6 credits back after costing 5.24¢. The builder doesn't want people to try and get refunds a lot, and approved two changes. No prompt, button price, or migration changed. No model was called: every test uses recorded answers.
 
@@ -6254,7 +6254,7 @@ On the live site a side's draft with Search on found 5 pages, read 2, and cited 
 | Still a full refund | An outage or refusal, Steelman's own page reader being down, the cost cap, a stop, AI turned off, a deleted option or wording, a steelman that no longer takes it, an unusable draft, and a repeat. Also when the draft without sources doesn't fit the cost or the time left, or is switched off |
 | The browser | `e2e/draft-without-sources.spec.ts` (6 tests) at 1280 and 375 px: the card's steps leave out opening and checking pages, the finished card says "AI found no source that supports a new argument, so it added one without sources. It cost 1 credit, and 5 came back.", the balance is 11 of 12, and the AI mark's hover says that it found no source |
 | The live drafts' script | It says when a draft was written without sources, and keeps the first draft's evidence. `server/test/runner/live-drafts-without-sources.test.ts` (1 test) |
-| Existing tests | 52 existing tests in 10 files hold the old rule, that these drafts post nothing and refund everything. They fail on this branch and weren't changed. Their edits wait for the builder's approval |
+| Existing tests | 52 existing tests in 10 files hold the old rule, that these drafts post nothing and refund everything. The builder approved their edits on December 22 |
 | With the held edits applied | 4,578 vitest tests in 509 files passed, and 164 browser tests in 19 files about AI, drafts, credits, and the account. Two of the 164 timed out once while the machine was busy with other work, and passed when run again. Typecheck and ESLint pass. Without the held edits, 49 vitest tests and 3 browser tests fail, all for the old rule |
 | Not checked | The real model, staging, and production. How often each ending happens isn't known, and each draft's log line now says it (`ending`). By calculation with the pricing rule, at 5.24¢ a draft the 6-credit price stays above 3 times its cost even if 8 in 10 drafts end without sources |
 
@@ -6265,8 +6265,11 @@ On the live site a side's draft with Search on found 5 pages, read 2, and cited 
 | With Steelman's own page reader down, a draft said "AI found no page it could read" and cost 1 credit | When nothing was read and the reader answered for none of the pages it was asked for, a row's own sources included, the draft ends as failed, with 6 credits back and a warning in the log. When it answered for at least one, nothing changes. `server/test/runner/draft-reader-down.test.ts` (8 tests, 3 seen failing first) covers a side and a row, with the credits |
 | A dropped quote counted as a cause that stays, so Check again never came back | `quote_dropped` moves to the causes that may pass. Four tests in `shared/test/check-again.test.ts` and `server/test/api/check-again.test.ts` failed first |
 | After a rollback, the older weekly reprice and margin report would count drafts written without sources as not charged | A note in `plans/build-plan.md` (M4g) |
+| Someone could steer a search to find nothing and pay 1 credit for a job that costs about 5¢, with no daily limit | The part of the cost that wasn't paid for, 5 sixths of it, counts toward the 50¢ a day of one person's unpaid jobs. That is about 11 such drafts a day. `server/test/simulation/draft-costs-less.test.ts` |
+| The terms said "you pay the price it shows" | They say "you never pay more than the price it shows". `web/test/terms-price.test.tsx` |
+| The privacy pages didn't say that a draft with Search on may also send what one with Search off sends | One sentence on both pages, dated December 21. `web/test/privacy-draft-no-source.test.ts`, and one edit to `web/test/privacy-case-votes.test.ts`, which pins the date |
 
-With both changes together and every held edit applied, 4,623 vitest tests in 516 files passed, with typecheck and ESLint. Of 249 browser tests in 33 files about checks, drafts, credits, prices, the account, the terms, and privacy, 248 passed. The other, in `e2e/draft-without-sources.spec.ts`, was a race in the test: it let a held answer go because the page was a poll behind the job. It now reads the job, and that file passed 48 times in 48. Those held edits include four patches the builder hadn't decided on yet.
+With both changes together and every held edit applied, 4,623 vitest tests in 516 files passed, with typecheck and ESLint. Of 249 browser tests in 33 files about checks, drafts, credits, prices, the account, the terms, and privacy, 248 passed. The other, in `e2e/draft-without-sources.spec.ts`, was a race in the test: it let a held answer go because the page was a poll behind the job. It now reads the job, and that file passed 48 times in 48. On December 22 the builder approved the 56 edits to existing tests, the limit, the terms, the privacy sentence, and the `builder-approved` label ("Approve all five").
 
 ## Limits
 
