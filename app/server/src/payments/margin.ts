@@ -3,7 +3,9 @@
 // report"). The operator job's `margin-report` command prints it.
 //
 // For the last 7 days and for all time, for each kind of job, it gives:
-//   * the jobs started, and those charged for (their spend wasn't refunded);
+//   * the jobs started, and those charged for (their spend wasn't refunded,
+//     or a smaller one took its place: a draft with Search on that found no
+//     source and was written without one, jobs.ts finishForLessIn);
 //   * the credits spent on the charged jobs, split into granted and bought;
 //   * the dollars those credits brought in: a bought credit is worth what its
 //     purchase paid, less Stripe's estimated fee, over the purchase's credits,
@@ -37,7 +39,7 @@ import type { Database } from "../db/database.ts";
 import { creditLots } from "./lots.ts";
 import type { LedgerRow, SpendSource } from "./lots.ts";
 import { PACK_LIST } from "./packs.ts";
-import { MULTIPLIER, STRIPE_FIXED_CENTS, STRIPE_SHARE, UNMEASURED_KIND, cheapestCreditNetValueUsd, loadedCostUsd, purchaseNetCentsPerCredit, stripeFeeCents } from "./pricing.ts";
+import { MULTIPLIER, STRIPE_FIXED_CENTS, STRIPE_SHARE, UNMEASURED_KIND, cheapestCreditNetValueUsd, loadedCostUsd, notChargedShareOf, purchaseNetCentsPerCredit, stripeFeeCents } from "./pricing.ts";
 import { PRICE_LIST } from "../runner/prices.ts";
 import { currentPrices } from "./current-price.ts";
 
@@ -124,6 +126,8 @@ export type WorkedMarginReport = MarginReport & Required<Pick<MarginReport, "nee
 
 interface Job {
   kind: string;
+  /** The credits it cost in the end, when a smaller spend took the place of the one it started with. */
+  less: number | null;
   createdAt: Date;
   costUsd: number;
   /** Where the job's credits came from, or null when it wasn't charged for. */
@@ -137,9 +141,9 @@ export async function marginReport(db: Kysely<Database>, { now }: { now: Date })
   const inWeek = (at: Date | null) => at !== null && at > weekStart && at <= now;
 
   const [ledger, purchases, jobRows, refundRows] = await Promise.all([
-    db.selectFrom("credit_ledger").select(["id", "account_id", "caused_by", "amount", "reason", "refund_of", "purchase_id", "at"]).orderBy("account_id").orderBy("id").execute(),
+    db.selectFrom("credit_ledger").select(["id", "account_id", "caused_by", "amount", "reason", "refund_of", "purchase_id", "job_id", "at"]).orderBy("account_id").orderBy("id").execute(),
     db.selectFrom("credit_purchase").select(["id", "cents", "credits", "state", "paid_at"]).execute(),
-    db.selectFrom("ai_job").select(["kind", "spend_entry", "cost_usd", "created_at"]).where("created_at", "<=", now).execute(),
+    db.selectFrom("ai_job").select(["id", "kind", "spend_entry", "cost_usd", "created_at"]).where("created_at", "<=", now).execute(),
     db.selectFrom("credit_refund").select(["cents", "started_by", "state", "created_at"]).execute(),
   ]);
 
@@ -155,9 +159,18 @@ export async function marginReport(db: Kysely<Database>, { now }: { now: Date })
   for (const rows of byPerson.values()) for (const spend of creditLots(rows).spends) sources.set(spend.spend, spend);
 
   const netCents = new Map(purchases.map((purchase) => [purchase.id, purchaseNetCentsPerCredit(purchase)]));
+  // The spend a job kept: the one it started with, or the smaller one that took its place, which only names the job.
+  const kept = new Map<string, { source: SpendSource; less: number | null }>();
+  const spendOf = new Map(jobRows.filter((row) => row.spend_entry !== null).map((row) => [String(row.spend_entry), row.id]));
+  for (const row of ledger) {
+    const source = row.reason === "spend" ? sources.get(String(row.id)) : undefined;
+    const first = spendOf.get(String(row.id));
+    const job = first ?? row.job_id;
+    if (source && !source.refunded && job !== null) kept.set(job, { source, less: first === undefined ? -row.amount : null });
+  }
   const jobs: Job[] = jobRows.map((row) => {
-    const source = row.spend_entry === null ? undefined : sources.get(String(row.spend_entry));
-    return { kind: row.kind, createdAt: row.created_at, costUsd: row.cost_usd === null ? 0 : Number(row.cost_usd), paid: source && !source.refunded ? source : null };
+    const spend = kept.get(row.id);
+    return { kind: row.kind, less: spend?.less ?? null, createdAt: row.created_at, costUsd: row.cost_usd === null ? 0 : Number(row.cost_usd), paid: spend?.source ?? null };
   });
   const lines = (period: Job[]) => kindLines(period, netCents);
 
@@ -235,13 +248,14 @@ function kindNeeds(jobs: readonly Job[], prices: Readonly<Record<string, { credi
   return kinds.map((kind) => {
     const ofKind = jobs.filter((job) => job.kind === kind);
     const charged = ofKind.filter((job) => job.paid !== null).length;
+    const less = ofKind.map((job) => job.less).filter((credits): credits is number => credits !== null);
     // The kind's price today, from the price table (M4j-5), which is its floor on the list until a reprice moves it.
     const credits = prices[kind]?.credits ?? PRICE_LIST.kinds[kind].credits;
     const meanCostUsd = ofKind.length === 0 ? null : ofKind.reduce((sum, job) => sum + job.costUsd, 0) / ofKind.length;
     if (ofKind.length < ENOUGH_JOBS || charged === 0 || meanCostUsd === null) {
       return { kind, jobs: ofKind.length, charged, meanCostUsd, loadedCostUsd: null, creditsNeeded: null, credits, multiple: null };
     }
-    const loaded = loadedCostUsd({ meanUsd: meanCostUsd, notChargedShare: 1 - charged / ofKind.length });
+    const loaded = loadedCostUsd({ meanUsd: meanCostUsd, notChargedShare: notChargedShareOf({ jobs: ofKind.length, whole: charged - less.length, lessCredits: less.reduce((sum, credits) => sum + credits, 0), price: credits }) });
     // A hair under a whole number is that number: sums of cents in floating point mustn't add a credit.
     const creditsNeeded = Math.max(0, Math.ceil((MULTIPLIER * loaded) / netUsd - 1e-9));
     return { kind, jobs: ofKind.length, charged, meanCostUsd, loadedCostUsd: loaded, creditsNeeded, credits, multiple: loaded > 0 ? (credits * netUsd) / loaded : null };

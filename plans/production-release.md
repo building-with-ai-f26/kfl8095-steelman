@@ -1,6 +1,6 @@
 # The next production release
 
-**Status:** prepared on December 21, 2026. Nothing here has been run.
+**Status:** run on December 21, 2026, and AI is on in production. The test log has what happened. A release after this one needs no Terraform step unless `infra/` changes.
 
 Production has run commit `c3fb914` since December 18 (pull requests 199 to 253; the test log has that release). This release carries pull requests 254 to 256 and the one that adds this list. The builder asked for it on December 21: "Okay let's deploy the AI material to prod." It turns on evidence checks and AI drafts, and live payments stay off.
 
@@ -218,7 +218,7 @@ gcloud run jobs update steelman-operator --project steelman-production --region 
 
 | Limit | Amount |
 |---|---|
-| The key's own limit on OpenRouter | $20 in all, as long as it never resets (steps 2 and 4). It is the hard one |
+| The key's own limit on OpenRouter | $20 a month. On December 21 the limit was set to reset each month. With the reset off it would be $20 in all. It is the hard one |
 | Everyone together | $5 a day (UTC), counting each queued or running job at its cap: 9.5¢ for a check, 9¢ for a draft with Search off, and 54¢ with Search on. The next start is refused, and you get an email. One UTC day can reach about $10, because jobs started before midnight stop counting toward the new day when they end |
 | One person's starts | 20 jobs an hour, 5 of them drafts |
 | One person's jobs at once | 3 queued or running, on every steelman together. Three drafts with Search on hold $1.62 of the day's $5 while they run |

@@ -97,6 +97,21 @@ export function FaceCheck({ version, checks, expanded, controls, onOpen }: { ver
   return <CheckMark check={version.check} cited={version.sourceIds.length} busy={busy} expanded={expanded} controls={controls} onOpen={onOpen} />;
 }
 
+/** Draws the card again when the wait before Check again ends (`askAgain`), so an open page offers it without a reload. */
+function useRedrawAt(askAgain: string | null | undefined): void {
+  const [, redraw] = useState(0);
+  const jobs = useJobs();
+  useEffect(() => {
+    const now = jobStore.now();
+    if (!askAgain || now === null) return;
+    const wait = Date.parse(askAgain) - now.getTime();
+    if (wait <= 0) return;
+    // A little late, so the wait is over by the service's clock when the button is pressed.
+    const timer = window.setTimeout(() => redraw((times) => times + 1), wait + 1_000);
+    return () => window.clearTimeout(timer);
+  }, [askAgain, jobs]);
+}
+
 /**
  * The check in the opened card: the heading it sits beside, the robot that opens the panel, Check, and the panel. With
  * AI checks off for the reader, only the heading.
@@ -105,6 +120,7 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
   const reader = useReader();
   const jobs = useJobs();
   const running = useChecking(version.id);
+  useRedrawAt(version.check?.askAgain);
   const [sending, setSending] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [pinned, setPinned] = useState(false);
@@ -210,7 +226,7 @@ export function CheckControls({ version, board, heading }: { version: VersionRow
 
   const cited = version.sourceIds.map((id) => board.sources[id]).filter((source) => source !== undefined);
   // A check switched off because it loses money isn't offered (M4j-8).
-  const offered = jobs !== null && !busy && !isPaused(jobs, "check") && hasReadableSource(cited) && checkMayBeAsked(version.check);
+  const offered = jobs !== null && !busy && !isPaused(jobs, "check") && hasReadableSource(cited) && checkMayBeAsked(version.check, jobStore.now() ?? undefined);
   const price = jobs?.checkPrice ?? 1;
   const refusal = can(reader, board.role, "check", { closed: board.closed });
   const blocked = refusal === "not_allowed" ? CHECK_NOT_ALLOWED : refusal === "board_closed" ? WHY.closed.why : null;

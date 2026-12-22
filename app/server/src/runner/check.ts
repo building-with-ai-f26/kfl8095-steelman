@@ -48,6 +48,7 @@ import type { CheckOutcome, CheckVerdict } from "@steelman/shared";
 import { entryTo } from "../access.ts";
 import { aiOn } from "../ai-switches.ts";
 import { MIN_QUOTE_WORDS } from "../ai/limits.ts";
+import type { NotReadReason } from "../ai/limits.ts";
 import { MAX_BASIS_CHARS, MAX_LIMITS_CHARS, MAX_QUOTE_CHARS, VERDICTS } from "../ai/model.ts";
 import type { Verdict } from "../ai/model.ts";
 import { checkQuote, quoteSpans } from "../ai/quote.ts";
@@ -198,6 +199,20 @@ export interface Page {
 /** One source the check was given: a page to judge, or the outcome of a source that wasn't read. A wording draft reads its sources the same way (M4f-2). */
 export type Slot = { source: string; page: Page } | { source: string; page: null; unread: NewCheckSource };
 
+/**
+ * The runner's own reasons a source wasn't read, besides the fetcher's (NOT_READ_REASONS): the fetcher didn't answer, the
+ * page could cost more than the check has left, or the steelman was deleted meanwhile. Each is sorted in CHECK_ENDINGS.
+ */
+export const RUNNER_REASONS = ["fetcher_failed", "cost", "steelman_deleted"] as const;
+
+/** A source that wasn't read, or wasn't judged, and why. Only a dead link offers "Can't open it?" on the board, so it keeps its own outcome. */
+const notRead = (source: string, snapshot: string | null, reason: NotReadReason | (typeof RUNNER_REASONS)[number]): NewCheckSource => ({
+  source,
+  snapshot,
+  outcome: reason === "dead_link" ? "dead_link" : "not_read",
+  notReadReason: reason,
+});
+
 /** What one check did, for its log line. */
 interface Tally {
   given: number;
@@ -279,7 +294,7 @@ export async function readSource(services: Services, reader: Reader, board: stri
   }
 
   const reading = await reader.read(link);
-  if (!reading.answered) return { source, page: null, unread: { source, snapshot: null, outcome: "not_read", notReadReason: "fetcher_failed" } };
+  if (!reading.answered) return { source, page: null, unread: notRead(source, null, "fetcher_failed") };
   const answer = reading.answer;
   const snapshot = await saveSnapshotIfStanding(db, {
     board,
@@ -296,13 +311,12 @@ export async function readSource(services: Services, reader: Reader, board: stri
     text: answer.read ? answer.text : null,
   });
   // The steelman was deleted meanwhile, which ended the job: nothing of the page is kept, and the run stops at its next look.
-  if (snapshot === null) return { source, page: null, unread: { source, snapshot: null, outcome: "not_read", notReadReason: "steelman_deleted" } };
+  if (snapshot === null) return { source, page: null, unread: notRead(source, null, "steelman_deleted") };
   if (answer.read) {
     tally.read++;
     return { source, page: { text: answer.text, address: answer.finalUrl || link, snapshot } };
   }
-  // Only a dead link offers "Can't open it?" on the board, so it keeps its own outcome.
-  return { source, page: null, unread: { source, snapshot, outcome: answer.reason === "dead_link" ? "dead_link" : "not_read", notReadReason: answer.reason } };
+  return { source, page: null, unread: notRead(source, snapshot, answer.reason) };
 }
 
 /** Runs one claimed check job from its read to its save. */
@@ -359,8 +373,8 @@ async function runCheck(services: Services, gateway: Gateway, reader: Reader, jo
   for (const source of cited) {
     const link = webLink(source.locator.trim());
     if (source.unavailable_at !== null) slots.push({ source: source.id, page: null, unread: { source: source.id, snapshot: null, outcome: "unavailable" } });
-    else if (link === null) slots.push({ source: source.id, page: null, unread: { source: source.id, snapshot: null, outcome: "not_read", notReadReason: "no_link" } });
-    else if (!fits(READ_STEP_MS)) slots.push({ source: source.id, page: null, unread: { source: source.id, snapshot: null, outcome: "not_read", notReadReason: "timeout" } });
+    else if (link === null) slots.push({ source: source.id, page: null, unread: notRead(source.id, null, "no_link") });
+    else if (!fits(READ_STEP_MS)) slots.push({ source: source.id, page: null, unread: notRead(source.id, null, "timeout") });
     else {
       if (!(await stillRunning("read"))) return endedMeanwhile();
       slots.push(await readSource(services, reader, board, source.id, link, tally));
@@ -378,7 +392,7 @@ async function runCheck(services: Services, gateway: Gateway, reader: Reader, jo
     }
     if (!fits(MODEL_STEP_MS)) {
       // Read, but no time is left to judge it: it gives no verdict, and keeps the page it read.
-      sources.push({ source: slot.source, snapshot: slot.page.snapshot, outcome: "not_read", notReadReason: "timeout" });
+      sources.push(notRead(slot.source, slot.page.snapshot, "timeout"));
       continue;
     }
     if (!(await stillRunning("judge"))) return endedMeanwhile();
@@ -387,7 +401,7 @@ async function runCheck(services: Services, gateway: Gateway, reader: Reader, jo
     if (didNotFit(answer)) {
       // Nothing was sent: this page could cost more than the job has left. It gives no verdict, the verdicts so far
       // stand, and the next page may be short enough.
-      sources.push({ source: slot.source, snapshot: slot.page.snapshot, outcome: "not_read", notReadReason: "cost" });
+      sources.push(notRead(slot.source, slot.page.snapshot, "cost"));
       continue;
     }
     tally.modelCalls++;

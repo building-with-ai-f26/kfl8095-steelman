@@ -73,6 +73,8 @@ export type RunFailure =
   | "argument_gone"
   // An argument draft's own endings (M4g-3): no page found or read, an argument that repeats one on the side, no
   // citation the check kept, and the option or steelman deleted. A row's draft with Search on ends no_citation too.
+  // Since December 21 a draft no source backs goes on without sources (sketch.ts), and nothing_found and no_citation fail
+  // it only when that can't be asked for. A job that finished that way is done, and keeps the word as why it cost less.
   | "nothing_found"
   | "not_new"
   | "no_citation"

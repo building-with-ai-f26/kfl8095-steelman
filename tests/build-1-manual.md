@@ -6187,6 +6187,101 @@ The builder then approved six things: "Approve all six."
 
 With everything in, 4,494 vitest tests in 503 files and 170 browser tests in 16 files about AI, drafts, checks, credits, and the terms passed, with typecheck and ESLint. The rest of the browser suite runs on the pull request. Accepted for now: about ten accounts could use up the $5 a day, and the key's limit bounds the loss.
 
+## December 21 — The production release that turned AI on (K-02, K-03, K-04, M-11)
+
+The builder ran `plans/production-release.md` on December 21. Production had served commit `c3fb914` since December 18.
+
+| Step | Observed result |
+|---|---|
+| Checkout and staging | `main` at `1a11652` (pull request 257). Its staging deploy had succeeded, and the release's two deploy lines were counted (`2`). |
+| The key | It works, with a limit of $20 and $20 left. **Its limit resets each month,** which the steps told the builder to stop on. The builder was told, and applied. So AI can cost at most $20 a month there, and not $20 in all, unless the reset is turned off. |
+| PostHog key in the settings file | Present (`1`). |
+| Version to go back to | `steelman-00018-fad`, which has no AI settings. |
+| Terraform plan and apply | `0 to add, 2 to change, 0 to destroy`, as foreseen: the app gained `AI_QUEUE`, `AI_RUNNER_URL`, and `AI_TASKS_ACCOUNT`, and the runner went from `fake` to `openrouter` and gained a reference to the key's secret. Nothing else changed. |
+| Release run 50903608030 | Every step passed, with the two new ones that deploy the runner and the fetcher. |
+| After the release | `/api/config` says `"ai":{"checks":true,"drafts":true}` and has the PostHog key. `/`, `/terms`, and `/privacy` answer 200. The runner's `AI_GATEWAY` is `openrouter`. |
+| A draft with Search off | It posted, as the builder reported. |
+| A draft with Search on | "AI found no source that supports a new argument, so it wrote none, and your 6 credits came back." The log says 5 pages found, 2 read, 1 cited, 2 checks answered, the rewrite not kept, and 5.24¢. So the model, the fetcher, and the check's model all answer in production. |
+| Check | Two checks ended with no verdict. Each had one source that couldn't be read, and cost nothing. No check from the button has given a verdict in production yet. |
+
+**Not checked:** a verdict from the Check button, the list of what jobs cost, and the daily job's log.
+
+## December 21 — Check again only when it can help, and why a check gave no verdict (K-02, K-04)
+
+On December 21 the builder used checks on the live site and often got "AI couldn’t judge any source, so your credit came back." Check again was offered at once and usually gave the same answer. They approved three changes: "Build all three." No model was called, and there is no migration.
+
+| Change | What it does |
+|---|---|
+| Asking again can't help | When every source of the newest check ended for a cause that stays, nobody is offered Check again, and the service refuses a start with `nothing_changed`. An edit, a change of sources, or a check gone out of date brings it back at once. So does clearing the unavailable mark of a source the check skipped, if it has a web link, because AI never tried it |
+| The cause may pass | When any source ended for a cause that may pass, Check again comes back one hour after the check, and earlier starts are refused with `too_soon`. An open page brings the button back with one timer, counted by the service's clock, without a reload |
+| Saying why | When every source ended for one cause, the progress card, its screen-reader status, and the robots say it. With different causes the message is the old one. The words sit in one table with the panel's, `web/src/ending-words.ts` |
+
+**The causes, sorted once** in `CHECK_ENDINGS` (`shared/src/check.ts`):
+
+| Group | Reasons | Why |
+|---|---|---|
+| Stays | `no_link`, `not_a_web_address`, `address_refused`, `dead_link`, `too_many_redirects`, `too_big`, `unsupported_kind`, `no_text_layer`, `too_little_text` | The link or the file is what it is until someone changes it |
+| Stays | `blocked`, `http_error`, `sign_in`, `preview` | The site answers AI's reader the same way each time |
+| Stays | `unavailable`, `not_enough` | A person marked it, or AI read the page and would read the same saved text again |
+| Stays | `cost` | A page's worst cost is worked out from its length against a fixed cap, so the same page never fits |
+| May pass | `timeout`, `server_error`, `fetcher_failed` | A slow or failing site, a check out of time, or a reader that was down |
+| May pass | `quote_dropped` | The model misquoted the page, and another try can quote it correctly. It was in the first group until the second reader's findings, later on December 21 |
+| May pass | `steelman_deleted` | A deleted steelman can be restored. No saved check holds this reason |
+
+A reason that isn't sorted counts as one that may pass, and `server/test/runner/check-endings.test.ts` fails until it is sorted.
+
+**Products compared.** Stripe's list of decline codes (read December 21) sorts each failure the same way: for some it says to attempt the payment again, and for others that retries won't succeed. The Wayback Machine's Save Page Now makes a person wait before it captures the same page again (from memory). Taken from them: the two groups, and a wait on the thing checked, not on the person.
+
+| Check | Observed result |
+|---|---|
+| Tests first | `shared/test/check-again.test.ts`, `server/test/runner/check-endings.test.ts`, `server/test/api/check-again.test.ts`, and `web/test/check-again.test.tsx` were written before each change, failed, and pass now. They cover two people, two wordings, 59 and 61 minutes, four starts pressed together as the hour ends, and starts pressed while a check ends |
+| `e2e/check-again.spec.ts` (new) | All 7 tests passed, at 1280 and 375 px, with an accessibility scan. They were not seen failing first, because each was first run with its code in place |
+| Existing tests | Three tests in two files held the old behaviour. The builder approved their edits on December 22: two in `server/test/api/check-start.test.ts` and one in `e2e/evidence-check.spec.ts` |
+| The whole vitest suite | 4,524 of 4,526 tests in 507 files passed. The other two are the held ones, and they pass with their edits. Typecheck and ESLint pass |
+| Browser tests about checks, jobs, prices, drafts, and AI on the card | With the held edits applied, 167 of 168 passed. The other, the paywall test at 1280 px in `check-again.spec.ts`, failed once on a busy computer: the page got the panel's answer, but the panel still said it was loading 5 seconds later. The cause isn't known. The paywall test then passed 52 times in 52, over both widths |
+| Not checked | Staging, production, a real model, a real site, a real phone, and a screen reader. The rest of the browser suite, which GitHub runs |
+
+## December 21 — A draft with Search on ends with an argument (K-03, K-04, K-02, K-01, C-01, M-07, M-11)
+
+On the live site a side's draft with Search on found 5 pages, read 2, and cited 1. The check said "partly", the rewrite's check didn't say "supports", and the draft posted nothing and gave 6 credits back after costing 5.24¢. The builder doesn't want people to try and get refunds a lot, and approved two changes. No prompt, button price, or migration changed. No model was called: every test uses recorded answers.
+
+| Check | Observed result |
+|---|---|
+| A page that partly supports it is enough | The one rewrite is still tried first. When it doesn't end with a page that supports it, the draft posts as it was first written, with every page its first check said partly supports it, for 6 credits. `server/test/runner/draft-partly-posts.test.ts` (23 tests, 22 seen failing first) covers each way the rewrite can end, the caps, a stop, and a steelman that closes |
+| No source at all | A side's or a row's draft that found, read, cited, or kept no page goes on to write one without sources. The model is given the steelman and the note, and nothing of the first draft or its pages. `server/test/runner/draft-without-sources-instead.test.ts` (39 tests, 34 seen failing first) |
+| The money | In the save's transaction the 6-credit spend is refunded and a 1-credit spend is made for the same job. `server/test/simulation/draft-costs-less.test.ts` (11 tests) covers which purchase the credits return to, a balance below zero, Stop, the sweep, a second delivery, and Delete account at the same moment, the job list, Download your data, and the 50¢ limit |
+| The margin report and the reprice | Both count such a draft's whole cost, and only the part of the price it paid. `server/test/payments/draft-costs-less.test.ts` (3 tests) |
+| Still a full refund | An outage or refusal, Steelman's own page reader being down, the cost cap, a stop, AI turned off, a deleted option or wording, a steelman that no longer takes it, an unusable draft, and a repeat. Also when the draft without sources doesn't fit the cost or the time left, or is switched off |
+| The browser | `e2e/draft-without-sources.spec.ts` (6 tests) at 1280 and 375 px: the card's steps leave out opening and checking pages, the finished card says "AI found no source that supports a new argument, so it added one without sources. It cost 1 credit, and 5 came back.", the balance is 11 of 12, and the AI mark's hover says that it found no source |
+| The live drafts' script | It says when a draft was written without sources, and keeps the first draft's evidence. `server/test/runner/live-drafts-without-sources.test.ts` (1 test) |
+| Existing tests | 52 existing tests in 10 files hold the old rule, that these drafts post nothing and refund everything. The builder approved their edits on December 22 |
+| With the held edits applied | 4,578 vitest tests in 509 files passed, and 164 browser tests in 19 files about AI, drafts, credits, and the account. Two of the 164 timed out once while the machine was busy with other work, and passed when run again. Typecheck and ESLint pass. Without the held edits, 49 vitest tests and 3 browser tests fail, all for the old rule |
+| Not checked | The real model, staging, and production. How often each ending happens isn't known, and each draft's log line now says it (`ending`). By calculation with the pricing rule, at 5.24¢ a draft the 6-credit price stays above 3 times its cost even if 8 in 10 drafts end without sources |
+
+**The second reader** found the credits sound, and three things to fix or note.
+
+| Finding | Fix |
+|---|---|
+| With Steelman's own page reader down, a draft said "AI found no page it could read" and cost 1 credit | When nothing was read and the reader answered for none of the pages it was asked for, a row's own sources included, the draft ends as failed, with 6 credits back and a warning in the log. When it answered for at least one, nothing changes. `server/test/runner/draft-reader-down.test.ts` (8 tests, 3 seen failing first) covers a side and a row, with the credits |
+| A dropped quote counted as a cause that stays, so Check again never came back | `quote_dropped` moves to the causes that may pass. Four tests in `shared/test/check-again.test.ts` and `server/test/api/check-again.test.ts` failed first |
+| After a rollback, the older weekly reprice and margin report would count drafts written without sources as not charged | A note in `plans/build-plan.md` (M4g) |
+| Someone could steer a search to find nothing and pay 1 credit for a job that costs about 5¢, with no daily limit | The part of the cost that wasn't paid for, 5 sixths of it, counts toward the 50¢ a day of one person's unpaid jobs. That is about 11 such drafts a day. `server/test/simulation/draft-costs-less.test.ts` |
+| The terms said "you pay the price it shows" | They say "you never pay more than the price it shows". `web/test/terms-price.test.tsx` |
+| The privacy pages didn't say that a draft with Search on may also send what one with Search off sends | One sentence on both pages, dated December 21. `web/test/privacy-draft-no-source.test.ts`, and one edit to `web/test/privacy-case-votes.test.ts`, which pins the date |
+
+With both changes together and every held edit applied, 4,623 vitest tests in 516 files passed, with typecheck and ESLint. Of 249 browser tests in 33 files about checks, drafts, credits, prices, the account, the terms, and privacy, 248 passed. The other, in `e2e/draft-without-sources.spec.ts`, was a race in the test: it let a held answer go because the page was a poll behind the job. It now reads the job, and that file passed 48 times in 48. On December 22 the builder approved the 56 edits to existing tests, the limit, the terms, the privacy sentence, and the `builder-approved` label ("Approve all five").
+
+## December 22 — Staging is on from 9:00 am to midnight in New York
+
+The builder found staging down at 10:25 in the morning. Its database was stopped at 4:00 am, and only a deploy started it. The builder asked for it to be on by 9:00 am and off at 12:00 am.
+
+| Check | Observed result |
+|---|---|
+| The hours | Cloud Scheduler stops the database at midnight and starts it at 8:40 am, both in New York time. The last two starts took 9 and 11 minutes |
+| The backup | Staging's backups started between 8:31 and 8:59 UTC, when the database would now be off, and Cloud SQL's list has none for the days it was off. Staging's backup now starts from 02:00 UTC, which is 9 or 10 in the evening. Production's hour is the variable's default, 08:00, as before |
+| Tests | `app/test/staging-hours.test.ts` (3 tests) failed first and passes. The 23 tests in the five files that read the same Terraform pass unchanged |
+| Not checked | The change on staging. It takes effect when the builder applies it with Terraform |
+
 ## Limits
 
 - No participant comprehension study or retention evidence.

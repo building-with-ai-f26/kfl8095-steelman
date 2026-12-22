@@ -275,15 +275,15 @@ describe("what the model reads", () => {
     expect(await read.job(job)).toMatchObject({ draft_counts: { wordings: 1, sources: 11, sourcesRead: 10 } });
   });
 
-  test("M4f-2, K-03: with no source read and none found, nothing is posted, the model isn't asked to write, and the credits come back", async () => {
+  test("M4f-2, K-03: with no source read and none found, the model isn't asked to write from sources, and a wording without sources is posted for 1 credit", async () => {
     const { b, job } = await queued([link(1), link(2)]);
 
     const { result, input } = await run(job, savedPages({ [link(1)]: notRead(link(1), "dead_link") }), [wrote("Many people can only visit on Sunday.")]);
 
-    expect(result).toMatchObject({ status: "failed", reason: "no_citation" });
-    expect(input).toBeUndefined();
-    expect(await read.refunds(job)).toBe(1);
-    expect(await read.posted(b.board)).toEqual([]);
+    expect(result).toMatchObject({ status: "done" });
+    expect(input).not.toHaveProperty("sources");
+    expect(await read.balance(b.ben)).toBe(11);
+    expect(await read.posted(b.board)).toMatchObject([{ sources: [] }]);
   });
 
   test("M4f-2, K-03: a page read from the same link in the last 30 days is reused, and the reader isn't asked", async () => {
@@ -526,6 +526,7 @@ describe("the draft's log line", () => {
         message: "The runner finished a wording draft.",
         job: posted.job,
         status: "done",
+        ending: "row_sources",
         wordingsRead: 1,
         sourcesCited: 2,
         sourcesGiven: 2,

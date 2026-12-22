@@ -133,7 +133,7 @@ export function Terms() {
       <h2>Credits and payments</h2>
       <p>The parts about buying and refunds apply only where Steelman sells credits.</p>
       <ul>
-        <li>Credits pay for AI. Each AI button shows its price in credits before you start, and you pay the price it shows.</li>
+        <li>Credits pay for AI. Each AI button shows its price in credits before you start, and you never pay more than the price it shows.</li>
         <li>Every new account gets 25 free credits once. Free credits are spent before credits you buy, they don’t expire, and they are never paid out as money.</li>
         <li>
           You buy credits in packs, and Buy credits in Your account shows each pack’s price in US dollars and how many credits it holds. Stripe’s page takes your payment, and Steelman never

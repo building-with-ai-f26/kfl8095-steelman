@@ -8,7 +8,7 @@ Terraform for the two environments (plans/architecture.md §5 and §6; M1-14b):
 | GCP project | `steelman-staging` | `steelman-production` |
 | Address | https://staging.steelman-argument.com | https://steelman-argument.com (until the builder makes the move below, production is still served at https://app.steelman-argument.com) |
 | Budget alerts at | $10 a month | $25 a month |
-| Database | stopped every night, started by each deploy | always on; a weekly export to a bucket in `steelman-staging`, kept 8 weeks |
+| Database | on from 9:00 am to midnight in New York, and started by each deploy | always on; a weekly export to a bucket in `steelman-staging`, kept 8 weeks |
 
 Both use `modules/steelman/`, which reads top to bottom: the APIs, the database, the secrets, the service
 accounts and GitHub's way in, the Cloud Run service and its three jobs, the schedules, and the monitoring.
@@ -139,7 +139,7 @@ From the repository's root. Staging first; then the same for production, with `p
 ## Changing it later
 
 Edit the module or a folder's `main.tf` in a pull request; after it merges, the builder runs step 5's plan
-and apply again. Staging's database is stopped every night, and Terraform can't read a stopped database's
+and apply again. Staging's database is stopped from midnight to 9:00 am in New York, and Terraform can't read a stopped database's
 logins, so start it first:
 
 ```bash
@@ -624,7 +624,7 @@ deploy (staging) or release (production). Check which image it has before the fi
 gcloud run jobs describe steelman-operator --project steelman-staging --region us-central1 --format='value(template.template.containers[0].image)'
 ```
 
-Staging's database is stopped every night, so start it first:
+Staging's database is stopped from midnight to 9:00 am in New York, so start it first if it is off:
 
 ```bash
 gcloud sql instances patch steelman-staging --project=steelman-staging --activation-policy=ALWAYS

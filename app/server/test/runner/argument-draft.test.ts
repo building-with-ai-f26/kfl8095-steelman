@@ -77,6 +77,17 @@ async function expectRefunded(b: CheckBoard, job: string, reason: string) {
   expect(await read.resultOf(job)).toBeUndefined();
 }
 
+/** No source backed it, so it was written without one, for 1 credit (the builder's decision of December 21). */
+async function expectWithoutSources(b: CheckBoard, job: string, why: string) {
+  expect(await read.job(job)).toMatchObject({ state: "done", ended_reason: why, focus: null, draft_counts: { withoutSources: 1, citationsKept: 0 } });
+  expect(await read.balance(b.ben)).toBe(START_CREDITS() - 1);
+  const [posted, ...more] = await read.posted(b.board);
+  expect(more).toEqual([]);
+  expect(posted.wording).not.toBe(NEW);
+  expect(await read.sourcesOf(posted.version)).toEqual([]);
+  expect(await read.resultOf(job)).toBeUndefined();
+}
+
 describe("a posted argument", () => {
   test("M4g-3, K-03, A-03, C-01: posted with two of three citations kept, the argument, its sources, their snapshots, and its check arrive in one change", async () => {
     const { b, job } = await queued("Look into what families say.");
@@ -176,22 +187,22 @@ describe("a posted argument", () => {
 });
 
 describe("how a draft ends without an argument", () => {
-  test("M4g-3, K-04: a search with no candidates ends nothing_found, and the write is never called", async () => {
+  test("M4g-3, K-04: a search with no candidates never calls the write, and one is written without sources", async () => {
     const { b, job } = await queued();
     const { result, calls } = await run(job, pagesFound([]), { draft: [searchFound(["javascript:alert(1)"]), wroteArgument(NEW, [1])] });
-    expect(result).toMatchObject({ status: "failed", reason: "nothing_found" });
-    expect(calls.map((call) => call.step)).toEqual(["search"]);
-    await expectRefunded(b, job, "nothing_found");
+    expect(result).toMatchObject({ status: "done" });
+    expect(calls.map((call) => `${call.kind}:${call.step}`)).toEqual(["argument_draft:search", "argument_sketch:write"]);
+    await expectWithoutSources(b, job, "nothing_found");
   });
 
-  test("M4g-3, K-04: candidates none of which could be read, a dead link and a preview among them, end nothing_found", async () => {
+  test("M4g-3, K-04: candidates none of which could be read, a dead link and a preview among them, leave one to be written without sources", async () => {
     const { b, job } = await queued();
     const reader = savedPages({ [found(1)]: notRead(found(1), "dead_link"), [found(2)]: notRead(found(2), "preview"), [found(3)]: { answered: false } });
     const { result, calls } = await run(job, reader, { draft: [searchFound([found(1), found(2), found(3)]), wroteArgument(NEW, [1])] });
-    expect(result).toMatchObject({ status: "failed", reason: "nothing_found" });
+    expect(result).toMatchObject({ status: "done" });
     expect(reader.calls).toEqual([found(1), found(2), found(3)]);
-    expect(calls).toHaveLength(1);
-    await expectRefunded(b, job, "nothing_found");
+    expect(calls).toHaveLength(2);
+    await expectWithoutSources(b, job, "nothing_found");
     // A page not kept leaves no row and no text.
     expect((await read.snapshotsOn(b.board)).filter((one: { asked_url: string }) => one.asked_url.startsWith("https://found-"))).toEqual([]);
   });
@@ -212,25 +223,28 @@ describe("how a draft ends without an argument", () => {
     await expectRefunded(b, job, "not_new");
   });
 
-  test("M4g-3, K-03, K-02: every citation partly or doesn't support ends no_citation", async () => {
+  test("M4g-3, K-03, K-02: with no page that supports it whole, the page that partly supports it is attached", async () => {
     const { b, job } = await queued();
     const { result } = await run(job, pagesFound([1, 2]), { draft: [searchFound([found(1), found(2)]), wroteArgument(NEW, [1, 2])], check: [judged("partly"), judged("doesn't support")] });
-    expect(result).toMatchObject({ status: "failed", reason: "no_citation" });
-    await expectRefunded(b, job, "no_citation");
+    expect(result).toMatchObject({ status: "done" });
+    const [posted] = await read.posted(b.board);
+    expect(posted).toMatchObject({ wording: NEW });
+    expect((await read.sourcesOf(posted.version)).map((one: { locator: string }) => one.locator)).toEqual([found(1)]);
+    expect(await read.refunds(job)).toBe(0);
   });
 
-  test("M4g-3, K-02: a citation whose quote isn't in the page isn't kept, and with none left it ends no_citation", async () => {
+  test("M4g-3, K-02: a citation whose quote isn't in the page isn't kept, and with none left one is written without sources", async () => {
     const { b, job } = await queued();
     const { result } = await run(job, pagesFound([1]), { draft: [searchFound([found(1)]), wroteArgument(NEW, [1])], check: [judged("supports", { quote: "These words are nowhere on the page at all, not even once." })] });
-    expect(result).toMatchObject({ status: "failed", reason: "no_citation" });
-    await expectRefunded(b, job, "no_citation");
+    expect(result).toMatchObject({ status: "done" });
+    await expectWithoutSources(b, job, "no_citation");
   });
 
-  test("M4g-3, K-03: a write that cites nothing ends no_citation", async () => {
+  test("M4g-3, K-03: a write that cites nothing is thrown away, and one is written without sources", async () => {
     const { b, job } = await queued();
     const { result } = await run(job, pagesFound([1]), { draft: [searchFound([found(1)]), wroteArgument(NEW, [])] });
-    expect(result).toMatchObject({ status: "failed", reason: "no_citation" });
-    await expectRefunded(b, job, "no_citation");
+    expect(result).toMatchObject({ status: "done" });
+    await expectWithoutSources(b, job, "no_citation");
   });
 
   const DURING: [string, string, (b: CheckBoard) => Promise<unknown>][] = [

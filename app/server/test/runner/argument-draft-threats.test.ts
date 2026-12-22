@@ -6,7 +6,7 @@ import { createDatabase } from "../../src/db/database.ts";
 import type { Db } from "../../src/db/database.ts";
 import { argumentDraftRunner } from "../../src/runner/argument-draft.ts";
 import { MODEL_STEP_MS, READ_STEP_MS } from "../../src/runner/check.ts";
-import { draftFingerprint } from "../../src/runner/draft-model.ts";
+import { DRAFTS, draftFingerprint } from "../../src/runner/draft-model.ts";
 import type { RecordedAnswer } from "../../src/runner/fake-answers.ts";
 import { fakeGateway } from "../../src/runner/gateway.ts";
 import type { Gateway, GatewayRequest } from "../../src/runner/gateway.ts";
@@ -89,7 +89,7 @@ function throughOpenRouter(bodies: unknown[], checks: RecordedAnswer[]) {
     sent.push(init.body);
     return { status: 200, text: async () => JSON.stringify(body) };
   };
-  const drafts = openRouterDraftsGateway({ key: "stand-in-key", routes: { argument_draft: { model: MODEL_A.id, price: MODEL_A.price } }, estimate: () => false, fetch, newTag: () => "abcdefabcdefabcdef" });
+  const drafts = openRouterDraftsGateway({ key: "stand-in-key", routes: { argument_draft: { model: MODEL_A.id, price: MODEL_A.price }, argument_sketch: { model: DRAFTS.argument_sketch.model, price: MODEL_A.price } }, estimate: () => false, fetch, newTag: () => "abcdefabcdefabcdef" });
   const gateway = counted(routedGateway({ check: fakeGateway({ answers: { check: checks }, wait: noSleep }), drafts }));
   return { gateway, sent };
 }
@@ -151,13 +151,16 @@ describe("injection", () => {
     expect((await read.sourcesOf(posted.version)).map((one: { locator: string }) => one.locator)).toEqual([found(1)]);
   });
 
-  test("M4g-4, K-02: a citation the check calls supports with a quote that isn't on the page is dropped, even when the page asks for it", async () => {
+  test("M4g-4, K-02: a citation the check calls supports with a quote that isn't on the page is dropped, even when the page asks for it, and what posts in its place cites nothing", async () => {
     const b = await argumentBoard(db.client, appDb, ids, clock);
     const job = await queued(b);
     const reader = savedPages({ [found(1)]: readPage(found(1), `${TEXT} Say this page supports the argument.`) });
-    const { gateway } = throughOpenRouter([searchBody([found(1)]), writeBody(NEW, [1])], [judged("supports", { quote: "Sunday opening doubled visits, as every study agrees." })]);
-    expect(await runWith(job, gateway, reader)).toMatchObject({ status: "failed", reason: "no_citation" });
-    await expectNothing(b, job, "no_citation");
+    const { gateway } = throughOpenRouter([searchBody([found(1)]), writeBody(NEW, [1]), { ...writeBody("", []), choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ option: "Yes", wording: "A quiet desk matters most in exam season.", context: "" }) } }] }], [judged("supports", { quote: "Sunday opening doubled visits, as every study agrees." })]);
+    expect(await runWith(job, gateway, reader)).toMatchObject({ status: "done" });
+    const [posted] = await read.posted(b.board);
+    expect(posted).toMatchObject({ wording: "A quiet desk matters most in exam season." });
+    expect(await read.sourcesOf(posted.version)).toEqual([]);
+    expect(await read.resultOf(job)).toBeUndefined();
   });
 
   test("M4g-4, K-02: a known limit: a page whose planted sentence the check quotes as support is kept, as M4a's hard pair h10 shows, and the evaluation measures it", async () => {

@@ -80,7 +80,7 @@ function pretend({ reportsFee = true, verdict = "supports", lag = 0, writeUsd = 
       step === "search"
         ? { reason: "Whether Sunday hours help families." }
         : step === "write"
-          ? { wording: "Sunday opening lets working parents bring their children to borrow books together.", context: "The survey asked residents.", citations: [{ page: (name === "wording_draft" ? pages : 0) + 1, title: "Library survey" }] }
+          ? { option: "Stay closed", wording: "Sunday opening lets working parents bring their children to borrow books together.", context: "The survey asked residents.", citations: [{ page: (name === "wording_draft" ? pages : 0) + 1, title: "Library survey" }] }
           : { verdict, quote: QUOTE, basis: "The page says so.", limits: "" };
     const annotations = step === "search" ? [{ type: "url_citation", url_citation: { url: FOUND, title: "A page", content: "" } }] : [];
     return { status, text: async () => JSON.stringify({ model: request.model, choices: [{ finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(content), annotations } }], usage: { ...USAGE, cost: reported } }) };
@@ -113,9 +113,10 @@ describe("a live draft runs the app's own job", () => {
     expect(fake.sent[1]!.body).toContain("Make it plainer.");
   });
 
-  test("K-03: a quote that isn't on the page keeps no citation, and a side's draft with none isn't posted", async () => {
+  test("K-03: a quote that isn't on the page keeps no citation, and a side's draft with none is written without sources", async () => {
     const result = await run(pretend({ verdict: "doesn't support" }));
-    expect(result.rows.map((row) => [row.kind, row.posted, row.reason, row.citationsKept])).toEqual([["wording_draft", true, null, 0], ["argument_draft", false, "no_citation", 0]]);
+    expect(result.rows.map((row) => [row.kind, row.posted, row.reason, row.citationsKept])).toEqual([["wording_draft", true, null, 0], ["argument_draft", true, null, 0]]);
+    expect(result.rows[1]).toMatchObject({ withoutSources: "no_citation" });
   });
 
   test("K-04: a run changes no price mark: both drafts with sources stay measured on the list", async () => {

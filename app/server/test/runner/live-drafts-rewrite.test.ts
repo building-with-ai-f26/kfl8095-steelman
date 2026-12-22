@@ -96,11 +96,11 @@ describe("a live side draft that is rewritten", () => {
     expect(JSON.stringify(result)).not.toContain(TEXT.slice(0, 60));
   });
 
-  test("K-03: a rewrite that gives up, and one whose check says partly again, are told apart, and neither is posted", async () => {
+  test("K-03: a rewrite that gives up, and one whose check says partly again, are told apart, and the first draft is posted for both", async () => {
     const gaveUp = (await run(pretend({ givesUp: true }))).rows[0]!;
-    expect(gaveUp).toMatchObject({ posted: false, reason: "no_citation", rewrite: { ended: "gave_up" }, evidence: { rewrite: { gaveUp: true, checks: [] } } });
+    expect(gaveUp).toMatchObject({ posted: true, reason: null, draft: WIDE, rewrite: { ended: "gave_up" }, evidence: { rewrite: { gaveUp: true, checks: [] } } });
     const again = (await run(pretend({ second: "partly" }))).rows[0]!;
-    expect(again).toMatchObject({ posted: false, reason: "no_citation", rewrite: { ended: "not_kept" }, evidence: { rewrite: { gaveUp: false, checks: [check("partly", "not_supported")] } } });
+    expect(again).toMatchObject({ posted: true, reason: null, draft: WIDE, rewrite: { ended: "not_kept" }, evidence: { rewrite: { gaveUp: false, checks: [check("partly", "not_supported")] } } });
   });
 
   test("K-03, K-04: the summary counts the rewrites, and the result file holds only counts and costs", async () => {
@@ -120,7 +120,7 @@ describe("a live side draft that is rewritten", () => {
     const result = await run(fake, { limitUsd: 0.15 });
     expect(fake.steps).toEqual(["search", "write", "check"]);
     expect(result.stopped).toBe("The next request could take the run past its limit of $0.15, so the run stopped.");
-    expect(result.rows[0]).toMatchObject({ complete: false, posted: false });
+    expect(result.rows[0]).toMatchObject({ complete: false, posted: true, draft: WIDE });
     expect(result.rows[0]).not.toHaveProperty("rewrite");
   });
 });

@@ -32,8 +32,8 @@
 
 import { sql } from "kysely";
 import type { Kysely } from "kysely";
-import { HIDE_REASONS, REPORT_REASONS, checkOutOfDate, closedSince, webLink } from "@steelman/shared";
-import type { CheckVerdict, HideReason, ReportReason, ArgumentRow, BoardChanges, BoardOrder, BoardSnapshot, CommentRow, LogRow, OptionRow, SourceRow, VersionRow } from "@steelman/shared";
+import { HIDE_REASONS, REPORT_REASONS, checkStanding, closedSince, webLink } from "@steelman/shared";
+import type { CheckVerdict, CheckedSource, HideReason, ReportReason, ArgumentRow, BoardChanges, BoardOrder, BoardSnapshot, CommentRow, LogRow, OptionRow, SourceRow, VersionRow } from "@steelman/shared";
 import type { Database, Db } from "./db/database.ts";
 import { aiMarkOf } from "./ai-mark.ts";
 
@@ -203,7 +203,7 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
     check_at: Date | null;
     check_given: number | null;
     check_unread: number | null;
-    check_sources: { outcome: string; unavailable: boolean }[] | null;
+    check_sources: CheckedSource[] | null;
     ai_kind: string | null;
     ai_model: string | null;
     ai_at: Date | null;
@@ -246,7 +246,7 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
     -- Its newest check, with each source it was given as that source stands now, only while checks are on (M4e-7).
     left join lateral (
       select r.rev, r.verdict, r.created_at, r.sources_given, r.sources_unread,
-             coalesce((select jsonb_agg(jsonb_build_object('outcome', rs.outcome, 'unavailable', s.unavailable_at is not null) order by rs.position)
+             coalesce((select jsonb_agg(jsonb_build_object('outcome', rs.outcome, 'reason', rs.not_read_reason, 'unavailable', s.unavailable_at is not null, 'locator', s.locator) order by rs.position)
                        from ai_result_source rs join source s on s.board_id = rs.board_id and s.id = rs.source_id
                        where rs.job_id = r.job_id), '[]'::jsonb) as sources
       from ai_result r
@@ -301,7 +301,7 @@ export async function versionRows(db: Reader, boardId: string, person: string | 
             at: row.check_at!.toISOString(),
             sourcesGiven: row.check_given!,
             sourcesUnread: row.check_unread!,
-            outOfDate: checkOutOfDate({ checkedRev: row.check_rev, currentRev: row.rev, sources: row.check_sources ?? [] }),
+            ...checkStanding({ verdict: row.check_verdict as CheckVerdict, checkedRev: row.check_rev, currentRev: row.rev, at: row.check_at!, sources: row.check_sources ?? [] }),
           },
         }
       : {}),

@@ -58,23 +58,25 @@ export const MAX_QUOTE_WORDS = 80;
 /** The reader's name in each request. It names no project and no person. */
 export const USER_AGENT = "Mozilla/5.0 (compatible; source-reader/0.1)";
 
-/** Why a source wasn't read. Each is shown to the builder with a sentence that says more. */
-export type NotReadReason =
+/** Why a source wasn't read. Each is shown to the builder with a sentence that says more, and is sorted in CHECK_ENDINGS (shared/src/check.ts). */
+export const NOT_READ_REASONS = [
   // The address rule.
-  | "no_link"
-  | "not_a_web_address"
-  | "address_refused"
+  "no_link",
+  "not_a_web_address",
+  "address_refused",
   // Opening the source.
-  | "too_many_redirects"
-  | "dead_link"
-  | "blocked"
-  | "timeout"
-  | "server_error"
-  | "http_error"
-  | "too_big"
-  | "unsupported_kind"
+  "too_many_redirects",
+  "dead_link",
+  "blocked",
+  "timeout",
+  "server_error",
+  "http_error",
+  "too_big",
+  "unsupported_kind",
   // The reading rule.
-  | "no_text_layer"
-  | "sign_in"
-  | "preview"
-  | "too_little_text";
+  "no_text_layer",
+  "sign_in",
+  "preview",
+  "too_little_text",
+] as const;
+export type NotReadReason = (typeof NOT_READ_REASONS)[number];
