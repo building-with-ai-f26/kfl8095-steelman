@@ -9,10 +9,11 @@ import { defineConfig } from "vitest/config";
 // simulation alone made a run take 15 hours instead of about one. They still
 // run in `npm run check`. Same settings as vitest.config.ts otherwise.
 //
-// Also left out: app-icon.test.ts, which builds web/ with Vite to check the icon it serves. Vite reads the
-// prototype's stylesheet from docs/, outside app/, and Stryker's copy of app/ has no docs/ beside it, so the
-// build failed and stopped every nightly mutation run from Nov 25 (issue 132). The test runs none of the code the
-// mutation run breaks, and it still runs in `npm run check`.
+// Also left out: app-icon.test.ts and link-preview.test.ts, which build web/ with Vite to check what it serves. Vite
+// reads the prototype's stylesheet from docs/, outside app/, and Stryker's copy of app/ has no docs/ beside it, so the
+// build failed and stopped every nightly mutation run from Nov 25 (issue 132) and again from Dec 17 (issue 241). These
+// tests run none of the code the mutation run breaks, and they still run in `npm run check`.
+// test/mutation-tests.test.ts fails when another test that builds web/ is missing from this list.
 //
 // Stryker works in a copy of app/ whose node_modules links back to the real
 // one, so `@steelman/shared` would load the original, unchanged shared/ and
@@ -35,7 +36,7 @@ export default defineConfig({
         test: {
           name: "server",
           include: ["server/test/**/*.test.ts"],
-          exclude: ["server/test/simulation/**", "server/test/soak/**", "server/test/api/app-icon.test.ts"],
+          exclude: ["server/test/simulation/**", "server/test/soak/**", "server/test/api/app-icon.test.ts", "server/test/api/link-preview.test.ts"],
           globalSetup: ["server/test/support/global-setup.ts"],
         },
       },
