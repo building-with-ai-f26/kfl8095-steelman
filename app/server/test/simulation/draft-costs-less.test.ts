@@ -8,7 +8,7 @@ import type { Db } from "../../src/db/database.ts";
 import { creditLots } from "../../src/payments/lots.ts";
 import { argumentDraftRunner } from "../../src/runner/argument-draft.ts";
 import { fakeGateway } from "../../src/runner/gateway.ts";
-import { DAILY_UNPAID_USD, jobsOf, startJob, stopJob, sweepJobs } from "../../src/runner/jobs.ts";
+import { claimJob, finishJob, jobsOf, recordLateCost, startJob, stopJob, sweepJobs } from "../../src/runner/jobs.ts";
 import type { JobServices } from "../../src/runner/jobs.ts";
 import { priceOf } from "../../src/runner/prices.ts";
 import { runJob } from "../../src/runner/run.ts";
@@ -52,8 +52,8 @@ afterAll(async () => {
 
 const world = () => argumentBoard(db.client, appDb, ids, api.clock);
 /** Runs a side's draft whose search finds nothing, so it is written without sources. `during` runs while that is being written. */
-function run(job: string, during: () => Promise<unknown> = async () => {}, searchCost = 0.01): Promise<RunResult> {
-  const inner = fakeGateway({ answers: { argument_draft: [searchFound([], searchCost)], argument_sketch: [{ delayMs: 0, costUsd: 0.003, outcome: { kind: "answer", output: { option: "Yes", wording: PLAIN, context: "" } } }] }, wait: async () => {} });
+function run(job: string, during: () => Promise<unknown> = async () => {}, searchCost = 0.01, wording = PLAIN): Promise<RunResult> {
+  const inner = fakeGateway({ answers: { argument_draft: [searchFound([], searchCost)], argument_sketch: [{ delayMs: 0, costUsd: 0.003, outcome: { kind: "answer", output: { option: "Yes", wording, context: "" } } }] }, wait: async () => {} });
   return runJob(services, { call: async (request) => {
     const answer = await inner.call(request);
     if (request.kind === "argument_sketch") await during();
@@ -155,13 +155,53 @@ describe("what a person can read", () => {
     expect((await jobs()).ended.find((one) => one.job === stopped)).not.toHaveProperty("paid");
   });
 
-  test("K-04: it was paid for, so what it cost Steelman doesn't count toward the 50 cents of unpaid jobs a day", async () => {
-    const b = await world();
-    const job = await queuedArgument(services, b);
-    expect(await run(job, undefined, DAILY_UNPAID_USD - 0.03)).toMatchObject({ status: "done" });
-    const again = await queuedArgument(services, b);
-    await stopJob(services, again, b.ben);
-    expect((await startJob(services, { kind: "test", board: b.board, person: b.ben }, () => {})).status).toBe("started");
+  describe("the 50 cents of unpaid jobs a day", () => {
+    const startTest = async (b: CheckBoard) => {
+      const answer = await startJob(services, { kind: "test", board: b.board, person: b.ben }, () => {});
+      return answer.status === "started" ? answer.status : answer.reason;
+    };
+    /** A draft that ended without sources and cost Steelman this much in all. */
+    async function plainDraft(b: CheckBoard, costUsd: number, wording = PLAIN): Promise<void> {
+      const job = await queuedArgument(services, b);
+      expect(await run(job, undefined, costUsd - 0.003, wording)).toMatchObject({ status: "done", costUsd });
+    }
+    /** A job Ben stopped, whose run then cost this much. */
+    async function stopped(b: CheckBoard, costUsd: number): Promise<void> {
+      const answer = await startJob(services, { kind: "test", board: b.board, person: b.ben }, () => {});
+      if (answer.status !== "started") throw new Error(`The start was refused: ${answer.reason}`);
+      await stopJob(services, answer.job.job, b.ben);
+      await recordLateCost(services, answer.job.job, costUsd);
+    }
+
+    test("K-04: the part of its cost that wasn't paid for counts, 5 sixths of a 6-credit draft that cost 1, beside the jobs that weren't paid for at all", async () => {
+      const b = await world();
+      await plainDraft(b, 0.48);
+      // 40 cents of it count, so 9 cents more is still under the limit, and 2 more is over it.
+      await stopped(b, 0.09);
+      expect(await startTest(b)).toBe("started");
+      await stopped(b, 0.02);
+      expect(await startTest(b)).toBe("unpaid_limit");
+      api.clock.advance(24 * 60 * 60_000);
+      expect(await startTest(b)).toBe("started");
+    });
+
+    test("K-04: several such drafts in a day add up to it, and reach nobody else", async () => {
+      const b = await world();
+      await plainDraft(b, 0.33);
+      expect(await startTest(b)).toBe("started");
+      await plainDraft(b, 0.33, "A quiet desk matters most to students in the weeks before their exams.");
+      expect(await startTest(b)).toBe("unpaid_limit");
+      expect(await startTest(await world())).toBe("started");
+    });
+
+    test("K-04: a job that paid its whole price counts nothing, whatever it cost", async () => {
+      const b = await world();
+      const answer = await startJob(services, { kind: "test", board: b.board, person: b.ben }, () => {});
+      if (answer.status !== "started") throw new Error("The start was refused");
+      await claimJob(services, answer.job.job);
+      expect(await finishJob(services, answer.job.job, { costUsd: 1, model: "fake" })).toEqual({ status: "done" });
+      expect(await startTest(b)).toBe("started");
+    });
   });
 });
 

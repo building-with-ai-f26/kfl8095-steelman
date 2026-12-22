@@ -133,7 +133,8 @@ export const NEW_BUYER_DAYS = 7;
 export const NEW_BUYER_DAILY_CREDITS = 235;
 /**
  * The most one person's unpaid jobs may cost in a day (UTC), in dollars, before their next start is refused: the jobs
- * that failed, were stopped, or were cancelled, whose credits came back though the model was paid for. Without it, one
+ * that failed, were stopped, or were cancelled, whose credits came back though the model was paid for, and the unpaid
+ * part of a draft that cost less than its price because it was written without sources. Without it, one
  * person could stop jobs over and over and use up the day's ceiling for everyone, at no cost to them (the builder's
  * decision of December 16). Only recorded costs count. A job stopped while its model call is out records its cost when
  * its run ends (recordLateCost), so for those few seconds the hourly limits are what bound it, and a person who stops
@@ -217,7 +218,7 @@ export type StartRefusal =
   /** The person already has JOBS_AT_ONCE jobs queued or running. */
   | { reason: "running_limit"; limit: number }
   | { reason: "daily_ceiling" }
-  /** The person's stopped and failed jobs have cost DAILY_UNPAID_USD today. */
+  /** The person's stopped and failed jobs, and the unpaid part of their drafts that cost less, have cost DAILY_UNPAID_USD today. */
   | { reason: "unpaid_limit" }
   | { reason: "new_buyer_limit"; limit: number }
   /** A check's own refusals (M4e-6): the wording's state, its sources, and its other checks. */
@@ -633,6 +634,9 @@ export async function paidLess(db: Kysely<Database>, jobs: readonly { id: string
  * in a day is excused, with every job of theirs it ended, whatever the steelman. Every later one counts, or two people,
  * or one with two accounts, could start and delete in turn and run paid AI for nothing (I-08). One's own deletion always
  * counts. A deletion's change row has the moment its jobs ended and names who made it.
+ *
+ * A draft that was written without sources paid part of its price (finishForLessIn), so the same part of its cost is
+ * paid for and the rest counts: 5 sixths of a 6-credit draft that cost 1 credit.
  */
 async function pastUnpaidLimit(trx: Trx, person: string, now: Date): Promise<boolean> {
   const unpaid: JobState[] = ["failed", "stopped", "cancelled"];
@@ -651,7 +655,17 @@ async function pastUnpaidLimit(trx: Trx, person: string, now: Date): Promise<boo
         order by j.ended_at, j.board_id limit 1) excused where excused.board_id = ai_job.board_id and excused.ended_at = ai_job.ended_at))`,
     )
     .executeTakeFirstOrThrow();
-  return Number(spent.usd ?? 0) >= DAILY_UNPAID_USD;
+  const cheaper = await trx
+    .selectFrom("ai_job")
+    .select(["id", "state", "price", "ended_reason", "cost_usd"])
+    .where("asked_by", "=", person)
+    .where("state", "=", "done" satisfies JobState)
+    .where("ended_reason", "is not", null)
+    .where("ended_at", ">=", today)
+    .execute();
+  const paid = await paidLess(trx, cheaper);
+  const partly = cheaper.reduce((sum, job) => sum + (Number(job.cost_usd ?? 0) * (job.price - (paid.get(job.id) ?? job.price))) / job.price, 0);
+  return Number(spent.usd ?? 0) + partly >= DAILY_UNPAID_USD;
 }
 
 /**
